@@ -204,10 +204,22 @@ internal fun SpotCard(spot: Spot, t: Title, modifier: Modifier = Modifier) {
                 // Only actions can be closed (0.42): memories aren't a task, they just change each day.
                 trailing = { IconButton(onClick = { SpotPrefs.dismiss(ctx, spot.key) }) { Icon(Icons.Rounded.Close, "Hide", Modifier.size(20.dp), tint = quiet) } },
             ) {
-                // When and the question as the label (0.79's rule: the meaning never gets cut off), the name, the button.
-                HeroLabel(Spotlight.ago(days).replaceFirstChar { it.uppercase() } + " \u00b7 " + ask)
+                // The question alone as the label (0.92: "2 days ago · Still with you?" was cut off beside the ×; the
+                // meaning never gets cut off, 0.79's rule), the name, then the button with when, muted, beside it.
+                HeroLabel(ask)
                 HeroTitle(t.name)
-                ActionButton("Rate it") { nav.open(Route.Log(t.id, w.id)) }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    ActionButton("Rate it") { nav.open(Route.Log(t.id, w.id)) }
+                    Spacer(Modifier.width(12.dp))
+                    Text(
+                        Spotlight.ago(days).replaceFirstChar { it.uppercase() },
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(top = 8.dp),
+                    )
+                }
             }
         }
     }
@@ -338,7 +350,7 @@ internal fun heroAlpha(tint: Color, card: Color, page: Color, max: Float): Float
     return lo
 }
 
-/** The muted line above the name: "This week, 2 years ago", "A line you kept", "2 days ago · No score yet". */
+/** The muted line above the name: "This week, 2 years ago", "A line you kept", "Still with you?". */
 @Composable
 internal fun HeroLabel(text: String) {
     Text(text, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)

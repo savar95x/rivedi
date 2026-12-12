@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.92.0] - 2026-12-13
+- The Diary's "Rate it" cards no longer cut off their question: the label is just "Still with you?" (or "No score
+  yet"), and when you watched it ("2 days ago") sits beside the Rate it button.
+
 ## [0.91.0] - 2026-12-12
 - Watchlist: Films and Shows share one view (List or Posters) and one sort. Changing either in one applies to both;
   each still keeps its own scroll position.
