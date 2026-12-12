@@ -497,7 +497,7 @@ class Screenshots {
         SpotPrefs.reset(); done()
     }
 
-    /** 0.93.1: long-press a poster in the Diary's Gallery for the peek card (captured on its own: it's a popup). */
+    /** 0.93.1: long-press a poster in the Diary's Gallery opens the peek card. */
     @Test
     @Config(sdk = [35], qualifiers = "w411dp-h1800dp-xxhdpi")
     fun galleryPeek() {
@@ -509,11 +509,9 @@ class Screenshots {
         val d = ctx.resources.displayMetrics.density
         compose.onRoot().performTouchInput { longClick(androidx.compose.ui.geometry.Offset(78f * d, 330f * d)) }
         compose.mainClock.advanceTimeBy(1_000)
-        val roots = compose.onAllNodes(androidx.compose.ui.test.isRoot())
-        val main = roots[0].captureToImage().asAndroidBitmap()
-        File(out, "gallery_peek_page_dark.png").outputStream().use { main.compress(Bitmap.CompressFormat.PNG, 100, it) }
-        val card = roots[roots.fetchSemanticsNodes().size - 1].captureToImage().asAndroidBitmap()
-        File(out, "gallery_peek_dark.png").outputStream().use { card.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        // Robolectric doesn't draw popups, so check the card's text instead: the first poster is a rewatch of Interstellar.
+        compose.onNode(androidx.compose.ui.test.hasText("Rewatch", substring = true)).assertExists()
+        compose.onNode(androidx.compose.ui.test.hasText("Interstellar")).assertExists()
         DiaryPrefs.set(ctx, DiarySort.DATE, DiaryView.LIST); done()
     }
 
