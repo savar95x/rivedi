@@ -14,6 +14,8 @@ Sibling projects with the same conventions: `savar95x/regista` (template for thi
    `mise` alias/password were kept on purpose: same signature, nothing to gain from changing them.
 2. **Every shipped change = version bump (`version.properties`) + `CHANGELOG.md` entry in the same push.**
    CI publishes `Rivedi X.Y.Z` with `Rivedi-X.Y.Z.apk` when the tag doesn't exist yet; otherwise it only build-checks.
+   **Bump conservatively (the owner's rule, 0.93): PATCH for every ordinary release (0.93.0 → 0.93.1 → 0.93.2 …);
+   MINOR only for a big redesign, and only when the owner says so.** The build caps MINOR and PATCH at 99.
 3. **Commit as** `Savar Verma <102670483+savar95x@users.noreply.github.com>`.
 4. **Reviews are private.** Only the optional "line for your story" ever appears on the card. The journal and its
    audio only ever go to the user's own Google Drive app folder (opt-in, `drive.appdata`, readable by Rivedi alone)
@@ -31,7 +33,8 @@ Sibling projects with the same conventions: `savar95x/regista` (template for thi
    (`Settings.logAxes`) and hides going in / how you watched / what it asks of you; on, it's the old full log and
    Settings shows Scores and How you watch. A watch that already holds those fields shows them in Edit regardless.
 6. **At most 2 views and 3 sorts per screen (owner's rule, 0.41); every option must serve a real job.** Most people
-   never change the default, so the default is the design. Don't add views, sorts or filters back.
+   never change the default, so the default is the design. Don't add views, sorts or filters back. The one exception
+   is the owner's own experiment: the **Gallery** view (0.93) in the Diary and the Watchlist, a third view on trial.
 7. **Material 3 (Expressive), minimal copy, same look as the siblings** (Group rows, Page large top bar, pure black).
    **`DESIGN.md` holds Rivedi's design constants** (neutral surfaces, coral as the one accent, serif rules, blur only
    from posters, every hex value and where it may be used). Follow it on every change; ask the owner before breaking it.
@@ -77,7 +80,7 @@ names) and `stoppedAt` (Stop watching: off the shelf, nothing lost); `scores` ax
 | Launcher icon | One icon, the ticket (`ic_launcher_ticket`), on MainActivity itself. The owner removed the icon picker in 0.10.2: don't add switchable icons back. **Rivedi's own mark since 0.53, not the family palette:** a solid cream ticket with small notches and a three-dash perforation, tilted −12°, on a tonal gradient tile, coral-red `#FF6A55` → `#E23E4A` (0.66, the owner's pick t2; 0.55's coral → magenta felt cheap, its deep notches read as a camera); see **App icon** in `DESIGN.md`. The tile is a gradient vector background layer (`ic_bg_ticket`), not a colour. The bolder colours are for the icon only: in-app coral stays `Brand.Coral`. Drawables from `docs/icon/make.py --write` (`SHAPE_PICK` + `TILE_PICK` = the chosen mark and tile; ~80 px on OxygenOS + 10%, optically centred, safe-zone checked); never hand-edit them. `docs/icon/rivedi-512.png` is the 512 px Play Store/README icon. |
 | `Theme.kt`, `Fonts.kt`, `Components.kt`, `Updater.kt`, `Posters.kt`, `Fmt.kt`, `Http.kt` | Shared with the siblings: theme, Google Fonts, Group/NavRow/Page, GitHub Releases updater; poster cache (+ `PosterBackdrop` and `Blur`: pre-blurred, cached poster backdrops). |
 
-## Screens today (0.92)
+## Screens today (0.93)
 Owner's direction (Dec 2026): **minimal, only what makes the app useful**; he dictates changes and tests each
 release on his phone. History of what he tried and rejected is in `CHANGELOG.md`; the "don't" notes below are the
 ones that matter.
@@ -132,6 +135,10 @@ ask for the English Wikipedia file itself, not a scaled thumbnail (`Wiki.origina
 by policy; Commons files and SVG thumbnails stay thumbnails, asked at 1000 px); `Store.sharpenPosters` moves the
 journal's old thumbnail URLs once at start (no updatedAt bump; the glow follows). Shows keep TVmaze's `original`.
 `Images.decode` subsamples, then scales once (bilinear, no sharpening) to the tile's width.
+**List rows are one family (0.93, the owner's ask):** every row's title is one line ending in "…" (`PosterRow`'s
+`titleLines` = 1, `WatchingRow` too, and poster captions), and every muted second line uses `rowSub()` (Browse.kt:
+bodyMedium, tabular figures): the Diary's day, the Watchlist's `YearLine(style = rowSub())`, Watching's "S2 · E3"
+and its "3d". Don't give one list its own size again.
 **List manners (0.51, `ListManners` in Browse.kt)** for the Diary and Watchlist: a new sort/direction/view scrolls to
 the top; starting a search saves the position, clearing it restores it; Back with a search clears it first. Each tab
 has its own saved state (`tabSaved` in MainActivity), Rewind's insights are cached (`InsightsCache`) so the list is
@@ -199,10 +206,13 @@ pill when unrated). Films carry no kind mark; the Watchlist shows none at all (i
 saved `COMPACT` reads as List. **Posters** (0.90): three across (`POSTER_HGAP` 8 / `POSTER_VGAP` 16 dp, the Watchlist's too: two across
 stretched Wikipedia's ~250 px posters), nothing on the artwork, a caption under each: the title (" · S3" for part of
 a show), then the date muted on the left and the tonal `ScorePill` on the right. By date the Posters view groups
-**by year** (`groupDiaryByYear`: "2026", "Sometime in 2026" right after it, …, "Earlier"; caption "11 Dec",
+**by year** (`groupDiaryByYear`: "2026", "Sometime in 2026" right after it, …, "Date unknown"; caption "11 Dec",
 `posterDate`), since one poster a month made a staircase of empty rows; the List keeps month headings and "Fri 11".
 By rating the posters are **one grid, no band headings** (caption "11 Dec 2026"; the scrollbar bubble still names the
-band). Sorts: **Date watched** (months; years in Posters) and **Rating** (`Band`s named Great/Good/Decent/Weak/Unrated). Search covers your notes too (index built off the main thread).
+band). **Undated watches sit under "Date unknown" (`UNDATED`, 0.93), last:** "Earlier" claimed they came before
+everything else, and they could belong anywhere. **Gallery** (0.93, an experiment): every poster in the sort's order
+as one grid, three across, `GALLERY_GAP` 2 dp, 4 dp corners (`GalleryTile` in Browse.kt), no captions, badges or
+headings (the scrollbar bubble still names the month or band); the year line and card slot stay above it. Sorts: **Date watched** (months; years in Posters) and **Rating** (`Band`s named Great/Good/Decent/Weak/Unrated). Search covers your notes too (index built off the main thread).
 
 **Year page** (`YearPage` in `Spotlight.kt`): year chips, the numbers card (0.76: films and hours of film, then
 seasons and hours of shows, the latter only where TVmaze counted the episodes), facts
@@ -223,11 +233,16 @@ deleted on load):** changing either in one segment applies to both, and both lis
 via `WatchlistPrefs.stale` → `rememberKeptListState(top = true)`, so its kept position isn't put back over the jump).
 Each segment still keeps its own scroll position otherwise (`rememberSaveableStateHolder`, inside the tab's saved state); the placeholder ("Search 9 shows") and the search
 follow the selected segment. Not a third view or a sort.
-Views: **List** (default: notification-style row with a small poster, title, `YearLine`) and **Posters**
-(`ListView.LARGE`, three across since 0.90, the Diary's gaps). Sorts (0.91, three plain options, no direction toggles or arrows): **Recently added** (the default, month headings),
-**Oldest added** (month headings, oldest first), **Top rated** (IMDb only, one unheaded group, titles without a rating
-last; Metascore and Tomatoes fill in late and sort badly). Release year (Newest/Oldest first) was removed in 0.91:
-don't bring it back. Removed enum names (`YEAR_NEW`, `YEAR_OLD`) read as Recently added. A **Tonight** button in the top bar opens Tonight.
+Views: **List** (default: notification-style row with a small poster, title, `YearLine`), **Posters**
+(`ListView.LARGE`, three across since 0.90, the Diary's gaps) and **Gallery** (0.93, the experiment: Watching then
+the watchlist as one poster grid, no headings or captions; long-press still pins). **Sorts (0.93, the owner's call:
+two pills):** **Recently added** (the default; tapping it again flips to oldest first, `ADDED_OLD`, the pill reading
+"Oldest added ↑" / "Recently added ↓", `nextListSort`) and **IMDb rating** (in the Diary's `Band`s on IMDb's score:
+Great, Good, Decent, Weak, then "No IMDb rating"; Metascore and Tomatoes fill in late and sort badly). **The Pinned
+section shows only on Recently added** (newest first); oldest first and by IMDb, pinned titles sit in their place.
+Month headings are the Diary's (`Fmt.month`: "December", "October 2025"; "This month"/"Last month" went in 0.93).
+Release year (Newest/Oldest first) was removed in 0.91: don't bring it back. Removed enum names (`YEAR_NEW`,
+`YEAR_OLD`) read as Recently added. A **Tonight** button in the top bar opens Tonight.
 
 **Tonight** (`ExploreScreen.kt`, `Route.Tonight`, a page since 0.42): a **pool** chip (0.47, `Pool`: Unseen ·
 Seen · Both, `pooled()`, tested) reset to Unseen every time Tonight opens (by the Watchlist's Tonight button; never

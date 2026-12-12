@@ -89,6 +89,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -547,9 +548,17 @@ internal fun <T> LazyListScope.gridRows(
     }
 }
 
+/**
+ * The muted second line of every list row (0.93, the owner's ask: one size everywhere): the Diary's day, the
+ * Watchlist's year, Watching's "S2 · E3" and how long ago. Tabular figures so dates and episodes line up.
+ */
+@Composable
+@androidx.compose.runtime.ReadOnlyComposable
+internal fun rowSub(): androidx.compose.ui.text.TextStyle = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum")
+
 /** A small film or TV mark and the year (or a show's run): the same line for both kinds. */
 @Composable
-internal fun YearLine(t: Title, modifier: Modifier = Modifier, extra: String? = null, mark: Boolean = true) {
+internal fun YearLine(t: Title, modifier: Modifier = Modifier, extra: String? = null, mark: Boolean = true, style: androidx.compose.ui.text.TextStyle? = null) {
     val c = MaterialTheme.colorScheme.onSurfaceVariant
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
         // No mark in the Watchlist (0.84): its Films | Shows switch already says which.
@@ -559,7 +568,7 @@ internal fun YearLine(t: Title, modifier: Modifier = Modifier, extra: String? = 
         }
         Text(
             listOfNotNull(Fmt.years(t, short = true), extra).joinToString(" · ").ifBlank { t.kind.label },
-            style = MaterialTheme.typography.bodySmall,
+            style = style ?: MaterialTheme.typography.bodySmall,
             color = c,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -594,7 +603,8 @@ internal fun PosterRow(
     onLongClick: (() -> Unit)? = null,
     shared: String? = null,
     title: String = t.name,
-    titleLines: Int = 2,
+    // One line and "…" in every list (0.93, the owner's ask: the Watchlist wrapped where the Diary cut).
+    titleLines: Int = 1,
     /** The short muted line under the title; none (0.87: the Diary) centres the title on the poster. */
     line: (@Composable () -> Unit)? = null,
     /** Inline after the title (0.87: a show's TV mark and "· S3" in the Diary). */
@@ -620,6 +630,25 @@ internal fun PosterRow(
         }
     }
 }
+
+/** The Gallery view's gap between posters (0.93): just enough to tell them apart. */
+internal val GALLERY_GAP = 2.dp
+
+/**
+ * One poster in the Gallery view (0.93, an experiment in the Diary and the Watchlist): the poster alone, filling its
+ * cell, small corners, no caption, badge or heading. Long-press where the list has a menu (the Watchlist's pin).
+ */
+@Composable
+internal fun GalleryTile(t: Title, modifier: Modifier, shared: String? = null, onLongClick: (() -> Unit)? = null, onClick: () -> Unit) {
+    BoxWithConstraints(
+        modifier.clip(RoundedCornerShape(GALLERY_CORNER)).focusProperties { canFocus = false }
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick),
+    ) {
+        Poster(t, maxWidth, corner = GALLERY_CORNER, showName = true, shared = shared)
+    }
+}
+
+private val GALLERY_CORNER = 4.dp
 
 /** A poster that fills its cell, with an optional badge in the corner. */
 @Composable

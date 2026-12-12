@@ -36,6 +36,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.rounded.BookmarkAdd
 import androidx.compose.material.icons.rounded.BookmarkRemove
 import androidx.compose.material.icons.rounded.Casino
+import androidx.compose.material.icons.rounded.GridOn
 import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.material.icons.rounded.Shuffle
@@ -74,24 +75,33 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import java.time.Instant
 import java.time.LocalDate
-import java.time.YearMonth
 import java.time.ZoneId
-import java.time.format.TextStyle
 import java.util.Locale
+import kotlin.math.roundToInt
 import kotlin.random.Random
 
 /**
- * How the watchlist is ordered (0.91: three plain sorts, no direction toggles, the owner's call). A–Z, First added,
- * Shortest, Metascore and Tomatoes went in 0.41; release year (Newest/Oldest first) went in 0.91. The panel shows
- * them in this order. Names are saved in prefs: never rename one; a removed one (YEAR_NEW, YEAR_OLD) reads as
- * Recently added.
+ * How the watchlist is ordered (0.93, the owner's call: two sorts). **Recently added** (the default; tapping it again
+ * flips to oldest first, ADDED_OLD) and **IMDb rating** (in the Diary's bands by IMDb's score, titles without one
+ * last). A–Z, First added, Shortest, Metascore and Tomatoes went in 0.41; release year in 0.91. Names are saved in
+ * prefs: never rename one; a removed one (YEAR_NEW, YEAR_OLD) reads as Recently added.
  */
 /** [short] is what the search bar's capsule says. */
 enum class ListSort(val label: String, val short: String) {
     ADDED_NEW("Recently added", "Recent"),
     ADDED_OLD("Oldest added", "Oldest"),
     /** IMDb only; titles without a rating go last. */
-    IMDB("Top rated", "Top rated"),
+    IMDB("IMDb rating", "IMDb"),
+}
+
+/** The panel's two pills: added (either direction) and IMDb rating. */
+internal fun listSortPill(s: ListSort): Int = if (s == ListSort.IMDB) 1 else 0
+
+/** Tapping pill [i]: the added pill flips direction when it's already the sort; the IMDb pill just picks. */
+internal fun nextListSort(current: ListSort, i: Int): ListSort = when {
+    i == 1 -> ListSort.IMDB
+    current == ListSort.ADDED_NEW -> ListSort.ADDED_OLD
+    else -> ListSort.ADDED_NEW
 }
 
 
@@ -104,6 +114,8 @@ enum class ListSort(val label: String, val short: String) {
 enum class ListView(val label: String, val columns: Int, val icon: ImageVector) {
     LIST("List", 1, Icons.AutoMirrored.Rounded.ViewList),
     LARGE("Posters", 3, Icons.Rounded.GridView),
+    // 0.93, an experiment (the owner's ask, past the two-view rule): posters only, three across, tiny gaps.
+    GALLERY("Gallery", 3, Icons.Rounded.GridOn),
 }
 
 /**
@@ -171,10 +183,12 @@ internal fun titleKeys(t: Title, facet: String): Collection<String> = when (face
 internal fun titleText(t: Title): List<String> = listOf(t.name, t.credit) + t.genres + listOfNotNull(t.year?.toString())
 
 /**
- * Pinned titles first (most recently pinned on top), then the rest sorted and cut into headed sections where the
- * order has natural groups (months added).
+ * The watchlist in headed sections: months added, or the IMDb bands. Pinned titles come first (most recently pinned
+ * on top) only in the default view, Recently added (0.93, the owner's ask); oldest first and by IMDb they sit in
+ * their place like any other title.
  */
 internal fun sections(all: List<Title>, sort: ListSort, today: LocalDate = LocalDate.now()): List<Pair<String?, List<Title>>> {
+    if (sort != ListSort.ADDED_NEW) return grouped(all, sort, today)
     val pinned = all.filter { it.pinnedAt != null }.sortedByDescending { it.pinnedAt }
     val rest = grouped(all.filter { it.pinnedAt == null }, sort, today)
     if (pinned.isEmpty()) return rest
@@ -197,7 +211,8 @@ private fun grouped(titles: List<Title>, sort: ListSort, today: LocalDate): List
     val list = sorted(titles, sort)
     val key: ((Title) -> String)? = when (sort) {
         ListSort.ADDED_NEW, ListSort.ADDED_OLD -> { t -> monthHeading(t.watchlistAt, today) }
-        ListSort.IMDB -> null
+        // The Diary's bands on IMDb's score (0.93: one unheaded group read as "Everything else").
+        ListSort.IMDB -> { t -> Band.of(Critics.imdb(t)?.let { (it * 10).roundToInt() }).let { if (it == Band.NONE) "No IMDb rating" else it.label } }
     }
     if (key == null) return listOf(null to list)
     val out = mutableListOf<Pair<String?, MutableList<Title>>>()
@@ -211,18 +226,10 @@ private fun grouped(titles: List<Title>, sort: ListSort, today: LocalDate): List
 /** Before 2001: not a real date (very old data or tests stored an order, not a time). */
 private const val SANE = 978_307_200_000L
 
-/** "This month", "Last month", "October", "October 2025". */
+/** "December", "October 2025": the Diary's month headings ([Fmt.month], 0.93; "This month" and "Last month" went). */
 internal fun monthHeading(at: Long?, today: LocalDate): String {
     if (at == null || at < SANE) return "Earlier"
-    val d = Instant.ofEpochMilli(at).atZone(ZoneId.systemDefault()).toLocalDate()
-    val m = YearMonth.from(d)
-    val now = YearMonth.from(today)
-    return when {
-        m == now -> "This month"
-        m == now.minusMonths(1) -> "Last month"
-        m.year == now.year -> m.month.getDisplayName(TextStyle.FULL, Locale.getDefault())
-        else -> m.month.getDisplayName(TextStyle.FULL, Locale.getDefault()) + " " + m.year
-    }
+    return Fmt.month(Instant.ofEpochMilli(at).atZone(ZoneId.systemDefault()).toLocalDate(), today)
 }
 
 @Composable
@@ -344,9 +351,9 @@ private fun BoxScope.WatchlistList(
     val list = rememberKeptListState("watchlist-" + seg.name, top = fresh)
     if (fresh) androidx.compose.runtime.SideEffect { WatchlistPrefs.stale = WatchlistPrefs.stale - seg }
     // Posters a screen ahead (0.81), at the grid's size: three across, as the Diary's (0.90).
-    if (view == ListView.LARGE) {
+    if (view != ListView.LIST) {
         val ahead = remember(watching, groups) { watching.map { it.second } + groups.flatMap { it.second } }
-        PrefetchPosters(list, ahead, posterCellWidth())
+        PrefetchPosters(list, ahead, if (view == ListView.GALLERY) galleryCellWidth() else posterCellWidth())
     }
     androidx.compose.runtime.DisposableEffect(list) {
         lists[seg] = list
@@ -393,6 +400,25 @@ private fun BoxScope.WatchlistList(
             return@LazyColumn
         }
         if (searching) ix.item("result") { ResultLine(shown.size + watching.size, all.size + watchingAll.size, "titles") }
+        if (view == ListView.GALLERY) {
+            // The Gallery (0.93): what you're watching, then the watchlist in the sort's order, one grid, no headings
+            // or captions. The scrollbar's bubble still names the section.
+            val cells: List<Pair<Title, Watch?>> = watching.map { (w, t) -> t to w } + groups.flatMap { (_, ts) -> ts.map { it to null } }
+            val markOf = HashMap<String, String>()
+            watching.forEach { (w, _) -> markOf["w:" + w.id] = "Watching" }
+            groups.forEach { (label, ts) -> ts.forEach { markOf[it.id] = label ?: "" } }
+            fun key(c: Pair<Title, Watch?>) = c.second?.let { "w:" + it.id } ?: c.first.id
+            ix.item("galleryTop") { Spacer(Modifier.height(8.dp)) }
+            ix.grid(cells, 3, { "g:" + key(it) }, gap = GALLERY_GAP, mark = { markOf[key(it)]?.ifBlank { null } }) { (t, w), m ->
+                if (w != null) {
+                    val nav = LocalNav.current
+                    GalleryTile(t, m) { nav.open(Route.Progress(w.id)) }
+                } else {
+                    WatchlistItem(t, view, m)
+                }
+            }
+            return@LazyColumn
+        }
         if (watching.isNotEmpty()) {
             ix.header("h:watching", "Watching") { heading("Watching") }
             val today = LocalDate.now()
@@ -439,12 +465,12 @@ private fun WatchingRow(t: Title, w: Watch, since: String, shape: androidx.compo
         Poster(t, 52.dp, corner = 12.dp, showName = false)
         Spacer(Modifier.width(16.dp))
         Column(Modifier.weight(1f)) {
-            Text(t.name, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(t.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Spacer(Modifier.height(4.dp))
-            Text(Shows.progress(w).label, style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"), color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+            Text(Shows.progress(w).label, style = rowSub(), color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
         }
         Spacer(Modifier.width(12.dp))
-        Text(since, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, softWrap = false)
+        Text(since, style = rowSub(), color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, softWrap = false)
     }
 }
 
@@ -455,7 +481,7 @@ private fun WatchingTile(t: Title, w: Watch, since: String, modifier: Modifier) 
     Column(modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).focusProperties { canFocus = false }.clickable { nav.open(Route.Progress(w.id)) }) {
         CellPoster(t, corner = 12.dp, badge = { Badge(Shows.progress(w).label) })
         Spacer(Modifier.height(6.dp))
-        Text(t.name, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Text(t.name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Text(since, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 2.dp, bottom = 4.dp))
     }
 }
@@ -481,10 +507,12 @@ internal fun rememberWatchlistSearch(segment: Kind = WatchlistPrefs.segment): Wa
 @Composable
 internal fun ColumnScope.WatchlistOptions(close: () -> Unit) {
     val ctx = LocalContext.current
+    val cur = WatchlistPrefs.sort
     OptionsPanel(
-        ListSort.entries.map { it.label },
-        WatchlistPrefs.sort.ordinal,
-        { WatchlistPrefs.set(ctx, sort = ListSort.entries[it]) },
+        // The added pill says which way it runs; tapping it again flips it (0.93).
+        listOf(if (cur == ListSort.ADDED_OLD) "Oldest added ↑" else "Recently added ↓", ListSort.IMDB.label),
+        listSortPill(cur),
+        { WatchlistPrefs.set(ctx, sort = nextListSort(WatchlistPrefs.sort, it)) },
         ListView.entries.map { it.icon to it.label }, WatchlistPrefs.view.ordinal, { WatchlistPrefs.set(ctx, view = ListView.entries[it]) },
     )
 }
@@ -501,6 +529,7 @@ private fun WatchlistItem(t: Title, view: ListView, modifier: Modifier, shape: a
         when (view) {
             ListView.LIST -> TitleRow(t, shape, onClick, onLong)
             ListView.LARGE -> PosterTile(t, view, onClick, onLong)
+            ListView.GALLERY -> GalleryTile(t, Modifier.fillMaxWidth(), shared = "w:" + t.id, onLongClick = onLong, onClick = onClick)
         }
         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
             val pinned = t.pinnedAt != null
@@ -527,7 +556,7 @@ private fun PosterTile(t: Title, view: ListView, onClick: () -> Unit, onLongClic
         Text(
             t.name,
             style = if (view == ListView.LARGE) MaterialTheme.typography.titleSmall else MaterialTheme.typography.labelLarge,
-            maxLines = 2,
+            maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
         YearLine(t, Modifier.padding(top = 2.dp, bottom = 4.dp), mark = false)
@@ -544,7 +573,7 @@ private fun TitleRow(t: Title, shape: androidx.compose.ui.graphics.Shape, onClic
         t, shape, onClick, onLongClick = onLongClick,
         shared = "w:" + t.id,
         title = t.name,
-        line = { YearLine(t, extra = if (t.kind == Kind.TV) t.seasons?.let { "$it season" + if (it == 1) "" else "s" } else null, mark = false) },
+        line = { YearLine(t, extra = if (t.kind == Kind.TV) t.seasons?.let { "$it season" + if (it == 1) "" else "s" } else null, mark = false, style = rowSub()) },
         trailing = if (t.pinnedAt != null) ({ Badge(icon = Icons.Rounded.PushPin, desc = "Pinned", accent = true) }) else null,
     )
 }

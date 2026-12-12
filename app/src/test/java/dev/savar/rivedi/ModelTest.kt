@@ -145,10 +145,10 @@ class ModelTest {
         Fixtures.seed()
         val today = java.time.LocalDate.now()
         val labels = groupDiary(Store.diary().filter { !it.watching }, today).map { it.first }
-        assertEquals("Earlier", labels.last())
+        assertEquals("Date unknown", labels.last())
         assertTrue("Sometime in 2019" in labels)
         val i2019 = labels.indexOf("Sometime in 2019")
-        assertTrue(labels.take(i2019).none { it == "Earlier" })
+        assertTrue(labels.take(i2019).none { it == "Date unknown" })
         assertEquals(labels.size, labels.distinct().size)
     }
 
@@ -162,7 +162,7 @@ class ModelTest {
             Watch(id = "u", titleId = "t", day = 0, precision = Precision.UNKNOWN),
         )
         val g = groupDiaryByYear(ws)
-        assertEquals(listOf("2026", "Sometime in 2026", "2025", "Earlier"), g.map { it.first })
+        assertEquals(listOf("2026", "Sometime in 2026", "2025", "Date unknown"), g.map { it.first })
         assertEquals(listOf("a", "c"), g[0].second.map { it.id })
         assertEquals("11 Dec", posterDate(ws[0], byDate = true))
         assertEquals("11 Dec 2026", posterDate(ws[0], byDate = false))
@@ -497,11 +497,13 @@ class ModelTest {
             Title(id = "b", kind = Kind.MOVIE, name = "Beta", watchlistAt = 2_000_000_000_001, pinnedAt = 5),
             Title(id = "c", kind = Kind.MOVIE, name = "Gamma", watchlistAt = 2_000_000_000_002, pinnedAt = 9),
         )
-        val s = sections(ts, ListSort.IMDB)
-        assertEquals(listOf("Pinned", "Everything else"), s.map { it.first })
+        // Pinned first only in the default view (0.93); by IMDb and oldest first they sit in their place.
+        val s = sections(ts, ListSort.ADDED_NEW, java.time.LocalDate.of(2033, 5, 20))
+        assertEquals("Pinned", s[0].first)
         assertEquals(listOf("c", "b"), s[0].second.map { it.id }) // most recently pinned on top
-        assertEquals(listOf("a"), s[1].second.map { it.id })
-        assertEquals(listOf<String?>(null), sections(ts.map { it.copy(pinnedAt = null) }, ListSort.IMDB).map { it.first })
+        assertEquals(listOf("a"), s.drop(1).flatMap { it.second }.map { it.id })
+        assertEquals(listOf("No IMDb rating"), sections(ts, ListSort.IMDB).map { it.first })
+        assertEquals(listOf("a", "b", "c"), sections(ts, ListSort.ADDED_OLD).flatMap { it.second }.map { it.id })
         val t = ts[1]
         assertEquals(t, Title.fromJson(t.toJson()))
     }
@@ -516,11 +518,11 @@ class ModelTest {
             Title(id = "d", kind = Kind.MOVIE, name = "Delta", year = 2025, watchlistAt = at(2025, 6)),
         )
         assertEquals(
-            listOf("This month", "Last month", "March", "June 2025"),
+            listOf("December", "November", "March", "June 2025"),
             sections(ts, ListSort.ADDED_NEW, today).map { it.first },
         )
         assertEquals(
-            listOf("June 2025", "March", "Last month", "This month"),
+            listOf("June 2025", "March", "November", "December"),
             sections(ts, ListSort.ADDED_OLD, today).map { it.first },
         )
         // Without IMDb ratings, Top rated keeps titles alphabetical in one unheaded group.
@@ -789,9 +791,17 @@ class ModelTest {
         val ia = a.copy(imdb = "tt1"); val ib = b.copy(imdb = "tt2")
         assertEquals(listOf("a", "b", "c"), sorted(listOf(c, ib, ia), ListSort.IMDB).map { it.id })
         Imdb.seed(emptyMap())
-        // 0.91: three plain sorts, in the panel's order; release year is gone.
-        assertEquals(listOf("Recently added", "Oldest added", "Top rated"), ListSort.entries.map { it.label })
+        // 0.93: two pills; Recently added flips to oldest first and back, IMDb just picks.
+        assertEquals(ListSort.ADDED_OLD, nextListSort(ListSort.ADDED_NEW, 0))
+        assertEquals(ListSort.ADDED_NEW, nextListSort(ListSort.ADDED_OLD, 0))
+        assertEquals(ListSort.ADDED_NEW, nextListSort(ListSort.IMDB, 0))
+        assertEquals(ListSort.IMDB, nextListSort(ListSort.ADDED_OLD, 1))
+        assertEquals(1, listSortPill(ListSort.IMDB)); assertEquals(0, listSortPill(ListSort.ADDED_OLD))
         assertEquals(null, ListSort.entries.firstOrNull { it.name == "YEAR_NEW" })
+        // IMDb bands, as the Diary's.
+        Imdb.seed(mapOf("tt1" to "8.6", "tt2" to "7.0"))
+        assertEquals(listOf("Great", "Decent", "No IMDb rating"), sections(listOf(c, ib.copy(imdb = "tt2"), a.copy(imdb = "tt1")), ListSort.IMDB).map { it.first })
+        Imdb.seed(emptyMap())
     }
 
     @Test fun whyRoundTrips() {

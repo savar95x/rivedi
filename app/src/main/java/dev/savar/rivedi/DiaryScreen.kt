@@ -33,6 +33,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ViewList
 import androidx.compose.material.icons.rounded.Apps
+import androidx.compose.material.icons.rounded.GridOn
 import androidx.compose.material.icons.rounded.AutoStories
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Edit
@@ -93,6 +94,8 @@ enum class DiaryView(val label: String, val icon: ImageVector) {
     // 0.82: List replaced Compact (a wall of identical slabs once a month filled up). A saved "COMPACT" reads as List.
     LIST("List", Icons.AutoMirrored.Rounded.ViewList),
     POSTERS("Posters", Icons.Rounded.Apps),
+    // 0.93, an experiment (the owner's ask, past the two-view rule): posters only, three across, tiny gaps.
+    GALLERY("Gallery", Icons.Rounded.GridOn),
 }
 
 /** The Diary's search and filters (kept while the app is open), order and layout (kept across launches). */
@@ -238,9 +241,9 @@ private fun DiaryBody(
             Box(Modifier.fillMaxSize().padding(pad)) {
                 val list = rememberKeptListState("diary")
                 // Posters a screen ahead (0.81), at the grid's size: three across (0.90), 16 dp margins.
-                if (view == DiaryView.POSTERS) {
+                if (view != DiaryView.LIST) {
                     val ahead = remember(groups) { groups.flatMap { it.second }.mapNotNull { Store.title(it.titleId) } }
-                    PrefetchPosters(list, ahead, posterCellWidth())
+                    PrefetchPosters(list, ahead, if (view == DiaryView.GALLERY) galleryCellWidth() else posterCellWidth())
                 }
                 val marks = remember { MarksRef() }
                 ListManners(list, "${sort.name}/${view.name}", DiaryPrefs.query) { DiaryPrefs.query = "" }
@@ -294,7 +297,18 @@ private fun DiaryBody(
                         if (diaryGroup(ix, label, mark, ws, view, byDate, first)) first = false
                     }
                     // In-progress shows live in Watchlist → Shows (0.80): the Diary is only what you finished.
-                    if (sort == DiarySort.DATE && view == DiaryView.POSTERS) {
+                    if (view == DiaryView.GALLERY) {
+                        // The Gallery (0.93): every poster in the sort's order, one grid, no headings or captions.
+                        // The scrollbar's bubble still names the month or band.
+                        val rows = groups.flatMap { (label, ws) -> ws.mapNotNull { w -> Store.title(w.titleId)?.let { Triple(it, w, if (sort == DiarySort.DATE) shortMark(label, ws) else label) } } }
+                        if (rows.isNotEmpty()) {
+                            ix.item("galleryTop") { Spacer(Modifier.height(if (first) 12.dp else 8.dp)) }
+                            ix.grid(rows, 3, { "g:" + it.second.id }, gap = GALLERY_GAP, mark = { it.third }) { (t, w), m ->
+                                val nav = LocalNav.current
+                                GalleryTile(t, m, shared = "d:" + w.id) { nav.open(Route.TitlePage(t.id, from = "d:" + w.id)) }
+                            }
+                        }
+                    } else if (sort == DiarySort.DATE && view == DiaryView.POSTERS) {
                         // Year headings say it all: the scrollbar's bubble reads "2026" too.
                         groups.forEach { (label, ws) -> group(label, label, ws) }
                     } else if (sort == DiarySort.DATE) {
@@ -369,7 +383,7 @@ private fun diaryGroup(
             val nav = LocalNav.current
             PosterCell(t, w, byDate, m) { nav.open(Route.TitlePage(t.id, from = "d:" + w.id)) }
         }
-        DiaryView.LIST -> rows.forEachIndexed { i, (t, w) ->
+        DiaryView.LIST, DiaryView.GALLERY -> rows.forEachIndexed { i, (t, w) ->
             ix.item("$label:" + w.id) {
                 val nav = LocalNav.current
                 Box(Modifier.padding(bottom = if (i == rows.lastIndex) 0.dp else ListGap)) {
@@ -417,7 +431,7 @@ private fun ListRow(t: Title, w: Watch, byDate: Boolean, shape: androidx.compose
         shared = "d:" + w.id,
         title = t.name + if (w.id in Store.rewatchIds()) " ↺" else "",
         titleLines = 1,
-        line = day?.let { d -> { Text(d, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis) } },
+        line = day?.let { d -> { Text(d, style = rowSub(), color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis) } },
         titleSuffix = if (t.kind == Kind.TV) ({
             // A show: the TV mark inline after the title, and "· S3" muted for part of it.
             val muted = MaterialTheme.colorScheme.onSurfaceVariant
@@ -439,7 +453,7 @@ private val DAY_MONTH = java.time.format.DateTimeFormatter.ofPattern("d MMM", Lo
 /**
  * When a poster's caption says you watched it (0.90): under a year heading the day and month ("11 Dec", the heading
  * no longer gives the month); in the rating grid the full date, as [whenOf]. Empty under "Sometime in 2026" or
- * "Earlier": the heading says it.
+ * "Date unknown": the heading says it.
  */
 internal fun posterDate(w: Watch, byDate: Boolean): String =
     if (byDate && w.dated) DAY_MONTH.format(w.date) else whenOf(w, byDate).orEmpty()
@@ -509,6 +523,11 @@ internal val POSTER_VGAP = 16.dp
 internal fun posterCellWidth(): Dp =
     ((androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp.dp - 32.dp - POSTER_HGAP * 2) / 3f)
 
+/** A Gallery cell's width (0.93): as [posterCellWidth], with the gallery's tiny gaps. */
+@Composable
+internal fun galleryCellWidth(): Dp =
+    ((androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp.dp - 32.dp - GALLERY_GAP * 2) / 3f)
+
 /**
  * The diary as a ranking by your headline score, in bands (8.5 and up, 7.5 – 8.4, 6.5 – 7.4, below 6.5, unrated),
  * highest first within each, then most recent.
@@ -534,7 +553,7 @@ fun DiaryRow(t: Title, w: Watch, byDate: Boolean = true, shape: androidx.compose
             Text(t.name, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(
                 listOfNotNull(
-                    // In "Earlier" and "Sometime in 2019" the group already says when.
+                    // In "Date unknown" and "Sometime in 2019" the group already says when.
                     (if (w.watching) "Since " + Fmt.day(w.date) else Fmt.day(w.date)).takeIf { w.dated }
                         ?: w.date.year.toString().takeIf { w.precision == Precision.YEAR && !byDate },
                     Shows.partWithEpisodes(w, t).takeIf { t.kind == Kind.TV && it.isNotBlank() },
@@ -590,8 +609,14 @@ fun Empty(
 }
 
 /**
+ * The heading for watches whose date you don't know (0.93: "Earlier" claimed they came before the rest; they could
+ * belong anywhere). Last, as before.
+ */
+internal const val UNDATED = "Date unknown"
+
+/**
  * The Posters view's sections by date (0.90), newest first: one per year for dated watches ("2026"); "Sometime in
- * 2026" for year-only ones, right after that year; "Earlier" for undated ones, last.
+ * 2026" for year-only ones, right after that year; [UNDATED] for undated ones, last.
  */
 internal fun groupDiaryByYear(list: List<Watch>): List<Pair<String, List<Watch>>> {
     data class Key(val year: Int, val exact: Boolean) // year MIN = unknown
@@ -605,7 +630,7 @@ internal fun groupDiaryByYear(list: List<Watch>): List<Pair<String, List<Watch>>
         .sortedWith(compareByDescending<Pair<Key, List<Watch>>> { it.first.year }.thenByDescending { it.first.exact })
         .map { (k, ws) ->
             when {
-                k.year == Int.MIN_VALUE -> "Earlier"
+                k.year == Int.MIN_VALUE -> UNDATED
                 !k.exact -> "Sometime in ${k.year}"
                 else -> k.year.toString()
             } to ws.sortedWith(compareByDescending<Watch> { it.date }.thenByDescending { it.createdAt })
@@ -614,7 +639,7 @@ internal fun groupDiaryByYear(list: List<Watch>): List<Pair<String, List<Watch>>
 
 /**
  * Diary sections, newest first: one per month for dated watches; "Sometime in 2019" for year-only ones, right
- * after that year's months; "Earlier" for undated ones, last.
+ * after that year's months; [UNDATED] for undated ones, last.
  */
 internal fun groupDiary(list: List<Watch>, today: LocalDate = LocalDate.now()): List<Pair<String, List<Watch>>> {
     data class Key(val year: Int, val month: Int) // month 0 = year only; year MIN = unknown
@@ -628,7 +653,7 @@ internal fun groupDiary(list: List<Watch>, today: LocalDate = LocalDate.now()): 
         .sortedWith(compareByDescending<Pair<Key, List<Watch>>> { it.first.year }.thenByDescending { it.first.month })
         .map { (k, ws) ->
             when {
-                k.year == Int.MIN_VALUE -> "Earlier"
+                k.year == Int.MIN_VALUE -> UNDATED
                 k.month == 0 -> "Sometime in ${k.year}"
                 else -> Fmt.month(LocalDate.of(k.year, k.month, 1), today)
             } to ws

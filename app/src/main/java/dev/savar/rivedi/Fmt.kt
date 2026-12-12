@@ -17,7 +17,7 @@ object Fmt {
     fun watched(w: Watch, long: Boolean = true): String = when (w.precision) {
         Precision.DAY -> if (long) longDay(w.date) else day(w.date)
         Precision.YEAR -> if (long) "Sometime in ${w.date.year}" else w.date.year.toString()
-        Precision.UNKNOWN -> if (long) "Date unknown" else "Earlier"
+        Precision.UNKNOWN -> "Date unknown"
     }
 
     /** What part of a show a watch covers: "Season 2", "Seasons 1–3", "Whole show", plus the episode note. */

@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.93.0] - 2026-12-13
+- Every list row uses one text size for its muted second line: the Diary's day, the Watchlist's year, Watching's
+  episode and how long ago.
+- Long titles end in "…" on one line everywhere, the Watchlist and Watching too (they used to wrap).
+- The Diary's undated watches sit under "Date unknown" instead of "Earlier".
+- The Watchlist's month headings match the Diary's: "December", not "This month".
+- Watchlist sorts: Recently added (tap it again for oldest first) and IMDb rating. IMDb rating is grouped like the
+  Diary's ratings (Great, Good, Decent, Weak, No IMDb rating) instead of one "Everything else".
+- Pinned titles get their own section only in the default view, Recently added.
+- New, to try out: a Gallery view in the Diary and the Watchlist. Just posters, three across, almost no gaps.
+- From now on versions go up by the last number for ordinary releases (0.93.1, 0.93.2, …).
+
 ## [0.92.0] - 2026-12-13
 - The Diary's "Rate it" cards no longer cut off their question: the label is just "Still with you?" (or "No score
   yet"), and when you watched it ("2 days ago") sits beside the Rate it button.

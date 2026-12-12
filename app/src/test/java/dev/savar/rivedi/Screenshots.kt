@@ -472,6 +472,26 @@ class Screenshots {
         shot("big_watchlist_list_top_dark", ThemeMode.DARK, black = true) { RivediRoot(preview = true, startTab = Tab.WATCHLIST) }; done()
     }
 
+    @Test
+    @Config(sdk = [35], qualifiers = "w411dp-h1800dp-xxhdpi")
+    fun bigDiaryGallery() {
+        big(); DiaryPrefs.set(ctx, DiarySort.DATE, DiaryView.GALLERY)
+        shot("big_diary_gallery_dark", ThemeMode.DARK) { RivediRoot(preview = true) }
+        DiaryPrefs.set(ctx, DiarySort.DATE, DiaryView.LIST); done()
+    }
+
+    @Test fun bigWatchlistGallery() {
+        big(); WatchlistPrefs.set(ctx, ListSort.ADDED_NEW, ListView.GALLERY)
+        shot("big_watchlist_gallery_dark", ThemeMode.DARK) { RivediRoot(preview = true, startTab = Tab.WATCHLIST) }
+        WatchlistPrefs.set(ctx, ListSort.ADDED_NEW, ListView.LIST); done()
+    }
+
+    @Test fun bigWatchlistImdb() {
+        big(); WatchlistPrefs.set(ctx, ListSort.IMDB, ListView.LIST)
+        shot("big_watchlist_imdb_dark", ThemeMode.DARK) { RivediRoot(preview = true, startTab = Tab.WATCHLIST) }
+        WatchlistPrefs.set(ctx, ListSort.ADDED_NEW, ListView.LIST); done()
+    }
+
     @Test fun bigWatchlistGrid() {
         big(); WatchlistPrefs.set(ctx, ListSort.ADDED_OLD, ListView.LARGE)
         shot("big_watchlist_posters_dark", ThemeMode.DARK) { RivediRoot(preview = true, startTab = Tab.WATCHLIST) }; done()
