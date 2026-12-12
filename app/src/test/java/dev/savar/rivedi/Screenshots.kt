@@ -24,6 +24,7 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import kotlinx.coroutines.runBlocking
@@ -477,6 +478,42 @@ class Screenshots {
     fun bigDiaryGallery() {
         big(); DiaryPrefs.set(ctx, DiarySort.DATE, DiaryView.GALLERY)
         shot("big_diary_gallery_dark", ThemeMode.DARK) { RivediRoot(preview = true) }
+        DiaryPrefs.set(ctx, DiarySort.DATE, DiaryView.LIST); done()
+    }
+
+    /** 0.93.1: hiding the card shows a message at the bottom, the Log button risen above it. */
+    @Test
+    @Config(sdk = [35], qualifiers = "w411dp-h900dp-xxhdpi")
+    fun snackbarLift() {
+        big(); pending(); DiaryPrefs.set(ctx, DiarySort.DATE, DiaryView.LIST)
+        ThemePrefs.force(ThemeMode.DARK, false)
+        compose.mainClock.autoAdvance = false
+        compose.setContent { RivediTheme { RivediRoot(preview = true) } }
+        compose.mainClock.advanceTimeBy(1_000)
+        compose.onNode(androidx.compose.ui.test.hasContentDescription("Hide")).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        compose.mainClock.advanceTimeBy(1_000)
+        val bmp = compose.onRoot().captureToImage().asAndroidBitmap()
+        File(out, "snackbar_lift_dark.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        SpotPrefs.reset(); done()
+    }
+
+    /** 0.93.1: long-press a poster in the Diary's Gallery for the peek card (captured on its own: it's a popup). */
+    @Test
+    @Config(sdk = [35], qualifiers = "w411dp-h1800dp-xxhdpi")
+    fun galleryPeek() {
+        big(); DiaryPrefs.set(ctx, DiarySort.DATE, DiaryView.GALLERY)
+        ThemePrefs.force(ThemeMode.DARK, false)
+        compose.mainClock.autoAdvance = false
+        compose.setContent { RivediTheme { RivediRoot(preview = true) } }
+        compose.mainClock.advanceTimeBy(1_000)
+        val d = ctx.resources.displayMetrics.density
+        compose.onRoot().performTouchInput { longClick(androidx.compose.ui.geometry.Offset(78f * d, 330f * d)) }
+        compose.mainClock.advanceTimeBy(1_000)
+        val roots = compose.onAllNodes(androidx.compose.ui.test.isRoot())
+        val main = roots[0].captureToImage().asAndroidBitmap()
+        File(out, "gallery_peek_page_dark.png").outputStream().use { main.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        val card = roots[roots.fetchSemanticsNodes().size - 1].captureToImage().asAndroidBitmap()
+        File(out, "gallery_peek_dark.png").outputStream().use { card.compress(Bitmap.CompressFormat.PNG, 100, it) }
         DiaryPrefs.set(ctx, DiarySort.DATE, DiaryView.LIST); done()
     }
 

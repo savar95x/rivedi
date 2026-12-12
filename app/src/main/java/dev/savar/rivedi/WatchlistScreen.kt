@@ -36,6 +36,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.rounded.BookmarkAdd
 import androidx.compose.material.icons.rounded.BookmarkRemove
 import androidx.compose.material.icons.rounded.Casino
+import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.GridOn
 import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.PushPin
@@ -59,6 +60,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
@@ -88,10 +90,11 @@ import kotlin.random.Random
  */
 /** [short] is what the search bar's capsule says. */
 enum class ListSort(val label: String, val short: String) {
-    ADDED_NEW("Recently added", "Recent"),
-    ADDED_OLD("Oldest added", "Oldest"),
+    // 0.93.1: one word each, "Added" and "Rating"; the arrow beside Added says the direction (no label changes).
+    ADDED_NEW("Added", "Added"),
+    ADDED_OLD("Added", "Added"),
     /** IMDb only; titles without a rating go last. */
-    IMDB("IMDb rating", "IMDb"),
+    IMDB("Rating", "Rating"),
 }
 
 /** The panel's two pills: added (either direction) and IMDb rating. */
@@ -408,15 +411,19 @@ private fun BoxScope.WatchlistList(
             watching.forEach { (w, _) -> markOf["w:" + w.id] = "Watching" }
             groups.forEach { (label, ts) -> ts.forEach { markOf[it.id] = label ?: "" } }
             fun key(c: Pair<Title, Watch?>) = c.second?.let { "w:" + it.id } ?: c.first.id
-            ix.item("galleryTop") { Spacer(Modifier.height(8.dp)) }
             ix.grid(cells, 3, { "g:" + key(it) }, gap = GALLERY_GAP, mark = { markOf[key(it)]?.ifBlank { null } }) { (t, w), m ->
                 if (w != null) {
                     val nav = LocalNav.current
-                    GalleryTile(t, m) { nav.open(Route.Progress(w.id)) }
+                    val since = Spotlight.since(java.time.Instant.ofEpochMilli(w.updatedAt).atZone(java.time.ZoneId.systemDefault()).toLocalDate(), LocalDate.now())
+                    GalleryTile(t, m, peek = {
+                        PeekTitle(t.name)
+                        PeekLine(Shows.progress(w).label + " · " + since)
+                    }) { nav.open(Route.Progress(w.id)) }
                 } else {
                     WatchlistItem(t, view, m)
                 }
             }
+            ix.item("galleryEnd") { if (seg == Kind.TV) GalleryEnd(0, cells.size) else GalleryEnd(cells.size, 0) }
             return@LazyColumn
         }
         if (watching.isNotEmpty()) {
@@ -508,13 +515,49 @@ internal fun rememberWatchlistSearch(segment: Kind = WatchlistPrefs.segment): Wa
 internal fun ColumnScope.WatchlistOptions(close: () -> Unit) {
     val ctx = LocalContext.current
     val cur = WatchlistPrefs.sort
+    // The arrow turns rather than the label changing (0.93.1: "Recently added ↓" / "Oldest added ↑" jumped in width).
+    val turn by androidx.compose.animation.core.animateFloatAsState(if (cur == ListSort.ADDED_OLD) 180f else 0f, label = "added")
     OptionsPanel(
-        // The added pill says which way it runs; tapping it again flips it (0.93).
-        listOf(if (cur == ListSort.ADDED_OLD) "Oldest added ↑" else "Recently added ↓", ListSort.IMDB.label),
+        listOf(ListSort.ADDED_NEW.label, ListSort.IMDB.label),
         listSortPill(cur),
         { WatchlistPrefs.set(ctx, sort = nextListSort(WatchlistPrefs.sort, it)) },
         ListView.entries.map { it.icon to it.label }, WatchlistPrefs.view.ordinal, { WatchlistPrefs.set(ctx, view = ListView.entries[it]) },
+        sortTrailing = { i ->
+            if (i == 0) {
+                Spacer(Modifier.width(6.dp))
+                Icon(
+                    Icons.Rounded.ArrowDownward,
+                    if (cur == ListSort.ADDED_OLD) "Oldest first" else "Newest first",
+                    Modifier.size(16.dp).graphicsLayer { rotationZ = turn },
+                )
+            }
+        },
     )
+}
+
+/** Pin or unpin, with a toast and Undo (0.93.1: in the Gallery or by IMDb the title doesn't visibly move). */
+internal fun togglePin(nav: Nav, t: Title) {
+    val pin = t.pinnedAt == null
+    Store.setPinned(t.id, pin)
+    nav.undo(if (pin) "Pinned to the top" else "Unpinned") { Store.restoreWatchlist(t) }
+}
+
+/** Off the watchlist, with Undo (0.93.1): Undo puts it back where it was, pin and date added included. */
+internal fun removeFromWatchlist(nav: Nav, t: Title) {
+    Store.setWatchlist(t.id, false)
+    nav.undo("Removed from your watchlist") { Store.restoreWatchlist(t) }
+}
+
+/** The Watchlist Gallery's long-press card (0.93.1): title, year, IMDb, then Pin and Remove (the list's long-press menu). */
+@Composable
+private fun ColumnScope.WatchlistPeek(t: Title, close: () -> Unit) {
+    val nav = LocalNav.current
+    PeekTitle(t.name)
+    PeekLine(listOfNotNull(Fmt.years(t, short = true), Critics.imdb(t)?.let { "IMDb " + Scores.text(it) }).joinToString(" · ").ifBlank { t.kind.label })
+    Row(Modifier.padding(top = 6.dp).offset(x = (-12).dp)) {
+        androidx.compose.material3.TextButton(onClick = { close(); togglePin(nav, t) }) { Text(if (t.pinnedAt != null) "Unpin" else "Pin") }
+        androidx.compose.material3.TextButton(onClick = { close(); removeFromWatchlist(nav, t) }) { Text("Remove") }
+    }
 }
 
 /** A tile or row with a long-press menu: pin to the top (or unpin), or take it off the watchlist. */
@@ -529,19 +572,19 @@ private fun WatchlistItem(t: Title, view: ListView, modifier: Modifier, shape: a
         when (view) {
             ListView.LIST -> TitleRow(t, shape, onClick, onLong)
             ListView.LARGE -> PosterTile(t, view, onClick, onLong)
-            ListView.GALLERY -> GalleryTile(t, Modifier.fillMaxWidth(), shared = "w:" + t.id, onLongClick = onLong, onClick = onClick)
+            ListView.GALLERY -> GalleryTile(t, Modifier.fillMaxWidth(), shared = "w:" + t.id, peek = { close -> WatchlistPeek(t, close) }, onClick = onClick)
         }
         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
             val pinned = t.pinnedAt != null
             DropdownMenuItem(
                 text = { Text(if (pinned) "Unpin" else "Pin to top") },
                 leadingIcon = { Icon(Icons.Rounded.PushPin, null) },
-                onClick = { menu = false; Store.setPinned(t.id, !pinned) },
+                onClick = { menu = false; togglePin(nav, t) },
             )
             DropdownMenuItem(
                 text = { Text("Remove from watchlist") },
                 leadingIcon = { Icon(Icons.Rounded.BookmarkRemove, null) },
-                onClick = { menu = false; Store.setWatchlist(t.id, false) },
+                onClick = { menu = false; removeFromWatchlist(nav, t) },
             )
         }
     }

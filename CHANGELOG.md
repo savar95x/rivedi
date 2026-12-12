@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.93.1] - 2026-12-13
+- Watchlist sorts read "Added" and "Rating". Tap Added again to flip it: the arrow beside it turns, nothing else moves.
+- The grey line under list titles is back to the smaller size, the same everywhere.
+- Gallery starts right under the search bar: no year line or card above the wall (they stay in List and Posters).
+- Long-press a poster in Gallery for a small card: the title, the date and your score (in the Watchlist: the year,
+  IMDb, and Pin or Remove). Tap the card to open the page.
+- Gallery ends with a quiet count under the last row, like "28 films · 2 shows".
+- Messages now sit at the very bottom, and the Log / Add button rises above them, as in Gmail. Swipe one right to
+  dismiss it.
+- Pinning, unpinning, removing from or adding to the watchlist, and hiding the Diary's card now show a message with
+  Undo.
+
 ## [0.93.0] - 2026-12-13
 - Every list row uses one text size for its muted second line: the Diary's day, the Watchlist's year, Watching's
   episode and how long ago.

@@ -269,7 +269,9 @@ private fun DiaryBody(
                         }
                         return@LazyColumn
                     }
-                    if (!searching) {
+                    // The Gallery is a wall (0.93.1, the owner's ask): no year line or card slot interrupting it; they
+                    // belong to reading the diary, in List and Posters.
+                    if (!searching && view != DiaryView.GALLERY) {
                         yearLine(films, shows, year)?.let { line ->
                             ix.item("year") {
                                 Text(
@@ -302,11 +304,13 @@ private fun DiaryBody(
                         // The scrollbar's bubble still names the month or band.
                         val rows = groups.flatMap { (label, ws) -> ws.mapNotNull { w -> Store.title(w.titleId)?.let { Triple(it, w, if (sort == DiarySort.DATE) shortMark(label, ws) else label) } } }
                         if (rows.isNotEmpty()) {
-                            ix.item("galleryTop") { Spacer(Modifier.height(if (first) 12.dp else 8.dp)) }
+                            // Right under the search bar (its own 8 dp margin is the gap).
                             ix.grid(rows, 3, { "g:" + it.second.id }, gap = GALLERY_GAP, mark = { it.third }) { (t, w), m ->
                                 val nav = LocalNav.current
-                                GalleryTile(t, m, shared = "d:" + w.id) { nav.open(Route.TitlePage(t.id, from = "d:" + w.id)) }
+                                GalleryTile(t, m, shared = "d:" + w.id, peek = { DiaryPeek(t, w) }) { nav.open(Route.TitlePage(t.id, from = "d:" + w.id)) }
                             }
+                            val distinct = rows.distinctBy { it.first.id }
+                            ix.item("galleryEnd") { GalleryEnd(distinct.count { it.first.kind == Kind.MOVIE }, distinct.count { it.first.kind == Kind.TV }) }
                         }
                     } else if (sort == DiarySort.DATE && view == DiaryView.POSTERS) {
                         // Year headings say it all: the scrollbar's bubble reads "2026" too.
@@ -444,6 +448,16 @@ private fun ListRow(t: Title, w: Watch, byDate: Boolean, shape: androidx.compose
             Box(Modifier.width(SCORE_SLOT), contentAlignment = Alignment.CenterEnd) { if (v.isNotBlank()) ScorePill(v) }
         },
     )
+}
+
+/** The Diary Gallery's long-press card (0.93.1): the title (and part of a show), when, your score. */
+@Composable
+private fun DiaryPeek(t: Title, w: Watch) {
+    val part = if (t.kind == Kind.TV) Shows.part(w, t).ifBlank { null } else null
+    PeekTitle(t.name + (part?.let { " · $it" } ?: ""))
+    PeekLine(listOfNotNull(heroDate(w) ?: "Date unknown", "Rewatch".takeIf { w.id in Store.rewatchIds() }).joinToString(" · "))
+    val v = scoreLine(w)
+    if (v.isNotBlank()) ScorePill(v, Modifier.padding(top = 10.dp))
 }
 
 private val DAY_IN_MONTH = java.time.format.DateTimeFormatter.ofPattern("EEE d", Locale.getDefault())

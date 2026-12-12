@@ -267,6 +267,13 @@ object Store {
         changed()
     }
 
+    /** Undo for a watchlist change (0.93.1): puts back when it was added and its pin, as [before] had them. */
+    fun restoreWatchlist(before: Title) {
+        val t = titles[before.id] ?: return
+        titles = titles + (before.id to t.copy(watchlistAt = before.watchlistAt, pinnedAt = before.pinnedAt, updatedAt = System.currentTimeMillis()))
+        changed()
+    }
+
     /** Pinned titles sit above the rest of the watchlist, whatever the sort. Only for titles on it. */
     fun setPinned(id: String, on: Boolean) {
         val t = titles[id]?.takeIf { it.onWatchlist } ?: return

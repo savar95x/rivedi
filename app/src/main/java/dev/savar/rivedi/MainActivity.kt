@@ -209,6 +209,9 @@ class Nav(
     /** A title whose "Share with friends" page is open (0.81: a page over any screen, like the story card). */
     var inviteFor by mutableStateOf<String?>(null)
 
+    /** How far the floating button rises over a message at the bottom (0.93.1, [RivediSnackbarHost]). */
+    var lift by mutableStateOf(0.dp)
+
     fun toast(msg: String) { scope.launch { snackbar.currentSnackbarData?.dismiss(); snackbar.showSnackbar(msg) } }
 
     private var undoJob: kotlinx.coroutines.Job? = null
@@ -328,8 +331,8 @@ fun RivediRoot(
                 saved.SaveableStateProvider("tabs") {
                     Scaffold(
                         containerColor = MaterialTheme.colorScheme.surface,
-                        // Above the tabs' floating Log / Add button, never over it.
-                        snackbarHost = { SnackbarHost(snackbar, Modifier.padding(bottom = 80.dp)) },
+                        // At the bottom, Gmail's way (0.93.1): the floating Log / Add button rises above it.
+                        snackbarHost = { RivediSnackbarHost(snackbar) },
                         // Each tab's top bar pads for the status bar itself (and colours it).
                         contentWindowInsets = ScaffoldDefaults.contentWindowInsets.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom),
                         bottomBar = { TabBar(tab) { tab = it } },
@@ -353,7 +356,7 @@ fun RivediRoot(
                 BackHandler { nav.back() }
                 Scaffold(
                     containerColor = MaterialTheme.colorScheme.surface,
-                    snackbarHost = { SnackbarHost(snackbar) },
+                    snackbarHost = { RivediSnackbarHost(snackbar) },
                     // The title page draws its header under the status bar and pads itself.
                     contentWindowInsets = if (r is Route.TitlePage) WindowInsets(0, 0, 0, 0) else ScaffoldDefaults.contentWindowInsets.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom),
                 ) { pad ->

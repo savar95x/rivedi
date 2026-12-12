@@ -143,6 +143,12 @@ object SpotPrefs {
         ctx.getSharedPreferences("spotlight", Context.MODE_PRIVATE).edit().putStringSet("dismissed", dismissed).apply()
     }
 
+    /** Undo for [dismiss] (0.93.1). */
+    fun undismiss(ctx: Context, key: String) {
+        dismissed = dismissed - key
+        ctx.getSharedPreferences("spotlight", Context.MODE_PRIVATE).edit().putStringSet("dismissed", dismissed).apply()
+    }
+
     internal fun reset() { dismissed = emptySet(); loaded = true }
 }
 
@@ -202,7 +208,7 @@ internal fun SpotCard(spot: Spot, t: Title, modifier: Modifier = Modifier) {
                 onClick = { nav.open(Route.TitlePage(t.id)) },
                 modifier = modifier,
                 // Only actions can be closed (0.42): memories aren't a task, they just change each day.
-                trailing = { IconButton(onClick = { SpotPrefs.dismiss(ctx, spot.key) }) { Icon(Icons.Rounded.Close, "Hide", Modifier.size(20.dp), tint = quiet) } },
+                trailing = { IconButton(onClick = { SpotPrefs.dismiss(ctx, spot.key); nav.undo("Card hidden") { SpotPrefs.undismiss(ctx, spot.key) } }) { Icon(Icons.Rounded.Close, "Hide", Modifier.size(20.dp), tint = quiet) } },
             ) {
                 // The question alone as the label (0.92: "2 days ago · Still with you?" was cut off beside the ×; the
                 // meaning never gets cut off, 0.79's rule), the name, then the button with when, muted, beside it.

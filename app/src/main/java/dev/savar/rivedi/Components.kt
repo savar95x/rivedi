@@ -24,6 +24,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.offset
 import kotlinx.coroutines.launch
+import androidx.compose.foundation.gestures.draggable
+import kotlin.math.roundToInt
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.Column
@@ -520,7 +522,9 @@ internal fun rememberFabState(): FabState {
 @Composable
 internal fun FoldingFab(expanded: Boolean, icon: ImageVector, text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val motion = MaterialTheme.motionScheme
-    androidx.compose.material3.FloatingActionButton(onClick = onClick, modifier = modifier, containerColor = Accent.action, contentColor = Accent.onAction) {
+    // Rises over a message at the bottom and settles back after (0.93.1, as Gmail does), never covered by it.
+    val lift by androidx.compose.animation.core.animateDpAsState(LocalNav.current.lift, motion.defaultSpatialSpec(), label = "lift")
+    androidx.compose.material3.FloatingActionButton(onClick = onClick, modifier = modifier.offset { androidx.compose.ui.unit.IntOffset(0, -lift.roundToPx()) }, containerColor = Accent.action, contentColor = Accent.onAction) {
         Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(icon, if (expanded) null else text)
             androidx.compose.animation.AnimatedVisibility(
@@ -534,6 +538,45 @@ internal fun FoldingFab(expanded: Boolean, icon: ImageVector, text: String, onCl
             }
         }
     }
+}
+
+/**
+ * Messages at the bottom (0.93.1, the owner's ask: Gmail's way). The message takes the bottom of the screen and the
+ * floating button rises above it ([Nav.lift], read by [FoldingFab]); a swipe to the right dismisses it.
+ */
+@Composable
+internal fun RivediSnackbarHost(state: androidx.compose.material3.SnackbarHostState) {
+    val nav = LocalNav.current
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    androidx.compose.material3.SnackbarHost(
+        state,
+        Modifier.onSizeChanged { size ->
+            // The snackbar draws 12 dp in from the host's edge; the button's own 16 dp margin sits over that.
+            nav.lift = with(density) { (size.height.toDp() - 12.dp).coerceAtLeast(0.dp) }
+        },
+    ) { data -> SwipeAway(onGone = { data.dismiss() }) { androidx.compose.material3.Snackbar(data) } }
+}
+
+/** Swipe right to send it away (0.93.1): past a third of its width, or flung, it slides off; otherwise it springs back. */
+@Composable
+internal fun SwipeAway(onGone: () -> Unit, content: @Composable () -> Unit) {
+    var dx by remember { mutableFloatStateOf(0f) }
+    var width by remember { mutableFloatStateOf(1f) }
+    Box(
+        Modifier
+            .onSizeChanged { width = it.width.toFloat().coerceAtLeast(1f) }
+            .offset { androidx.compose.ui.unit.IntOffset(dx.roundToInt(), 0) }
+            .graphicsLayer { alpha = 1f - (dx / width).coerceIn(0f, 1f) * 0.8f }
+            .draggable(
+                state = androidx.compose.foundation.gestures.rememberDraggableState { d -> dx = (dx + d).coerceAtLeast(0f) },
+                orientation = androidx.compose.foundation.gestures.Orientation.Horizontal,
+                onDragStopped = { v ->
+                    val gone = dx > width / 3 || v > 1200f
+                    androidx.compose.animation.core.animate(dx, if (gone) width else 0f, animationSpec = if (gone) androidx.compose.animation.core.tween(160) else androidx.compose.animation.core.spring()) { value, _ -> dx = value }
+                    if (gone) onGone()
+                },
+            ),
+    ) { content() }
 }
 
 /** A scope that outlives screens and sheets: work started there finishes even if the sheet that started it closes. */

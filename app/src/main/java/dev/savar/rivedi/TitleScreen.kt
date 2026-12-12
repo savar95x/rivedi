@@ -346,7 +346,11 @@ private fun TitleActions(t: Title, watches: List<Watch>, modifier: Modifier = Mo
                 "Watchlist",
                 selected = t.onWatchlist,
             ) {
-                Store.setWatchlist(t.id, !t.onWatchlist)
+                // With Undo (0.93.1): the button is the only sign it happened.
+                if (t.onWatchlist) removeFromWatchlist(nav, t) else {
+                    Store.setWatchlist(t.id, true)
+                    nav.undo("Added to your watchlist") { Store.restoreWatchlist(t) }
+                }
             }
             Action(Icons.Rounded.PlayArrow, "Trailer", enabled = t.trailer.isNotBlank()) {
                 openUrl(ctx, "https://www.youtube.com/watch?v=${t.trailer}")
@@ -423,7 +427,7 @@ private fun TitleBar(t: Title, onDelete: () -> Unit, onLink: () -> Unit, name: F
                     DropdownMenuItem(
                         text = { Text(if (t.pinnedAt != null) "Unpin from watchlist" else "Pin to top of watchlist") },
                         leadingIcon = { Icon(Icons.Rounded.PushPin, null) },
-                        onClick = { menu = false; Store.setPinned(t.id, t.pinnedAt == null) },
+                        onClick = { menu = false; togglePin(nav, t) },
                     )
                 }
                 if (t.qid.isBlank()) {

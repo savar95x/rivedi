@@ -550,11 +550,12 @@ internal fun <T> LazyListScope.gridRows(
 
 /**
  * The muted second line of every list row (0.93, the owner's ask: one size everywhere): the Diary's day, the
- * Watchlist's year, Watching's "S2 · E3" and how long ago. Tabular figures so dates and episodes line up.
+ * Watchlist's year, Watching's "S2 · E3" and how long ago. Tabular figures so dates and episodes line up. bodySmall
+ * (0.93.1: the owner preferred the smaller size to 0.93.0's bodyMedium).
  */
 @Composable
 @androidx.compose.runtime.ReadOnlyComposable
-internal fun rowSub(): androidx.compose.ui.text.TextStyle = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum")
+internal fun rowSub(): androidx.compose.ui.text.TextStyle = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum")
 
 /** A small film or TV mark and the year (or a show's run): the same line for both kinds. */
 @Composable
@@ -636,19 +637,90 @@ internal val GALLERY_GAP = 2.dp
 
 /**
  * One poster in the Gallery view (0.93, an experiment in the Diary and the Watchlist): the poster alone, filling its
- * cell, small corners, no caption, badge or heading. Long-press where the list has a menu (the Watchlist's pin).
+ * cell, small corners, no caption, badge or heading. Long-press shows [peek] (0.93.1): a small card over the poster
+ * with what the wall leaves out (title, date, score), so checking a detail doesn't mean opening the page.
  */
 @Composable
-internal fun GalleryTile(t: Title, modifier: Modifier, shared: String? = null, onLongClick: (() -> Unit)? = null, onClick: () -> Unit) {
+internal fun GalleryTile(
+    t: Title,
+    modifier: Modifier,
+    shared: String? = null,
+    peek: (@Composable ColumnScope.(close: () -> Unit) -> Unit)? = null,
+    onClick: () -> Unit,
+) {
+    var open by remember { mutableStateOf(false) }
+    val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
     BoxWithConstraints(
         modifier.clip(RoundedCornerShape(GALLERY_CORNER)).focusProperties { canFocus = false }
-            .combinedClickable(onClick = onClick, onLongClick = onLongClick),
+            .combinedClickable(
+                onClick = onClick,
+                onLongClick = if (peek == null) null else ({ haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress); open = true }),
+            ),
     ) {
         Poster(t, maxWidth, corner = GALLERY_CORNER, showName = true, shared = shared)
+        if (open && peek != null) PeekCard(onDismiss = { open = false }, onOpen = { open = false; onClick() }) { peek { open = false } }
     }
 }
 
 private val GALLERY_CORNER = 4.dp
+
+/**
+ * The Gallery's long-press card (0.93.1): a small raised card centred on the poster (kept on screen), fading and
+ * growing in. Tap it to open the page; tap outside or Back to close.
+ */
+@Composable
+internal fun PeekCard(onDismiss: () -> Unit, onOpen: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+    androidx.compose.ui.window.Popup(
+        alignment = Alignment.Center,
+        onDismissRequest = onDismiss,
+        properties = androidx.compose.ui.window.PopupProperties(focusable = true),
+    ) {
+        val shown = remember { androidx.compose.animation.core.MutableTransitionState(false).apply { targetState = true } }
+        androidx.compose.animation.AnimatedVisibility(
+            shown,
+            enter = androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(120)) +
+                androidx.compose.animation.scaleIn(androidx.compose.animation.core.tween(160), initialScale = 0.92f),
+        ) {
+            Surface(
+                onClick = onOpen,
+                shape = RoundedCornerShape(20.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                shadowElevation = 8.dp,
+                modifier = Modifier.width(232.dp),
+            ) {
+                Column(Modifier.padding(start = 18.dp, end = 18.dp, top = 14.dp, bottom = 14.dp), content = content)
+            }
+        }
+    }
+}
+
+/** The peek's lines: the name, then muted details. Shared so the Diary's and the Watchlist's read the same. */
+@Composable
+internal fun PeekTitle(name: String) {
+    Text(name, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+}
+
+@Composable
+internal fun PeekLine(text: String) {
+    Text(text, style = rowSub(), color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
+}
+
+/** The quiet line under the last poster of a Gallery (0.93.1): "28 films · 2 shows", centred, so the end is deliberate. */
+@Composable
+internal fun GalleryEnd(films: Int, shows: Int) {
+    val text = listOfNotNull(
+        films.takeIf { it > 0 }?.let { "$it film" + if (it == 1) "" else "s" },
+        shows.takeIf { it > 0 }?.let { "$it show" + if (it == 1) "" else "s" },
+    ).joinToString(" · ")
+    if (text.isEmpty()) return
+    Text(
+        text,
+        style = rowSub(),
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+        modifier = Modifier.fillMaxWidth().padding(top = 20.dp, bottom = 8.dp),
+    )
+}
 
 /** A poster that fills its cell, with an optional badge in the corner. */
 @Composable
@@ -687,6 +759,8 @@ internal fun OptionsPanel(
     views: List<Pair<ImageVector, String>>,
     view: Int,
     onView: (Int) -> Unit,
+    /** Something after a sort's label (0.93.1: the Watchlist's Added arrow). */
+    sortTrailing: (@Composable (Int) -> Unit)? = null,
 ) {
     val scheme = MaterialTheme.colorScheme
     Column(Modifier.width(264.dp).padding(horizontal = 12.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -701,8 +775,9 @@ internal fun OptionsPanel(
                         contentColor = if (on) Accent.onSelected else scheme.onSurfaceVariant,
                         modifier = Modifier.height(34.dp),
                     ) {
-                        Box(Modifier.padding(horizontal = 14.dp), contentAlignment = Alignment.Center) {
+                        Row(Modifier.padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                             Text(label, style = MaterialTheme.typography.labelLarge, maxLines = 1)
+                            sortTrailing?.invoke(i)
                         }
                     }
                 }

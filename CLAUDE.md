@@ -80,7 +80,7 @@ names) and `stoppedAt` (Stop watching: off the shelf, nothing lost); `scores` ax
 | Launcher icon | One icon, the ticket (`ic_launcher_ticket`), on MainActivity itself. The owner removed the icon picker in 0.10.2: don't add switchable icons back. **Rivedi's own mark since 0.53, not the family palette:** a solid cream ticket with small notches and a three-dash perforation, tilted −12°, on a tonal gradient tile, coral-red `#FF6A55` → `#E23E4A` (0.66, the owner's pick t2; 0.55's coral → magenta felt cheap, its deep notches read as a camera); see **App icon** in `DESIGN.md`. The tile is a gradient vector background layer (`ic_bg_ticket`), not a colour. The bolder colours are for the icon only: in-app coral stays `Brand.Coral`. Drawables from `docs/icon/make.py --write` (`SHAPE_PICK` + `TILE_PICK` = the chosen mark and tile; ~80 px on OxygenOS + 10%, optically centred, safe-zone checked); never hand-edit them. `docs/icon/rivedi-512.png` is the 512 px Play Store/README icon. |
 | `Theme.kt`, `Fonts.kt`, `Components.kt`, `Updater.kt`, `Posters.kt`, `Fmt.kt`, `Http.kt` | Shared with the siblings: theme, Google Fonts, Group/NavRow/Page, GitHub Releases updater; poster cache (+ `PosterBackdrop` and `Blur`: pre-blurred, cached poster backdrops). |
 
-## Screens today (0.93)
+## Screens today (0.93.1)
 Owner's direction (Dec 2026): **minimal, only what makes the app useful**; he dictates changes and tests each
 release on his phone. History of what he tried and rejected is in `CHANGELOG.md`; the "don't" notes below are the
 ones that matter.
@@ -118,6 +118,11 @@ starts at `CONTENT_INSET` (20 dp from the card/grid edge, 0.77); in poster grids
 poster column (`GRID_INSET`, 2 dp optical nudge, 0.78)**: Diary (both views), year line, shelf, Watchlist
 groups and its row posters, Tonight's Mood, Rewind, Lines, year page, Group titles, the title page's sections; see
 DESIGN.md. `FastScroller` on long lists.
+**Messages (0.93.1, Gmail's way):** `RivediSnackbarHost` (Components.kt) puts snackbars at the very bottom (no
+80 dp padding) and sets `Nav.lift` from its height; `FoldingFab` rises by it (animated) and settles back. A swipe to
+the right dismisses one (`SwipeAway`). Toasts with Undo where an action leaves no visible trace: pin/unpin
+(`togglePin`), Remove from watchlist (`removeFromWatchlist`, Undo restores date added and pin via
+`Store.restoreWatchlist`), Add to watchlist on the title page, hiding the Diary's card (`SpotPrefs.undismiss`).
 **No bottom sheets at all (0.81)** (the owner finds them jittery even at 120 Hz): "What did you watch?" is
 `SearchPage`, the story card `StoryPage`, Share with friends `InvitePage` (all full-screen layers in `RivediRoot`,
 `Nav.storyFor` / `Nav.inviteFor`), "When did you watch it?" `WhenPage` over the log; the sort/view menu is an
@@ -137,7 +142,7 @@ journal's old thumbnail URLs once at start (no updatedAt bump; the glow follows)
 `Images.decode` subsamples, then scales once (bilinear, no sharpening) to the tile's width.
 **List rows are one family (0.93, the owner's ask):** every row's title is one line ending in "…" (`PosterRow`'s
 `titleLines` = 1, `WatchingRow` too, and poster captions), and every muted second line uses `rowSub()` (Browse.kt:
-bodyMedium, tabular figures): the Diary's day, the Watchlist's `YearLine(style = rowSub())`, Watching's "S2 · E3"
+bodySmall since 0.93.1, the owner preferred it to 0.93.0's bodyMedium; tabular figures): the Diary's day, the Watchlist's `YearLine(style = rowSub())`, Watching's "S2 · E3"
 and its "3d". Don't give one list its own size again.
 **List manners (0.51, `ListManners` in Browse.kt)** for the Diary and Watchlist: a new sort/direction/view scrolls to
 the top; starting a search saves the position, clearing it restores it; Back with a search clears it first. Each tab
@@ -210,9 +215,14 @@ a show), then the date muted on the left and the tonal `ScorePill` on the right.
 `posterDate`), since one poster a month made a staircase of empty rows; the List keeps month headings and "Fri 11".
 By rating the posters are **one grid, no band headings** (caption "11 Dec 2026"; the scrollbar bubble still names the
 band). **Undated watches sit under "Date unknown" (`UNDATED`, 0.93), last:** "Earlier" claimed they came before
-everything else, and they could belong anywhere. **Gallery** (0.93, an experiment): every poster in the sort's order
-as one grid, three across, `GALLERY_GAP` 2 dp, 4 dp corners (`GalleryTile` in Browse.kt), no captions, badges or
-headings (the scrollbar bubble still names the month or band); the year line and card slot stay above it. Sorts: **Date watched** (months; years in Posters) and **Rating** (`Band`s named Great/Good/Decent/Weak/Unrated). Search covers your notes too (index built off the main thread).
+everything else, and they could belong anywhere. **Gallery** (0.93, the owner's trial to replace Posters: "seamlessly
+skim through all the movies"; **keep Posters until he says to remove it**): every poster in the sort's order as one
+grid, three across, `GALLERY_GAP` 2 dp, 4 dp corners (`GalleryTile` in Browse.kt), no captions, badges or headings
+(the scrollbar bubble still names the month or band). **0.93.1:** the wall starts right under the search bar (no
+year line or card slot in Gallery: they belong to reading the diary, in List and Posters); **long-press** opens
+`PeekCard` (a small raised card over the poster: `DiaryPeek` = title · part, date (· Rewatch), your `ScorePill`;
+tap it to open the page); a quiet **end line** under the last row (`GalleryEnd`: "28 films · 2 shows", distinct
+titles, bodySmall muted, centred). Sorts: **Date watched** (months; years in Posters) and **Rating** (`Band`s named Great/Good/Decent/Weak/Unrated). Search covers your notes too (index built off the main thread).
 
 **Year page** (`YearPage` in `Spotlight.kt`): year chips, the numbers card (0.76: films and hours of film, then
 seasons and hours of shows, the latter only where TVmaze counted the episodes), facts
@@ -235,9 +245,11 @@ Each segment still keeps its own scroll position otherwise (`rememberSaveableSta
 follow the selected segment. Not a third view or a sort.
 Views: **List** (default: notification-style row with a small poster, title, `YearLine`), **Posters**
 (`ListView.LARGE`, three across since 0.90, the Diary's gaps) and **Gallery** (0.93, the experiment: Watching then
-the watchlist as one poster grid, no headings or captions; long-press still pins). **Sorts (0.93, the owner's call:
-two pills):** **Recently added** (the default; tapping it again flips to oldest first, `ADDED_OLD`, the pill reading
-"Oldest added ↑" / "Recently added ↓", `nextListSort`) and **IMDb rating** (in the Diary's `Band`s on IMDb's score:
+the watchlist as one poster grid, no headings or captions; long-press → `WatchlistPeek`: title, years · IMDb, and
+Pin/Unpin · Remove, the list's long-press menu; Watching tiles peek "S2 · E3 · 3d"; `GalleryEnd` "36 films").
+**Sorts (0.93, the owner's call: two pills; 0.93.1 labels):** **Added** (the default; tapping it again flips to
+oldest first, `ADDED_OLD`; the label never changes, a 16 dp `ArrowDownward` beside it turns 180°, so the pill doesn't
+shift; `nextListSort`) and **Rating** (IMDb, in the Diary's `Band`s on IMDb's score:
 Great, Good, Decent, Weak, then "No IMDb rating"; Metascore and Tomatoes fill in late and sort badly). **The Pinned
 section shows only on Recently added** (newest first); oldest first and by IMDb, pinned titles sit in their place.
 Month headings are the Diary's (`Fmt.month`: "December", "October 2025"; "This month"/"Last month" went in 0.93).
