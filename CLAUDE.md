@@ -77,7 +77,7 @@ names) and `stoppedAt` (Stop watching: off the shelf, nothing lost); `scores` ax
 | Launcher icon | One icon, the ticket (`ic_launcher_ticket`), on MainActivity itself. The owner removed the icon picker in 0.10.2: don't add switchable icons back. **Rivedi's own mark since 0.53, not the family palette:** a solid cream ticket with small notches and a three-dash perforation, tilted −12°, on a tonal gradient tile, coral-red `#FF6A55` → `#E23E4A` (0.66, the owner's pick t2; 0.55's coral → magenta felt cheap, its deep notches read as a camera); see **App icon** in `DESIGN.md`. The tile is a gradient vector background layer (`ic_bg_ticket`), not a colour. The bolder colours are for the icon only: in-app coral stays `Brand.Coral`. Drawables from `docs/icon/make.py --write` (`SHAPE_PICK` + `TILE_PICK` = the chosen mark and tile; ~80 px on OxygenOS + 10%, optically centred, safe-zone checked); never hand-edit them. `docs/icon/rivedi-512.png` is the 512 px Play Store/README icon. |
 | `Theme.kt`, `Fonts.kt`, `Components.kt`, `Updater.kt`, `Posters.kt`, `Fmt.kt`, `Http.kt` | Shared with the siblings: theme, Google Fonts, Group/NavRow/Page, GitHub Releases updater; poster cache (+ `PosterBackdrop` and `Blur`: pre-blurred, cached poster backdrops). |
 
-## Screens today (0.90)
+## Screens today (0.91)
 Owner's direction (Dec 2026): **minimal, only what makes the app useful**; he dictates changes and tests each
 release on his phone. History of what he tried and rejected is in `CHANGELOG.md`; the "don't" notes below are the
 ones that matter.
@@ -217,14 +217,17 @@ sliding thumb on the spatial spring, `SlidePillState` hoisted, label colours cro
 muted counts). **0.80, no flicker:** the lists crossfade 150 ms (`WatchlistList` per segment), but the pill and the
 search bar are drawn once, over them: each list keeps an empty `"segments"` item (`PILL_HEIGHT` + `PILL_PAD`) and the
 pill follows that item's offset in the list on screen (`lists` map; the outgoing list while the new one lays out).
-The segment is remembered (`WatchlistPrefs.choose`, pref `segment`) across tabs and launches; each segment has its own
-sort and view (prefs `sort`/`layout` for films, `sort_tv`/`layout_tv` for shows) and keeps its scroll position
-(`rememberSaveableStateHolder`, inside the tab's saved state); the placeholder ("Search 9 shows") and the search
+The segment is remembered (`WatchlistPrefs.choose`, pref `segment`) across tabs and launches. **Films and Shows share
+one sort and one view (0.91, prefs `sort`/`layout`; 0.76–0.90 had a pair per segment, `sort_tv`/`layout_tv` are
+deleted on load):** changing either in one segment applies to both, and both lists go to the top (the off-screen one
+via `WatchlistPrefs.stale` → `rememberKeptListState(top = true)`, so its kept position isn't put back over the jump).
+Each segment still keeps its own scroll position otherwise (`rememberSaveableStateHolder`, inside the tab's saved state); the placeholder ("Search 9 shows") and the search
 follow the selected segment. Not a third view or a sort.
 Views: **List** (default: notification-style row with a small poster, title, `YearLine`) and **Posters**
-(`ListView.LARGE`, three across since 0.90, the Diary's gaps). Sorts: **Recently added** (month headings; tapping it again flips to Oldest added, 0.51), **Top rated** (IMDb only;
-Metascore and Tomatoes fill in late and sort badly), **Release year** (decade headings; tapping it again flips
-newest/oldest). Both flips via `nextListSort`, arrows on the pills. Removed enum names read as the defaults. A **Tonight** button in the top bar opens Tonight.
+(`ListView.LARGE`, three across since 0.90, the Diary's gaps). Sorts (0.91, three plain options, no direction toggles or arrows): **Recently added** (the default, month headings),
+**Oldest added** (month headings, oldest first), **Top rated** (IMDb only, one unheaded group, titles without a rating
+last; Metascore and Tomatoes fill in late and sort badly). Release year (Newest/Oldest first) was removed in 0.91:
+don't bring it back. Removed enum names (`YEAR_NEW`, `YEAR_OLD`) read as Recently added. A **Tonight** button in the top bar opens Tonight.
 
 **Tonight** (`ExploreScreen.kt`, `Route.Tonight`, a page since 0.42): a **pool** chip (0.47, `Pool`: Unseen ·
 Seen · Both, `pooled()`, tested) reset to Unseen every time Tonight opens (by the Watchlist's Tonight button; never

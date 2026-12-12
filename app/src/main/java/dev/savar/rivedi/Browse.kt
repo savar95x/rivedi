@@ -1074,13 +1074,14 @@ internal object ListMemory {
  * a list whose later rows arrive a moment late (Rewind's insights) used to be clamped to its end on the first layout.
  */
 @Composable
-internal fun rememberKeptListState(name: String): androidx.compose.foundation.lazy.LazyListState {
+internal fun rememberKeptListState(name: String, top: Boolean = false): androidx.compose.foundation.lazy.LazyListState {
     val key = LocalRouteKey.current + "|" + name
-    val spot = remember(key) { ListMemory.get(key) }
+    // [top]: start at the top this time (the Watchlist's other segment after a sort/view change, 0.91).
+    val spot = remember(key) { if (top) 0 to 0 else ListMemory.get(key) }
     val state = androidx.compose.runtime.saveable.rememberSaveable(key, saver = androidx.compose.foundation.lazy.LazyListState.Saver) {
         androidx.compose.foundation.lazy.LazyListState(spot?.first ?: 0, spot?.second ?: 0)
     }
-    val target = remember(key) { spot ?: (state.firstVisibleItemIndex to state.firstVisibleItemScrollOffset) }
+    val target = remember(key) { if (top) 0 to 0 else spot ?: (state.firstVisibleItemIndex to state.firstVisibleItemScrollOffset) }
     LaunchedEffect(state) {
         if (target.first == 0 && target.second == 0) return@LaunchedEffect
         val ready = kotlinx.coroutines.withTimeoutOrNull(1500) {

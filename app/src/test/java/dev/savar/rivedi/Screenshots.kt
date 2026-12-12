@@ -473,7 +473,7 @@ class Screenshots {
     }
 
     @Test fun bigWatchlistGrid() {
-        big(); WatchlistPrefs.set(ctx, ListSort.YEAR_OLD, ListView.LARGE)
+        big(); WatchlistPrefs.set(ctx, ListSort.ADDED_OLD, ListView.LARGE)
         shot("big_watchlist_posters_dark", ThemeMode.DARK) { RivediRoot(preview = true, startTab = Tab.WATCHLIST) }; done()
     }
 
@@ -623,7 +623,7 @@ class Screenshots {
     @Test fun watchlistList() {
         Fixtures.seed()
         WatchlistPrefs.query = ""; WatchlistPrefs.picks = emptyMap()
-        WatchlistPrefs.set(ctx, ListSort.YEAR_NEW, ListView.LIST)
+        WatchlistPrefs.set(ctx, ListSort.ADDED_OLD, ListView.LIST)
         shot("watchlist_list_dark", ThemeMode.DARK) { RivediRoot(preview = true, startTab = Tab.WATCHLIST) }
         WatchlistPrefs.set(ctx, ListSort.ADDED_NEW, ListView.LARGE)
     }

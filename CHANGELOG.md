@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.91.0] - 2026-12-12
+- Watchlist: Films and Shows share one view (List or Posters) and one sort. Changing either in one applies to both;
+  each still keeps its own scroll position.
+- Watchlist sorts are three plain options: Recently added (the default), Oldest added and Top rated (IMDb; titles
+  without a rating go last). No more direction toggles.
+- Release year sorting (Newest/Oldest first) is gone. If you had it picked, the Watchlist is back on Recently added.
+- Changing the sort or view takes both lists to the top.
+
 ## [0.90.0] - 2026-12-12
 - Posters views are three across in the Diary and the Watchlist, so posters show at about their real size and stay
   sharp.

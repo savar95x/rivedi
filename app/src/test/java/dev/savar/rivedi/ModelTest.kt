@@ -519,8 +519,10 @@ class ModelTest {
             listOf("This month", "Last month", "March", "June 2025"),
             sections(ts, ListSort.ADDED_NEW, today).map { it.first },
         )
-        assertEquals(listOf("2020s", "2010s", "1950s"), sections(ts, ListSort.YEAR_NEW, today).map { it.first })
-        assertEquals(listOf("1950s", "2010s", "2020s"), sections(ts, ListSort.YEAR_OLD, today).map { it.first })
+        assertEquals(
+            listOf("June 2025", "March", "Last month", "This month"),
+            sections(ts, ListSort.ADDED_OLD, today).map { it.first },
+        )
         // Without IMDb ratings, Top rated keeps titles alphabetical in one unheaded group.
         assertEquals(listOf("Alpha", "The Beta", "Delta", "Gamma"), sections(ts, ListSort.IMDB, today).single().second.map { it.name })
     }
@@ -696,7 +698,7 @@ class ModelTest {
         assertTrue(hits.isNotEmpty())
         val (_, g) = time("diary groups") { groupDiary(diary) }
         val (_, h) = time("ranking") { groupByRating(diary, "overall") }
-        val (_, i) = time("watchlist sections") { sections(Store.watchlist(), ListSort.YEAR_NEW) }
+        val (_, i) = time("watchlist sections") { sections(Store.watchlist(), ListSort.ADDED_NEW) }
         // Generous for a shared CI runner; a phone is in the same league as one.
         assertTrue("per keystroke took ${f}ms", f < 150)
         // Built off the main thread (DiaryScreen), so only a loose bound: it mustn't take long enough to notice.
@@ -787,15 +789,9 @@ class ModelTest {
         val ia = a.copy(imdb = "tt1"); val ib = b.copy(imdb = "tt2")
         assertEquals(listOf("a", "b", "c"), sorted(listOf(c, ib, ia), ListSort.IMDB).map { it.id })
         Imdb.seed(emptyMap())
-        // The year pill flips; the others just pick.
-        assertEquals(ListSort.YEAR_NEW, nextListSort(ListSort.ADDED_NEW, 2))
-        assertEquals(ListSort.YEAR_OLD, nextListSort(ListSort.YEAR_NEW, 2))
-        // 0.51: Recently added flips to Oldest added and back; another pill leaves the direction.
-        assertEquals(ListSort.ADDED_OLD, nextListSort(ListSort.ADDED_NEW, 0))
-        assertEquals(ListSort.ADDED_NEW, nextListSort(ListSort.ADDED_OLD, 0))
-        assertEquals(ListSort.ADDED_NEW, nextListSort(ListSort.IMDB, 0))
-        assertEquals(ListSort.YEAR_NEW, nextListSort(ListSort.YEAR_OLD, 2))
-        assertEquals(ListSort.IMDB, nextListSort(ListSort.YEAR_OLD, 1))
+        // 0.91: three plain sorts, in the panel's order; release year is gone.
+        assertEquals(listOf("Recently added", "Oldest added", "Top rated"), ListSort.entries.map { it.label })
+        assertEquals(null, ListSort.entries.firstOrNull { it.name == "YEAR_NEW" })
     }
 
     @Test fun whyRoundTrips() {

@@ -81,31 +81,17 @@ import java.util.Locale
 import kotlin.random.Random
 
 /**
- * How the watchlist is ordered (0.41: three sorts, the owner's rule; A–Z, First added, Shortest, Metascore and
- * Tomatoes went: search covers names, Tonight's time chip covers length, and the critics' scores only fill in once
- * details load). Release year is one sort that flips between newest and oldest. Names are saved in prefs: never
- * rename one; a removed one reads as Recently added.
+ * How the watchlist is ordered (0.91: three plain sorts, no direction toggles, the owner's call). A–Z, First added,
+ * Shortest, Metascore and Tomatoes went in 0.41; release year (Newest/Oldest first) went in 0.91. The panel shows
+ * them in this order. Names are saved in prefs: never rename one; a removed one (YEAR_NEW, YEAR_OLD) reads as
+ * Recently added.
  */
 /** [short] is what the search bar's capsule says. */
 enum class ListSort(val label: String, val short: String) {
     ADDED_NEW("Recently added", "Recent"),
+    ADDED_OLD("Oldest added", "Oldest"),
+    /** IMDb only; titles without a rating go last. */
     IMDB("Top rated", "Top rated"),
-    // 0.51: tapping Recently added again flips it, as the year does.
-    ADDED_OLD("Oldest added", "Oldest added"),
-    YEAR_NEW("Newest first", "Newest"),
-    YEAR_OLD("Oldest first", "Oldest"),
-}
-
-/** The three sorts the panel shows; the year pill flips direction when tapped again. */
-internal val LIST_SORTS = listOf(ListSort.ADDED_NEW, ListSort.IMDB, ListSort.YEAR_NEW)
-
-/** Tapping sort pill [i]: the added and year pills flip direction when they're already the sort. */
-internal fun nextListSort(current: ListSort, i: Int): ListSort = when {
-    i == 0 && current == ListSort.ADDED_NEW -> ListSort.ADDED_OLD
-    i == 0 && current == ListSort.ADDED_OLD -> ListSort.ADDED_NEW
-    i == 2 && current == ListSort.YEAR_NEW -> ListSort.YEAR_OLD
-    i == 2 && current == ListSort.YEAR_OLD -> ListSort.YEAR_NEW
-    else -> LIST_SORTS[i]
 }
 
 
@@ -122,32 +108,37 @@ enum class ListView(val label: String, val columns: Int, val icon: ImageVector) 
 
 /**
  * The watchlist's search and filters (kept while the app is open), the segment (0.76: Films | Shows; remembered since
- * 0.80, across tabs and launches) and per segment its sort and view (kept across launches). The films' prefs keep
- * their old keys.
+ * 0.80, across tabs and launches), and one sort and one view for both segments (0.91, kept across launches, prefs
+ * `sort`/`layout`; 0.76–0.90 kept a pair per segment, and the films' pair is what carries over). Each segment still
+ * keeps its own scroll position.
  */
 object WatchlistPrefs {
     var query by mutableStateOf("")
     var picks by mutableStateOf<Picks>(emptyMap())
     /** Which list you're looking at (0.76): films (the default) or shows. Not a view or a sort. */
     var segment by mutableStateOf(Kind.MOVIE)
-    private var sorts by mutableStateOf(mapOf(Kind.MOVIE to ListSort.ADDED_NEW, Kind.TV to ListSort.ADDED_NEW))
-    private var views by mutableStateOf(mapOf(Kind.MOVIE to ListView.LIST, Kind.TV to ListView.LIST))
-    val sort: ListSort get() = sorts.getValue(segment)
-    val view: ListView get() = views.getValue(segment)
-    fun sortOf(k: Kind): ListSort = sorts.getValue(k)
-    fun viewOf(k: Kind): ListView = views.getValue(k)
-    private var loaded = false
+    var sort by mutableStateOf(ListSort.ADDED_NEW)
+        private set
+    var view by mutableStateOf(ListView.LIST)
+        private set
 
-    private fun suffix(k: Kind) = if (k == Kind.TV) "_tv" else ""
+    /**
+     * Segments whose list should start at the top when it next appears (0.91): a sort or view changed while it was
+     * off screen. Without this its kept scroll position would be put back over the jump to the top.
+     */
+    internal var stale by mutableStateOf(emptySet<Kind>())
+    private var loaded = false
 
     fun load(ctx: Context) {
         if (loaded) return
         loaded = true
         val p = ctx.getSharedPreferences("watchlist", Context.MODE_PRIVATE)
-        sorts = Kind.entries.associateWith { k -> ListSort.entries.firstOrNull { it.name == p.getString("sort" + suffix(k), null) } ?: ListSort.ADDED_NEW }
+        sort = ListSort.entries.firstOrNull { it.name == p.getString("sort", null) } ?: ListSort.ADDED_NEW
         // A row with a poster by default: on a watchlist you need it to remember what a film is. "layout" since 0.23.
-        views = Kind.entries.associateWith { k -> ListView.entries.firstOrNull { it.name == p.getString("layout" + suffix(k), null) } ?: ListView.LIST }
+        view = ListView.entries.firstOrNull { it.name == p.getString("layout", null) } ?: ListView.LIST
         segment = Kind.entries.firstOrNull { it.name == p.getString("segment", null) } ?: Kind.MOVIE
+        // The shows' own pair (0.76–0.90) is gone; a removed sort name is saved back as Recently added.
+        p.edit().remove("sort_tv").remove("layout_tv").putString("sort", sort.name).apply()
     }
 
     /** Switches Films | Shows and remembers it (0.80: it read as reset to Films whenever the app was rebuilt). */
@@ -156,13 +147,14 @@ object WatchlistPrefs {
         ctx.getSharedPreferences("watchlist", Context.MODE_PRIVATE).edit().putString("segment", k.name).apply()
     }
 
-    /** Sets the current segment's sort and view. */
+    /** Sets the sort and view for both segments; a change sends both lists to the top. */
     fun set(ctx: Context, sort: ListSort = this.sort, view: ListView = this.view) {
         loaded = true
-        sorts = sorts + (segment to sort)
-        views = views + (segment to view)
+        if (sort != this.sort || view != this.view) stale = Kind.entries.toSet() - segment
+        this.sort = sort
+        this.view = view
         ctx.getSharedPreferences("watchlist", Context.MODE_PRIVATE).edit()
-            .putString("sort" + suffix(segment), sort.name).putString("layout" + suffix(segment), view.name).apply()
+            .putString("sort", sort.name).putString("layout", view.name).apply()
     }
 }
 
@@ -180,7 +172,7 @@ internal fun titleText(t: Title): List<String> = listOf(t.name, t.credit) + t.ge
 
 /**
  * Pinned titles first (most recently pinned on top), then the rest sorted and cut into headed sections where the
- * order has natural groups (months added, decades).
+ * order has natural groups (months added).
  */
 internal fun sections(all: List<Title>, sort: ListSort, today: LocalDate = LocalDate.now()): List<Pair<String?, List<Title>>> {
     val pinned = all.filter { it.pinnedAt != null }.sortedByDescending { it.pinnedAt }
@@ -196,8 +188,6 @@ internal fun sorted(titles: List<Title>, sort: ListSort): List<Title> {
     return when (sort) {
         ListSort.ADDED_NEW -> titles.sortedByDescending { it.watchlistAt ?: 0 }
         ListSort.ADDED_OLD -> titles.sortedBy { it.watchlistAt ?: 0 }
-        ListSort.YEAR_NEW -> byName.sortedByDescending { it.year ?: Int.MIN_VALUE }
-        ListSort.YEAR_OLD -> byName.sortedBy { it.year ?: Int.MAX_VALUE }
         ListSort.IMDB -> byName.sortedByDescending { Critics.imdb(it) ?: -1.0 }
     }
 }
@@ -207,8 +197,7 @@ private fun grouped(titles: List<Title>, sort: ListSort, today: LocalDate): List
     val list = sorted(titles, sort)
     val key: ((Title) -> String)? = when (sort) {
         ListSort.ADDED_NEW, ListSort.ADDED_OLD -> { t -> monthHeading(t.watchlistAt, today) }
-        ListSort.YEAR_NEW, ListSort.YEAR_OLD -> { t -> decade(t.year) ?: "Year unknown" }
-        else -> null
+        ListSort.IMDB -> null
     }
     if (key == null) return listOf(null to list)
     val out = mutableListOf<Pair<String?, MutableList<Title>>>()
@@ -340,8 +329,8 @@ private fun BoxScope.WatchlistList(
 ) {
     val query = WatchlistPrefs.query
     val searching = query.isNotBlank()
-    val view = WatchlistPrefs.viewOf(seg)
-    val sort = WatchlistPrefs.sortOf(seg)
+    val view = WatchlistPrefs.view
+    val sort = WatchlistPrefs.sort
     val (all, shown) = rememberWatchlistSearch(seg)
     // Shows in progress (0.80), most recently moved on first, through the same search.
     val watchingAll = remember(shelf, seg) { if (seg != Kind.TV) emptyList() else shelf.mapNotNull { w -> Store.title(w.titleId)?.let { w to it } } }
@@ -350,7 +339,10 @@ private fun BoxScope.WatchlistList(
         if (q.blank) watchingAll else watchingAll.filter { (_, t) -> q.hits(haystack(titleText(t))) }
     }
     val groups = remember(shown, sort) { sections(shown, sort) }
-    val list = rememberKeptListState("watchlist-" + seg.name)
+    // A sort or view changed while this segment was off screen: it opens at the top, not where it was (0.91).
+    val fresh = remember { seg in WatchlistPrefs.stale }
+    val list = rememberKeptListState("watchlist-" + seg.name, top = fresh)
+    if (fresh) androidx.compose.runtime.SideEffect { WatchlistPrefs.stale = WatchlistPrefs.stale - seg }
     // Posters a screen ahead (0.81), at the grid's size: three across, as the Diary's (0.90).
     if (view == ListView.LARGE) {
         val ahead = remember(watching, groups) { watching.map { it.second } + groups.flatMap { it.second } }
@@ -485,19 +477,14 @@ internal fun rememberWatchlistSearch(segment: Kind = WatchlistPrefs.segment): Wa
     return WatchlistShown(all, shown, whole.isNotEmpty())
 }
 
-/** The Watchlist's sort and view, in the menu at the end of its search bar. */
+/** The Watchlist's sort and view (one pair for Films and Shows, 0.91), in the menu at the end of its search bar. */
 @Composable
 internal fun ColumnScope.WatchlistOptions(close: () -> Unit) {
     val ctx = LocalContext.current
-    val cur = WatchlistPrefs.sort
     OptionsPanel(
-        listOf(
-            if (cur == ListSort.ADDED_OLD) "Oldest added ↑" else "Recently added ↓",
-            "Top rated",
-            if (cur == ListSort.YEAR_OLD) "Oldest first ↑" else "Newest first ↓",
-        ),
-        when (cur) { ListSort.YEAR_OLD -> 2; ListSort.ADDED_OLD -> 0; else -> LIST_SORTS.indexOf(cur).coerceAtLeast(0) },
-        { WatchlistPrefs.set(ctx, sort = nextListSort(WatchlistPrefs.sort, it)) },
+        ListSort.entries.map { it.label },
+        WatchlistPrefs.sort.ordinal,
+        { WatchlistPrefs.set(ctx, sort = ListSort.entries[it]) },
         ListView.entries.map { it.icon to it.label }, WatchlistPrefs.view.ordinal, { WatchlistPrefs.set(ctx, view = ListView.entries[it]) },
     )
 }
