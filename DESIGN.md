@@ -210,9 +210,10 @@ coral stays `Brand.Coral` / `CoralDeep`, the one accent, never a large area.
 - Lists are Material list groups: rows of one block, big corners at the ends and small ones between, 2 dp apart.
 - Text fields in the log are softly filled and borderless, so the log reads like a journal and not a form.
 - **The log, top to bottom (0.93.16, lighter logging):** the film card and date (From memory), Talk about it, the
-  score (Overall; Memorable only when coming back later), If you like (Thoughts, lines, Why this score, story line),
-  then How you watched: **Where** (Cinema · Home · On the go) and **With** (Alone · Someone · Group) as one row of
-  chips each, optional, tap again to clear. Nothing else: no extra scores, going in, state of mind or what it asks.
+  score (Overall; Memorable only when coming back later), If you like (Thoughts, Why this score, State of mind; a muted
+  hint points to Rewind → Lines), then How you watched: **Energy**, **Setup** (Cinema · Home theatre · TV / laptop ·
+  Phone, starting on the last one chosen), **Attention** (Locked in · Mostly · Half-watching) and **With** (Alone ·
+  Someone · Group) as one row of chips each, optional, tap again to clear. Nothing else: no extra scores or what it asks.
 
 ## Long-press window (0.93.11)
 **The window adds only what the anchor doesn't show (0.93.14).** One component; its `PeekAnchor` decides the

@@ -261,7 +261,7 @@ object Story {
             x.score?.let { add("RATING" to "$it / 10") }
             if (x.date.isNotBlank()) add("DATE" to x.date)
             if (x.number > 0) add("NO." to "${x.kind} ${x.number} of ${x.dateYear}")
-            x.how.first?.let { add("WHERE" to it.label) }
+            x.how.first?.let { add("ON" to it.label) }
             x.how.second?.let { add("WITH" to when (it) { WatchCompany.ALONE -> "Just me"; WatchCompany.SOMEONE -> "Someone"; WatchCompany.GROUP -> "A group" }) }
         }.take(6)
         val col = inner / 2
@@ -467,8 +467,9 @@ object Story {
     internal fun howLine(place: WatchPlace?, company: WatchCompany?): String {
         val where = when (place) {
             WatchPlace.CINEMA -> "At the cinema"
-            WatchPlace.HOME -> "At home"
-            WatchPlace.ON_THE_GO -> "On the go"
+            WatchPlace.HOME_THEATRE -> "In the home theatre"
+            WatchPlace.TV_LAPTOP -> "At home"
+            WatchPlace.PHONE -> "On my phone"
             null -> null
         }
         val with = when (company) {

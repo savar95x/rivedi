@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.93.19] - 2026-12-13
+- How you watched: Where is now **Setup** (Cinema · Home theatre · TV / laptop · Phone), and a new log starts on the
+  setup you picked last. New **Attention** row: Locked in · Mostly · Half-watching. With stays.
+- Older entries read their old detail as a setup and attention (a projector reads as Home theatre, "Home" as TV / laptop).
+- Rewind's "How and when you watch" can also compare locked in vs distracted.
+
 ## [0.93.18] - 2026-12-13
 - The log no longer asks for a story line or lines you kept. A small note under "If you like" says where lines live:
   Rewind → Lines. Saying "quote" while you record still keeps a line. Story lines you already wrote stay.

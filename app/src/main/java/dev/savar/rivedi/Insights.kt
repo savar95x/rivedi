@@ -490,27 +490,29 @@ object Insights {
     }
 
     /**
-     * Where and with whom (0.93.16: only Where / With, read through [HowWatched], old detail included): at the cinema vs
-     * elsewhere, or alone vs with others, whichever splits your scores most. Only once both sides of a split hold
+     * Setup, company and attention (read through [HowWatched], old detail included): at the cinema vs elsewhere, alone
+     * vs with others, or locked in vs not (0.93.19), whichever splits your scores most. Only once both sides of a split hold
      * [MIN_FILMS] rated watches, and the gap is at least 0.3: otherwise nothing.
      */
     fun context(src: InsightInput): Insight? {
         val i = view(src)
-        data class Split(val cinema: Boolean, val a: List<Triple<Title, Watch, Double>>, val b: List<Triple<Title, Watch, Double>>)
+        data class Split(val kind: Int, val a: List<Triple<Title, Watch, Double>>, val b: List<Triple<Title, Watch, Double>>)
         val placed = i.rated.filter { HowWatched.place(it.second) != null }
         val withWho = i.rated.filter { HowWatched.company(it.second) != null }
+        val focused = i.rated.filter { HowWatched.attention(it.second) != null }
         val splits = listOfNotNull(
-            placed.partition { HowWatched.place(it.second) == WatchPlace.CINEMA }.let { (a, b) -> Split(true, a, b).takeIf { a.size >= MIN_FILMS && b.size >= MIN_FILMS } },
-            withWho.partition { HowWatched.company(it.second) == WatchCompany.ALONE }.let { (a, b) -> Split(false, a, b).takeIf { a.size >= MIN_FILMS && b.size >= MIN_FILMS } },
+            placed.partition { HowWatched.place(it.second) == WatchPlace.CINEMA }.let { (a, b) -> Split(0, a, b).takeIf { a.size >= MIN_FILMS && b.size >= MIN_FILMS } },
+            withWho.partition { HowWatched.company(it.second) == WatchCompany.ALONE }.let { (a, b) -> Split(1, a, b).takeIf { a.size >= MIN_FILMS && b.size >= MIN_FILMS } },
+            focused.partition { HowWatched.attention(it.second) == WatchAttention.LOCKED_IN }.let { (a, b) -> Split(2, a, b).takeIf { a.size >= MIN_FILMS && b.size >= MIN_FILMS } },
         )
         if (splits.isEmpty()) return null
         val s = splits.maxBy { abs(mean(it.a.map { x -> x.third }) - mean(it.b.map { x -> x.third })) }
         val am = mean(s.a.map { it.third }); val bm = mean(s.b.map { it.third }); val d = am - bm
-        val (aLabel, bLabel) = if (s.cinema) "at the cinema" to "elsewhere" else "watching alone" to "with others"
+        val (aLabel, bLabel) = when (s.kind) { 0 -> "at the cinema" to "elsewhere"; 1 -> "watching alone" to "with others"; else -> "locked in" to "distracted" }
         // A difference too small to matter isn't an insight: hide it rather than say "barely matters".
         if (abs(d) < 0.3) return null
         val sentence = "You rate ${f1(abs(d))} ${if (d > 0) "higher" else "lower"} $aLabel: ${f1(am)} to ${f1(bm)} $bLabel."
-        fun what(w: Watch) = if (s.cinema) HowWatched.place(w)?.label.orEmpty() else HowWatched.company(w)?.label.orEmpty()
+        fun what(w: Watch) = when (s.kind) { 0 -> HowWatched.place(w)?.label; 1 -> HowWatched.company(w)?.label; else -> HowWatched.attention(w)?.label }.orEmpty()
         return Insight(
             "context", "How and when you watch", sentence,
             Chart.Bars(listOf(Bar(aLabel.replaceFirstChar { it.uppercase() }, am, "${f1(am)} · ${s.a.size}", hot = d > 0), Bar(bLabel.replaceFirstChar { it.uppercase() }, bm, "${f1(bm)} · ${s.b.size}", hot = d < 0)), 10.0),

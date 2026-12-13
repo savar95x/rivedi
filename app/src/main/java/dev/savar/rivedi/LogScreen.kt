@@ -139,11 +139,15 @@ fun LogScreen(titleId: String, watchId: String?, finish: Boolean = false, previe
         return
     }
     val existing = remember { watchId?.let { Store.watch(it) } }
+    // A new log starts on the setup you chose last (0.93.19): most watches happen on the same screen. One tap changes it.
+    val fresh = remember {
+        Watch(titleId = titleId, whole = t.kind == Kind.TV).let { w -> HowWatched.lastSetup(Store.diary())?.let { HowWatched.withPlace(w, it) } ?: w }
+    }
     var draft by remember {
         mutableStateOf(
             // Finishing a show logs the whole show (0.80, "the show, not seasons"); one season stays a tap away below.
             existing?.let { if (finish) it.copy(watching = false, day = LocalDate.now().toEpochDay(), precision = Precision.DAY, whole = t.kind == Kind.TV || it.whole, seasons = if (t.kind == Kind.TV) emptyList() else it.seasons) else it }
-                ?: Watch(titleId = titleId, whole = t.kind == Kind.TV),
+                ?: fresh,
         )
     }
     // Lines you kept with this watch (0.40: a field of the log, not a tab). Saved onto the title, tied to this watch.
@@ -161,7 +165,7 @@ fun LogScreen(titleId: String, watchId: String?, finish: Boolean = false, previe
     val settings = Store.settings
     // "From memory" follows the date (a year, or more than two weeks ago) until you flip it yourself.
     var backfillSet by remember { mutableStateOf(existing != null) }
-    val dirty = draft != (existing ?: Watch(id = draft.id, titleId = titleId, day = draft.day, createdAt = draft.createdAt, updatedAt = draft.updatedAt)) ||
+    val dirty = draft != (existing ?: fresh.copy(id = draft.id, day = draft.day, createdAt = draft.createdAt, updatedAt = draft.updatedAt)) ||
         recordedHere.isNotEmpty() ||
         lines.filter { it.text.isNotBlank() } != linesBefore
 
@@ -573,7 +577,9 @@ fun LogScreen(titleId: String, watchId: String?, finish: Boolean = false, previe
                 Column(Modifier.padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     // Going in: your energy (back in 0.93.17). One tap, optional.
                     OneTap("Energy", Watching.ENERGY, draft.energy.ifBlank { null }, { Opts.label(it) }) { draft = draft.copy(energy = it.orEmpty()) }
-                    OneTap("Where", WatchPlace.entries, HowWatched.place(draft), { it.label }) { draft = HowWatched.withPlace(draft, it) }
+                    // Setup (0.93.19): what you watched it on, each implying how immersive it was; then how much of you it got.
+                    OneTap("Setup", WatchPlace.entries, HowWatched.place(draft), { it.label }) { draft = HowWatched.withPlace(draft, it) }
+                    OneTap("Attention", WatchAttention.entries, HowWatched.attention(draft), { it.label }) { draft = HowWatched.withAttention(draft, it) }
                     OneTap("With", WatchCompany.entries, HowWatched.company(draft), { it.label }) { draft = HowWatched.withCompany(draft, it) }
                 }
             }

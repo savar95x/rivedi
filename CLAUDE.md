@@ -31,8 +31,11 @@ Sibling projects with the same conventions: `savar95x/regista` (template for thi
    `Tier`/`Watch.tier` no longer exist; an old file's `"tier"` is ignored on read. Don't bring verdicts back.
    **Lighter logging (0.93.16, the owner's call: collect only what's worth collecting).** A log asks for the headline
    (Overall), the date / From memory, voice memos and Thoughts, Why this score, lines you kept, the story line, and
-   **Where** (Cinema · Home · On the go) / **With** (Alone · Someone · Group), both optional, one tap each
-   (`HowWatched`, `WatchPlace` / `WatchCompany`, stored in `Watch.context` as `where` / `with`, `none` = cleared).
+   **Setup** (Cinema · Home theatre · TV / laptop · Phone, 0.93.19, replacing Where; each implies how immersive it
+   was; a new log starts on the setup last chosen, `HowWatched.lastSetup`), **Attention** (Locked in · Mostly ·
+   Half-watching, 0.93.19) and **With** (Alone · Someone · Group), all optional, one tap each (`HowWatched`,
+   `WatchPlace` / `WatchAttention` / `WatchCompany`, stored in `Watch.context` as `setup` / `focus` / `with`, `none` =
+   cleared; 0.93.16–0.93.18's `where` reads cinema → Cinema, home → TV / laptop, on_the_go → Phone, never written).
    **0.93.17, the owner brought back** Energy going in (Fresh · Tired · Distracted, one tap, `Watch.energy`) and State
    of mind (free text, a "+" chip, `Watch.mood`); the title page shows them in its muted notes line (`oldNotes`).
    **Memorable is not a rescore** (0.93.17): it's how memorable a film was, whatever its score; no insight compares it
@@ -45,8 +48,9 @@ Sibling projects with the same conventions: `savar95x/regista` (template for thi
    watch (`JournalSettings.kt` deleted), extra and custom scores, Going in (wanted, energy), state of mind, What it asks
    (effort, best with), and the detailed dimensions (screen, sound, light, attention, place) and setups. Old values stay
    in the journal files and in Export (unchanged) and round-trip untouched (`ModelTest.oldFieldsLoadAndRoundTrip`).
-   Old detail reads as Where / With for display and analytics (`HowWatched.place` / `company`: screen cinema/IMAX or
-   place cinema → Cinema; phone or travelling → On the go; any other screen or a room → Home; alone → Alone; partner →
+   Old detail reads as Setup / Attention / With for display and analytics (`HowWatched.place` / `attention` / `company`:
+   screen cinema/IMAX or place cinema → Cinema; projector → Home theatre; phone or travelling → Phone; any other screen
+   or a room → TV / laptop; uninterrupted → Locked in, interruptions/people around → Mostly, half watching → Half; alone → Alone; partner →
    Someone; friends/family/crowd → Group; else empty). Old free-text notes (state of mind, a hand-typed "wanted") show
    read-only on the entry (`oldNotes`). Don't bring the removed inputs back.
 6. **At most 2 views and 3 sorts per screen (owner's rule, 0.41); every option must serve a real job.** Most people
@@ -83,7 +87,7 @@ names) and `stoppedAt` (Stop watching: off the shelf, nothing lost); `scores` ax
 | `Backup.kt` | Zip export/import of journal.json + memos (merge on import). |
 | `Export.kt`, `Ladder.kt` | Export for analysis: one flat JSON via the file picker, schema in `docs/export-schema.md` (bump `Export.SCHEMA` on breaking changes). `Ladder`: the "nearest films on this score" line under each slider (sorted once, binary search). Analytics UI: Rewind's insights (0.45). |
 | `Story.kt`, `StorySheet.kt` | 1080×1920 story card drawn on a platform Canvas in the family palette, three `StoryTemplate`s (Poster, Ticket, Placard), all clear of Instagram's top bar and reply bar; Instagram ADD_TO_STORY intent with share-sheet fallback; save to Pictures/Rivedi. Opens from the title page's Story button, from Share story on the ending page (0.62, `Nav.storyFor`, an overlay over any screen since 0.78) and by itself after a backfill: the card is the app's reason to exist, keep it discoverable and beautiful. |
-| `LogScreen.kt` (layers) | **Since 0.93.16 (lighter logging):** the film card and date, Talk about it, the score (the headline; Memorable too when editing 2+ days on or once given), "If you like" (Thoughts, Why this score, State of mind; 0.93.18: no lines or story line, a hint points to Rewind → Lines), then Energy and How you watched: Where and With as one-tap chips (`OneTap`). Nothing else. **Lines are a log field:** `Line.watchId` ties a line to its watch; the log edits that watch's lines (blank = delete on save) and saves them onto the title with `Store.saveLine`. A transcript segment starting with "quote" (`SPOKEN_LINE`, `END_QUOTE`, tested) goes to a line instead of Thoughts. |
+| `LogScreen.kt` (layers) | **Since 0.93.16 (lighter logging):** the film card and date, Talk about it, the score (the headline; Memorable too when editing 2+ days on or once given), "If you like" (Thoughts, Why this score, State of mind; 0.93.18: no lines or story line, a hint points to Rewind → Lines), then Energy and How you watched: Setup, Attention and With as one-tap chips (`OneTap`). Nothing else. **Lines are a log field:** `Line.watchId` ties a line to its watch; the log edits that watch's lines (blank = delete on save) and saves them onto the title with `Store.saveLine`. A transcript segment starting with "quote" (`SPOKEN_LINE`, `END_QUOTE`, tested) goes to a line instead of Thoughts. |
 | `LogScreen.kt` (calendar) | "When did you watch it?" uses `MonthCalendar` (0.36), not Material's `DatePicker`: the stock picker's fixed min width cut off Saturday on the owner's phone. Seven weight-1 columns, locale's first weekday, 6 fixed rows, tap the month for a year grid. Don't switch back. |
 | `RewindScreen.kt` | The Rewind tab (0.40): `object Rewind` (on this day, numbers; pure, tested) and its screen. |
 | `Glow.kt`, `Shared.kt` | The poster glow (0.50) and the poster-to-page transition (0.50); see **Shared look**. |
@@ -337,7 +341,7 @@ lines as a `Deck` (swipe; dealt by `LinesPrefs.seed` once per launch) with "All 
 search + "By film" poster grid with counts → `FilmLinesPage`), then **Insights (0.45)**: `Insights.all` (Insights.kt,
 pure, tested) ranks ~19 insights, each a function returning null below its threshold (`MIN_FILMS` 5 for averages,
 `MIN_GROUP` 3 per group, `MIN_DIRECTOR` 2): hot takes, genres by score, grew/faded, scale, love words, vs IMDb,
-directors, talk length vs score, words, runtime sweet spot, context (0.93.16: Where / With only, cinema vs elsewhere or alone vs with others, each side ≥ `MIN_FILMS`; hidden if < 0.3 apart), rewatch changes, memo
+directors, talk length vs score, words, runtime sweet spot, context (cinema vs elsewhere, alone vs with others, or locked in vs not (0.93.19), each side ≥ `MIN_FILMS`; hidden if < 0.3 apart), rewatch changes, memo
 time, decades, weekdays, months (all time only), streaks, films vs shows, watchlist health (`Watch.listedAt`, stamped
 in `Store.saveWatch` since 0.45). `Span` This year / All time (`InsightPrefs`). Cards (`InsightsUi.kt`): grey-caps topic,
 one sentence in `QuoteFont`, a small chart with **at most one coral highlight** (0.51: the hot bar, the lead film's
@@ -379,7 +383,7 @@ Unrated sliders are a "Tap to rate" capsule (tap position → score).
 `Nav`); files are deleted only on Save (gone from the draft) or Discard (`recordedHere`). Re-transcribing a memo that
 already has a transcript replaces only that transcript, never Thoughts. `MemoChip` puts Transcribe/Delete behind one
 ⋯. Scores are `ScoreRow`s (name left, coral value right; one open at a time, the headline open on a new log, none on
-Edit; Clear under the slider, with Undo). How you watched is two chip rows, Where and With (0.93.16; 0.61–0.93.15's
+Edit; Clear under the slider, with Undo). How you watched is chip rows, Setup, Attention and With (0.93.19; 0.61–0.93.15's
 Advanced pages are gone). Only Thoughts is always a field; lines, Why and Story line are "+" chips
 (`OptField`) until they hold text, and fold back when left empty (a deleted line gets Undo).
 **Closure (0.62):** a new log for today (not From memory, not Still watching) shows only `FilmCard` with a "Today"

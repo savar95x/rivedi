@@ -163,33 +163,56 @@ data class Preset(val name: String, val values: Map<String, String>) {
 
 /**
  * How you watched, since 0.93.16 (the owner's "lighter logging"): two optional one-tap choices, Where and With. New
- * choices are stored in [Watch.context] under [HowWatched.WHERE] / [HowWatched.WITH]; older watches keep their detailed
+ * choices are stored in [Watch.context] under [HowWatched.SETUP] / [HowWatched.FOCUS] / [HowWatched.WITH]; older watches keep their detailed
  * context ([Watching.DIMENSIONS]) untouched, and it's read into these for display and analytics (files never rewritten).
  */
-enum class WatchPlace(val key: String, val label: String) { CINEMA("cinema", "Cinema"), HOME("home", "Home"), ON_THE_GO("on_the_go", "On the go") }
+/**
+ * Setup (0.93.19, the owner's call; Where in 0.93.16–0.93.18): what you watched it on, each one implying how immersive
+ * it was. Stored under [HowWatched.SETUP]. Keys are frozen.
+ */
+enum class WatchPlace(val key: String, val label: String) {
+    CINEMA("cinema", "Cinema"), HOME_THEATRE("home_theatre", "Home theatre"), TV_LAPTOP("tv_laptop", "TV / laptop"), PHONE("phone", "Phone"),
+}
 
 enum class WatchCompany(val key: String, val label: String, val phrase: String) {
     ALONE("alone", "Alone", "Alone"), SOMEONE("someone", "Someone", "With someone"), GROUP("group", "Group", "With a group"),
 }
 
+/** Attention (0.93.19): how much of you the film got. Stored under [HowWatched.FOCUS]. Keys are frozen. */
+enum class WatchAttention(val key: String, val label: String) {
+    LOCKED_IN("locked_in", "Locked in"), MOSTLY("mostly", "Mostly"), HALF("half", "Half-watching"),
+}
+
 object HowWatched {
-    const val WHERE = "where"
+    const val SETUP = "setup"
+    const val FOCUS = "focus"
     const val WITH = "with"
+    /** 0.93.16–0.93.18's Where (cinema / home / on_the_go): read, never written again. */
+    const val WHERE = "where"
     /** Stored when you clear a choice on an older watch, so its old detail doesn't show through again. */
     const val NONE = "none"
 
     /**
-     * Where: the new choice if made, else read from old data. Screen Cinema/IMAX (or place Cinema) → Cinema; a phone or
-     * travelling → On the go; any other screen or a room → Home; nothing recorded → null.
+     * Setup: the choice if made, else read from older data. 0.93.16's Where: cinema → Cinema, home → TV / laptop, on the
+     * go → Phone. The detailed dimensions: screen cinema/IMAX (or place cinema) → Cinema; a projector → Home theatre; a
+     * phone or travelling → Phone; any other screen or a room → TV / laptop; nothing recorded → null.
      */
     fun place(w: Watch): WatchPlace? {
-        w.context[WHERE]?.let { v -> return WatchPlace.entries.firstOrNull { it.key == v } }
+        w.context[SETUP]?.let { v -> return WatchPlace.entries.firstOrNull { it.key == v } }
+        when (w.context[WHERE]) {
+            null -> Unit
+            "cinema" -> return WatchPlace.CINEMA
+            "home" -> return WatchPlace.TV_LAPTOP
+            "on_the_go" -> return WatchPlace.PHONE
+            else -> return null
+        }
         val screen = w.context["screen"]
         val where = w.context["place"]
         return when {
             screen == "cinema" || screen == "imax" || where == "cinema" -> WatchPlace.CINEMA
-            screen == "phone" || where == "travelling" -> WatchPlace.ON_THE_GO
-            screen != null || where in setOf("my_room", "friends_room", "living_room") -> WatchPlace.HOME
+            screen == "phone" || where == "travelling" -> WatchPlace.PHONE
+            screen == "projector" -> WatchPlace.HOME_THEATRE
+            screen != null || where in setOf("my_room", "friends_room", "living_room") -> WatchPlace.TV_LAPTOP
             else -> null
         }
     }
@@ -205,11 +228,29 @@ object HowWatched {
         }
     }
 
-    fun withPlace(w: Watch, p: WatchPlace?): Watch = w.copy(context = w.context + (WHERE to (p?.key ?: NONE)))
-    fun withCompany(w: Watch, c: WatchCompany?): Watch = w.copy(context = w.context + (WITH to (c?.key ?: NONE)))
+    /** Attention: the choice if made, else the old dimension (uninterrupted → Locked in; interruptions or people around → Mostly; half-watching → Half). */
+    fun attention(w: Watch): WatchAttention? {
+        w.context[FOCUS]?.let { v -> return WatchAttention.entries.firstOrNull { it.key == v } }
+        return when (w.context["attention"]) {
+            "uninterrupted" -> WatchAttention.LOCKED_IN
+            "few_interruptions", "people_around" -> WatchAttention.MOSTLY
+            "half_watching" -> WatchAttention.HALF
+            else -> null
+        }
+    }
 
-    /** "Cinema · With someone", or null when neither is known. */
-    fun line(w: Watch): String? = listOfNotNull(place(w)?.label, company(w)?.phrase).joinToString(" · ").ifBlank { null }
+    fun withPlace(w: Watch, p: WatchPlace?): Watch = w.copy(context = w.context + (SETUP to (p?.key ?: NONE)))
+    fun withCompany(w: Watch, c: WatchCompany?): Watch = w.copy(context = w.context + (WITH to (c?.key ?: NONE)))
+    fun withAttention(w: Watch, a: WatchAttention?): Watch = w.copy(context = w.context + (FOCUS to (a?.key ?: NONE)))
+
+    /** The setup you chose most recently on a new log, the default for the next one (0.93.19), or null. */
+    fun lastSetup(watches: List<Watch>): WatchPlace? = watches
+        .filter { it.context[SETUP] != null && it.context[SETUP] != NONE }
+        .maxByOrNull { it.createdAt }
+        ?.let { place(it) }
+
+    /** "Cinema · Locked in · With someone", or null when nothing is known. */
+    fun line(w: Watch): String? = listOfNotNull(place(w)?.label, attention(w)?.label, company(w)?.phrase).joinToString(" · ").ifBlank { null }
 }
 
 object Watching {

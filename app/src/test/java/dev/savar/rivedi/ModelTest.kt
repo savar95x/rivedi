@@ -408,9 +408,10 @@ class ModelTest {
     }
 
     @Test fun storyHowLine() {
-        assertEquals("At home, alone", Story.howLine(WatchPlace.HOME, WatchCompany.ALONE))
+        assertEquals("At home, alone", Story.howLine(WatchPlace.TV_LAPTOP, WatchCompany.ALONE))
+        assertEquals("In the home theatre with someone", Story.howLine(WatchPlace.HOME_THEATRE, WatchCompany.SOMEONE))
         assertEquals("At the cinema with a group", Story.howLine(WatchPlace.CINEMA, WatchCompany.GROUP))
-        assertEquals("On the go", Story.howLine(WatchPlace.ON_THE_GO, null))
+        assertEquals("On my phone", Story.howLine(WatchPlace.PHONE, null))
         assertEquals("With someone", Story.howLine(null, WatchCompany.SOMEONE))
         assertEquals("", Story.howLine(null, null))
     }
@@ -423,11 +424,28 @@ class ModelTest {
         assertEquals(WatchPlace.CINEMA, HowWatched.place(w("screen" to "imax")))
         assertEquals(WatchPlace.CINEMA, HowWatched.place(w("screen" to "cinema")))
         assertEquals(WatchPlace.CINEMA, HowWatched.place(w("place" to "cinema")))
-        assertEquals(WatchPlace.ON_THE_GO, HowWatched.place(w("screen" to "phone")))
-        assertEquals(WatchPlace.ON_THE_GO, HowWatched.place(w("place" to "travelling", "screen" to "laptop")))
-        assertEquals(WatchPlace.HOME, HowWatched.place(w("screen" to "4k_oled_tv")))
-        assertEquals(WatchPlace.HOME, HowWatched.place(w("screen" to "Grandma's TV")))
-        assertEquals(WatchPlace.HOME, HowWatched.place(w("place" to "my_room")))
+        assertEquals(WatchPlace.PHONE, HowWatched.place(w("screen" to "phone")))
+        assertEquals(WatchPlace.PHONE, HowWatched.place(w("place" to "travelling", "screen" to "laptop")))
+        assertEquals(WatchPlace.HOME_THEATRE, HowWatched.place(w("screen" to "projector")))
+        assertEquals(WatchPlace.TV_LAPTOP, HowWatched.place(w("screen" to "4k_oled_tv")))
+        assertEquals(WatchPlace.TV_LAPTOP, HowWatched.place(w("screen" to "Grandma's TV")))
+        assertEquals(WatchPlace.TV_LAPTOP, HowWatched.place(w("place" to "my_room")))
+        // 0.93.16–0.93.18's Where reads as a setup.
+        assertEquals(WatchPlace.CINEMA, HowWatched.place(w("where" to "cinema")))
+        assertEquals(WatchPlace.TV_LAPTOP, HowWatched.place(w("where" to "home")))
+        assertEquals(WatchPlace.PHONE, HowWatched.place(w("where" to "on_the_go")))
+        assertEquals(null, HowWatched.place(w("where" to "none", "screen" to "cinema")))
+        // Attention, new and old.
+        assertEquals(WatchAttention.LOCKED_IN, HowWatched.attention(w("attention" to "uninterrupted")))
+        assertEquals(WatchAttention.MOSTLY, HowWatched.attention(w("attention" to "people_around")))
+        assertEquals(WatchAttention.HALF, HowWatched.attention(w("attention" to "half_watching")))
+        assertEquals(WatchAttention.MOSTLY, HowWatched.attention(HowWatched.withAttention(w("attention" to "half_watching"), WatchAttention.MOSTLY)))
+        assertEquals(null, HowWatched.attention(HowWatched.withAttention(w("attention" to "half_watching"), null)))
+        // The next log starts on the setup last chosen.
+        val a = HowWatched.withPlace(Watch(titleId = "a", createdAt = 1), WatchPlace.CINEMA)
+        val b = HowWatched.withPlace(Watch(titleId = "b", createdAt = 2), WatchPlace.HOME_THEATRE)
+        assertEquals(WatchPlace.HOME_THEATRE, HowWatched.lastSetup(listOf(a, b, w("screen" to "phone"))))
+        assertEquals(null, HowWatched.lastSetup(listOf(w("screen" to "phone"))))
         assertEquals(null, HowWatched.place(w("light" to "dark")))
         assertEquals(null, HowWatched.place(w("place" to "Grandma's")))
         assertEquals(WatchCompany.ALONE, HowWatched.company(w("company" to "alone")))
@@ -438,11 +456,12 @@ class ModelTest {
         assertEquals(null, HowWatched.company(w("company" to "the dog")))
         // A choice made since wins; clearing it on an old watch stays cleared.
         val old = w("screen" to "cinema", "company" to "alone")
-        assertEquals(WatchPlace.HOME, HowWatched.place(HowWatched.withPlace(old, WatchPlace.HOME)))
+        assertEquals(WatchPlace.TV_LAPTOP, HowWatched.place(HowWatched.withPlace(old, WatchPlace.TV_LAPTOP)))
         assertEquals(null, HowWatched.place(HowWatched.withPlace(old, null)))
         assertEquals(WatchCompany.GROUP, HowWatched.company(HowWatched.withCompany(old, WatchCompany.GROUP)))
         assertEquals("Cinema · Alone", HowWatched.line(old))
-        assertEquals("Home · With a group", HowWatched.line(w("where" to "home", "with" to "group")))
+        assertEquals("TV / laptop · With a group", HowWatched.line(w("where" to "home", "with" to "group")))
+        assertEquals("Cinema · Locked in · Alone", HowWatched.line(w("setup" to "cinema", "focus" to "locked_in", "with" to "alone")))
         assertEquals(null, HowWatched.line(w()))
     }
 
@@ -453,7 +472,7 @@ class ModelTest {
         assertEquals(w, again)
         assertEquals(mapOf("overall" to 77, "engagement" to 90, "memorable" to 85), again.scores)
         assertEquals(listOf("blown_away", "tired", "demanding", "a_cinema", "m"), listOf(again.wanted, again.energy, again.effort, again.bestWith, again.mood))
-        assertEquals(WatchPlace.HOME, HowWatched.place(again)) // a 4K OLED TV at Grandma's
+        assertEquals(WatchPlace.TV_LAPTOP, HowWatched.place(again)) // a 4K OLED TV at Grandma's
         assertEquals(WatchCompany.SOMEONE, HowWatched.company(again)) // a partner
         // The old notes still show, read-only: the state of mind (the chip-picked "wanted" isn't a note).
         assertEquals("Going in tired · m", oldNotes(again))
