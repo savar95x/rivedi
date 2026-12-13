@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.93.4] - 2026-12-13
+- The lifted Gallery card: the poster grows a little as it lifts; the details sit in two tiers beside it, what the
+  title is at the top (name, year and length, who made it, genres) and your part at the bottom (your score and when
+  you watched it; in the Watchlist, IMDb and Pin / Remove). The card takes on the poster's colour, faintly.
+- Tapping the lifted card opens the page with the poster flying straight from the card, instead of snapping back
+  into the wall first.
+
 ## [0.93.3] - 2026-12-13
 - The lifted Gallery card is about the details now: the poster keeps its size (never stretched past its resolution)
   and the name, director, year and length sit beside it, with your watch date and score in the Diary, IMDb and

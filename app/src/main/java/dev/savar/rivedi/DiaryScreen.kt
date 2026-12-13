@@ -310,7 +310,7 @@ private fun DiaryBody(
                             ix.item("galleryTop") { Spacer(Modifier.height(8.dp)) }
                             ix.grid(rows, 3, { "g:" + it.second.id }, gap = GALLERY_GAP, mark = { it.third }) { (t, w), m ->
                                 val nav = LocalNav.current
-                                GalleryTile(t, m, shared = "d:" + w.id, peek = { DiaryPeek(t, w) }) { nav.open(Route.TitlePage(t.id, from = "d:" + w.id)) }
+                                GalleryTile(t, m, shared = "d:" + w.id, peekTop = { DiaryPeekTop(t, w) }, peekBottom = { DiaryPeekBottom(w) }) { nav.open(Route.TitlePage(t.id, from = "d:" + w.id)) }
                             }
                         }
                     } else if (sort == DiarySort.DATE && view == DiaryView.POSTERS) {
@@ -455,16 +455,21 @@ private fun ListRow(t: Title, w: Watch, byDate: Boolean, shape: androidx.compose
     )
 }
 
-/** The Diary Gallery's long-press card (0.93.1): the title (and part of a show), when, your score. */
+/** The Diary Gallery's lifted card (0.93.4): what it is (part of a show in the name), then when you watched it and your score. */
 @Composable
-private fun DiaryPeek(t: Title, w: Watch) {
+private fun DiaryPeekTop(t: Title, w: Watch) {
     val part = if (t.kind == Kind.TV) Shows.part(w, t).ifBlank { null } else null
-    PeekTitle(t.name + (part?.let { " · $it" } ?: ""))
-    PeekFacts(t)
-    // When you watched it, then your score (0.93.3: the details are what the lifted card is for).
-    PeekLine(listOfNotNull(heroDate(w)?.let { "Watched $it" } ?: "Date unknown", "Rewatch".takeIf { w.id in Store.rewatchIds() }).joinToString(" · "))
+    PeekAbout(t, t.name + (part?.let { " · $it" } ?: ""))
+}
+
+@Composable
+private fun DiaryPeekBottom(w: Watch) {
     val v = scoreLine(w)
-    if (v.isNotBlank()) ScorePill(v, Modifier.padding(top = 12.dp))
+    PeekYours(
+        lead = if (v.isNotBlank()) ({ ScorePill(v, large = true) }) else null,
+        line = heroDate(w)?.let { "Watched $it" } ?: "Date unknown",
+        sub = if (w.id in Store.rewatchIds()) "Rewatch" else null,
+    )
 }
 
 private val DAY_IN_MONTH = java.time.format.DateTimeFormatter.ofPattern("EEE d", Locale.getDefault())

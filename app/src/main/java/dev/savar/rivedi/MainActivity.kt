@@ -316,7 +316,7 @@ fun RivediRoot(
         // tile showed a stuck grey state behind its caption).
         val focus = androidx.compose.ui.platform.LocalFocusManager.current
         LaunchedEffect(layer == null) { if (layer == null) focus.clearFocus(force = true) }
-        Box(Modifier.fillMaxSize().hiddenWhile(layer != null).peekBackdrop(nav)) {
+        Box(Modifier.fillMaxSize().hiddenWhile(layer != null)) {
         // Poster-to-page (0.50, Shared.kt): the stack sits in a SharedTransitionLayout, each page gets its scope.
         androidx.compose.animation.SharedTransitionLayout { CompositionLocalProvider(LocalShared provides this) {
         AnimatedContent(
@@ -336,8 +336,10 @@ fun RivediRoot(
             modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface),
         ) { r -> CompositionLocalProvider(LocalPageScope provides this, LocalRouteKey provides (r?.toString() ?: "tabs")) {
             if (r == null) {
-                saved.SaveableStateProvider("tabs") {
+                saved.SaveableStateProvider("tabs") { Box(Modifier.fillMaxSize()) {
                     Scaffold(
+                        // Blurs a little behind a lifted Gallery poster (0.93.3, [PeekLayer]).
+                        modifier = Modifier.peekBackdrop(nav),
                         containerColor = MaterialTheme.colorScheme.surface,
                         // At the bottom, Gmail's way (0.93.1): the floating Log / Add button rises above it.
                         snackbarHost = { RivediSnackbarHost(snackbar) },
@@ -359,7 +361,10 @@ fun RivediRoot(
                             }
                         }
                     }
-                }
+                    // A lifted Gallery poster (0.93.2), over the tabs and the tab bar. Inside the tabs' page (0.93.4) so
+                    // its poster takes part in poster-to-page: tapping the card flies the poster from there.
+                    PeekLayer(nav)
+                } }
             } else {
                 BackHandler { nav.back() }
                 Scaffold(
@@ -420,8 +425,6 @@ fun RivediRoot(
                 }
             }
         }
-        // A lifted Gallery poster, over everything (0.93.2).
-        Box(Modifier.fillMaxSize()) { PeekLayer(nav) }
     }
 }
 

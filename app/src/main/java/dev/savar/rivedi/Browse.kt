@@ -648,7 +648,9 @@ internal fun GalleryTile(
     modifier: Modifier,
     shared: String? = null,
     key: String = shared ?: t.id,
-    peek: (@Composable ColumnScope.(close: () -> Unit) -> Unit)? = null,
+    /** The lifted card's tiers (0.93.4, [PeekSpec]): what it is, and your part in it. No [peekTop], no lifting. */
+    peekTop: (@Composable ColumnScope.() -> Unit)? = null,
+    peekBottom: @Composable ColumnScope.(close: () -> Unit) -> Unit = {},
     onClick: () -> Unit,
 ) {
     val nav = LocalNav.current
@@ -663,15 +665,16 @@ internal fun GalleryTile(
             .clip(RoundedCornerShape(GALLERY_CORNER)).focusProperties { canFocus = false }
             .combinedClickable(
                 onClick = onClick,
-                onLongClick = if (peek == null) null else ({
+                onLongClick = if (peekTop == null) null else ({
                     if (bounds.width > 0f) {
                         haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
-                        nav.peek = PeekSpec(key, t, bounds, with(density) { bounds.width.toDp() }, onClick, peek)
+                        nav.peek = PeekSpec(key, shared, t, bounds, with(density) { bounds.width.toDp() }, onClick, peekTop, peekBottom)
                     }
                 }),
             ),
     ) {
-        Poster(t, maxWidth, corner = GALLERY_CORNER, showName = true, shared = shared)
+        // While lifted, the card's poster carries the shared key (0.93.4), so opening the page flies from there.
+        Poster(t, maxWidth, corner = GALLERY_CORNER, showName = true, shared = shared.takeIf { !lifted })
     }
 }
 

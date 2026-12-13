@@ -80,7 +80,7 @@ names) and `stoppedAt` (Stop watching: off the shelf, nothing lost); `scores` ax
 | Launcher icon | One icon, the ticket (`ic_launcher_ticket`), on MainActivity itself. The owner removed the icon picker in 0.10.2: don't add switchable icons back. **Rivedi's own mark since 0.53, not the family palette:** a solid cream ticket with small notches and a three-dash perforation, tilted −12°, on a tonal gradient tile, coral-red `#FF6A55` → `#E23E4A` (0.66, the owner's pick t2; 0.55's coral → magenta felt cheap, its deep notches read as a camera); see **App icon** in `DESIGN.md`. The tile is a gradient vector background layer (`ic_bg_ticket`), not a colour. The bolder colours are for the icon only: in-app coral stays `Brand.Coral`. Drawables from `docs/icon/make.py --write` (`SHAPE_PICK` + `TILE_PICK` = the chosen mark and tile; ~80 px on OxygenOS + 10%, optically centred, safe-zone checked); never hand-edit them. `docs/icon/rivedi-512.png` is the 512 px Play Store/README icon. |
 | `Theme.kt`, `Fonts.kt`, `Components.kt`, `Updater.kt`, `Posters.kt`, `Fmt.kt`, `Http.kt` | Shared with the siblings: theme, Google Fonts, Group/NavRow/Page, GitHub Releases updater; poster cache (+ `PosterBackdrop` and `Blur`: pre-blurred, cached poster backdrops). |
 
-## Screens today (0.93.3)
+## Screens today (0.93.4)
 Owner's direction (Dec 2026): **minimal, only what makes the app useful**; he dictates changes and tests each
 release on his phone. History of what he tried and rejected is in `CHANGELOG.md`; the "don't" notes below are the
 ones that matter.
@@ -229,12 +229,19 @@ bar (0.93.2, as the Watchlist's wall sits under its pill); **long-press lifts th
 owner's ask "animate fluidly"): `GalleryTile` sets `Nav.peek` (`PeekSpec`: the tile's root bounds, the details) and
 hides itself; `PeekLayer` (over everything in `RivediRoot`) grows a card out of the tile, centred, the screen's width
 less 20 dp margins (`surfaceContainerHigh`, 26 dp corners, 20 dp padding, shadow) on one no-bounce spring
-(0.86 / MediumLow). **0.93.3, the owner's calls:** the poster rides along **at its tile size, never zoomed past its
-resolution**; the card is about the details, beside the poster (`PeekTitle` in the serif, 22 sp, up to 3 lines;
-`PeekFacts` = credit, then years · `Fmt.length`; `DiaryPeek` adds "Watched 13 Dec 2026 · Rewatch" and your
-`ScorePill`), fading in from behind the poster over the last 55 %; text sits in `LocalContentColor` onSurface (the
-layer has no Surface: 0.93.2's name rendered black). The screen behind **blurs slightly** (8 dp at full lift,
-`peekBackdrop` on the root's content, read in the draw phase from `Nav.peekAmount`) and dims 32 %: **a live blur,
+(0.86 / MediumLow). **0.93.3–0.93.4, the owner's calls:** the poster rides along and grows **slightly**
+(`PEEK_ZOOM` 1.2, decoded at the tile's size and scaled: Wikipedia's posters are only a little larger than a tile;
+0.93.3's no-zoom felt flat); the card is about the details, beside the poster, in **two tiers** (`PeekSpec.top` /
+`bottom`, the column as tall as the poster, `SpaceBetween`): top = `PeekAbout` (serif name 23 sp up to 3 lines, then
+years · `Fmt.length` a step quieter, credit, two `Genres`); bottom = your part, level with the poster's foot
+(`PeekYours`: Diary = large `ScorePill` + "Watched 13 Dec 2026" / "Rewatch"; Watchlist = IMDb in a neutral pill
+(coral is only your scores) + a tonal Pin and Remove; Watching = "At S2 · E3"). The card carries the poster's
+`heroGlow`. Details fade in from behind the poster over the last 55 %; text sits in `LocalContentColor` onSurface (the
+layer has no Surface: 0.93.2's name rendered black). **Tap the card and the poster flies from the card into the
+page (0.93.4):** `PeekLayer` lives *inside the tabs' page* in `RivediRoot` (over the Scaffold and tab bar), so its
+poster carries the tile's shared key (`PeekSpec.shared`; the tile drops it while lifted); the peek is let go 600 ms
+after the page opens. The screen behind **blurs slightly** (8 dp at full lift,
+`peekBackdrop` on the tabs' Scaffold, read in the draw phase from `Nav.peekAmount`) and dims 32 %: **a live blur,
 the owner's experiment against DESIGN.md's "blur only from posters"; don't spread it without asking.** Tap outside
 or Back shrinks it back into its tile; tap the card opens the page. Sorts: **Date watched** (months; years in Posters) and **Rating** (`Band`s named Great/Good/Decent/Weak/Unrated). Search covers your notes too (index built off the main thread).
 
@@ -260,8 +267,8 @@ follow the selected segment. Not a third view or a sort.
 Views: **List** (default: notification-style row with a small poster, title, `YearLine`), **Posters**
 (`ListView.LARGE`, three across since 0.90, the Diary's gaps) and **Gallery** (0.93, the experiment: Watching then
 the watchlist as one poster grid, no headings or captions, 16 dp under the pill; long-press lifts it with
-`WatchlistPeek`: title, `PeekFacts`, IMDb, and Pin/Unpin · Remove, the list's long-press menu; Watching tiles show
-"At S2 · E3 · 3d"). **The pill sits 8 dp under the search bar, 4 dp above the list (0.93.2): the two read as one set of
+`PeekAbout` and `WatchlistPeekBottom`: IMDb, and Pin/Unpin · Remove, the list's long-press menu; Watching tiles show
+"At S2 · E3"). **The pill sits 8 dp under the search bar, 4 dp above the list (0.93.2): the two read as one set of
 controls.**
 **Sorts (0.93, the owner's call: two pills; 0.93.1 labels):** **Added** (the default; tapping it again flips to
 oldest first, `ADDED_OLD`; the label never changes, a 16 dp `ArrowDownward` beside it turns 180°, so the pill doesn't

@@ -420,10 +420,8 @@ private fun BoxScope.WatchlistList(
                 if (w != null) {
                     val nav = LocalNav.current
                     val since = Spotlight.since(java.time.Instant.ofEpochMilli(w.updatedAt).atZone(java.time.ZoneId.systemDefault()).toLocalDate(), LocalDate.now())
-                    GalleryTile(t, m, peek = {
-                        PeekTitle(t.name)
-                        PeekFacts(t)
-                        PeekLine("At " + Shows.progress(w).label + " · " + since)
+                    GalleryTile(t, m, peekTop = { PeekAbout(t) }, peekBottom = {
+                        PeekYours(lead = null, line = "At " + Shows.progress(w).label, sub = "Moved on " + since.lowercase().let { if (it.endsWith("d") || it.endsWith("w") || it.endsWith("mo") || it.endsWith("y")) "$it ago" else it })
                     }) { nav.open(Route.Progress(w.id)) }
                 } else {
                     WatchlistItem(t, view, m)
@@ -558,16 +556,33 @@ internal fun removeFromWatchlist(nav: Nav, t: Title) {
     nav.undo("Removed from your watchlist") { Store.restoreWatchlist(t) }
 }
 
-/** The Watchlist Gallery's long-press card (0.93.1): title, year, IMDb, then Pin and Remove (the list's long-press menu). */
+/**
+ * The Watchlist Gallery's lifted card, bottom tier (0.93.4): IMDb's score (when known), then Pin and Remove, the
+ * list's long-press menu.
+ */
 @Composable
-private fun ColumnScope.WatchlistPeek(t: Title, close: () -> Unit) {
+private fun ColumnScope.WatchlistPeekBottom(t: Title, close: () -> Unit) {
     val nav = LocalNav.current
-    PeekTitle(t.name)
-    PeekFacts(t)
-    PeekLine(Critics.imdb(t)?.let { "IMDb " + Scores.text(it) })
-    Row(Modifier.padding(top = 8.dp).offset(x = (-12).dp)) {
-        androidx.compose.material3.TextButton(onClick = { close(); togglePin(nav, t) }) { Text(if (t.pinnedAt != null) "Unpin" else "Pin") }
-        androidx.compose.material3.TextButton(onClick = { close(); removeFromWatchlist(nav, t) }) { Text("Remove") }
+    Critics.imdb(t)?.let { r -> PeekYours(lead = { ImdbMark(Scores.text(r)) }, line = "IMDb", sub = null) }
+    Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        androidx.compose.material3.FilledTonalButton(
+            onClick = { close(); togglePin(nav, t) },
+            contentPadding = PaddingValues(horizontal = 14.dp),
+            modifier = Modifier.height(36.dp),
+        ) {
+            Icon(Icons.Rounded.PushPin, null, Modifier.size(16.dp))
+            Spacer(Modifier.width(6.dp))
+            Text(if (t.pinnedAt != null) "Unpin" else "Pin")
+        }
+        androidx.compose.material3.TextButton(onClick = { close(); removeFromWatchlist(nav, t) }, modifier = Modifier.height(36.dp)) { Text("Remove") }
+    }
+}
+
+/** IMDb's score as a quiet neutral pill (coral is only for your own scores). */
+@Composable
+private fun ImdbMark(text: String) {
+    androidx.compose.material3.Surface(shape = androidx.compose.foundation.shape.CircleShape, color = MaterialTheme.colorScheme.surfaceContainerHighest) {
+        Text(text, style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"), modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp))
     }
 }
 
@@ -583,7 +598,7 @@ private fun WatchlistItem(t: Title, view: ListView, modifier: Modifier, shape: a
         when (view) {
             ListView.LIST -> TitleRow(t, shape, onClick, onLong)
             ListView.LARGE -> PosterTile(t, view, onClick, onLong)
-            ListView.GALLERY -> GalleryTile(t, Modifier.fillMaxWidth(), shared = "w:" + t.id, peek = { close -> WatchlistPeek(t, close) }, onClick = onClick)
+            ListView.GALLERY -> GalleryTile(t, Modifier.fillMaxWidth(), shared = "w:" + t.id, peekTop = { PeekAbout(t) }, peekBottom = { close -> WatchlistPeekBottom(t, close) }, onClick = onClick)
         }
         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
             val pinned = t.pinnedAt != null

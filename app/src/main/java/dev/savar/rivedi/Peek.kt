@@ -7,11 +7,15 @@ import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
@@ -41,6 +45,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TileMode
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
@@ -54,27 +59,33 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 
 /**
- * A Gallery poster lifted out of the wall (0.93.2, the owner's ask: "animate fluidly"; 0.93.3: about the details).
- * Long-press a tile: the card grows out of it into the middle of the screen, the poster riding along at its own
- * size (0.93.3, the owner: never zoomed past its resolution) with the details beside it; tap outside or Back and it
- * all goes back into the tile. The tile is hidden while lifted, so it reads as one object moving. The screen behind
- * blurs a little and dims (0.93.3, the owner's experiment; [peekBackdrop]). Drawn by [PeekLayer] over every screen.
+ * A Gallery poster lifted out of the wall (0.93.2, the owner's ask: "animate fluidly"; 0.93.3–0.93.4: about the
+ * details). Long-press a tile: a card grows out of it into the middle of the screen, the poster riding along and
+ * growing a little ([PEEK_ZOOM], 0.93.4: "slightly"; the source posters are only a little larger than a tile), the
+ * details beside it in two tiers ([top]: what the title is; [bottom]: your part in it). Tap outside or Back and it all
+ * goes back into the tile. Tap the card and the poster flies from the card into the title page (0.93.4): the layer
+ * lives inside the tabs' page ([LocalPageScope]), so its poster carries the tile's shared key while lifted.
  *
  * [from] is the tile's bounds in root coordinates; [tileWidth] the size the poster was decoded at.
  */
 class PeekSpec(
     val key: String,
+    /** The tile's poster-to-page key, carried by the lifted poster instead of the tile; null when it opens no page. */
+    val shared: String?,
     val title: Title,
     val from: Rect,
     val tileWidth: Dp,
     val onOpen: () -> Unit,
-    val details: @Composable ColumnScope.(close: () -> Unit) -> Unit,
+    val top: @Composable ColumnScope.() -> Unit,
+    val bottom: @Composable ColumnScope.(close: () -> Unit) -> Unit,
 )
 
-private val PEEK_PAD = 20.dp
+/** How much the poster grows once lifted (0.93.4, the owner: "slightly … you decide"). */
+private const val PEEK_ZOOM = 1.2f
+private val PEEK_PAD = 18.dp
 private val PEEK_GAP = 18.dp
-private val PEEK_CORNER = 26.dp
-private val PEEK_MARGIN = 20.dp
+private val PEEK_CORNER = 28.dp
+private val PEEK_MARGIN = 16.dp
 
 /** How far the backdrop blurs at full lift (0.93.3: "slight"). */
 private val PEEK_BLUR = 8.dp
@@ -108,61 +119,91 @@ internal fun PeekLayer(nav: Nav) {
             if (nav.peek === spec) nav.peek = null
         }
     }
-    BackHandler { close() }
+    fun open() {
+        if (closing) return
+        closing = true
+        // The page opens over us; the poster flies from here (shared key). Let go once the page has arrived.
+        spec.onOpen()
+        Bg.scope.launch {
+            kotlinx.coroutines.delay(600)
+            if (nav.peek === spec) nav.peek = null
+        }
+    }
+    BackHandler(enabled = !closing) { close() }
     var origin by remember { mutableStateOf(Offset.Zero) }
     var detailsHeight by remember(spec) { mutableStateOf(0.dp) }
     val density = LocalDensity.current
+    val scheme = MaterialTheme.colorScheme
     BoxWithConstraints(
         Modifier.fillMaxSize()
             .onGloballyPositioned { origin = it.positionInRoot() }
-            .background(Color.Black.copy(alpha = 0.32f * p.value.coerceIn(0f, 1f)))
+            .background(Color.Black.copy(alpha = 0.30f * p.value.coerceIn(0f, 1f)))
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { close() },
     ) {
         val t = p.value
-        // Where the tile was, in this layer's coordinates. The poster keeps exactly this size all the way.
+        // Where the tile was, in this layer's coordinates.
         val fromLeft = with(density) { (spec.from.left - origin.x).toDp() }
         val fromTop = with(density) { (spec.from.top - origin.y).toDp() }
-        val posterW = with(density) { spec.from.width.toDp() }
-        val posterH = with(density) { spec.from.height.toDp() }
+        val tileW = with(density) { spec.from.width.toDp() }
+        val tileH = with(density) { spec.from.height.toDp() }
+        val zoom = 1f + (PEEK_ZOOM - 1f) * t
+        val posterW = tileW * zoom
+        val posterH = tileH * zoom
         // The card: the screen's width less margins, the poster on the left, the details beside it; as tall as the
         // taller of the two, centred on the screen.
         val cardW = maxWidth - PEEK_MARGIN * 2
-        val cardH = PEEK_PAD * 2 + maxOf(posterH, detailsHeight)
-        val toLeft = PEEK_MARGIN
+        val cardH = PEEK_PAD * 2 + maxOf(tileH * PEEK_ZOOM, detailsHeight)
         val toTop = ((maxHeight - cardH) / 2).coerceAtLeast(24.dp)
-        // The card grows out of the tile: at rest it's exactly the tile, at the end the whole card.
-        val cardLeft = lerp(fromLeft, toLeft, t)
+        val cardLeft = lerp(fromLeft, PEEK_MARGIN, t)
         val cardTop = lerp(fromTop, toTop, t)
         val inset = lerp(0.dp, PEEK_PAD, t)
+        val shape = RoundedCornerShape(lerp(4.dp, PEEK_CORNER, t))
         Box(
             Modifier
                 .offset { IntOffset(cardLeft.roundToPx(), cardTop.roundToPx()) }
-                .size(lerp(posterW, cardW, t), lerp(posterH, cardH, t))
-                .shadow(lerp(0.dp, 18.dp, t), RoundedCornerShape(lerp(4.dp, PEEK_CORNER, t)))
-                .clip(RoundedCornerShape(lerp(4.dp, PEEK_CORNER, t)))
-                .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = t.coerceIn(0f, 1f)))
-                .clickable { nav.peek = null; spec.onOpen() },
+                .size(lerp(tileW, cardW, t), lerp(tileH, cardH, t))
+                .shadow(lerp(0.dp, 20.dp, t), shape)
+                .clip(shape)
+                .background(scheme.surfaceContainerHigh.copy(alpha = t.coerceIn(0f, 1f)))
+                .clickable(enabled = !closing) { open() },
         ) {
-            // The poster at the size it was decoded for: it only moves, never grows past its pixels.
+            // The poster's own colour, faintly, from behind it (the Diary card slot's glow), so the card belongs to it.
+            Box(Modifier.matchParentSize().graphicsLayer { alpha = t.coerceIn(0f, 1f) }.heroGlow(spec.title, scheme.surfaceContainerHigh, scheme.surface))
+            // The poster, decoded at the tile's size and scaled: it moves and grows a little, nothing reloads.
             Box(
                 Modifier
                     .offset { IntOffset(inset.roundToPx(), inset.roundToPx()) }
+                    .posterShared(spec.shared)
                     .size(posterW, posterH)
-                    .clip(RoundedCornerShape(lerp(4.dp, 12.dp, t))),
+                    .shadow(lerp(0.dp, 6.dp, t), RoundedCornerShape(lerp(4.dp, 14.dp, t)))
+                    .clip(RoundedCornerShape(lerp(4.dp, 14.dp, t))),
             ) {
-                Poster(spec.title, spec.tileWidth, Modifier.requiredSize(posterW, posterH), corner = 0.dp, showName = true)
+                Poster(
+                    spec.title,
+                    spec.tileWidth,
+                    Modifier.requiredSize(tileW, tileH).graphicsLayer { scaleX = zoom; scaleY = zoom; transformOrigin = TransformOrigin(0f, 0f) },
+                    corner = 0.dp,
+                    showName = true,
+                )
             }
             // The details come in from behind the poster as the card opens, and leave first on the way back.
             val d = ((t - 0.45f) / 0.55f).coerceIn(0f, 1f)
-            CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
+            val left = PEEK_PAD + tileW * PEEK_ZOOM + PEEK_GAP
+            CompositionLocalProvider(LocalContentColor provides scheme.onSurface) {
                 Column(
                     Modifier
-                        .offset { IntOffset((PEEK_PAD + posterW + PEEK_GAP).roundToPx(), PEEK_PAD.roundToPx()) }
-                        .width(cardW - PEEK_PAD * 2 - posterW - PEEK_GAP)
+                        .offset { IntOffset(left.roundToPx(), PEEK_PAD.roundToPx()) }
+                        .width(cardW - left - PEEK_PAD)
                         .wrapContentHeight(unbounded = true, align = Alignment.Top)
                         .onGloballyPositioned { c -> detailsHeight = with(density) { c.size.height.toDp() } }
+                        .heightIn(min = tileH * PEEK_ZOOM)
                         .graphicsLayer { alpha = d; translationX = (1f - d) * -16.dp.toPx() },
-                ) { spec.details(this) { close() } }
+                    verticalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    // What it is, at the top; your part in it, at the bottom, level with the poster's foot.
+                    Column { spec.top(this) }
+                    Column(Modifier.padding(top = 16.dp)) { spec.bottom(this) { close() } }
+                }
             }
         }
     }
@@ -173,31 +214,50 @@ internal fun PeekLayer(nav: Nav) {
 internal fun PeekTitle(name: String) {
     Text(
         name,
-        style = MaterialTheme.typography.titleLarge.copy(fontFamily = QuoteFont, fontSize = 22.sp, lineHeight = 27.sp),
+        style = MaterialTheme.typography.titleLarge.copy(fontFamily = QuoteFont, fontSize = 23.sp, lineHeight = 28.sp),
         color = MaterialTheme.colorScheme.onSurface,
         maxLines = 3,
         overflow = TextOverflow.Ellipsis,
-        modifier = Modifier.padding(bottom = 6.dp),
     )
 }
 
-/** One muted line of facts under the name; nothing for a blank one. */
+/** One muted line under the name; nothing for a blank one. */
 @Composable
-internal fun PeekLine(text: String?) {
+internal fun PeekLine(text: String?, strong: Boolean = false) {
     if (text.isNullOrBlank()) return
     Text(
         text,
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        style = if (strong) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodySmall,
+        color = if (strong) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.86f) else MaterialTheme.colorScheme.onSurfaceVariant,
         maxLines = 2,
         overflow = TextOverflow.Ellipsis,
-        modifier = Modifier.padding(top = 4.dp),
+        modifier = Modifier.padding(top = if (strong) 8.dp else 3.dp),
     )
 }
 
-/** What a title is, for the lifted card: who made it, then its year (or run) and length. */
+/**
+ * The top tier (0.93.4): the name, then year · length (the facts you check), then who made it, then two genres,
+ * each a step quieter than the one above.
+ */
 @Composable
-internal fun PeekFacts(t: Title) {
+internal fun PeekAbout(t: Title, name: String = t.name) {
+    PeekTitle(name)
+    PeekLine(listOfNotNull(Fmt.years(t, short = true), Fmt.length(t)).joinToString(" · "), strong = true)
     PeekLine(t.credit)
-    PeekLine(listOfNotNull(Fmt.years(t, short = true), Fmt.length(t)).joinToString(" · "))
+    PeekLine(Genres.of(t).take(2).joinToString(" · "))
+}
+
+/** A bottom-tier pairing: something prominent on the left ([lead]), a two-line caption beside it. */
+@Composable
+internal fun PeekYours(lead: (@Composable () -> Unit)?, line: String, sub: String? = null) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        if (lead != null) {
+            lead()
+            Spacer(Modifier.width(12.dp))
+        }
+        Column {
+            Text(line, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (!sub.isNullOrBlank()) Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+        }
+    }
 }
