@@ -1,8 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.Rivedi" parent="android:Theme.Material.Light.NoActionBar">
+    <!-- Dark only (0.93.12): the window and the splash are ink whatever the phone's setting, so launch never flashes white. -->
+    <style name="Theme.Rivedi" parent="android:Theme.Material.NoActionBar">
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowBackground">@color/splash_bg</item>
         <item name="android:windowSplashScreenBackground">@color/splash_bg</item>
     </style>
 </resources>

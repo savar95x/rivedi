@@ -1225,21 +1225,35 @@ class ModelTest {
         assertTrue(film.isOut(today))
     }
 
-    /** The hero's glow (0.89): never darker than the page in light mode, full strength on ink. */
+    /** The hero's glow (0.89; dark only since 0.93.12): full strength on ink, and never darker than the page. */
     @Test fun heroGlowNeverDarkerThanPage() {
-        val card = androidx.compose.ui.graphics.Color.White
-        val page = Paper
-        listOf(0xFFC8664A, 0xFF2A6FDB, 0xFF1E8C5A, 0xFF9B59B6, 0xFFE8C547, 0xFF555555, 0xFF111111).forEach { argb ->
+        val ink = Brand.Ink
+        val card = androidx.compose.ui.graphics.Color(0xFF1B1B1E)
+        assertEquals(0.3f, heroAlpha(androidx.compose.ui.graphics.Color(0xFF2A6FDB), card, ink, 0.3f), 0f)
+        listOf(0xFFC8664A, 0xFF2A6FDB, 0xFF111111).forEach { argb ->
             val tint = androidx.compose.ui.graphics.Color(argb)
-            val a = heroAlpha(tint, card, page, 0.4f)
-            assertTrue(a in 0f..0.4f)
+            val a = heroAlpha(tint, card, ink, 0.3f)
             val drawn = androidx.compose.ui.graphics.Color(
                 card.red + (tint.red - card.red) * a, card.green + (tint.green - card.green) * a, card.blue + (tint.blue - card.blue) * a,
             )
-            assertTrue("$argb at $a", drawn.luminance() >= page.luminance() - 1e-4f)
+            assertTrue("$argb at $a", drawn.luminance() >= ink.luminance() - 1e-4f)
         }
-        val ink = Brand.Ink
-        assertEquals(0.3f, heroAlpha(androidx.compose.ui.graphics.Color(0xFF2A6FDB), androidx.compose.ui.graphics.Color(0xFF1B1B1E), ink, 0.3f), 0f)
+    }
+
+    /** Dark only (0.93.12): muted text clears WCAG AA (4.5:1) on every surface, plain and Pure black. */
+    @Test fun mutedTextContrast() {
+        fun ratio(a: androidx.compose.ui.graphics.Color, b: androidx.compose.ui.graphics.Color): Float {
+            val (hi, lo) = listOf(a.luminance(), b.luminance()).sortedDescending()
+            return (hi + 0.05f) / (lo + 0.05f)
+        }
+        listOf(RivediDark, RivediDark.pureBlack()).forEach { s ->
+            listOf(s.surface, s.surfaceContainerLow, s.surfaceContainer, s.surfaceContainerHigh, s.surfaceContainerHighest).forEach { bg ->
+                assertTrue("muted on $bg: ${ratio(s.onSurfaceVariant, bg)}", ratio(s.onSurfaceVariant, bg) >= 4.5f)
+                assertTrue("body on $bg", ratio(s.onSurface, bg) >= 7f)
+            }
+            // Body text is cream, never pure white.
+            assertTrue(s.onSurface != androidx.compose.ui.graphics.Color.White)
+        }
     }
 
     /** Diary rows and poster captions (0.89): the day under its month, the full date by rating, the year when that's all. */

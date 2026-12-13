@@ -113,7 +113,7 @@ val SPEECH_LANGS = listOf(
 
 /**
  * Settings (0.52): trimmed and in the identity. A big serif title, grouped pills, small grey-caps headers, no coral
- * (switches are ink on light, cream on dark). No sheets: the font and the transcription language open as pages.
+ * (switches are cream). No sheets: the transcription language opens as a page.
  * Look · Journal · Sync and backup · About. IMDb ratings and TVmaze have no switches; they're just on.
  */
 @Composable
@@ -156,15 +156,9 @@ fun SettingsScreen(onBack: (() -> Unit)? = null) {
     Column(Modifier.fillMaxSize().padding(pad).verticalScroll(rememberScrollState()).padding(bottom = 32.dp)) {
         Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(28.dp)) {
             Group("Look") {
+                // Dark only since 0.93.12: Pure black is the one choice left.
                 item {
-                    Pad {
-                        Text("Theme", style = MaterialTheme.typography.bodyLarge)
-                        Spacer(Modifier.height(12.dp))
-                        Segmented(ThemeMode.entries, ThemePrefs.mode, { it.label }) { ThemePrefs.setMode(ctx, it) }
-                    }
-                }
-                item {
-                    SwitchRow("Pure black", ThemePrefs.pureBlack, enabled = isAppDark(), icon = Icons.Rounded.Contrast) { ThemePrefs.setPureBlack(ctx, it) }
+                    SwitchRow("Pure black", ThemePrefs.pureBlack, icon = Icons.Rounded.Contrast) { ThemePrefs.setPureBlack(ctx, it) }
                 }
             }
 

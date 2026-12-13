@@ -53,8 +53,8 @@ class Screenshots {
     /** Each shot starts at the top: list positions kept between pages (0.81) aren't kept between tests. */
     @org.junit.Before fun freshLists() = ListMemory.clear()
 
-    private fun shot(name: String, mode: ThemeMode, black: Boolean = false, content: @Composable () -> Unit) {
-        ThemePrefs.force(mode, black)
+    private fun shot(name: String, black: Boolean = false, content: @Composable () -> Unit) {
+        ThemePrefs.force(black)
         compose.mainClock.autoAdvance = false
         compose.setContent { RivediTheme { content() } }
         compose.mainClock.advanceTimeBy(1_000)
@@ -63,8 +63,8 @@ class Screenshots {
     }
 
     /** Like [shot], but scrolls the list down a long way, then back up a little, before capturing. */
-    private fun shotScrolledBack(name: String, mode: ThemeMode, content: @Composable () -> Unit) {
-        ThemePrefs.force(mode, false)
+    private fun shotScrolledBack(name: String, content: @Composable () -> Unit) {
+        ThemePrefs.force(false)
         compose.mainClock.autoAdvance = false
         compose.setContent { RivediTheme { content() } }
         compose.mainClock.advanceTimeBy(1_000)
@@ -110,7 +110,7 @@ class Screenshots {
                 ),
             ),
         )
-        ThemePrefs.force(ThemeMode.DARK, false)
+        ThemePrefs.force(false)
         compose.mainClock.autoAdvance = false
         compose.setContent { RivediTheme { RivediRoot(preview = true, startRoute = Route.TitlePage(Fixtures.interstellar.id)) } }
         compose.mainClock.advanceTimeBy(1_000)
@@ -126,30 +126,16 @@ class Screenshots {
 
     @Test
     @Config(sdk = [35], qualifiers = "w411dp-h2400dp-xxhdpi")
-    fun titleLongWatch() { longWatch(); shot("title_long_dark", ThemeMode.DARK) { RivediRoot(preview = true, startRoute = Route.TitlePage(Fixtures.interstellar.id)) } }
+    fun titleLongWatch() { longWatch(); shot("title_long_dark") { RivediRoot(preview = true, startRoute = Route.TitlePage(Fixtures.interstellar.id)) } }
 
-    @Test
-    @Config(sdk = [35], qualifiers = "w411dp-h2400dp-xxhdpi")
-    fun titleLongWatchLight() { longWatch(); shot("title_long_light", ThemeMode.LIGHT) { RivediRoot(preview = true, startRoute = Route.TitlePage(Fixtures.interstellar.id)) } }
-
-    @Test fun titleScrolled() { longWatch(); shotScrolledBack("title_scrolled_dark", ThemeMode.DARK) { RivediRoot(preview = true, startRoute = Route.TitlePage(Fixtures.interstellar.id)) } }
-
-    @Test fun titleScrolledLight() { longWatch(); shotScrolledBack("title_scrolled_light", ThemeMode.LIGHT) { RivediRoot(preview = true, startRoute = Route.TitlePage(Fixtures.interstellar.id)) } }
-
-    @Test
-    @Config(sdk = [35], qualifiers = "w411dp-h2000dp-xxhdpi")
-    fun bigTonightLight() {
-        big()
-        shot("big_tonight_light", ThemeMode.LIGHT) { RivediRoot(preview = true, startRoute = Route.Tonight) }
-        done()
-    }
+    @Test fun titleScrolled() { longWatch(); shotScrolledBack("title_scrolled_dark") { RivediRoot(preview = true, startRoute = Route.TitlePage(Fixtures.interstellar.id)) } }
 
     /** The search bar back after scrolling up (0.43: its padding under the collapsed bar). */
-    @Test fun bigDiaryScrolledBack() { big(); shotScrolledBack("big_diary_scrolled_back_dark", ThemeMode.DARK) { RivediRoot(preview = true) }; done() }
+    @Test fun bigDiaryScrolledBack() { big(); shotScrolledBack("big_diary_scrolled_back_dark") { RivediRoot(preview = true) }; done() }
 
     @Test fun bigWatchlistScrolledBack() {
         big(); WatchlistPrefs.set(ctx, ListSort.ADDED_NEW, ListView.LIST)
-        shotScrolledBack("big_watchlist_scrolled_back_dark", ThemeMode.DARK) { RivediRoot(preview = true, startTab = Tab.WATCHLIST) }; done()
+        shotScrolledBack("big_watchlist_scrolled_back_dark") { RivediRoot(preview = true, startTab = Tab.WATCHLIST) }; done()
     }
 
     /** A page on its own, with navigation wired to nothing. */
@@ -161,31 +147,29 @@ class Screenshots {
     }
 
     /** The sheets that became pages (0.81). */
-    @Test fun searchPage() { Fixtures.seed(); shot("page_search_dark", ThemeMode.DARK) { WithNav { SearchPage(SearchFor.LOG, {}, {}) } } }
+    @Test fun searchPage() { Fixtures.seed(); shot("page_search_dark") { WithNav { SearchPage(SearchFor.LOG, {}, {}) } } }
 
     @Test fun storyPage() {
         Fixtures.seed(); Images.fake = { url -> if (url.isBlank()) null else fakePoster(url) }
-        shot("page_story_dark", ThemeMode.DARK) { WithNav { StoryPage(Fixtures.interstellar.copy(poster = "https://example/i"), Fixtures.watchInterstellar, {}) } }
+        shot("page_story_dark") { WithNav { StoryPage(Fixtures.interstellar.copy(poster = "https://example/i"), Fixtures.watchInterstellar, {}) } }
         Images.fake = null
     }
 
-    @Test fun whenPage() { Fixtures.seed(); shot("page_when_dark", ThemeMode.DARK) { WithNav { WhenPage(Fixtures.watchInterstellar, {}, { _, _ -> }) } } }
+    @Test fun whenPage() { Fixtures.seed(); shot("page_when_dark") { WithNav { WhenPage(Fixtures.watchInterstellar, {}, { _, _ -> }) } } }
 
-    @Test fun diaryLight() { Fixtures.seed(); DiaryPrefs.reset(); shot("diary_light", ThemeMode.LIGHT) { RivediRoot(preview = true) } }
-
-    @Test fun diaryDark() { Fixtures.seed(); DiaryPrefs.reset(); shot("diary_dark", ThemeMode.DARK) { RivediRoot(preview = true) } }
+    @Test fun diaryDark() { Fixtures.seed(); DiaryPrefs.reset(); shot("diary_dark") { RivediRoot(preview = true) } }
 
     @Test fun diaryCompact() {
         Fixtures.seed()
         DiaryPrefs.reset(); DiaryPrefs.set(ctx, view = DiaryView.LIST)
-        shot("diary_compact_dark", ThemeMode.DARK) { RivediRoot(preview = true) }
+        shot("diary_compact_dark") { RivediRoot(preview = true) }
         DiaryPrefs.reset()
     }
 
     @Test fun diaryPostersRating() {
         Fixtures.seed()
         DiaryPrefs.reset(); DiaryPrefs.set(ctx, DiarySort.RATING, DiaryView.GALLERY)
-        shot("diary_posters_rating_dark", ThemeMode.DARK) { RivediRoot(preview = true) }
+        shot("diary_posters_rating_dark") { RivediRoot(preview = true) }
         DiaryPrefs.reset()
     }
 
@@ -200,31 +184,29 @@ class Screenshots {
     }
     private fun done() { Images.fake = null; DiaryPrefs.reset() }
 
-    @Test fun bigDiary() { big(); shot("big_diary_dark", ThemeMode.DARK) { RivediRoot(preview = true) }; done() }
+    @Test fun bigDiary() { big(); shot("big_diary_dark") { RivediRoot(preview = true) }; done() }
 
     @Test
     @Config(sdk = [35], qualifiers = "w411dp-h2400dp-xxhdpi")
-    fun bigDiaryTall() { big(); shot("big_diary_tall_dark", ThemeMode.DARK, black = true) { RivediRoot(preview = true) }; done() }
-
-    @Test fun bigDiaryLight() { big(); shot("big_diary_light", ThemeMode.LIGHT) { RivediRoot(preview = true) }; done() }
+    fun bigDiaryTall() { big(); shot("big_diary_tall_dark", black = true) { RivediRoot(preview = true) }; done() }
 
     @Test
     @Config(sdk = [35], qualifiers = "w411dp-h1800dp-xxhdpi")
-    fun bigDiaryCompact() { big(); DiaryPrefs.set(ctx, view = DiaryView.LIST); shot("big_diary_list_dark", ThemeMode.DARK) { RivediRoot(preview = true) }; done() }
+    fun bigDiaryCompact() { big(); DiaryPrefs.set(ctx, view = DiaryView.LIST); shot("big_diary_list_dark") { RivediRoot(preview = true) }; done() }
 
     /** The top of the Diary with the card slot and Watching (0.79): even gaps from the search bar down. */
     @Test
     @Config(sdk = [35], qualifiers = "w411dp-h1200dp-xxhdpi")
     fun bigDiaryCardCompact() {
         big(); pending(); DiaryPrefs.set(ctx, view = DiaryView.LIST)
-        shot("big_diary_card_list_dark", ThemeMode.DARK) { RivediRoot(preview = true) }; done()
+        shot("big_diary_card_list_dark") { RivediRoot(preview = true) }; done()
     }
 
     @Test
     @Config(sdk = [35], qualifiers = "w411dp-h1200dp-xxhdpi")
     fun bigDiaryCardPosters() {
         big(); pending(); DiaryPrefs.set(ctx, DiarySort.DATE, DiaryView.GALLERY)
-        shot("big_diary_card_posters_dark", ThemeMode.DARK) { RivediRoot(preview = true) }; done()
+        shot("big_diary_card_posters_dark") { RivediRoot(preview = true) }; done()
     }
 
     /**
@@ -235,7 +217,7 @@ class Screenshots {
     @Config(sdk = [35], qualifiers = "w411dp-h3200dp-xxhdpi")
     fun bigDiaryListBusy() {
         big(); DiaryPrefs.set(ctx, DiarySort.DATE, DiaryView.LIST); busy()
-        shot("big_diary_list_busy_dark", ThemeMode.DARK) { RivediRoot(preview = true) }; done()
+        shot("big_diary_list_busy_dark") { RivediRoot(preview = true) }; done()
     }
 
     /** Posters by year (0.90) through the same busy month, year-only watches and undated ones. */
@@ -245,7 +227,7 @@ class Screenshots {
         big(); DiaryPrefs.set(ctx, DiarySort.DATE, DiaryView.GALLERY); busy()
         val films = Store.titles.values.filter { it.kind == Kind.MOVIE && !it.deleted }.drop(9).take(2)
         films.forEachIndexed { i, t -> Store.saveWatch(Watch(id = "yearOnly$i", titleId = t.id, day = java.time.LocalDate.of(2025, 1, 1).toEpochDay(), precision = Precision.YEAR)) }
-        shot("big_diary_posters_busy_dark", ThemeMode.DARK) { RivediRoot(preview = true) }; done()
+        shot("big_diary_posters_busy_dark") { RivediRoot(preview = true) }; done()
     }
 
     /** A busy month: 9 films (some with your words, some unrated), a show in full, one season of another, two undated. */
@@ -274,21 +256,21 @@ class Screenshots {
 
     @Test
     @Config(sdk = [35], qualifiers = "w411dp-h1800dp-xxhdpi")
-    fun bigDiaryCompactRating() { big(); DiaryPrefs.set(ctx, DiarySort.RATING, DiaryView.LIST); shot("big_diary_list_rating_dark", ThemeMode.DARK) { RivediRoot(preview = true) }; done() }
+    fun bigDiaryCompactRating() { big(); DiaryPrefs.set(ctx, DiarySort.RATING, DiaryView.LIST); shot("big_diary_list_rating_dark") { RivediRoot(preview = true) }; done() }
 
     @Test
     @Config(sdk = [35], qualifiers = "w411dp-h1800dp-xxhdpi")
-    fun bigDiaryPosters() { big(); DiaryPrefs.set(ctx, DiarySort.RATING, DiaryView.GALLERY); shot("big_diary_posters_rating_dark", ThemeMode.DARK) { RivediRoot(preview = true) }; done() }
+    fun bigDiaryPosters() { big(); DiaryPrefs.set(ctx, DiarySort.RATING, DiaryView.GALLERY); shot("big_diary_posters_rating_dark") { RivediRoot(preview = true) }; done() }
 
     @Test
     @Config(sdk = [35], qualifiers = "w411dp-h1800dp-xxhdpi")
-    fun bigDiaryPostersDate() { big(); DiaryPrefs.set(ctx, DiarySort.DATE, DiaryView.GALLERY); shot("big_diary_posters_date_dark", ThemeMode.DARK) { RivediRoot(preview = true) }; done() }
+    fun bigDiaryPostersDate() { big(); DiaryPrefs.set(ctx, DiarySort.DATE, DiaryView.GALLERY); shot("big_diary_posters_date_dark") { RivediRoot(preview = true) }; done() }
 
     @Test
     @Config(sdk = [35], qualifiers = "w411dp-h1600dp-xxhdpi")
     fun bigExplore() {
         big(); ExplorePrefs.reset()
-        shot("big_explore_dark", ThemeMode.DARK) { RivediRoot(preview = true, startRoute = Route.Tonight) }
+        shot("big_explore_dark") { RivediRoot(preview = true, startRoute = Route.Tonight) }
         done()
     }
 
@@ -297,7 +279,7 @@ class Screenshots {
     fun bigExplorePicked() {
         big(); ExplorePrefs.reset()
         ExplorePrefs.genres = setOf("Crime", "Sci-fi"); ExplorePrefs.time = TimeFit.TWO_TO_3H
-        shot("big_explore_picked_dark", ThemeMode.DARK, black = true) { RivediRoot(preview = true, startRoute = Route.Tonight) }
+        shot("big_explore_picked_dark", black = true) { RivediRoot(preview = true, startRoute = Route.Tonight) }
         ExplorePrefs.reset(); done()
     }
 
@@ -306,7 +288,7 @@ class Screenshots {
     @Config(sdk = [35], qualifiers = "w411dp-h1400dp-xxhdpi")
     fun bigTonightShows() {
         big(); ExplorePrefs.reset(); ExplorePrefs.kind = Kind.TV
-        shot("big_tonight_shows_dark", ThemeMode.DARK) { RivediRoot(preview = true, startRoute = Route.Tonight) }
+        shot("big_tonight_shows_dark") { RivediRoot(preview = true, startRoute = Route.Tonight) }
         ExplorePrefs.reset(); done()
     }
 
@@ -315,7 +297,7 @@ class Screenshots {
     @Config(sdk = [35], qualifiers = "w411dp-h1400dp-xxhdpi")
     fun bigWatchlistShows() {
         big(); WatchlistPrefs.segment = Kind.TV; WatchlistPrefs.set(ctx, ListSort.ADDED_NEW, ListView.LIST)
-        shot("big_watchlist_shows_dark", ThemeMode.DARK) { RivediRoot(preview = true, startTab = Tab.WATCHLIST) }
+        shot("big_watchlist_shows_dark") { RivediRoot(preview = true, startTab = Tab.WATCHLIST) }
         WatchlistPrefs.segment = Kind.MOVIE; done()
     }
 
@@ -323,7 +305,7 @@ class Screenshots {
     @Config(sdk = [35], qualifiers = "w411dp-h1400dp-xxhdpi")
     fun bigWatchlistFilms() {
         big(); WatchlistPrefs.set(ctx, ListSort.ADDED_NEW, ListView.LIST)
-        shot("big_watchlist_films_dark", ThemeMode.DARK) { RivediRoot(preview = true, startTab = Tab.WATCHLIST) }
+        shot("big_watchlist_films_dark") { RivediRoot(preview = true, startTab = Tab.WATCHLIST) }
         done()
     }
 
@@ -332,7 +314,7 @@ class Screenshots {
     @Config(sdk = [35], qualifiers = "w411dp-h1400dp-xxhdpi")
     fun bigWatchlistFilmsPosters() {
         big(); WatchlistPrefs.set(ctx, ListSort.ADDED_NEW, ListView.GALLERY)
-        shot("big_watchlist_films_posters_dark", ThemeMode.DARK) { RivediRoot(preview = true, startTab = Tab.WATCHLIST) }
+        shot("big_watchlist_films_posters_dark") { RivediRoot(preview = true, startTab = Tab.WATCHLIST) }
         WatchlistPrefs.set(ctx, ListSort.ADDED_NEW, ListView.LIST); done()
     }
 
@@ -340,7 +322,7 @@ class Screenshots {
     @Config(sdk = [35], qualifiers = "w411dp-h1400dp-xxhdpi")
     fun bigWatchlistShowsPosters() {
         big(); WatchlistPrefs.segment = Kind.TV; WatchlistPrefs.set(ctx, ListSort.ADDED_NEW, ListView.GALLERY)
-        shot("big_watchlist_shows_posters_dark", ThemeMode.DARK) { RivediRoot(preview = true, startTab = Tab.WATCHLIST) }
+        shot("big_watchlist_shows_posters_dark") { RivediRoot(preview = true, startTab = Tab.WATCHLIST) }
         WatchlistPrefs.set(ctx, ListSort.ADDED_NEW, ListView.LIST); WatchlistPrefs.segment = Kind.MOVIE; done()
     }
 
@@ -349,7 +331,7 @@ class Screenshots {
         big()
         val w = Store.shelf().first()
         Store.setEpisodes(w.titleId, listOf(12, 12))
-        shot("progress_dark", ThemeMode.DARK) { RivediRoot(preview = true, startRoute = Route.Progress(w.id)) }
+        shot("progress_dark") { RivediRoot(preview = true, startRoute = Route.Progress(w.id)) }
         done()
     }
 
@@ -358,18 +340,11 @@ class Screenshots {
     @Config(sdk = [35], qualifiers = "w411dp-h1400dp-xxhdpi")
     fun bigTonightSeen() {
         big(); ExplorePrefs.reset(); ExplorePrefs.pool = Pool.SEEN
-        shot("big_tonight_seen_dark", ThemeMode.DARK) { RivediRoot(preview = true, startRoute = Route.Tonight) }
+        shot("big_tonight_seen_dark") { RivediRoot(preview = true, startRoute = Route.Tonight) }
         ExplorePrefs.reset(); done()
     }
 
     /** Both, in the light coral scheme: seen titles by score first, then unseen. */
-    @Test
-    @Config(sdk = [35], qualifiers = "w411dp-h1400dp-xxhdpi")
-    fun bigTonightSeenLight() {
-        big(); ExplorePrefs.reset(); ExplorePrefs.pool = Pool.BOTH
-        shot("big_tonight_both_light", ThemeMode.LIGHT) { RivediRoot(preview = true, startRoute = Route.Tonight) }
-        ExplorePrefs.reset(); done()
-    }
 
     /** Rewind (0.40): on this day (a watch two years ago today), the lines deck, your numbers, by year. */
     @Test
@@ -377,7 +352,7 @@ class Screenshots {
     fun bigRewind() {
         big(); keepLines()
         Store.saveWatch(Watch(id = "twoyears", titleId = Fixtures.bigSeen[3].id, day = java.time.LocalDate.now().minusYears(2).toEpochDay(), scores = mapOf("overall" to 81)))
-        shot("big_rewind_dark", ThemeMode.DARK) { RivediRoot(preview = true, startTab = Tab.REWIND) }
+        shot("big_rewind_dark") { RivediRoot(preview = true, startTab = Tab.REWIND) }
         done()
     }
 
@@ -386,7 +361,7 @@ class Screenshots {
     @Config(sdk = [35], qualifiers = "w411dp-h1200dp-xxhdpi")
     fun allLines() {
         big(); keepLines()
-        shot("all_lines_dark", ThemeMode.DARK) { RivediRoot(preview = true, startRoute = Route.AllLines) }
+        shot("all_lines_dark") { RivediRoot(preview = true, startRoute = Route.AllLines) }
         done()
     }
 
@@ -394,7 +369,7 @@ class Screenshots {
     @Config(sdk = [35], qualifiers = "w411dp-h891dp-xxhdpi")
     fun filmLines() {
         big(); keepLines()
-        shot("film_lines_dark", ThemeMode.DARK) { RivediRoot(preview = true, startRoute = Route.FilmLines(Fixtures.bigSeen[0].id)) }
+        shot("film_lines_dark") { RivediRoot(preview = true, startRoute = Route.FilmLines(Fixtures.bigSeen[0].id)) }
         done()
     }
 
@@ -416,12 +391,12 @@ class Screenshots {
 
     @Test fun rewindEmpty() {
         Fixtures.seed(); Store.seed(emptyList(), emptyList())
-        shot("rewind_empty_dark", ThemeMode.DARK) { RivediRoot(preview = true, startTab = Tab.REWIND) }
+        shot("rewind_empty_dark") { RivediRoot(preview = true, startTab = Tab.REWIND) }
     }
 
     @Test fun calendar() {
         // Narrow on purpose: Material's DatePicker clipped its last column below ~360 dp; this one must not.
-        shot("calendar_dark", ThemeMode.DARK) {
+        shot("calendar_dark") {
             androidx.compose.material3.Surface(modifier = Modifier.width(340.dp).padding(16.dp)) {
                 MonthCalendar(java.time.LocalDate.of(2026, 12, 8), java.time.LocalDate.of(2026, 12, 10)) {}
             }
@@ -430,7 +405,7 @@ class Screenshots {
 
     @Test fun bigWatchlistMenu() {
         big()
-        shot("big_watchlist_menu_dark", ThemeMode.DARK) {
+        shot("big_watchlist_menu_dark") {
             WithNav {
                 androidx.compose.material3.Surface(color = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainer, shape = androidx.compose.foundation.shape.RoundedCornerShape(22.dp), modifier = Modifier.padding(24.dp)) {
                     Column(Modifier.padding(vertical = 8.dp)) { WatchlistOptions {} }
@@ -443,7 +418,7 @@ class Screenshots {
     @Test fun bigDiaryMenu() {
         big()
         // The menu's contents as they sit in the popup (a popup isn't part of the captured root).
-        shot("big_diary_menu_dark", ThemeMode.DARK) {
+        shot("big_diary_menu_dark") {
             WithNav {
                 androidx.compose.material3.Surface(color = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.padding(24.dp)) {
                     Column(Modifier.padding(vertical = 8.dp)) { DiaryOptions {} }
@@ -456,7 +431,7 @@ class Screenshots {
     @Test fun bigDiarySearch() {
         big()
         DiaryPrefs.query = "nolan"
-        shot("big_diary_search_dark", ThemeMode.DARK) { RivediRoot(preview = true) }
+        shot("big_diary_search_dark") { RivediRoot(preview = true) }
         done()
     }
 
@@ -464,21 +439,21 @@ class Screenshots {
     @Config(sdk = [35], qualifiers = "w411dp-h2000dp-xxhdpi")
     fun bigWatchlist() {
         big(); WatchlistPrefs.set(ctx, ListSort.ADDED_NEW, ListView.LIST)
-        shot("big_watchlist_dark", ThemeMode.DARK) { RivediRoot(preview = true, startTab = Tab.WATCHLIST) }; done()
+        shot("big_watchlist_dark") { RivediRoot(preview = true, startTab = Tab.WATCHLIST) }; done()
     }
 
     @Test
     @Config(sdk = [35], qualifiers = "w411dp-h2000dp-xxhdpi")
     fun bigWatchlistTitles() {
         big(); WatchlistPrefs.set(ctx, ListSort.IMDB, ListView.LIST)
-        shot("big_watchlist_list_top_dark", ThemeMode.DARK, black = true) { RivediRoot(preview = true, startTab = Tab.WATCHLIST) }; done()
+        shot("big_watchlist_list_top_dark", black = true) { RivediRoot(preview = true, startTab = Tab.WATCHLIST) }; done()
     }
 
     @Test
     @Config(sdk = [35], qualifiers = "w411dp-h1800dp-xxhdpi")
     fun bigDiaryGallery() {
         big(); DiaryPrefs.set(ctx, DiarySort.DATE, DiaryView.GALLERY)
-        shot("big_diary_gallery_dark", ThemeMode.DARK) { RivediRoot(preview = true) }
+        shot("big_diary_gallery_dark") { RivediRoot(preview = true) }
         DiaryPrefs.set(ctx, DiarySort.DATE, DiaryView.LIST); done()
     }
 
@@ -487,7 +462,7 @@ class Screenshots {
     @Config(sdk = [35], qualifiers = "w411dp-h900dp-xxhdpi")
     fun snackbarLift() {
         big(); pending(); DiaryPrefs.set(ctx, DiarySort.DATE, DiaryView.LIST)
-        ThemePrefs.force(ThemeMode.DARK, false)
+        ThemePrefs.force(false)
         compose.mainClock.autoAdvance = false
         compose.setContent { RivediTheme { RivediRoot(preview = true) } }
         compose.mainClock.advanceTimeBy(1_000)
@@ -503,7 +478,7 @@ class Screenshots {
     @Config(sdk = [35], qualifiers = "w411dp-h1800dp-xxhdpi")
     fun galleryPeek() {
         big(); DiaryPrefs.set(ctx, DiarySort.DATE, DiaryView.GALLERY)
-        ThemePrefs.force(ThemeMode.DARK, false)
+        ThemePrefs.force(false)
         compose.mainClock.autoAdvance = false
         compose.setContent { RivediTheme { RivediRoot(preview = true) } }
         compose.mainClock.advanceTimeBy(1_000)
@@ -523,7 +498,7 @@ class Screenshots {
     @Test
     fun diaryRowPeek() {
         big(); DiaryPrefs.set(ctx, DiarySort.RATING, DiaryView.LIST)
-        ThemePrefs.force(ThemeMode.DARK, false)
+        ThemePrefs.force(false)
         compose.mainClock.autoAdvance = false
         compose.setContent { RivediTheme { RivediRoot(preview = true) } }
         compose.mainClock.advanceTimeBy(1_000)
@@ -540,7 +515,7 @@ class Screenshots {
     @Test
     fun galleryPeekShow() {
         big(); DiaryPrefs.set(ctx, DiarySort.DATE, DiaryView.GALLERY)
-        ThemePrefs.force(ThemeMode.DARK, false)
+        ThemePrefs.force(false)
         compose.mainClock.autoAdvance = false
         compose.setContent { RivediTheme { RivediRoot(preview = true) } }
         compose.mainClock.advanceTimeBy(1_000)
@@ -555,7 +530,7 @@ class Screenshots {
     @Test
     fun watchlistPeek() {
         big(); WatchlistPrefs.set(ctx, ListSort.ADDED_NEW, ListView.GALLERY)
-        ThemePrefs.force(ThemeMode.DARK, false)
+        ThemePrefs.force(false)
         compose.mainClock.autoAdvance = false
         compose.setContent { RivediTheme { RivediRoot(preview = true, startTab = Tab.WATCHLIST) } }
         compose.mainClock.advanceTimeBy(1_000)
@@ -569,26 +544,26 @@ class Screenshots {
 
     @Test fun bigWatchlistGallery() {
         big(); WatchlistPrefs.set(ctx, ListSort.ADDED_NEW, ListView.GALLERY)
-        shot("big_watchlist_gallery_dark", ThemeMode.DARK) { RivediRoot(preview = true, startTab = Tab.WATCHLIST) }
+        shot("big_watchlist_gallery_dark") { RivediRoot(preview = true, startTab = Tab.WATCHLIST) }
         WatchlistPrefs.set(ctx, ListSort.ADDED_NEW, ListView.LIST); done()
     }
 
     @Test fun bigWatchlistImdb() {
         big(); WatchlistPrefs.set(ctx, ListSort.IMDB, ListView.LIST)
-        shot("big_watchlist_imdb_dark", ThemeMode.DARK) { RivediRoot(preview = true, startTab = Tab.WATCHLIST) }
+        shot("big_watchlist_imdb_dark") { RivediRoot(preview = true, startTab = Tab.WATCHLIST) }
         WatchlistPrefs.set(ctx, ListSort.ADDED_NEW, ListView.LIST); done()
     }
 
     @Test fun bigWatchlistGrid() {
         big(); WatchlistPrefs.set(ctx, ListSort.ADDED_OLD, ListView.GALLERY)
-        shot("big_watchlist_posters_dark", ThemeMode.DARK) { RivediRoot(preview = true, startTab = Tab.WATCHLIST) }; done()
+        shot("big_watchlist_posters_dark") { RivediRoot(preview = true, startTab = Tab.WATCHLIST) }; done()
     }
 
     @Test
     @Config(sdk = [35], qualifiers = "w411dp-h1400dp-xxhdpi")
     fun bigTitle() {
         big()
-        shot("big_title_dark", ThemeMode.DARK) { RivediRoot(preview = true, startRoute = Route.TitlePage(Fixtures.bigSeen.first().id)) }
+        shot("big_title_dark") { RivediRoot(preview = true, startRoute = Route.TitlePage(Fixtures.bigSeen.first().id)) }
         done()
     }
 
@@ -596,54 +571,17 @@ class Screenshots {
     @Config(sdk = [35], qualifiers = "w411dp-h891dp-xxhdpi")
     fun bigTitleWatchlist() {
         big()
-        shot("big_title_watchlist_dark", ThemeMode.DARK, black = true) { RivediRoot(preview = true, startRoute = Route.TitlePage(Fixtures.bigWatchlist.first { it.onWatchlist }.id)) }
+        shot("big_title_watchlist_dark", black = true) { RivediRoot(preview = true, startRoute = Route.TitlePage(Fixtures.bigWatchlist.first { it.onWatchlist }.id)) }
         done()
     }
 
     /** 0.48's neutral scheme in light: the Watchlist (list, with pins), its posters, both title pages, a rated log. */
-    @Test
-    @Config(sdk = [35], qualifiers = "w411dp-h1400dp-xxhdpi")
-    fun bigWatchlistLight() {
-        big(); WatchlistPrefs.set(ctx, ListSort.ADDED_NEW, ListView.LIST)
-        shot("big_watchlist_light", ThemeMode.LIGHT) { RivediRoot(preview = true, startTab = Tab.WATCHLIST) }; done()
-    }
-
-    @Test fun bigWatchlistPostersLight() {
-        big(); WatchlistPrefs.set(ctx, ListSort.ADDED_NEW, ListView.GALLERY)
-        shot("big_watchlist_posters_light", ThemeMode.LIGHT) { RivediRoot(preview = true, startTab = Tab.WATCHLIST) }; done()
-    }
-
-    @Test
-    @Config(sdk = [35], qualifiers = "w411dp-h1400dp-xxhdpi")
-    fun bigTitleLight() {
-        big()
-        shot("big_title_light", ThemeMode.LIGHT) { RivediRoot(preview = true, startRoute = Route.TitlePage(Fixtures.bigSeen.first().id)) }
-        done()
-    }
-
-    @Test
-    @Config(sdk = [35], qualifiers = "w411dp-h891dp-xxhdpi")
-    fun bigTitleWatchlistLight() {
-        big()
-        shot("big_title_watchlist_light", ThemeMode.LIGHT) { RivediRoot(preview = true, startRoute = Route.TitlePage(Fixtures.bigWatchlist.first { it.onWatchlist }.id)) }
-        done()
-    }
-
-    @Test
-    fun bigDiaryCompactRatingLight() { big(); DiaryPrefs.set(ctx, DiarySort.RATING, DiaryView.LIST); shot("big_diary_list_rating_light", ThemeMode.LIGHT) { RivediRoot(preview = true) }; done() }
-
-    @Test
-    @Config(sdk = [35], qualifiers = "w411dp-h2400dp-xxhdpi")
-    fun logLight() {
-        Fixtures.seed()
-        shot("log_quick_light", ThemeMode.LIGHT) { WithNav { LogScreen(Fixtures.dunkirk.id, null) } }
-    }
 
     /**
      * The hero (0.89), every kind in its one fixed-height shell: a memory (on this day, and this week with a long name
      * and a memo), a line you kept, a score to give, Still with you?, and Rewind's on-this-day.
      */
-    private fun heroes(name: String, mode: ThemeMode) {
+    private fun heroes(name: String) {
         Fixtures.seed(); SpotPrefs.reset()
         Images.fake = { url -> if (url.isBlank()) null else fakePoster(url) }
         val today = java.time.LocalDate.now()
@@ -661,7 +599,7 @@ class Screenshots {
             Spot.Unrated(Watch(id = "h3", titleId = d.id, day = today.minusDays(2).toEpochDay()), 2) to d,
             Spot.StillWithYou(Watch(id = "h4", titleId = a.id, day = today.minusDays(5).toEpochDay()), 5) to a,
         )
-        shot(name, mode) {
+        shot(name) {
             WithNav {
                 androidx.compose.material3.Surface(color = androidx.compose.material3.MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxSize()) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -674,22 +612,13 @@ class Screenshots {
         Images.fake = null
     }
 
-    @Test @Config(sdk = [35], qualifiers = "w411dp-h1100dp-xxhdpi") fun heroCardsDark() = heroes("hero_cards_dark", ThemeMode.DARK)
-    @Test @Config(sdk = [35], qualifiers = "w411dp-h1100dp-xxhdpi") fun heroCardsLight() = heroes("hero_cards_light", ThemeMode.LIGHT)
-
-    @Test
-    @Config(sdk = [35], qualifiers = "w411dp-h1400dp-xxhdpi")
-    fun bigDiaryListLight() { big(); pending(); DiaryPrefs.set(ctx, DiarySort.DATE, DiaryView.LIST); shot("big_diary_list_light", ThemeMode.LIGHT) { RivediRoot(preview = true) }; done() }
-
-    @Test
-    @Config(sdk = [35], qualifiers = "w411dp-h1400dp-xxhdpi")
-    fun bigDiaryPostersLight() { big(); DiaryPrefs.set(ctx, DiarySort.DATE, DiaryView.GALLERY); shot("big_diary_posters_date_light", ThemeMode.LIGHT) { RivediRoot(preview = true) }; done() }
+    @Test @Config(sdk = [35], qualifiers = "w411dp-h1100dp-xxhdpi") fun heroCardsDark() = heroes("hero_cards_dark")
 
     /** The Diary's card slot with something pending (a recent watch without a score), and the year subtitle. */
     @Test fun diarySpotlightAction() {
         Fixtures.seed(); SpotPrefs.reset(); DiaryPrefs.reset()
         Store.saveWatch(Watch(id = "pending", titleId = Fixtures.sinners.id, day = java.time.LocalDate.now().minusDays(3).toEpochDay()))
-        shot("diary_spotlight_action_dark", ThemeMode.DARK) { RivediRoot(preview = true) }
+        shot("diary_spotlight_action_dark") { RivediRoot(preview = true) }
     }
 
     /** Nothing pending: a memory from two years ago today, with its memo. */
@@ -702,7 +631,7 @@ class Screenshots {
             if (s is Spot.Memory) break
             SpotPrefs.dismiss(ctx, s.key)
         }
-        shot("diary_spotlight_memory_dark", ThemeMode.DARK) { RivediRoot(preview = true) }
+        shot("diary_spotlight_memory_dark") { RivediRoot(preview = true) }
         SpotPrefs.reset()
     }
 
@@ -710,87 +639,68 @@ class Screenshots {
     @Config(sdk = [35], qualifiers = "w411dp-h1400dp-xxhdpi")
     fun bigYear() {
         big()
-        shot("big_year_dark", ThemeMode.DARK) { RivediRoot(preview = true, startRoute = Route.YearPage(java.time.LocalDate.now().year)) }
+        shot("big_year_dark") { RivediRoot(preview = true, startRoute = Route.YearPage(java.time.LocalDate.now().year)) }
         done()
     }
 
     @Test fun diaryEmpty() {
         Images.offline = true
         Store.seed(emptyList(), emptyList())
-        shot("diary_empty", ThemeMode.DARK, black = true) { RivediRoot(preview = true) }
+        shot("diary_empty", black = true) { RivediRoot(preview = true) }
     }
 
     @Test fun watchlist() {
         Fixtures.seed()
         WatchlistPrefs.query = ""; WatchlistPrefs.picks = emptyMap()
         WatchlistPrefs.set(ctx, ListSort.ADDED_NEW, ListView.GALLERY)
-        shot("watchlist_dark", ThemeMode.DARK) { RivediRoot(preview = true, startTab = Tab.WATCHLIST) }
+        shot("watchlist_dark") { RivediRoot(preview = true, startTab = Tab.WATCHLIST) }
     }
 
     @Test fun watchlistList() {
         Fixtures.seed()
         WatchlistPrefs.query = ""; WatchlistPrefs.picks = emptyMap()
         WatchlistPrefs.set(ctx, ListSort.ADDED_OLD, ListView.LIST)
-        shot("watchlist_list_dark", ThemeMode.DARK) { RivediRoot(preview = true, startTab = Tab.WATCHLIST) }
+        shot("watchlist_list_dark") { RivediRoot(preview = true, startTab = Tab.WATCHLIST) }
         WatchlistPrefs.set(ctx, ListSort.ADDED_NEW, ListView.GALLERY)
     }
 
     @Test fun titlePage() {
         Fixtures.seed()
-        shot("title_dark", ThemeMode.DARK) { RivediRoot(preview = true, startRoute = Route.TitlePage(Fixtures.interstellar.id)) }
+        shot("title_dark") { RivediRoot(preview = true, startRoute = Route.TitlePage(Fixtures.interstellar.id)) }
     }
 
     @Test
     @Config(sdk = [35], qualifiers = "w411dp-h2600dp-xxhdpi")
     fun titlePageFull() {
         Fixtures.seed()
-        shot("title_full_dark", ThemeMode.DARK) { RivediRoot(preview = true, startRoute = Route.TitlePage(Fixtures.interstellar.id)) }
-    }
-
-    @Test fun titlePageLight() {
-        Fixtures.seed()
-        shot("title_light", ThemeMode.LIGHT) { RivediRoot(preview = true, startRoute = Route.TitlePage(Fixtures.interstellar.id)) }
+        shot("title_full_dark") { RivediRoot(preview = true, startRoute = Route.TitlePage(Fixtures.interstellar.id)) }
     }
 
     @Test fun titleShow() {
         Fixtures.seed()
-        shot("title_show_dark", ThemeMode.DARK) { RivediRoot(preview = true, startRoute = Route.TitlePage(Fixtures.andor.id)) }
+        shot("title_show_dark") { RivediRoot(preview = true, startRoute = Route.TitlePage(Fixtures.andor.id)) }
     }
 
     @Test fun pastSheet() {
         Fixtures.seed()
-        shot("past_sheet_dark", ThemeMode.DARK) { RivediRoot(preview = true, startSearch = SearchFor.PAST) }
+        shot("past_sheet_dark") { RivediRoot(preview = true, startSearch = SearchFor.PAST) }
     }
 
     @Test fun logShowWatching() {
         Fixtures.seed()
-        shot("log_show_watching_dark", ThemeMode.DARK) { WithNav { LogScreen(Fixtures.andor.id, "w6") } }
-    }
-
-    @Test fun logRecordingLight() {
-        Fixtures.seed()
-        shot("log_recording_light", ThemeMode.LIGHT) { WithNav { LogScreen(Fixtures.interstellar.id, "w1", previewRecording = true) } }
-    }
-
-    @Test
-    @Config(sdk = [35], qualifiers = "w411dp-h2000dp-xxhdpi")
-    fun bigRewindLight() {
-        big(); keepLines()
-        Store.saveWatch(Watch(id = "twoyears", titleId = Fixtures.bigSeen[3].id, day = java.time.LocalDate.now().minusYears(2).toEpochDay(), scores = mapOf("overall" to 81)))
-        shot("big_rewind_light", ThemeMode.LIGHT) { RivediRoot(preview = true, startTab = Tab.REWIND) }
-        done()
+        shot("log_show_watching_dark") { WithNav { LogScreen(Fixtures.andor.id, "w6") } }
     }
 
     @Test fun logRecording() {
         Fixtures.seed()
-        shot("log_recording_dark", ThemeMode.DARK) { WithNav { LogScreen(Fixtures.interstellar.id, "w1", previewRecording = true) } }
+        shot("log_recording_dark") { WithNav { LogScreen(Fixtures.interstellar.id, "w1", previewRecording = true) } }
     }
 
     @Test
     @Config(sdk = [35], qualifiers = "w411dp-h3400dp-xxhdpi")
     fun logFull() {
         Fixtures.seed()
-        shot("log_full_dark", ThemeMode.DARK) { WithNav { LogScreen(Fixtures.interstellar.id, "w1") } }
+        shot("log_full_dark") { WithNav { LogScreen(Fixtures.interstellar.id, "w1") } }
     }
 
     /** A new log with Advanced off (the default since 0.40): what and when, one score, the mic, then the optional fields. */
@@ -798,7 +708,7 @@ class Screenshots {
     @Config(sdk = [35], qualifiers = "w411dp-h2200dp-xxhdpi")
     fun logQuick() {
         Fixtures.seed()
-        shot("log_quick_dark", ThemeMode.DARK) { WithNav { LogScreen(Fixtures.dunkirk.id, null) } }
+        shot("log_quick_dark") { WithNav { LogScreen(Fixtures.dunkirk.id, null) } }
     }
 
     /** The same with Advanced on: the other scores as chips, going in, how you watched, what it asks of you. */
@@ -806,49 +716,45 @@ class Screenshots {
     @Config(sdk = [35], qualifiers = "w411dp-h3400dp-xxhdpi")
     fun logAdvanced() {
         Fixtures.seed(); Store.seed(Fixtures.titles, Fixtures.watches, Settings(advanced = true))
-        shot("log_advanced_dark", ThemeMode.DARK) { WithNav { LogScreen(Fixtures.dunkirk.id, null) } }
+        shot("log_advanced_dark") { WithNav { LogScreen(Fixtures.dunkirk.id, null) } }
     }
 
     @Test fun logNewShow() {
         Fixtures.seed()
-        shot("log_new_show_light", ThemeMode.LIGHT) { WithNav { LogScreen(Fixtures.arcane.id, null) } }
+        shot("log_new_show_dark") { WithNav { LogScreen(Fixtures.arcane.id, null) } }
     }
 
     @Test fun settingsDrive() {
         Fixtures.seed()
         Drive.seed(on = true, email = "savar@gmail.com", inDrive = 23, lastSync = System.currentTimeMillis() - 120_000)
-        shot("settings_drive_dark", ThemeMode.DARK, black = true) { RivediRoot(preview = true, startRoute = Route.SettingsPage) }
+        shot("settings_drive_dark", black = true) { RivediRoot(preview = true, startRoute = Route.SettingsPage) }
         Drive.seed(on = false)
     }
 
-    @Test fun settings() { Fixtures.seed(); shot("settings_dark", ThemeMode.DARK, black = true) { RivediRoot(preview = true, startRoute = Route.SettingsPage) } }
+    @Test fun settings() { Fixtures.seed(); shot("settings_dark", black = true) { RivediRoot(preview = true, startRoute = Route.SettingsPage) } }
 
     /** 0.52's Settings: the whole page in light and dark, and the font and language pages. */
     @Test
     @Config(sdk = [35], qualifiers = "w411dp-h2000dp-xxhdpi")
-    fun settingsTall() { Fixtures.seed(); shot("settings_tall_dark", ThemeMode.DARK) { RivediRoot(preview = true, startRoute = Route.SettingsPage) } }
-
-    @Test
-    @Config(sdk = [35], qualifiers = "w411dp-h2000dp-xxhdpi")
-    fun settingsTallLight() { Fixtures.seed(); shot("settings_tall_light", ThemeMode.LIGHT) { RivediRoot(preview = true, startRoute = Route.SettingsPage) } }
+    fun settingsTall() { Fixtures.seed(); shot("settings_tall_dark") { RivediRoot(preview = true, startRoute = Route.SettingsPage) } }
 
 
 
-    @Test fun languagePage() { Fixtures.seed(); shot("language_page_dark", ThemeMode.DARK) { RivediRoot(preview = true, startRoute = Route.LanguagePage) } }
+    @Test fun languagePage() { Fixtures.seed(); shot("language_page_dark") { RivediRoot(preview = true, startRoute = Route.LanguagePage) } }
 
-    @Test fun scoresPage() { Fixtures.seed(); shot("scores_dark", ThemeMode.DARK, black = true) { WithNav { ScoresScreen() } } }
+    @Test fun scoresPage() { Fixtures.seed(); shot("scores_dark", black = true) { WithNav { ScoresScreen() } } }
 
     @Test fun watchingPage() {
         Fixtures.seed()
         Store.seed(Fixtures.titles, Fixtures.watches, Settings(presets = listOf(Preset("My room", mapOf("screen" to "laptop", "sound" to "speaker", "light" to "dark", "company" to "alone")))))
-        shot("watching_dark", ThemeMode.DARK, black = true) { WithNav { WatchingScreen() } }
+        shot("watching_dark", black = true) { WithNav { WatchingScreen() } }
     }
 
 
     @Test fun update() {
         Fixtures.seed()
         Updater.force(Updater.State.Available(Updater.Release("0.1.1", "- Faster", "", 2_740_000)))
-        shot("diary_update", ThemeMode.DARK) { RivediRoot(preview = true) }
+        shot("diary_update") { RivediRoot(preview = true) }
         Updater.force(Updater.State.Idle)
     }
 

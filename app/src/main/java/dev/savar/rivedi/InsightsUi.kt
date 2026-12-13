@@ -272,7 +272,7 @@ fun SpanSwitch(span: Span, onSpan: (Span) -> Unit) {
             Surface(
                 onClick = { onSpan(s) },
                 shape = CircleShape,
-                // Selected like every other choice (0.51): ink on light, cream on dark. Rewind's coral is for insights.
+                // Selected like every other choice (0.51): cream. Rewind's coral is for insights.
                 color = if (on) Accent.selected else scheme.surfaceContainerHigh,
                 contentColor = if (on) Accent.onSelected else scheme.onSurfaceVariant,
             ) {

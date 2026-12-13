@@ -3,14 +3,12 @@
 package dev.savar.rivedi
 
 import android.content.Context
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
@@ -26,13 +24,13 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.core.view.WindowCompat
 
-enum class ThemeMode(val label: String) { SYSTEM("Auto"), LIGHT("Light"), DARK("Dark") }
-
-/** App theme preferences (prefs `ui`), observable so the theme switches immediately. */
+/**
+ * Look preferences (prefs `ui`), observable so the look switches immediately. Rivedi is dark only since 0.93.12 (the
+ * owner's call: "a dark cinema, and the films are the light"; posters look wrong on white, and two looks doubled the
+ * work on every screen). The one choice left is Pure black. An old `theme` pref (Auto / Light / Dark) is ignored.
+ */
 object ThemePrefs {
     var pureBlack by mutableStateOf(false)
-        private set
-    var mode by mutableStateOf(ThemeMode.SYSTEM)
         private set
     private var loaded = false
 
@@ -42,7 +40,6 @@ object ThemePrefs {
         if (loaded) return
         loaded = true
         pureBlack = p(ctx).getBoolean("pure_black", false)
-        mode = ThemeMode.entries.firstOrNull { it.name == p(ctx).getString("theme", null) } ?: ThemeMode.SYSTEM
     }
 
     fun setPureBlack(ctx: Context, on: Boolean) {
@@ -50,71 +47,22 @@ object ThemePrefs {
         p(ctx).edit().putBoolean("pure_black", on).apply()
     }
 
-    fun setMode(ctx: Context, m: ThemeMode) {
-        mode = m
-        p(ctx).edit().putString("theme", m.name).apply()
-    }
-
     /** Screenshots only. */
-    fun force(mode: ThemeMode, pureBlack: Boolean) {
+    fun force(pureBlack: Boolean) {
         loaded = true
-        this.mode = mode
         this.pureBlack = pureBlack
     }
 }
 
-
 /*
- * Rivedi's own schemes (0.48), hand-picked, not seeded: the story cards' paper, ink and a touch of coral. Surfaces
- * carry no hue (warm paper and white in light, `Brand.Ink` and neutral greys in dark), primary is ink on light and
- * cream on dark (Log, Add, Save, selected chips and tabs), secondary and tertiary are the same neutral grey. Coral is
- * in the scheme only as the error colour: otherwise it's the accent ([Accent]), for scores, pins, the mic, waveforms,
- * insights and small highlights. The rules and every hex value are in DESIGN.md at the repo root. 0.47's coral-seeded tonal scheme tinted every surface pink and peach; don't seed again.
+ * Rivedi's one scheme (0.48; dark only since 0.93.12), hand-picked, not seeded: the story cards' ink, cream and a touch
+ * of coral. Surfaces carry no hue (`Brand.Ink` and neutral greys, each layer a step lighter: cards, windows, the search
+ * bar), primary is cream (Log, Add, Save, selected chips and tabs), secondary and tertiary the same neutral grey. Coral
+ * is in the scheme only as the error colour: otherwise it's the accent ([Accent]), for scores, pins, the mic,
+ * waveforms, insights and small highlights. Text is cream, never pure white; muted text clears WCAG AA on every
+ * surface. The rules and every hex value are in DESIGN.md. 0.47's coral-seeded tonal scheme tinted every surface pink
+ * and peach; don't seed again.
  */
-/** Light mode's page: warm paper, very subtle, much nearer white than the placard's cream (0.49). */
-internal val Paper = Color(0xFFFAF9F6)
-private val InkText = Color(0xFF1A1A1C)
-
-internal val RivediLight: ColorScheme = lightColorScheme(
-    primary = Brand.Ink,
-    onPrimary = Paper,
-    primaryContainer = Color(0xFFE6E5E2),
-    onPrimaryContainer = InkText,
-    inversePrimary = Brand.Cream,
-    secondary = Color(0xFF5C5C5F),
-    onSecondary = Color.White,
-    secondaryContainer = Color(0xFFE9E8E5),
-    onSecondaryContainer = InkText,
-    tertiary = Color(0xFF5C5C5F),
-    onTertiary = Color.White,
-    tertiaryContainer = Color(0xFFE9E8E5),
-    onTertiaryContainer = InkText,
-    background = Paper,
-    onBackground = InkText,
-    surface = Paper,
-    onSurface = InkText,
-    surfaceVariant = Color(0xFFE9E8E5),
-    onSurfaceVariant = Color(0xFF5C5C5F),
-    surfaceTint = Color.Transparent,
-    inverseSurface = Color(0xFF2C2C2E),
-    inverseOnSurface = Color(0xFFF2F1EE),
-    // Errors are rare (a failed update, a failed search): the deeper coral, not a new red (0.49, DESIGN.md).
-    error = Brand.CoralDeep,
-    onError = Color.White,
-    errorContainer = Color(0xFFE9E8E5),
-    onErrorContainer = Brand.CoralDeep,
-    outline = Color(0xFF8A8A8D),
-    outlineVariant = Color(0xFFDAD9D6),
-    scrim = Color.Black,
-    surfaceBright = Color.White,
-    surfaceDim = Color(0xFFE2E1DE),
-    surfaceContainerLowest = Color.White,
-    surfaceContainerLow = Color(0xFFFCFBF9),
-    surfaceContainer = Color.White,
-    surfaceContainerHigh = Color(0xFFEDECEA),
-    surfaceContainerHighest = Color(0xFFE5E4E2),
-)
-
 private val CreamText = Color(0xFFEDEBE7)
 
 internal val RivediDark: ColorScheme = darkColorScheme(
@@ -157,9 +105,8 @@ internal val RivediDark: ColorScheme = darkColorScheme(
 )
 
 /**
- * The accent and the selected look, beside the scheme. With Rivedi's colours: coral for scores, pins and small
- * highlights (`Brand.Coral` for fills, icons and large text; `Brand.CoralDeep` for small text on light, for
- * contrast), and ink (cream on dark) for whatever is selected and for the main action. The signature moments (mic,
+ * The accent and the selected look, beside the scheme: coral for scores, pins and small highlights, and cream for
+ * whatever is selected and for the main action. The signature moments (mic,
  * recording, waveforms, insights, story cards) use `Brand` directly. One look only since 0.50 (no dynamic colour).
  */
 @androidx.compose.runtime.Immutable
@@ -170,7 +117,7 @@ class Accents(
 )
 
 internal val LocalAccents = androidx.compose.runtime.staticCompositionLocalOf {
-    Accents(Brand.Coral, Brand.Ink, Brand.CoralDeep, Brand.Ink, Paper, Brand.Ink, Paper)
+    Accents(Brand.Coral, Brand.Ink, Brand.Coral, Brand.Cream, Brand.Ink, Brand.Cream, Brand.Ink)
 }
 
 object Accent {
@@ -183,12 +130,12 @@ object Accent {
     /** Selected chips, segments and tabs. */
     val selected: Color @Composable get() = LocalAccents.current.selected
     val onSelected: Color @Composable get() = LocalAccents.current.onSelected
-    /** The main action (Log, Add): ink on light, cream on dark. */
+    /** The main action (Log, Add): cream, ink on it. */
     val action: Color @Composable get() = LocalAccents.current.action
     val onAction: Color @Composable get() = LocalAccents.current.onAction
 }
 
-/** Filter chips in the selected look (ink on light, cream on dark). */
+/** Filter chips in the selected look (cream, ink on it). */
 @Composable
 internal fun chipColors() = androidx.compose.material3.FilterChipDefaults.filterChipColors(
     selectedContainerColor = Accent.selected,
@@ -205,27 +152,21 @@ internal fun segmentColors() = androidx.compose.material3.SegmentedButtonDefault
 )
 
 /**
- * AMOLED variant of a dark scheme (same recipe as Aria, Minutia and Hiatus): page #000, raised containers pulled
- * most of the way to black.
+ * Pure black (Settings → Look, off by default): the page #000, the raised layers darkened to match but each still a
+ * clear step above black (0.93.12: lighter than the siblings' recipe, so cards and windows stay distinguishable).
+ * Glows and everything else unchanged.
  */
 internal fun ColorScheme.pureBlack(): ColorScheme = copy(
     background = Color.Black,
     surface = Color.Black,
     surfaceDim = Color.Black,
     surfaceContainerLowest = Color.Black,
-    surfaceContainerLow = lerp(Color.Black, surfaceContainerLow, 0.45f),
-    surfaceContainer = lerp(Color.Black, surfaceContainer, 0.55f),
-    surfaceContainerHigh = lerp(Color.Black, surfaceContainerHigh, 0.65f),
-    surfaceContainerHighest = lerp(Color.Black, surfaceContainerHighest, 0.75f),
-    surfaceVariant = lerp(Color.Black, surfaceVariant, 0.7f),
+    surfaceContainerLow = lerp(Color.Black, surfaceContainerLow, 0.6f),
+    surfaceContainer = lerp(Color.Black, surfaceContainer, 0.72f),
+    surfaceContainerHigh = lerp(Color.Black, surfaceContainerHigh, 0.8f),
+    surfaceContainerHighest = lerp(Color.Black, surfaceContainerHighest, 0.85f),
+    surfaceVariant = lerp(Color.Black, surfaceVariant, 0.8f),
 )
-
-@Composable
-internal fun isAppDark(): Boolean = when (ThemePrefs.mode) {
-    ThemeMode.SYSTEM -> isSystemInDarkTheme()
-    ThemeMode.LIGHT -> false
-    ThemeMode.DARK -> true
-}
 
 /**
  * The chosen sans on every style, the Expressive "emphasized" ones too (0.52): the Expressive components use those,
@@ -257,16 +198,9 @@ fun RivediTheme(content: @Composable () -> Unit) {
     val ctx = LocalContext.current
     ThemePrefs.load(ctx)
     Fonts.load(ctx)
-    val dark = isAppDark()
-    // One look only (0.50): Rivedi's own scheme on every phone. Dynamic colour was removed; nothing takes the
-    // wallpaper's tones.
-    val base = if (dark) RivediDark else RivediLight
-    val scheme = if (dark && ThemePrefs.pureBlack) base.pureBlack() else base
-    val accents = Accents(
-        Brand.Coral, Brand.Ink, if (dark) Brand.Coral else Brand.CoralDeep,
-        scheme.primary, scheme.onPrimary,
-        scheme.primary, scheme.onPrimary,
-    )
+    // One look (0.50: no dynamic colour), and dark only (0.93.12): the same scheme whatever the phone's setting.
+    val scheme = if (ThemePrefs.pureBlack) RivediDark.pureBlack() else RivediDark
+    val accents = Accents(Brand.Coral, Brand.Ink, Brand.Coral, scheme.primary, scheme.onPrimary, scheme.primary, scheme.onPrimary)
     val font = Fonts.fontFamily
     val typography = remember(font) { font?.let { Typography().withFont(it) } ?: Typography() }
     val activity = ctx as? android.app.Activity
@@ -275,8 +209,9 @@ fun RivediTheme(content: @Composable () -> Unit) {
         activity?.window?.let { w ->
             w.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(scheme.background.toArgb()))
             WindowCompat.getInsetsController(w, view).apply {
-                isAppearanceLightStatusBars = !dark
-                isAppearanceLightNavigationBars = !dark
+                // Light icons on the dark bars, always.
+                isAppearanceLightStatusBars = false
+                isAppearanceLightNavigationBars = false
             }
         }
     }

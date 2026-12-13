@@ -216,7 +216,6 @@ internal fun PeekLayer(nav: Nav) {
     var origin by remember { mutableStateOf(Offset.Zero) }
     val density = LocalDensity.current
     val scheme = MaterialTheme.colorScheme
-    val dark = isAppDark()
     val glow = rememberGlow(spec.title).firstOrNull()
     val safe = WindowInsets.safeDrawing
     BoxWithConstraints(
@@ -233,7 +232,7 @@ internal fun PeekLayer(nav: Nav) {
                 val r = maxOf(a.width, a.height) * 0.85f
                 drawRect(
                     Brush.radialGradient(
-                        0f to glow.copy(alpha = (if (dark) 0.55f else 0.35f) * t * stay.value),
+                        0f to glow.copy(alpha = 0.55f * t * stay.value),
                         1f to Color.Transparent,
                         center = a.center,
                         radius = r.coerceAtLeast(1f),
@@ -262,7 +261,7 @@ internal fun PeekLayer(nav: Nav) {
         val w = t.let { ((t - 0.15f) / 0.85f).coerceIn(0f, 1f) }
         Layout(
             content = {
-                Window(spec.content, glow, below, dark, closing) { action ->
+                Window(spec.content, glow, below, closing) { action ->
                     close(then = action.onClick, collapse = action.collapses)
                 }
             },
@@ -292,18 +291,13 @@ internal fun PeekLayer(nav: Nav) {
 
 /** The floating window itself: tinted on the edge facing the poster, then name, meta, your part and three buttons. */
 @Composable
-private fun Window(content: PeekContent, glow: Color?, below: Boolean, dark: Boolean, closing: Boolean, act: (PeekAction) -> Unit) {
+private fun Window(content: PeekContent, glow: Color?, below: Boolean, closing: Boolean, act: (PeekAction) -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(WINDOW_CORNER)
     val surface = scheme.surfaceContainerHigh
     // The poster's colour mixed in at ~30 % on the facing edge (never darker than the page), plain by the far edge.
-    val tint = remember(glow, dark, surface) {
-        glow?.let { g ->
-            val c = if (dark) g else Glow.pastel(g)
-            c.copy(alpha = heroAlpha(c, surface, scheme.surface, 0.30f))
-        }
-    }
-    val hairline = if (dark) Color.White.copy(alpha = 0.07f) else Color.Black.copy(alpha = 0.08f)
+    val tint = remember(glow, surface) { glow?.let { g -> g.copy(alpha = heroAlpha(g, surface, scheme.surface, 0.30f)) } }
+    val hairline = Color.White.copy(alpha = 0.07f)
     CompositionLocalProvider(LocalContentColor provides scheme.onSurface) {
         Column(
             Modifier
@@ -341,7 +335,7 @@ private fun Window(content: PeekContent, glow: Color?, below: Boolean, dark: Boo
             }
             if (content.actions.isNotEmpty()) {
                 Row(Modifier.fillMaxWidth().padding(top = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    content.actions.forEach { a -> WindowButton(a, dark, enabled = !closing, modifier = Modifier.weight(1f)) { act(a) } }
+                    content.actions.forEach { a -> WindowButton(a, enabled = !closing, modifier = Modifier.weight(1f)) { act(a) } }
                 }
             }
         }
@@ -350,11 +344,11 @@ private fun Window(content: PeekContent, glow: Color?, below: Boolean, dark: Boo
 
 /** A window button: icon over label, 54 dp tall, 16 dp corners. */
 @Composable
-private fun WindowButton(a: PeekAction, dark: Boolean, enabled: Boolean, modifier: Modifier, onClick: () -> Unit) {
+private fun WindowButton(a: PeekAction, enabled: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
-    val plain = if (dark) Color.White.copy(alpha = 0.07f) else Color.Black.copy(alpha = 0.05f)
+    val plain = Color.White.copy(alpha = 0.07f)
     val (fill, ink) = when (a.style) {
-        // Filled cream with ink on dark; on paper the same idea inverted (the theme's primary ink, cream on it).
+        // Filled cream, ink on it.
         PeekStyle.PRIMARY -> scheme.primary to scheme.onPrimary
         PeekStyle.DESTRUCTIVE -> plain to scheme.error
         PeekStyle.PLAIN -> plain to scheme.onSurface
@@ -368,7 +362,7 @@ private fun WindowButton(a: PeekAction, dark: Boolean, enabled: Boolean, modifie
     }
 }
 
-/** "IMDb 7.7" for the window: quiet, the number in cream (ink on paper), semibold. */
+/** "IMDb 7.7" for the window: quiet, the number in cream, semibold. */
 @Composable
 internal fun RowScope.PeekImdb(score: String) {
     Text("IMDb ", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)

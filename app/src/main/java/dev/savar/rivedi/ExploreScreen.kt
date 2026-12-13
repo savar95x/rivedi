@@ -619,9 +619,8 @@ private fun Stage(shown: List<Found>, onPager: (androidx.compose.foundation.page
 private fun TonightGlow(pager: androidx.compose.foundation.pager.PagerState?, shown: List<Found>, list: androidx.compose.foundation.lazy.LazyListState) {
     // It scrolls with the page too (0.59): drawn from where the list's top is now, gone within about a screen.
     val extent = remember(list) { Extent() }
-    val dark = isAppDark()
-    val glows = remember(shown, dark) { shown.map { f -> Glow.now(f.title).map { Glow.tone(it, dark) } } }
-    val alpha = if (dark) GLOW_DARK else GLOW_LIGHT
+    val glows = remember(shown) { shown.map { f -> Glow.now(f.title).map { Glow.tone(it) } } }
+    val alpha = GLOW_DARK
     Box(
         Modifier.fillMaxSize().drawBehind {
             val p = pager ?: return@drawBehind

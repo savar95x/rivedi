@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.93.12] - 2026-12-13
+- Rivedi is dark only now: a dark cinema, and the films are the light. The Theme setting (Auto / Light / Dark) is gone
+  and the app is dark whatever the phone's setting; if you had Light or Auto, you simply get dark.
+- Pure black stays, as the one look setting: off, the near-black page with slightly lighter cards and windows; on, a
+  true black page with the cards still a step above it.
+- The app no longer flashes white on launch (the splash is ink), and the status and navigation bar icons are always
+  light.
+- Muted text checked for contrast on every surface; body text stays cream, never pure white.
+
 ## [0.93.11] - 2026-12-13
 - Long-press, redesigned (the owner's mockup): the poster stays where it is and lifts a little, with a cream outline
   and a soft glow, while everything else blurs and darkens; a floating window opens above or below it with the

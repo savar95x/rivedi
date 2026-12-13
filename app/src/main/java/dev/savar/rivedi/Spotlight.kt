@@ -299,20 +299,14 @@ internal fun HeroCard(
 
 /**
  * The poster's colour behind the hero: from the left, behind the poster, fading out across the card; in the dark its
- * second colour from the top right as well. Every tint is bounded by [heroAlpha] so the card is never darker than the
- * page in light mode, and only lighter in the dark.
+ * second colour from the top right as well. Every tint is bounded by [heroAlpha] so the card is only ever lighter than
+ * the page.
  */
 @Composable
 internal fun Modifier.heroGlow(t: Title, card: Color, page: Color): Modifier {
-    val dark = isAppDark()
     val colors = rememberGlow(t)
     val shown by androidx.compose.animation.core.animateFloatAsState(if (colors.isEmpty()) 0f else 1f, androidx.compose.animation.core.tween(450), label = "hero")
-    val tints = remember(colors, dark, card, page) {
-        colors.take(if (dark) 2 else 1).map { c ->
-            val tint = if (dark) c else Glow.pastel(c)
-            tint to heroAlpha(tint, card, page, if (dark) 0.30f else 0.40f)
-        }
-    }
+    val tints = remember(colors, card, page) { colors.take(2).map { c -> c to heroAlpha(c, card, page, 0.30f) } }
     return drawBehind {
         if (shown <= 0f || tints.isEmpty()) return@drawBehind
         val (main, a) = tints[0]

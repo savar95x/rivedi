@@ -81,17 +81,24 @@ names) and `stoppedAt` (Stop watching: off the shelf, nothing lost); `scores` ax
 | Launcher icon | One icon, the ticket (`ic_launcher_ticket`), on MainActivity itself. The owner removed the icon picker in 0.10.2: don't add switchable icons back. **Rivedi's own mark since 0.53, not the family palette:** a solid cream ticket with small notches and a three-dash perforation, tilted −12°, on a tonal gradient tile, coral-red `#FF6A55` → `#E23E4A` (0.66, the owner's pick t2; 0.55's coral → magenta felt cheap, its deep notches read as a camera); see **App icon** in `DESIGN.md`. The tile is a gradient vector background layer (`ic_bg_ticket`), not a colour. The bolder colours are for the icon only: in-app coral stays `Brand.Coral`. Drawables from `docs/icon/make.py --write` (`SHAPE_PICK` + `TILE_PICK` = the chosen mark and tile; ~80 px on OxygenOS + 10%, optically centred, safe-zone checked); never hand-edit them. `docs/icon/rivedi-512.png` is the 512 px Play Store/README icon. |
 | `Theme.kt`, `Fonts.kt`, `Components.kt`, `Updater.kt`, `Posters.kt`, `Fmt.kt`, `Http.kt` | Shared with the siblings: theme, the fixed DM Sans (`Fonts.kt`), Group/NavRow/Page, GitHub Releases updater; poster cache (+ `PosterBackdrop` and `Blur`: pre-blurred, cached poster backdrops). |
 
-## Screens today (0.93.11)
+## Screens today (0.93.12)
 Owner's direction (Dec 2026): **minimal, only what makes the app useful**; he dictates changes and tests each
 release on his phone. History of what he tried and rejected is in `CHANGELOG.md`; the "don't" notes below are the
 ones that matter.
 
 **Shared look.** Material 3 Expressive, `Page` = large top bar that collapses, pure black option. **Identity (0.50), see `DESIGN.md`: "a dark cinema, and the films are the light".**
-`RivediLight`/`RivediDark` (Theme.kt), hand-picked, **one look only: dynamic colour and the Match wallpaper colours
-setting were removed in 0.50, don't bring them back.** No hue on any surface (light: paper #FAF9F6, white cards, plain
-greys; dark: `Brand.Ink`, neutral greys), primary ink on light / cream on dark, no secondary or tertiary hues, errors
-in coral. Coral only through `Accent` (pins, small highlights, the score slider while editing; `Accent.text` is CoralDeep on
-light) and `Brand` (signature moments). **Scores are the coral `ScorePill` (Components.kt):** one component
+**Dark only (0.93.12, the owner's product decision):** `RivediDark` (Theme.kt) is the one scheme, whatever the phone's
+setting (posters look wrong on white; two looks doubled design and testing; Letterboxd and Spotify ship one dark
+look). `RivediLight`, paper, `GLOW_LIGHT`, `Glow.pastel`, `forceDark`, `isAppDark`, `ThemeMode` and the Theme setting are
+gone; an old `theme` pref is ignored, no prompt. Status/navigation bar icons always light; the window and splash
+background is ink (`res/values`, no `values-night`), so launch never flashes white. **Don't bring light mode back.**
+The one look setting is **Pure black** (off by default; `ColorScheme.pureBlack()`: page #000, layers darkened but each
+still a clear step above black). Text is cream (`onSurface` #EDEBE7, never pure white); muted text clears WCAG AA on
+every surface (`ModelTest.mutedTextContrast`); long text near 1.5 line height. Story cards keep their cream/paper
+looks (shared artifacts, not app UI). **One look only: dynamic colour and the Match wallpaper colours
+setting were removed in 0.50, don't bring them back.** No hue on any surface (`Brand.Ink`, neutral greys), primary
+cream, no secondary or tertiary hues, errors in coral. Coral only through `Accent` (pins, small highlights, the score
+slider while editing) and `Brand` (signature moments). **Scores are the coral `ScorePill` (Components.kt):** one component
 everywhere; tonal in lists and cards (coral at 18 %, coral number), small solid coral with an ink number and a soft
 shadow on posters (0.86). 0.84 tried the serif in cream (reverted), 0.85 a filled pill with a dark ring on posters
 (too heavy): don't bring either back. Poster tiles aren't focusable (0.86: a focused tile kept a grey state layer). Selected chips/segments use `chipColors()`/`segmentColors()`, the FAB `Accent.action`. Don't seed
@@ -188,7 +195,7 @@ even 8 dp margins above and below). Keep it plain: a fade under it (0.43) was re
 Settings and "Add past watches" live in the ⋮ (`TabMenu`) on each tab.
 
 **Settings** (`SettingsScreen.kt`, 0.52): serif title, grey-caps `Group` headers (all groups app-wide), no coral. Look
-(Theme: Auto · Light · Dark (0.79: "System" read as jargon), Pure black) · Journal (Advanced logging, Transcription language →
+(Pure black only, since 0.93.12: the app is dark only) · Journal (Advanced logging, Transcription language →
 `Route.LanguagePage`) · Sync and backup (Drive, **Use mobile data for sync** = `Net.mobileData` in Http.kt, governing
 Drive sync and the IMDb file; Back up, Restore, Export) · About (version/updates, source, the privacy line, data
 credits; TVmaze's CC BY-SA needs the credit and link, keep it). No sheets in Settings. **Font: none (0.93.6, the owner's

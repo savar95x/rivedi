@@ -263,7 +263,7 @@ internal fun rememberSlidePillState() = remember { SlidePillState() }
 
 /**
  * A compact two-way choice (0.78, the Watchlist's Films | Shows): a quiet track as wide as its labels, the selected
- * one on a thumb in the selected colour (cream on dark, ink on light) that slides and resizes on the Expressive spatial
+ * one on a thumb in the selected colour (cream) that slides and resizes on the Expressive spatial
  * spring (0.79); each label's colour follows how much of it the thumb covers, so the two cross over as it moves; a
  * light segment tick on change. [label] gives each option's name and an optional muted count. Small-chip height.
  */
@@ -406,7 +406,7 @@ internal fun Page(
 ) {
     val scroll = if (small) TopAppBarDefaults.pinnedScrollBehavior() else TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val scheme = MaterialTheme.colorScheme
-    val black = isAppDark() && ThemePrefs.pureBlack
+    val black = ThemePrefs.pureBlack
     val type = MaterialTheme.typography
     val barType = remember(type, serif) {
         if (!serif) type else type.copy(
@@ -821,7 +821,7 @@ internal fun Modifier.hiddenWhile(hidden: Boolean): Modifier {
 
 /**
  * A score (0.86: lighter than 0.85's filled pill). In lists and cards a tonal pill: coral at 18 % behind the number
- * in coral (the deeper coral on light), the body sans, medium, tabular figures, at the second line's size; 24 dp
+ * in coral, the body sans, medium, tabular figures, at the second line's size; 24 dp
  * tall, at least as wide as "8.8" so pills line up down a list. [large] for the watch card. [onPoster]: a small
  * solid coral pill with the number in ink and a very soft shadow, nothing more (no ring). One decimal, "10" for a
  * perfect score (see [Scores.text]); no pill when unrated.

@@ -69,7 +69,6 @@ import kotlin.math.sqrt
 /** The story cards' palette (`Story.kt`), brought into the app for the signature moments (0.44). */
 object Brand {
     val Coral = Color(0xFFE2957A)
-    val CoralDeep = Color(0xFFC8664A)
     val Cream = Color(0xFFEEE7DC)
     val Ink = Color(0xFF0F0F11)
 }

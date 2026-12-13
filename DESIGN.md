@@ -2,7 +2,9 @@
 
 **A dark cinema, and the films are the light.** The frame stays quiet: ink, cream, greys, and coral for your voice
 and your scores. Colour comes only from the posters, as a soft glow. Material stays underneath (gestures, ripples,
-accessibility, the grouped list pills), but the look is Rivedi's own, not a Material sample. The rules below are
+accessibility, the grouped list pills), but the look is Rivedi's own, not a Material sample. **Dark only (0.93.12,
+the owner's call):** posters look wrong on white, and two looks doubled the work on every screen; like Letterboxd and
+Spotify, one dark look, whatever the phone's setting. Pure black is the only look setting. The rules below are
 fixed. Check every change against them. If a change needs to break one, ask the owner first.
 
 ## The rules
@@ -14,8 +16,8 @@ fixed. Check every change against them. If a change needs to break one, ask the 
    recording view, waveforms, Rewind insight highlights, the tab underline, pins, the score slider while editing, and
    error text. Never on surfaces, bars or large areas.
    **Scores are a coral pill (`ScorePill`; 0.84's serif-and-cream was tried and reverted, 0.85's filled pill was
-   too heavy):** in lists and cards a **tonal** pill, `Brand.Coral` at 18 % behind the number in coral (`Accent.text`,
-   CoralDeep on light), the body sans, medium, tabular, labelMedium (the second line's size), 24 dp tall, 8 dp side
+   too heavy):** in lists and cards a **tonal** pill, `Brand.Coral` at 18 % behind the number in coral (`Accent.text`),
+   the body sans, medium, tabular, labelMedium (the second line's size), 24 dp tall, 8 dp side
    padding, min 40 dp wide so pills line up (the Diary's fixed 44 dp slot, right-aligned); `large` (30 dp, labelLarge)
    on the watch card. On posters (the Diary's Posters view, Tonight's seen titles) a small **solid** coral pill,
    21 dp tall, ink number, 6–8 dp in from the top-right corner (Tonight's seen titles; the Diary's Posters view moved
@@ -38,17 +40,16 @@ fixed. Check every change against them. If a change needs to break one, ask the 
   (`Title.glow`, `glowOf` = the poster they came from; never bumps `updatedAt`). `Glow.sweep` fills them in at app start,
   so a page opens already lit, with no flicker or shift.
 - Look: a soft gradient from the film's colour (toned by `Glow.tone`: never neon, bright enough to read as light) at the
-  top into the page, its second colour from the top right. Strength `GLOW_DARK` 0.26 on ink, `GLOW_LIGHT` 0.12 on paper
-  (a faint wash). The reference is the Diary card slot's veiled poster. Never a full colour wash; text always sits on
+  top into the page, its second colour from the top right. Strength `GLOW_DARK` 0.26 on ink. The reference is the Diary card slot's veiled poster. Never a full colour wash; text always sits on
   the page or on a card.
-- It scrolls with the page wherever the page scrolls (title page, Tonight) and fades fully to ink or paper within
+- It scrolls with the page wherever the page scrolls (title page, Tonight) and fades fully to the page within
   about a screen, so the content below sits on the plain page; it stays put only where nothing scrolls (recording,
   the unwatched title page).
 - **Page glow:** the title page (on the header, scrolling with it) and the recording view (full screen: that's the
   moment). Also Tonight (the spotlight's poster, blending into the next one's as you swipe) and the ending page after
   a log (0.62), and inside a Rewind insight card about one film (hot take, grew on you, changed your mind;
   `Insight.film`). Nowhere else.
-- **Log and edit screens: no page glow (0.64).** The page is plain ink / paper like the Diary, under a small serif top
+- **Log and edit screens: no page glow (0.64).** The page is plain ink like the Diary, under a small serif top
   bar. The film's colour lives only in the film card at the top, styled exactly like the Diary's card slot: the
   poster blurred (24 dp) under the card's own surface at 84 %, poster thumbnail, title, and year · director · runtime.
   Every other card on the screen is neutral. (0.59's page glow put a warm tint behind cool grey cards and left an
@@ -91,7 +92,7 @@ fixed. Check every change against them. If a change needs to break one, ask the 
   only when an entry covers part of a show. Never "Season 2" or "Seasons 1–2" on a row.
 - **Films | Shows pill (0.78):** not a full-width segmented row. A pill as wide as its two labels, 32 dp tall (a
   small chip), at `CONTENT_INSET` under the search bar: quiet track (`surfaceContainerHighest`), the selected label
-  on a thumb in the selected colour (cream with ink text on dark, ink with paper text on light) that slides and
+  on a thumb in the selected colour (cream with ink text) that slides and
   resizes on the spatial spring (0.79); each label's colour follows how much of it the thumb covers, so they cross as
   it moves; the other label muted; each count after its label at 60 % (`SlidePill`); a segment tick on change; the
   list below crossfades (150 ms) to the other segment while the pill and the search bar stay solid (0.80: drawn once,
@@ -116,9 +117,9 @@ fixed. Check every change against them. If a change needs to break one, ask the 
   inside the tile. The Watchlist's captions stay title + year.
 - **The hero (0.89, `HeroCard`):** the Diary's card slot (every kind) and Rewind's on-this-day, one shell of a fixed
   152 dp (a row and a half) so the Diary never jumps between days. The card's own surface (`surfaceContainer`) with a
-  soft gradient in the poster's glow colour from behind the poster fading across the card (`heroGlow`; in the dark
-  the second colour from the top right too), **never darker than the page** (`heroAlpha` caps each tint, measured on
-  the colour drawn; on paper the tint is `Glow.pastel`). No blurred or darkened artwork (0.87–0.88's, reverted). A
+  soft gradient in the poster's glow colour from behind the poster fading across the card (`heroGlow`; the second
+  colour from the top right too), **never darker than the page** (`heroAlpha` caps each tint, measured on the colour
+  drawn). No blurred or darkened artwork (0.87–0.88's, reverted). A
   120 dp poster with a soft shadow, then the label muted, the name in the serif at 22 sp (`HeroTitle`), and: for a
   memory (`MemoryHero`) the date muted ("10 Dec 2024") beside the tonal score pill, a memo's play button in the corner;
   for a line you kept the quote in serif italic (max 3 lines, the name on one line); for an action its button, × in
@@ -130,13 +131,12 @@ fixed. Check every change against them. If a change needs to break one, ask the 
 - Show rows in the Diary: "Arcane" with the small TV mark, "S2" muted after it only for part of a show (0.80, 0.82).
 
 ## Settings
-- Same rules as every page: serif title, grouped pills, grey-caps headers, no coral; switches on are cream (dark) or
-  ink (light). Pickers open as pages, never sheets.
+- Same rules as every page: serif title, grouped pills, grey-caps headers, no coral; switches on are cream. Pickers open as pages, never sheets.
 
 ## Navigation
 - The tab bar is Rivedi's own (`TabBar` in MainActivity.kt; 0.50's, restored in 0.63, refined in 0.65): Diary ·
   Watchlist · Rewind as plain labels on the page's colour, a thin line above, 56 dp tall; the open label semibold (600) in full
-  ink/cream, the others regular in onSurfaceVariant. Under the open one, low by the bar's bottom edge (5 dp up, like
+  cream, the others regular in onSurfaceVariant. Under the open one, low by the bar's bottom edge (5 dp up, like
   the macOS Dock's open-app mark), a short thin coral pill (18 × 3 dp, fully round) slides to the next tab on the
   default spatial spring. Taps use the standard ripple. No icons, no background pill. Always shown.
   - History: 0.50 dot → 0.51–0.59 label-wide coral line (0.52 swapped the ripple for a label dip) → 0.54 soft glow
@@ -150,30 +150,14 @@ fixed. Check every change against them. If a change needs to break one, ask the 
 ### Brand (`Brand` in Waves.kt)
 | Name | Hex | Use |
 |---|---|---|
-| Ink | `#0F0F11` | Dark mode's page, bars and tab bar. Light mode's primary: Log, Add, Save, selected chips/segments/tabs. Text on coral. |
-| Cream | `#EEE7DC` | Dark mode's primary: Log, Add, Save, selected chips/segments/tabs (never pure white). Story-card paper. Text in the recording view. |
+| Ink | `#0F0F11` | The page, bars and tab bar; the splash and window background. Text on coral and on cream. |
+| Cream | `#EEE7DC` | The primary: Log, Add, Save, selected chips/segments/tabs (never pure white). Story-card paper. Text in the recording view. |
 | Coral | `#E2957A` | The accent: fills (the score pill, pins, the mic, the score slider while editing, insight bars, the tab bar's mark), icons, and any coral text on dark. |
-| CoralDeep | `#C8664A` | Small coral text on light backgrounds (insight highlights, errors), for contrast. |
 
-### Light (`RivediLight` in Theme.kt)
+### The scheme (`RivediDark` in Theme.kt, the only one since 0.93.12)
 | Role | Hex | Use |
 |---|---|---|
-| Paper (background, surface) | `#FAF9F6` | The page. Warm, very subtle: much nearer white than cream. |
-| White (surfaceContainer, lowest, bright) | `#FFFFFF` | Cards, list rows, menus, log fields. |
-| surfaceContainerLow | `#FCFBF9` | Rarely used; near white. |
-| surfaceContainerHigh | `#EDECEA` | The search bar, unselected sort pills, "Tap to rate", mood tiles. |
-| surfaceContainerHighest | `#E5E4E2` | Poster placeholders, unselected round actions. |
-| secondaryContainer, surfaceVariant | `#E9E8E5` | Action cards, tonal buttons, neutral badges. |
-| primaryContainer | `#E6E5E2` | The update card. |
-| outlineVariant / outline | `#DAD9D6` / `#8A8A8D` | Dividers, outlines. |
-| onSurface | `#1A1A1C` | Text. |
-| onSurfaceVariant, secondary | `#5C5C5F` | Quiet text, icons. |
-| primary / onPrimary | Ink / Paper | Main actions and selection. |
-
-### Dark (`RivediDark` in Theme.kt)
-| Role | Hex | Use |
-|---|---|---|
-| Ink (background, surface) | `#0F0F11` | The page. Pure black (`#000000`) when the Pure black setting is on. |
+| Ink (background, surface) | `#0F0F11` | The page. Pure black (`#000000`) when the Pure black setting is on: the layers below darken too (`pureBlack()`: Low 60 %, Container 72 %, High 80 %, Highest 85 % of their colour over black), each still a clear step above black. |
 | surfaceContainerLowest / Low | `#0A0A0B` / `#151517` | Rarely used. |
 | surfaceContainer | `#1B1B1E` | Cards, list rows, menus, log fields. |
 | surfaceContainerHigh | `#252528` | The search bar, unselected pills, "Tap to rate", mood tiles. |
@@ -181,15 +165,15 @@ fixed. Check every change against them. If a change needs to break one, ask the 
 | primaryContainer | `#2E2E31` | The update card. |
 | surfaceContainerHighest | `#303033` | Poster placeholders, unselected round actions. |
 | outlineVariant / outline | `#3A3A3D` / `#7C7C7F` | Dividers, outlines. |
-| onSurface | `#EDEBE7` | Text. |
-| onSurfaceVariant / secondary | `#AAA9A6` / `#B4B3B0` | Quiet text, icons. |
+| onSurface | `#EDEBE7` | Text: cream-white, never pure white (≥ 7:1 on every surface). |
+| onSurfaceVariant / secondary | `#AAA9A6` / `#B4B3B0` | Quiet text, icons (≥ 4.5:1, WCAG AA, on every surface, plain and Pure black; `ModelTest.mutedTextContrast`). `outline` is for lines only, never text. |
 | primary / onPrimary | Cream / Ink | Main actions and selection. |
 
 Secondary and tertiary are the same neutral grey: there are no secondary or tertiary hues.
 
 ### In code
-- `MaterialTheme.colorScheme` for surfaces, text and the ink/cream primary.
-- `Accent.text` for small coral text (CoralDeep on light, Coral on dark), `Accent.fill` / `Accent.onFill` for coral
+- `MaterialTheme.colorScheme` for surfaces, text and the cream primary.
+- `Accent.text` for small coral text (Coral), `Accent.fill` / `Accent.onFill` for coral
   fills (badges, the slider), `Accent.selected` / `Accent.onSelected` for what's selected (`chipColors()`,
   `segmentColors()`), `Accent.action` for the FAB.
 - `Brand.*` directly for the signature moments (recording, waveforms, insights, story cards).
@@ -225,17 +209,20 @@ coral stays `Brand.Coral` / `CoralDeep`, the one accent, never a large area.
 ## Long-press window (0.93.11)
 The one long-press in the app (Diary and Watchlist, Gallery tiles and List rows), `Peek.kt`:
 - **Lifted element:** stays in place; scale 1.06 (poster) / 1.03 (row), never more (posters are ~220–300 px); 1.5 dp
-  `Brand.Cream` outline at 85 %; soft black shadow; a halo of the poster's glow colour behind it (radial, ~55 % on ink,
-  35 % on paper).
+  `Brand.Cream` outline at 85 %; soft black shadow; a halo of the poster's glow colour behind it (radial, ~55 %).
 - **Backdrop:** the tabs blur 10 dp (live, this moment only) and darken with black at 58 %.
-- **Window:** screen width − 2 × 16 dp; corners 28 dp; `surfaceContainerHigh`; hairline 1 dp (white 7 % on ink, black
-  8 % on paper); shadow 24 dp; padding 20 dp; tinted on the poster's side with its glow colour (≤ 30 %, never darker
+- **Window:** screen width − 2 × 16 dp; corners 28 dp; `surfaceContainerHigh`; hairline 1 dp (white 7 %); shadow 24 dp; padding 20 dp; tinted on the poster's side with its glow colour (≤ 30 %, never darker
   than the page) fading to plain. Above the pressed row if it's in the lower half of the screen, else below; 14 dp
   gap; inside the safe area.
 - **Type:** name in Newsreader 26/31 sp (2 lines), meta in bodyMedium muted, your part in bodyMedium.
-- **Buttons:** three equal, 54 dp tall, 16 dp corners, icon (20 dp) over label (labelMedium); plain = white 7 % (black
-  5 % on paper); primary = `primary` fill (cream on ink, ink on paper) with `onPrimary`; destructive = coral icon and
+- **Buttons:** three equal, 54 dp tall, 16 dp corners, icon (20 dp) over label (labelMedium); plain = white 7 %; primary = `primary` fill (cream) with `onPrimary` (ink); destructive = coral icon and
   label on the plain fill.
 - **Motion:** one spring, damping 1, StiffnessMedium (~200 ms) in and out; the window fades in and slides 8 dp out from
   the poster's side; Remove shrinks the poster to 85 % and fades it before the Undo toast.
+
+## Reading in the dark (0.93.12)
+Long text (thoughts, transcripts, lines) stays easy to read: cream text (`onSurface`, never pure white), muted text at
+WCAG AA or better, no light or thin weights for body text, and a line height near 1.5 (Thoughts and transcripts in the
+serif at 17/26 sp, "Why this score" 20/28 sp, body text bodyLarge 16/24 sp). Story cards keep their cream and paper
+looks: they're shared artifacts, not the app.
 

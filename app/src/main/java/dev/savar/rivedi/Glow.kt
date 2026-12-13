@@ -51,24 +51,12 @@ object Glow {
         return dh > 25 || kotlin.math.abs(x[2] - y[2]) > 0.2f
     }
 
-    /**
-     * A poster colour made fit to glow: bright enough to read as light on ink (or soft enough on paper), never
-     * neon. Grey posters glow grey.
-     */
-    fun tone(argb: Int, dark: Boolean): Color {
+    /** A poster colour made fit to glow: bright enough to read as light on ink, never neon. Grey posters glow grey. */
+    fun tone(argb: Int): Color {
         val hsl = FloatArray(3)
         ColorUtils.colorToHSL(argb, hsl)
         hsl[1] = hsl[1].coerceAtMost(0.7f)
-        hsl[2] = if (dark) hsl[2].coerceIn(0.38f, 0.58f) else hsl[2].coerceIn(0.5f, 0.7f)
-        return Color(ColorUtils.HSLToColor(hsl))
-    }
-
-    /** A glow colour softened for paper (0.89, the hero): light and gentle, so a wash of it stays as light as the page. */
-    fun pastel(c: Color): Color {
-        val hsl = FloatArray(3)
-        ColorUtils.colorToHSL(android.graphics.Color.argb(255, (c.red * 255).toInt(), (c.green * 255).toInt(), (c.blue * 255).toInt()), hsl)
-        hsl[1] = hsl[1].coerceAtMost(0.6f)
-        hsl[2] = hsl[2].coerceAtLeast(0.8f)
+        hsl[2] = hsl[2].coerceIn(0.38f, 0.58f)
         return Color(ColorUtils.HSLToColor(hsl))
     }
 
@@ -99,31 +87,28 @@ object Glow {
     }
 }
 
-/** The glow's strength at its brightest: on ink, and (fainter, a wash) on paper. */
+/** The glow's strength at its brightest, on ink. */
 const val GLOW_DARK = 0.26f
-const val GLOW_LIGHT = 0.12f
 
-/** The film's glow colours, toned for the theme; empty until known (then [FilmGlow] fades in, the page never shifts). */
+/** The film's glow colours, toned to glow on ink; empty until known (then [FilmGlow] fades in, the page never shifts). */
 @Composable
-fun rememberGlow(t: Title?, forceDark: Boolean = false): List<Color> {
+fun rememberGlow(t: Title?): List<Color> {
     val ctx = LocalContext.current
     val preview = LocalInspectionMode.current
     val raw = Glow.now(t)
     if (raw.isEmpty() && t != null && !preview) LaunchedEffect(t.id, t.poster) { Glow.ensure(ctx, t) }
-    val dark = forceDark || isAppDark()
-    return raw.map { Glow.tone(it, dark) }
+    return raw.map { Glow.tone(it) }
 }
 
 /**
  * The glow, drawn behind a page or a card: the film's colour from the top, fading into the page by [reach] of the
  * height (then holding at [floor] of its strength, for a page lit faintly all the way down), and its second colour
- * from the top right. In light mode the same, fainter: a wash on paper. Only gradients, so it costs nothing per frame.
+ * from the top right. Only gradients, so it costs nothing per frame.
  */
 @Composable
 fun FilmGlow(colors: List<Color>, modifier: Modifier = Modifier, strength: Float = 1f, reach: Float = 0.7f, floor: Float = 0f) {
-    val dark = isAppDark()
     val shown by animateFloatAsState(if (colors.isEmpty()) 0f else 1f, tween(450), label = "glow")
-    val a = (if (dark) GLOW_DARK else GLOW_LIGHT) * strength
+    val a = GLOW_DARK * strength
     val main = colors.firstOrNull() ?: Color.Transparent
     val second = colors.getOrNull(1) ?: main
     Box(modifier.drawBehind { if (shown > 0f) drawGlow(main, second, a * shown, reach, floor) })
@@ -131,10 +116,9 @@ fun FilmGlow(colors: List<Color>, modifier: Modifier = Modifier, strength: Float
 
 /** The same, as a modifier: the glow drawn behind whatever this modifies, fixed to its bounds (a list scrolls over it). */
 @Composable
-fun Modifier.filmGlow(colors: List<Color>, strength: Float = 1f, reach: Float = 0.7f, floor: Float = 0f, forceDark: Boolean = false): Modifier {
-    val dark = forceDark || isAppDark()
+fun Modifier.filmGlow(colors: List<Color>, strength: Float = 1f, reach: Float = 0.7f, floor: Float = 0f): Modifier {
     val shown by animateFloatAsState(if (colors.isEmpty()) 0f else 1f, tween(450), label = "glow")
-    val a = (if (dark) GLOW_DARK else GLOW_LIGHT) * strength
+    val a = GLOW_DARK * strength
     val main = colors.firstOrNull() ?: Color.Transparent
     val second = colors.getOrNull(1) ?: main
     return drawBehind { if (shown > 0f) drawGlow(main, second, a * shown, reach, floor) }
@@ -147,9 +131,8 @@ fun Modifier.filmGlow(colors: List<Color>, strength: Float = 1f, reach: Float = 
  */
 @Composable
 fun Modifier.scrollingGlow(colors: List<Color>, list: androidx.compose.foundation.lazy.LazyListState, strength: Float = 1f): Modifier {
-    val dark = isAppDark()
     val shown by animateFloatAsState(if (colors.isEmpty()) 0f else 1f, tween(450), label = "glow")
-    val a = (if (dark) GLOW_DARK else GLOW_LIGHT) * strength
+    val a = GLOW_DARK * strength
     val main = colors.firstOrNull() ?: Color.Transparent
     val second = colors.getOrNull(1) ?: main
     return drawBehind {
@@ -188,9 +171,8 @@ fun Modifier.scrollingGlow(colors: List<Color>, list: androidx.compose.foundatio
  */
 @Composable
 fun Modifier.scrollingGlow(colors: List<Color>, scroll: androidx.compose.foundation.ScrollState, strength: Float = 1f): Modifier {
-    val dark = isAppDark()
     val shown by animateFloatAsState(if (colors.isEmpty()) 0f else 1f, tween(450), label = "glow")
-    val a = (if (dark) GLOW_DARK else GLOW_LIGHT) * strength
+    val a = GLOW_DARK * strength
     val main = colors.firstOrNull() ?: Color.Transparent
     val second = colors.getOrNull(1) ?: main
     return drawBehind {
