@@ -24,7 +24,7 @@ fixed. Check every change against them. If a change needs to break one, ask the 
    coral number (they're the act of rating, not a row).
 3. **Serif means "you said this" or "this is the film"**, plus the big page titles. The bundled Newsreader
    (`QuoteFont`): page titles, the film's name on its title page and in the recording view, lines and quotes, memo transcripts, Rewind insight sentences, "Talk
-   about it". Everything else is the app's sans (system or the chosen Google font).
+   about it". Everything else is the app's sans, DM Sans (bundled, fixed since 0.93.6).
 4. **Blur only from posters.** Only where a poster is behind it: the title page header, the recording view, the
    log's film card (the Diary's card slot is lit by the glow instead since 0.89). (Tonight's backdrop is the glow, not a blur, since 0.50.) No blurred bars, menus or sheets. Blurs are pre-blurred cached bitmaps
    (`PosterBackdrop(blur = …)`, `Images.blurred`), never a live `Modifier.blur`, so nothing costs frames at 120 Hz.
@@ -61,8 +61,8 @@ fixed. Check every change against them. If a change needs to break one, ask the 
   Watchlist, Rewind, Tonight, Lines, the year page. Log and Edit (0.64): a small fixed bar with the serif at title size
   (`Page(serif = true, small = true)`), no large title, since they're task screens. Other utility pages (Settings,
   Scores) keep the sans.
-- Body text, labels, buttons: the sans, which the user may switch (System default or a short list of sans fonts in
-  Settings → Font). The serif never changes.
+- Body text, labels, buttons: DM Sans, bundled and fixed (0.93.6: the Font setting was removed). The serif never
+  changes either.
 - **Italic serif only for short things (0.74):** lines you kept, quotes, the story line, one-line pulls. Long reading
   text (Thoughts, Why this score, memo transcripts) is upright serif at a comfortable size: on the watch card, Why at
   20/28 sp, Thoughts and transcripts at 17/26 sp.

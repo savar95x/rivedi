@@ -79,9 +79,9 @@ names) and `stoppedAt` (Stop watching: off the shelf, nothing lost); `scores` ax
 | `DiaryScreen.kt`, `WatchlistScreen.kt`, `ExploreScreen.kt`, `TitleScreen.kt`, `LogScreen.kt`, `LinesScreen.kt`, `Search.kt`, `SettingsScreen.kt` | Screens; see **Screens today** below. `MainActivity.kt` holds the tabs + a small route stack (`Route`, `Nav`, `LocalNav`). |
 | `Browse.kt` | Long-list helpers. `FilterPage`/`ActiveFilters`/facets are unused leftovers from 0.21–0.24; don't put filters back on the Diary or Watchlist (the only choosing is Tonight's chips and moods). `Genres.of` folds Wikidata genres into ~19 plain ones for display (compounds split, styles like "Flashback" dropped; stored data untouched). `narrow`/`facetOf` pure and tested (OR within a facet, AND across). Headings scroll with the list (`Indexer.header`; sticky headers were removed in 0.22: pinned under the collapsed bar they read as a second bar); `FastScroller` bubble labels from `Marks` (`Indexer.grid(mark = …)` marks rows, e.g. A–Z). `YearLine`: the same film/TV mark + year for both kinds. **Scale:** `Store.rewatchIds()` (one pass, cached), search haystacks prebuilt (the Diary's off the main thread, only while searching), names folded once for sorting; `ModelTest.scalesToThousands` (3,000 titles, 6,000 watches) guards it. |
 | Launcher icon | One icon, the ticket (`ic_launcher_ticket`), on MainActivity itself. The owner removed the icon picker in 0.10.2: don't add switchable icons back. **Rivedi's own mark since 0.53, not the family palette:** a solid cream ticket with small notches and a three-dash perforation, tilted −12°, on a tonal gradient tile, coral-red `#FF6A55` → `#E23E4A` (0.66, the owner's pick t2; 0.55's coral → magenta felt cheap, its deep notches read as a camera); see **App icon** in `DESIGN.md`. The tile is a gradient vector background layer (`ic_bg_ticket`), not a colour. The bolder colours are for the icon only: in-app coral stays `Brand.Coral`. Drawables from `docs/icon/make.py --write` (`SHAPE_PICK` + `TILE_PICK` = the chosen mark and tile; ~80 px on OxygenOS + 10%, optically centred, safe-zone checked); never hand-edit them. `docs/icon/rivedi-512.png` is the 512 px Play Store/README icon. |
-| `Theme.kt`, `Fonts.kt`, `Components.kt`, `Updater.kt`, `Posters.kt`, `Fmt.kt`, `Http.kt` | Shared with the siblings: theme, Google Fonts, Group/NavRow/Page, GitHub Releases updater; poster cache (+ `PosterBackdrop` and `Blur`: pre-blurred, cached poster backdrops). |
+| `Theme.kt`, `Fonts.kt`, `Components.kt`, `Updater.kt`, `Posters.kt`, `Fmt.kt`, `Http.kt` | Shared with the siblings: theme, the fixed DM Sans (`Fonts.kt`), Group/NavRow/Page, GitHub Releases updater; poster cache (+ `PosterBackdrop` and `Blur`: pre-blurred, cached poster backdrops). |
 
-## Screens today (0.93.5)
+## Screens today (0.93.6)
 Owner's direction (Dec 2026): **minimal, only what makes the app useful**; he dictates changes and tests each
 release on his phone. History of what he tried and rejected is in `CHANGELOG.md`; the "don't" notes below are the
 ones that matter.
@@ -169,12 +169,14 @@ even 8 dp margins above and below). Keep it plain: a fade under it (0.43) was re
 Settings and "Add past watches" live in the ⋮ (`TabMenu`) on each tab.
 
 **Settings** (`SettingsScreen.kt`, 0.52): serif title, grey-caps `Group` headers (all groups app-wide), no coral. Look
-(Theme: Auto · Light · Dark (0.79: "System" read as jargon), Pure black, Font → `Route.FontPage`) · Journal (Advanced logging, Transcription language →
+(Theme: Auto · Light · Dark (0.79: "System" read as jargon), Pure black) · Journal (Advanced logging, Transcription language →
 `Route.LanguagePage`) · Sync and backup (Drive, **Use mobile data for sync** = `Net.mobileData` in Http.kt, governing
 Drive sync and the IMDb file; Back up, Restore, Export) · About (version/updates, source, the privacy line, data
-credits; TVmaze's CC BY-SA needs the credit and link, keep it). No sheets in Settings. **Font** (`Fonts.kt`): System
-default + `Fonts.picks` (sans only); the full Google Fonts browser was removed in 0.52; the serif is fixed;
-`withFont` also sets the Expressive emphasized styles. No IMDb or TVmaze switches.
+credits; TVmaze's CC BY-SA needs the credit and link, keep it). No sheets in Settings. **Font: none (0.93.6, the owner's
+call).** The sans is **DM Sans, fixed**: Google Fonts' variable file bundled in `assets/fonts/DMSans.ttf` (OFL, licence
+beside it), one `wght` setting per weight (`Fonts.load` for Compose, `Fonts.typeface` for the story cards); the
+serif is fixed too. 0.52–0.93.5's Settings → Font (downloaded Google Fonts) is gone, its files deleted once: don't
+add a font choice back. `withFont` also sets the Expressive emphasized styles. No IMDb or TVmaze switches.
 
 **Tabs: Diary · Watchlist · Rewind** (0.40; Lines was the third tab in 0.38–0.39, Explore a tab until 0.38).
 
@@ -226,12 +228,17 @@ less 20 dp margins (`surfaceContainerHigh`, 26 dp corners, 20 dp padding, shadow
 (0.86 / MediumLow). **0.93.3–0.93.4, the owner's calls:** the poster rides along and grows **slightly**
 (`PEEK_ZOOM` 1.2, decoded at the tile's size and scaled: Wikipedia's posters are only a little larger than a tile;
 0.93.3's no-zoom felt flat); **0.93.5:** a plain `surfaceContainerHigh` card (0.93.4's poster glow behind it was "too
-much" and muddied the buttons: don't put it back) with tighter corners (`PEEK_CORNER` 18 dp, poster 8 dp; 28/14 felt
-too round); the card is about the details, beside the poster, in **two tiers** (`PeekSpec.top` /
+much" and muddied the buttons: don't put it back); corners `PEEK_CORNER` 28 dp, poster 14 dp (0.93.5 tried 18 / 8,
+the owner went back to these in 0.93.6); **0.93.6, the owner's pick: the card only says things, what you can do is a
+separate small menu under it** (`PeekSpec.actions` / `PeekAction`, iOS long-press style: 232 dp wide, 52 dp rows,
+icon + label, Remove in the error colour; card and menu centred together; it comes in after the details). Never
+buttons inside the card again. Each detail line is one line with "…" (`PeekLine`): the run, then the length under it,
+the credit, two genres; the card is about the details, beside the poster, in **two tiers** (`PeekSpec.top` /
 `bottom`, the column as tall as the poster, `SpaceBetween`): top = `PeekAbout` (serif name 23 sp up to 3 lines, then
 years · `Fmt.length` a step quieter, credit, two `Genres`); bottom = your part, level with the poster's foot
 (`PeekYours`: Diary = large `ScorePill` + "13 Dec 2026" over "Watched" / "Rewatch"; Watchlist = IMDb in a neutral pill
-(coral is only your scores) + a tonal Pin and Remove, words only and snug so both fit (0.93.5); Watching = "At S2 · E3"). Details fade in from behind the poster over the last 55 %; text sits in `LocalContentColor` onSurface (the
+(coral is only your scores), and the menu below: Pin to top / Unpin · Remove from watchlist, the list's long-press
+menu word for word; Watching = "At S2 · E3"). Details fade in from behind the poster over the last 55 %; text sits in `LocalContentColor` onSurface (the
 layer has no Surface: 0.93.2's name rendered black). **Tap the card and the poster flies from the card into the
 page (0.93.4):** `PeekLayer` lives *inside the tabs' page* in `RivediRoot` (over the Scaffold and tab bar), so its
 poster carries the tile's shared key (`PeekSpec.shared`; the tile drops it while lifted); the peek is let go 600 ms
@@ -262,7 +269,7 @@ follow the selected segment. Not a third view or a sort.
 Views: **List** (default: notification-style row with a small poster, title, `YearLine`) and **Gallery** (0.93;
 it replaced Posters in 0.93.5, a saved `LARGE` reads as Gallery: Watching then
 the watchlist as one poster grid, no headings or captions, 16 dp under the pill; long-press lifts it with
-`PeekAbout` and `WatchlistPeekBottom`: IMDb, and Pin/Unpin · Remove, the list's long-press menu; Watching tiles show
+`PeekAbout` and `WatchlistPeekBottom` (IMDb), with `watchlistActions` (Pin/Unpin · Remove) as the menu under the card; Watching tiles show
 "At S2 · E3"). **The pill sits 8 dp under the search bar, 4 dp above the list (0.93.2): the two read as one set of
 controls; flush with the search bar's left edge (0.93.5, the owner's ask; it was indented by `CONTENT_INSET`).**
 **Sorts (0.93, the owner's call: two pills; 0.93.1 labels):** **Added** (the default; tapping it again flips to

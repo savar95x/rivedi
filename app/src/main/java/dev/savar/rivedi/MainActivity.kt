@@ -147,7 +147,6 @@ private val MarkHeight = 3.dp
 sealed interface Route {
     /** [from]: the key of the poster it was opened from, for the poster-to-page transition (Shared.kt). */
     data class TitlePage(val id: String, val from: String? = null) : Route
-    data object FontPage : Route
     data object LanguagePage : Route
     /** [finish]: a show marked "still watching" is being finished, so it opens with today's date and watching off. */
     data class Log(val titleId: String, val watchId: String? = null, val finish: Boolean = false) : Route
@@ -392,7 +391,6 @@ fun RivediRoot(
                                 is Route.YearCard -> YearCardPage(r.year)
                                 is Route.Closing -> ClosingScreen(r.watchId)
                                 is Route.Progress -> ProgressPage(r.watchId)
-                                Route.FontPage -> FontPage()
                                 Route.LanguagePage -> LanguagePage()
                             }
                         }

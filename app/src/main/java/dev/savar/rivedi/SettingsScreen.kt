@@ -55,7 +55,6 @@ import androidx.compose.material.icons.rounded.Contrast
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.DataObject
 import androidx.compose.material.icons.rounded.DateRange
-import androidx.compose.material.icons.rounded.FontDownload
 import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Layers
@@ -166,9 +165,6 @@ fun SettingsScreen(onBack: (() -> Unit)? = null) {
                 }
                 item {
                     SwitchRow("Pure black", ThemePrefs.pureBlack, enabled = isAppDark(), icon = Icons.Rounded.Contrast) { ThemePrefs.setPureBlack(ctx, it) }
-                }
-                item {
-                    NavRow(Icons.Rounded.FontDownload, "Font", Fonts.family.ifBlank { "System default" }) { nav.open(Route.FontPage) }
                 }
             }
 
@@ -318,53 +314,6 @@ fun LanguagePage() {
     }
 }
 
-/**
- * Settings → Font, as a page (0.52; was a sheet with a full Google Fonts browser). Only the body sans changes: the
- * serif is part of Rivedi's look and stays. System default, then a short list of good sans fonts, each shown in its
- * own face. Picking downloads it in place (a spinner on the row) and goes back once it's applied.
- */
-@Composable
-fun FontPage() {
-    val ctx = LocalContext.current
-    val nav = LocalNav.current
-    val scope = rememberCoroutineScope()
-    var busy by remember { mutableStateOf<String?>(null) }
-    var error by remember { mutableStateOf<String?>(null) }
-    fun apply(name: String?) {
-        if (busy != null) return
-        error = null
-        if (name == null) { Fonts.useSystem(ctx); nav.back(); return }
-        if (Fonts.family.equals(name, true)) { nav.back(); return }
-        busy = name
-        scope.launch {
-            Fonts.use(ctx, name)
-                .onSuccess { busy = null; nav.back() }
-                .onFailure { busy = null; error = it.message ?: "Couldn't download $name" }
-        }
-    }
-    Page("Font", onBack = { nav.back() }) { pad ->
-        Column(Modifier.fillMaxSize().padding(pad).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 32.dp)) {
-            Text(
-                "For everything except titles, quotes and your thoughts, which keep Rivedi's serif.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
-            )
-            Group {
-                item { FontChoice("System default", null, selected = Fonts.family.isBlank(), busy = false) { apply(null) } }
-                // A font picked in an older version from the full catalogue stays listed, so it can still be seen as chosen.
-                val shown = Fonts.picks + listOfNotNull(Fonts.family.takeIf { f -> f.isNotBlank() && Fonts.picks.none { it.equals(f, true) } })
-                shown.forEach { name ->
-                    item { FontChoice(name, name, selected = Fonts.family.equals(name, true), busy = busy == name) { apply(name) } }
-                }
-            }
-            error?.let {
-                Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(16.dp))
-            }
-        }
-    }
-}
-
 /** A row in a single-choice list: the label, and a check on the chosen one (no coral). */
 @Composable
 private fun ChoiceRow(label: String, selected: Boolean, onClick: () -> Unit) {
@@ -377,32 +326,3 @@ private fun ChoiceRow(label: String, selected: Boolean, onClick: () -> Unit) {
     }
 }
 
-/** One font row; [family] null = system font. The name is drawn in its own face once a tiny preview arrives. */
-@Composable
-private fun FontChoice(label: String, family: String?, selected: Boolean, busy: Boolean, onClick: () -> Unit) {
-    val ctx = LocalContext.current
-    val tf by produceState<Typeface?>(null, family) { if (family != null) value = Fonts.previewTypeface(ctx, family) }
-    val face = remember(tf) { tf?.let { FontFamily(it) } }
-    Row(
-        Modifier.fillMaxWidth().heightIn(min = 64.dp)
-            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
-            .padding(horizontal = 20.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text(label, style = MaterialTheme.typography.titleMedium, fontFamily = if (family == null) FontFamily.Default else face)
-            Text(
-                Fonts.PREVIEW_TEXT,
-                style = MaterialTheme.typography.bodyMedium,
-                fontFamily = if (family == null) FontFamily.Default else face,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) {
-            if (busy) LoadingIndicator(Modifier.size(24.dp))
-            else if (selected) Icon(Icons.Rounded.Check, contentDescription = "Selected", tint = MaterialTheme.colorScheme.onSurface)
-        }
-    }
-}

@@ -536,27 +536,19 @@ internal fun removeFromWatchlist(nav: Nav, t: Title) {
 }
 
 /**
- * The Watchlist Gallery's lifted card, bottom tier (0.93.4): IMDb's score (when known), then Pin and Remove, the
- * list's long-press menu.
+ * The Watchlist Gallery's lifted card, bottom tier (0.93.4): IMDb's score, when known. Pin and Remove moved to the
+ * menu under the card in 0.93.6 ([watchlistActions]).
  */
 @Composable
-private fun ColumnScope.WatchlistPeekBottom(t: Title, close: () -> Unit) {
-    val nav = LocalNav.current
+private fun ColumnScope.WatchlistPeekBottom(t: Title) {
     Critics.imdb(t)?.let { r -> PeekYours(lead = { ImdbMark(Scores.text(r)) }, line = "IMDb", sub = null) }
-    Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        // Words only, snug, so both fit beside the poster (0.93.5: "Remove" was cut off behind the pin icon).
-        androidx.compose.material3.FilledTonalButton(
-            onClick = { close(); togglePin(nav, t) },
-            contentPadding = PaddingValues(horizontal = 14.dp),
-            modifier = Modifier.height(36.dp),
-        ) { Text(if (t.pinnedAt != null) "Unpin" else "Pin", maxLines = 1, softWrap = false) }
-        androidx.compose.material3.TextButton(
-            onClick = { close(); removeFromWatchlist(nav, t) },
-            contentPadding = PaddingValues(horizontal = 10.dp),
-            modifier = Modifier.height(36.dp),
-        ) { Text("Remove", maxLines = 1, softWrap = false) }
-    }
 }
+
+/** The lifted card's menu (0.93.6): the list's long-press menu, word for word. */
+private fun watchlistActions(nav: Nav, t: Title) = listOf(
+    PeekAction(if (t.pinnedAt != null) "Unpin" else "Pin to top", Icons.Rounded.PushPin) { togglePin(nav, t) },
+    PeekAction("Remove from watchlist", Icons.Rounded.BookmarkRemove, destructive = true) { removeFromWatchlist(nav, t) },
+)
 
 /** IMDb's score as a quiet neutral pill (coral is only for your own scores). */
 @Composable
@@ -577,7 +569,7 @@ private fun WatchlistItem(t: Title, view: ListView, modifier: Modifier, shape: a
     Box(modifier) {
         when (view) {
             ListView.LIST -> TitleRow(t, shape, onClick, onLong)
-            ListView.GALLERY -> GalleryTile(t, Modifier.fillMaxWidth(), shared = "w:" + t.id, peekTop = { PeekAbout(t) }, peekBottom = { close -> WatchlistPeekBottom(t, close) }, onClick = onClick)
+            ListView.GALLERY -> GalleryTile(t, Modifier.fillMaxWidth(), shared = "w:" + t.id, peekTop = { PeekAbout(t) }, peekBottom = { WatchlistPeekBottom(t) }, peekActions = watchlistActions(nav, t), onClick = onClick)
         }
         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
             val pinned = t.pinnedAt != null

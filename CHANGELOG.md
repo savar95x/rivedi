@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.93.6] - 2026-12-13
+- Long-press in the Gallery: the card only shows the title's details now; Pin and Remove moved to a small menu of
+  their own under it. Every detail line stays on one line (the run, then its length under it).
+- The card's rounder corners are back.
+- DM Sans is the app's font, built in: the Font setting is gone and nothing downloads.
+
 ## [0.93.5] - 2026-12-13
 - The Posters view is gone from the Diary and the Watchlist: Gallery takes its place. If you had Posters picked,
   you're on Gallery now.

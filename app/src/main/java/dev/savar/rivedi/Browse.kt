@@ -650,7 +650,9 @@ internal fun GalleryTile(
     key: String = shared ?: t.id,
     /** The lifted card's tiers (0.93.4, [PeekSpec]): what it is, and your part in it. No [peekTop], no lifting. */
     peekTop: (@Composable ColumnScope.() -> Unit)? = null,
-    peekBottom: @Composable ColumnScope.(close: () -> Unit) -> Unit = {},
+    peekBottom: @Composable ColumnScope.() -> Unit = {},
+    /** The menu under the lifted card (0.93.6). */
+    peekActions: List<PeekAction> = emptyList(),
     onClick: () -> Unit,
 ) {
     val nav = LocalNav.current
@@ -668,7 +670,7 @@ internal fun GalleryTile(
                 onLongClick = if (peekTop == null) null else ({
                     if (bounds.width > 0f) {
                         haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
-                        nav.peek = PeekSpec(key, shared, t, bounds, with(density) { bounds.width.toDp() }, onClick, peekTop, peekBottom)
+                        nav.peek = PeekSpec(key, shared, t, bounds, with(density) { bounds.width.toDp() }, onClick, peekTop, peekBottom, peekActions)
                     }
                 }),
             ),

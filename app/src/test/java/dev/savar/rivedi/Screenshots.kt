@@ -518,6 +518,22 @@ class Screenshots {
         DiaryPrefs.set(ctx, DiarySort.DATE, DiaryView.LIST); done()
     }
 
+    /** The Watchlist's lifted card (0.93.6): details in the card, Pin / Remove in the menu under it. */
+    @Test
+    fun watchlistPeek() {
+        big(); WatchlistPrefs.set(ctx, ListSort.ADDED_NEW, ListView.GALLERY)
+        ThemePrefs.force(ThemeMode.DARK, false)
+        compose.mainClock.autoAdvance = false
+        compose.setContent { RivediTheme { RivediRoot(preview = true, startTab = Tab.WATCHLIST) } }
+        compose.mainClock.advanceTimeBy(1_000)
+        val d = ctx.resources.displayMetrics.density
+        compose.onRoot().performTouchInput { longClick(androidx.compose.ui.geometry.Offset(80f * d, 350f * d)) }
+        compose.mainClock.advanceTimeBy(1_200)
+        compose.onNode(androidx.compose.ui.test.hasText("Remove from watchlist")).assertExists()
+        compose.onRoot().captureToImage().asAndroidBitmap().let { b -> File(out, "watchlist_peek_dark.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) } }
+        WatchlistPrefs.set(ctx, ListSort.ADDED_NEW, ListView.LIST); done()
+    }
+
     @Test fun bigWatchlistGallery() {
         big(); WatchlistPrefs.set(ctx, ListSort.ADDED_NEW, ListView.GALLERY)
         shot("big_watchlist_gallery_dark", ThemeMode.DARK) { RivediRoot(preview = true, startTab = Tab.WATCHLIST) }
@@ -783,9 +799,7 @@ class Screenshots {
     @Config(sdk = [35], qualifiers = "w411dp-h2000dp-xxhdpi")
     fun settingsTallLight() { Fixtures.seed(); shot("settings_tall_light", ThemeMode.LIGHT) { RivediRoot(preview = true, startRoute = Route.SettingsPage) } }
 
-    @Test fun fontPage() { Fixtures.seed(); shot("font_page_dark", ThemeMode.DARK) { RivediRoot(preview = true, startRoute = Route.FontPage) } }
 
-    @Test fun fontPageLight() { Fixtures.seed(); shot("font_page_light", ThemeMode.LIGHT) { RivediRoot(preview = true, startRoute = Route.FontPage) } }
 
     @Test fun languagePage() { Fixtures.seed(); shot("language_page_dark", ThemeMode.DARK) { RivediRoot(preview = true, startRoute = Route.LanguagePage) } }
 
