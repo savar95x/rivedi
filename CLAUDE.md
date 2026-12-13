@@ -224,18 +224,18 @@ year line or card slot in Gallery: they belong to reading the diary, in List), 1
 bar (0.93.2, as the Watchlist's wall sits under its pill); **long-press lifts the poster** (0.93.2, `Peek.kt`, the
 owner's ask "animate fluidly"): `GalleryTile` sets `Nav.peek` (`PeekSpec`: the tile's root bounds, the details) and
 hides itself; `PeekLayer` (over everything in `RivediRoot`) grows a card out of the tile, centred, the screen's width
-less 20 dp margins (`surfaceContainerHigh`, 26 dp corners, 20 dp padding, shadow) on one no-bounce spring
+less 16 dp margins (`surfaceContainerHigh`, 18 dp padding, shadow) on one no-bounce spring
 (0.86 / MediumLow). **0.93.3–0.93.4, the owner's calls:** the poster rides along and grows **slightly**
 (`PEEK_ZOOM` 1.2, decoded at the tile's size and scaled: Wikipedia's posters are only a little larger than a tile;
 0.93.3's no-zoom felt flat); **0.93.5:** a plain `surfaceContainerHigh` card (0.93.4's poster glow behind it was "too
 much" and muddied the buttons: don't put it back); corners `PEEK_CORNER` 28 dp, poster 14 dp (0.93.5 tried 18 / 8,
 the owner went back to these in 0.93.6); **0.93.6, the owner's pick: the card only says things, what you can do is a
-separate small menu under it** (`PeekSpec.actions` / `PeekAction`, iOS long-press style: 232 dp wide, 52 dp rows,
+separate small menu under it** (`PeekSpec.actions` / `PeekAction`, iOS long-press style: as wide as its longest label (at least 200 dp), 52 dp rows,
 icon + label, Remove in the error colour; card and menu centred together; it comes in after the details). Never
 buttons inside the card again. Each detail line is one line with "…" (`PeekLine`): the run, then the length under it,
 the credit, two genres; the card is about the details, beside the poster, in **two tiers** (`PeekSpec.top` /
 `bottom`, the column as tall as the poster, `SpaceBetween`): top = `PeekAbout` (serif name 23 sp up to 3 lines, then
-years · `Fmt.length` a step quieter, credit, two `Genres`); bottom = your part, level with the poster's foot
+the years, `Fmt.length` under them, credit, two `Genres`); bottom = your part, level with the poster's foot
 (`PeekYours`: Diary = large `ScorePill` + "13 Dec 2026" over "Watched" / "Rewatch"; Watchlist = IMDb in a neutral pill
 (coral is only your scores), and the menu below: Pin to top / Unpin · Remove from watchlist, the list's long-press
 menu word for word; Watching = "At S2 · E3"). Details fade in from behind the poster over the last 55 %; text sits in `LocalContentColor` onSurface (the

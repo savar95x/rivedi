@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -23,6 +24,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -98,9 +100,9 @@ private val PEEK_GAP = 18.dp
 // 0.93.6: back to 0.93.4's rounder corners (the owner tried 18 / 8 in 0.93.5 and preferred these).
 private val PEEK_CORNER = 28.dp
 private val PEEK_POSTER_CORNER = 14.dp
-/** The menu under the card (0.93.6): its gap from the card, width and row height. */
+/** The menu under the card (0.93.6): its gap from the card, least width (it fits its longest label) and row height. */
 private val MENU_GAP = 10.dp
-private val MENU_WIDTH = 232.dp
+private val MENU_MIN_WIDTH = 200.dp
 private val MENU_ROW = 52.dp
 private val PEEK_MARGIN = 16.dp
 
@@ -231,7 +233,8 @@ internal fun PeekLayer(nav: Nav) {
             Column(
                 Modifier
                     .offset { IntOffset(PEEK_MARGIN.roundToPx(), (toTop + cardH + MENU_GAP).roundToPx()) }
-                    .width(MENU_WIDTH)
+                    .width(IntrinsicSize.Max)
+                    .widthIn(min = MENU_MIN_WIDTH, max = maxWidth - PEEK_MARGIN * 2)
                     .graphicsLayer {
                         alpha = d
                         val k = 0.92f + 0.08f * d
