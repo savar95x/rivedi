@@ -70,6 +70,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.toSize
@@ -134,13 +135,51 @@ class PeekSpec(
     val shared: String?,
     val title: Title,
     val from: Rect,
-    val shape: Shape,
+    /** The element's corners where it sits, and lifted; animated corner by corner with the lift (0.93.15). */
+    val shape: LiftShape,
     val scale: Float,
     val content: PeekContent,
     val onOpen: () -> Unit,
     val anchor: PeekAnchor = PeekAnchor.POSTER,
     val lifted: @Composable (shared: String?, open: () -> Unit) -> Unit,
 )
+
+/** Four corner radii, top start, top end, bottom end, bottom start. */
+class Corners(val ts: Dp, val te: Dp, val be: Dp, val bs: Dp) {
+    companion object {
+        fun all(r: Dp) = Corners(r, r, r, r)
+    }
+}
+
+/**
+ * A lifted element's shape (0.93.15): [from] its corners in place (a grouped row's 24 / 6 dp), [to] lifted (24 dp all
+ * round). [at] draws the shape [t] of the way, each corner on its own, on the lift's own curve: no shape changes in a
+ * single frame, out or back.
+ */
+class LiftShape(val from: Corners, val to: Corners) {
+    fun at(t: Float): Shape = RoundedCornerShape(
+        topStart = androidx.compose.ui.unit.lerp(from.ts, to.ts, t),
+        topEnd = androidx.compose.ui.unit.lerp(from.te, to.te, t),
+        bottomEnd = androidx.compose.ui.unit.lerp(from.be, to.be, t),
+        bottomStart = androidx.compose.ui.unit.lerp(from.bs, to.bs, t),
+    )
+
+    companion object {
+        fun same(r: Dp) = LiftShape(Corners.all(r), Corners.all(r))
+    }
+}
+
+/** [shape]'s corners in dp, for a [LiftShape] (a `RoundedCornerShape`; anything else reads as square). */
+@Composable
+internal fun rememberCorners(shape: Shape): Corners {
+    val density = LocalDensity.current
+    return remember(shape, density) {
+        val r = shape as? androidx.compose.foundation.shape.CornerBasedShape ?: return@remember Corners.all(0.dp)
+        val big = androidx.compose.ui.geometry.Size(4000f, 4000f)
+        fun d(c: androidx.compose.foundation.shape.CornerSize) = with(density) { c.toPx(big, density).toDp() }
+        Corners(d(r.topStart), d(r.topEnd), d(r.bottomEnd), d(r.bottomStart))
+    }
+}
 
 /** Where a liftable poster or row is (its full rect), kept up to date by [liftAnchor]. */
 class LiftAnchor { var rect: Rect = Rect.Zero }
@@ -253,14 +292,16 @@ internal fun PeekLayer(nav: Nav) {
         }
         // The lifted poster or row, where it was, a little larger, outlined in cream.
         val k = (1f + (spec.scale - 1f) * t) * (0.85f + 0.15f * stay.value)
+        val shapeNow = spec.shape.at(t)
         Box(
             Modifier
                 .offset { IntOffset(a.left.roundToInt(), a.top.roundToInt()) }
                 .size(with(density) { a.width.toDp() }, with(density) { a.height.toDp() })
                 .graphicsLayer { scaleX = k; scaleY = k; alpha = stay.value }
-                .shadow(16.dp * t, spec.shape, ambientColor = Color.Black, spotColor = Color.Black)
-                .border(1.5.dp, Brand.Cream.copy(alpha = 0.85f * t), spec.shape)
-                .clip(spec.shape),
+                .shadow(16.dp * t, shapeNow, ambientColor = Color.Black, spotColor = Color.Black)
+                // The outline fades in and out with the lift, on the same curve.
+                .border(1.5.dp, Brand.Cream.copy(alpha = 0.85f * t), shapeNow)
+                .clip(shapeNow),
         ) {
             spec.lifted(spec.shared) { open() }
         }

@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.93.15] - 2026-12-13
+- Long-press on a List row: the row's corners now round smoothly from its place in the group to the lifted shape (each
+  corner on its own, with the lift, about 200 ms), and back when it settles; the cream outline fades in and out with
+  them. No more jump in the first frame.
+
 ## [0.93.14] - 2026-12-13
 - Long-press on a List row no longer repeats the row: the window shows just one line of what the row doesn't (year ·
   director · runtime, or years · seasons for a show, plus IMDb in the Watchlist) and the buttons. Only one score is on

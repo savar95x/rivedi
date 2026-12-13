@@ -81,7 +81,7 @@ names) and `stoppedAt` (Stop watching: off the shelf, nothing lost); `scores` ax
 | Launcher icon | One icon, the ticket (`ic_launcher_ticket`), on MainActivity itself. The owner removed the icon picker in 0.10.2: don't add switchable icons back. **Rivedi's own mark since 0.53, not the family palette:** a solid cream ticket with small notches and a three-dash perforation, tilted −12°, on a tonal gradient tile, coral-red `#FF6A55` → `#E23E4A` (0.66, the owner's pick t2; 0.55's coral → magenta felt cheap, its deep notches read as a camera); see **App icon** in `DESIGN.md`. The tile is a gradient vector background layer (`ic_bg_ticket`), not a colour. The bolder colours are for the icon only: in-app coral stays `Brand.Coral`. Drawables from `docs/icon/make.py --write` (`SHAPE_PICK` + `TILE_PICK` = the chosen mark and tile; ~80 px on OxygenOS + 10%, optically centred, safe-zone checked); never hand-edit them. `docs/icon/rivedi-512.png` is the 512 px Play Store/README icon. |
 | `Theme.kt`, `Fonts.kt`, `Components.kt`, `Updater.kt`, `Posters.kt`, `Fmt.kt`, `Http.kt` | Shared with the siblings: theme, the fixed DM Sans (`Fonts.kt`), Group/NavRow/Page, GitHub Releases updater; poster cache (+ `PosterBackdrop` and `Blur`: pre-blurred, cached poster backdrops). |
 
-## Screens today (0.93.14)
+## Screens today (0.93.15)
 Owner's direction (Dec 2026): **minimal, only what makes the app useful**; he dictates changes and tests each
 release on his phone. History of what he tried and rejected is in `CHANGELOG.md`; the "don't" notes below are the
 ones that matter.
@@ -158,7 +158,10 @@ buttons, no name, score or date (0.93.11 repeated them: two pills, the date twic
 Tap the lifted poster: its page (poster-to-page
 from the copy, which carries the shared key; the original drops it while lifted); tap outside, Back or swipe the
 window: dismiss. Remove (`collapses`) dismisses, shrinks the poster away, then removes with the Undo toast. Motion:
-one no-overshoot spring (~200 ms), the window fading in and sliding 8 dp out from the poster's side. Elements opt in
+one no-overshoot spring (~200 ms), the window fading in and sliding 8 dp out from the poster's side. **Nothing changes
+in a single frame (0.93.15):** a row's corners go from its grouped shape (24 / 6 dp, `rememberCorners`) to the lifted
+24 dp each on its own (`LiftShape.at(t)`) on that same spring, and back on dismiss; the cream outline and the shadow
+fade on it too. The copy is drawn square (`RectangleShape`) and clipped by the layer to the animated corners. Elements opt in
 with `rememberLiftAnchor` + `Modifier.liftAnchor` + `Nav.lift(PeekSpec)` (the anchor keeps the *full* rect, never
 `boundsInRoot`, 0.93.8). The Watchlist's long-press `DropdownMenu` went with it. Don't bring back the grown card or the
 iOS-style menu (0.93.2–0.93.10).

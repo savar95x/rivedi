@@ -646,8 +646,8 @@ internal fun PosterRow(
 internal val ROW_POSTER = 44.dp
 internal val ROW_PAD = 10.dp
 
-/** A lifted list row's shape (0.93.11): whole, out of its group. */
-internal val ROW_LIFT_SHAPE = RoundedCornerShape(24.dp)
+/** A lifted list row's corners (0.93.11): whole, out of its group; reached corner by corner with the lift (0.93.15). */
+internal val ROW_LIFT_CORNERS = Corners.all(24.dp)
 
 /** The Gallery view's gap between posters (0.93): just enough to tell them apart. */
 internal val GALLERY_GAP = 2.dp
@@ -680,7 +680,7 @@ internal fun GalleryTile(
                 onClick = onClick,
                 onLongClick = if (peek == null) null else ({
                     val w = with(density) { anchor.rect.width.toDp() }
-                    nav.lift(haptics, PeekSpec(key, shared, t, anchor.rect, RoundedCornerShape(GALLERY_CORNER), 1.06f, peek(), onClick) { sh, open ->
+                    nav.lift(haptics, PeekSpec(key, shared, t, anchor.rect, LiftShape.same(GALLERY_CORNER), 1.06f, peek(), onClick) { sh, open ->
                         Box(Modifier.fillMaxSize().clickable(onClick = open)) { Poster(t, w, corner = 0.dp, showName = true, shared = sh) }
                     })
                 }),

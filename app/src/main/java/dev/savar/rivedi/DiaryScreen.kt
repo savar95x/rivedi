@@ -415,9 +415,11 @@ private fun ListRow(t: Title, w: Watch, byDate: Boolean, shape: androidx.compose
     val anchor = rememberLiftAnchor()
     val key = "d:" + w.id
     val lifted = nav.isLifted(key)
+    val corners = rememberCorners(shape)
     ListRowContent(t, w, byDate, shape, if (lifted) null else key, onClick, Modifier.liftAnchor(anchor, lifted)) {
-        nav.lift(haptics, PeekSpec(key, key, t, anchor.rect, ROW_LIFT_SHAPE, 1.03f, diaryPeek(nav, t, w), onClick, PeekAnchor.ROW) { sh, open ->
-            ListRowContent(t, w, byDate, ROW_LIFT_SHAPE, sh, open, Modifier, null)
+        nav.lift(haptics, PeekSpec(key, key, t, anchor.rect, LiftShape(corners, ROW_LIFT_CORNERS), 1.03f, diaryPeek(nav, t, w), onClick, PeekAnchor.ROW) { sh, open ->
+            // Square: the layer clips the copy to the animated corners.
+            ListRowContent(t, w, byDate, androidx.compose.ui.graphics.RectangleShape, sh, open, Modifier, null)
         })
     }
 }

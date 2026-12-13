@@ -227,7 +227,9 @@ The one long-press in the app (Diary and Watchlist, Gallery tiles and List rows)
 - **Type:** name in Newsreader 26/31 sp (2 lines), meta in bodyMedium muted, your part in bodyMedium.
 - **Buttons:** three equal, 54 dp tall, 16 dp corners, icon (20 dp) over label (labelMedium); plain = white 7 %; primary = `primary` fill (cream) with `onPrimary` (ink); destructive = coral icon and
   label on the plain fill.
-- **Motion:** one spring, damping 1, StiffnessMedium (~200 ms) in and out; the window fades in and slides 8 dp out from
+- **Motion:** one spring, damping 1, StiffnessMedium (~200 ms) in and out, for everything: the lift, a row's corners
+  (each from its grouped radius to 24 dp on its own, `LiftShape`), the cream outline and the shadow; nothing changes
+  in a single frame; the window fades in and slides 8 dp out from
   the poster's side; Remove shrinks the poster to 85 % and fades it before the Undo toast.
 
 ## Reading in the dark (0.93.12)

@@ -472,10 +472,11 @@ private fun WatchingRow(t: Title, w: Watch, since: String, shape: androidx.compo
     val key = "watching:" + w.id
     val lifted = nav.isLifted(key)
     val open = { nav.open(Route.Progress(w.id)) }
+    val corners = rememberCorners(shape)
     Box(modifier) {
         WatchingRowContent(t, w, since, shape, Modifier.liftAnchor(anchor, lifted), open) {
-            nav.lift(haptics, PeekSpec(key, null, t, anchor.rect, ROW_LIFT_SHAPE, 1.03f, watchingPeek(nav, t, w, since), open, PeekAnchor.ROW) { _, o ->
-                WatchingRowContent(t, w, since, ROW_LIFT_SHAPE, Modifier, o, null)
+            nav.lift(haptics, PeekSpec(key, null, t, anchor.rect, LiftShape(corners, ROW_LIFT_CORNERS), 1.03f, watchingPeek(nav, t, w, since), open, PeekAnchor.ROW) { _, o ->
+                WatchingRowContent(t, w, since, androidx.compose.ui.graphics.RectangleShape, Modifier, o, null)
             })
         }
     }
@@ -605,9 +606,10 @@ private fun WatchlistItem(t: Title, view: ListView, modifier: Modifier, shape: a
                 val anchor = rememberLiftAnchor()
                 val key = "w:" + t.id
                 val lifted = nav.isLifted(key)
+                val corners = rememberCorners(shape)
                 TitleRow(t, shape, if (lifted) null else key, onClick, Modifier.liftAnchor(anchor, lifted)) {
-                    nav.lift(haptics, PeekSpec(key, key, t, anchor.rect, ROW_LIFT_SHAPE, 1.03f, watchlistPeek(nav, t), onClick, PeekAnchor.ROW) { sh, open ->
-                        TitleRow(t, ROW_LIFT_SHAPE, sh, open, Modifier, null)
+                    nav.lift(haptics, PeekSpec(key, key, t, anchor.rect, LiftShape(corners, ROW_LIFT_CORNERS), 1.03f, watchlistPeek(nav, t), onClick, PeekAnchor.ROW) { sh, open ->
+                        TitleRow(t, androidx.compose.ui.graphics.RectangleShape, sh, open, Modifier, null)
                     })
                 }
             }
