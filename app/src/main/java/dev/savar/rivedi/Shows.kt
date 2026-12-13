@@ -88,6 +88,14 @@ object Shows {
     /** Is there a season after [season]? Known from the show's count, or from TVmaze listing its episodes. */
     private fun moreAfter(t: Title, season: Int): Boolean = t.seasons?.let { season < it } ?: false || episodesIn(t, season + 1) != null
 
+    /** +1 episode from outside the progress page (0.93.11, the long-press window): bump, save, say where you are. */
+    fun plusOne(t: Title, w: Watch): Progress {
+        val np = bump(t, progress(w))
+        val s = np.season.coerceAtLeast(1).let { s -> lastSeason(t)?.let { s.coerceAtMost(it) } ?: s }
+        Store.saveWatch(w.copy(progressSeason = s, progressEpisode = np.episode, seasons = listOf(s), whole = false))
+        return Progress(s, np.episode)
+    }
+
     /** At the last episode there is (0.80): the progress page's big button becomes Finished. */
     fun done(t: Title, p: Progress): Boolean = atEnd(t, p) && !moreAfter(t, p.season)
 

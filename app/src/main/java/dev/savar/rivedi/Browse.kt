@@ -615,17 +615,20 @@ internal fun PosterRow(
     /** Inline after the title (0.87: a show's TV mark and "· S3" in the Diary). */
     titleSuffix: (@Composable () -> Unit)? = null,
     trailing: (@Composable () -> Unit)? = null,
+    modifier: Modifier = Modifier,
 ) {
-    Pill(onClick = onClick, shape = shape, onLongClick = onLongClick, padding = androidx.compose.foundation.layout.PaddingValues(start = CONTENT_INSET, end = 16.dp, top = 12.dp, bottom = 12.dp)) {
-        Poster(t, 52.dp, corner = 12.dp, showName = false, shared = shared)
-        Spacer(Modifier.width(16.dp))
+    // Leaner since 0.93.11 (the owner: the List is for reading and scrolling, the Gallery shows the posters): a 44 dp
+    // poster (was 52) and 10 dp above and below (was 12), 86 dp a row instead of 102.
+    Pill(onClick = onClick, modifier = modifier, shape = shape, onLongClick = onLongClick, padding = androidx.compose.foundation.layout.PaddingValues(start = CONTENT_INSET, end = 16.dp, top = ROW_PAD, bottom = ROW_PAD)) {
+        Poster(t, ROW_POSTER, corner = 10.dp, showName = false, shared = shared)
+        Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(title, style = MaterialTheme.typography.titleMedium, maxLines = titleLines, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                 titleSuffix?.invoke()
             }
             if (line != null) {
-                Spacer(Modifier.height(4.dp))
+                Spacer(Modifier.height(3.dp))
                 line()
             }
         }
@@ -636,13 +639,20 @@ internal fun PosterRow(
     }
 }
 
+/** A list row's poster width and its padding above and below (0.93.11: leaner rows). */
+internal val ROW_POSTER = 44.dp
+internal val ROW_PAD = 10.dp
+
+/** A lifted list row's shape (0.93.11): whole, out of its group. */
+internal val ROW_LIFT_SHAPE = RoundedCornerShape(24.dp)
+
 /** The Gallery view's gap between posters (0.93): just enough to tell them apart. */
 internal val GALLERY_GAP = 2.dp
 
 /**
- * One poster in the Gallery view (0.93, an experiment in the Diary and the Watchlist): the poster alone, filling its
- * cell, small corners, no caption, badge or heading. Long-press lifts it (0.93.2, [PeekLayer]): the poster grows out of
- * the wall into a floating card with [peek]'s details under it. [key] tells the tile it's the one lifted (hidden meanwhile).
+ * One poster in the Gallery view (0.93): the poster alone, filling its cell, small corners, no caption, badge or
+ * heading. Long-press lifts it in place and opens the anchored window over the blurred wall (0.93.11, [PeekLayer]),
+ * saying [peek]'s content. While lifted it's hidden here (its copy is drawn over the blur, carrying the shared key).
  */
 @Composable
 internal fun GalleryTile(
@@ -650,37 +660,29 @@ internal fun GalleryTile(
     modifier: Modifier,
     shared: String? = null,
     key: String = shared ?: t.id,
-    /** The lifted card's tiers (0.93.4, [PeekSpec]): what it is, and your part in it. No [peekTop], no lifting. */
-    peekTop: (@Composable ColumnScope.() -> Unit)? = null,
-    peekBottom: @Composable ColumnScope.() -> Unit = {},
-    /** The menu under the lifted card (0.93.6). */
-    peekActions: List<PeekAction> = emptyList(),
+    /** The window's content; null, no long-press. */
+    peek: (() -> PeekContent)? = null,
     onClick: () -> Unit,
 ) {
     val nav = LocalNav.current
-    val density = androidx.compose.ui.platform.LocalDensity.current
     val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
-    var bounds by remember { mutableStateOf(androidx.compose.ui.geometry.Rect.Zero) }
-    var visible by remember { mutableStateOf(androidx.compose.ui.geometry.Rect.Zero) }
-    val lifted = nav.peek?.key == key
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val anchor = rememberLiftAnchor()
+    val lifted = nav.isLifted(key)
     BoxWithConstraints(
         modifier
-            // The tile's full rect, not its visible part (0.93.8): a tile half under the screen's edge or the top bar
-            // has clipped bounds, and the lifted poster took that sliver's shape (a wide strip instead of a poster).
-            .onGloballyPositioned { bounds = androidx.compose.ui.geometry.Rect(it.positionInRoot(), it.size.toSize()); visible = it.boundsInRoot() }
-            .graphicsLayer { alpha = if (lifted) 0f else 1f }
+            .liftAnchor(anchor, lifted)
             .clip(RoundedCornerShape(GALLERY_CORNER)).focusProperties { canFocus = false }
             .combinedClickable(
                 onClick = onClick,
-                onLongClick = if (peekTop == null) null else ({
-                    if (bounds.width > 0f) {
-                        haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
-                        nav.peek = PeekSpec(key, shared, t, bounds, visible = visible, tileWidth = with(density) { bounds.width.toDp() }, onOpen = onClick, top = peekTop, bottom = peekBottom, actions = peekActions)
-                    }
+                onLongClick = if (peek == null) null else ({
+                    val w = with(density) { anchor.rect.width.toDp() }
+                    nav.lift(haptics, PeekSpec(key, shared, t, anchor.rect, RoundedCornerShape(GALLERY_CORNER), 1.06f, peek(), onClick) { sh, open ->
+                        Box(Modifier.fillMaxSize().clickable(onClick = open)) { Poster(t, w, corner = 0.dp, showName = true, shared = sh) }
+                    })
                 }),
             ),
     ) {
-        // While lifted, the card's poster carries the shared key (0.93.4), so opening the page flies from there.
         Poster(t, maxWidth, corner = GALLERY_CORNER, showName = true, shared = shared.takeIf { !lifted })
     }
 }

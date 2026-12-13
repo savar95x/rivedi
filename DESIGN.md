@@ -221,3 +221,21 @@ coral stays `Brand.Coral` / `CoralDeep`, the one accent, never a large area.
 - Material 3 Expressive components, shapes and motion. Pages, not bottom sheets, for browsing.
 - Lists are Material list groups: rows of one block, big corners at the ends and small ones between, 2 dp apart.
 - Text fields in the log are softly filled and borderless, so the log reads like a journal and not a form.
+
+## Long-press window (0.93.11)
+The one long-press in the app (Diary and Watchlist, Gallery tiles and List rows), `Peek.kt`:
+- **Lifted element:** stays in place; scale 1.06 (poster) / 1.03 (row), never more (posters are ~220–300 px); 1.5 dp
+  `Brand.Cream` outline at 85 %; soft black shadow; a halo of the poster's glow colour behind it (radial, ~55 % on ink,
+  35 % on paper).
+- **Backdrop:** the tabs blur 10 dp (live, this moment only) and darken with black at 58 %.
+- **Window:** screen width − 2 × 16 dp; corners 28 dp; `surfaceContainerHigh`; hairline 1 dp (white 7 % on ink, black
+  8 % on paper); shadow 24 dp; padding 20 dp; tinted on the poster's side with its glow colour (≤ 30 %, never darker
+  than the page) fading to plain. Above the pressed row if it's in the lower half of the screen, else below; 14 dp
+  gap; inside the safe area.
+- **Type:** name in Newsreader 26/31 sp (2 lines), meta in bodyMedium muted, your part in bodyMedium.
+- **Buttons:** three equal, 54 dp tall, 16 dp corners, icon (20 dp) over label (labelMedium); plain = white 7 % (black
+  5 % on paper); primary = `primary` fill (cream on ink, ink on paper) with `onPrimary`; destructive = coral icon and
+  label on the plain fill.
+- **Motion:** one spring, damping 1, StiffnessMedium (~200 ms) in and out; the window fades in and slides 8 dp out from
+  the poster's side; Remove shrinks the poster to 85 % and fades it before the Undo toast.
+

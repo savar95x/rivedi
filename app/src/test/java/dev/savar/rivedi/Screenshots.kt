@@ -19,6 +19,7 @@ import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
@@ -518,6 +519,21 @@ class Screenshots {
         DiaryPrefs.set(ctx, DiarySort.DATE, DiaryView.LIST); done()
     }
 
+    /** Long-press on a Diary List row (0.93.11): the row lifts and the same window opens. */
+    @Test
+    fun diaryRowPeek() {
+        big(); DiaryPrefs.set(ctx, DiarySort.RATING, DiaryView.LIST)
+        ThemePrefs.force(ThemeMode.DARK, false)
+        compose.mainClock.autoAdvance = false
+        compose.setContent { RivediTheme { RivediRoot(preview = true) } }
+        compose.mainClock.advanceTimeBy(1_000)
+        compose.onAllNodes(androidx.compose.ui.test.hasText("Dunkirk", substring = true)).onLast().performTouchInput { longClick() }
+        compose.mainClock.advanceTimeBy(1_000)
+        compose.onNode(androidx.compose.ui.test.hasText("Log again")).assertExists()
+        compose.onRoot().captureToImage().asAndroidBitmap().let { b -> File(out, "diary_row_peek_dark.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) } }
+        DiaryPrefs.set(ctx, DiarySort.DATE, DiaryView.LIST); done()
+    }
+
     /** A show lifted from the Diary's Gallery (0.93.7): long lines get the card's full width. */
     @Test
     fun galleryPeekShow() {
@@ -544,7 +560,7 @@ class Screenshots {
         val d = ctx.resources.displayMetrics.density
         compose.onRoot().performTouchInput { longClick(androidx.compose.ui.geometry.Offset(80f * d, 350f * d)) }
         compose.mainClock.advanceTimeBy(1_200)
-        compose.onNode(androidx.compose.ui.test.hasText("Remove from watchlist")).assertExists()
+        compose.onNode(androidx.compose.ui.test.hasText("Remove")).assertExists()
         compose.onRoot().captureToImage().asAndroidBitmap().let { b -> File(out, "watchlist_peek_dark.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) } }
         WatchlistPrefs.set(ctx, ListSort.ADDED_NEW, ListView.LIST); done()
     }

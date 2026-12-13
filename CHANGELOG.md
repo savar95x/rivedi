@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.93.11] - 2026-12-13
+- Long-press, redesigned (the owner's mockup): the poster stays where it is and lifts a little, with a cream outline
+  and a soft glow, while everything else blurs and darkens; a floating window opens above or below it with the
+  title, year · director · runtime, your score and date (or IMDb's rating), and three buttons. Diary: Story · Edit ·
+  Log again. Watchlist: Pin · Log · Remove. A show you're watching: +1 episode · Log · Remove. Tap the poster for its
+  page; tap outside, Back or swipe the window away to close.
+- The same long-press works on List rows now, in both tabs (the Watchlist's little menu is gone).
+- List rows are leaner (smaller poster, less padding), for reading and scrolling; the Gallery is for posters.
+
 ## [0.93.10] - 2026-12-13
 - Long-press card: your score sits above the date and "Watched" instead of beside them, so the date is no longer cut
   off ("22 May 20…"). The same for the IMDb score in the Watchlist.

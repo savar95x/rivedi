@@ -41,6 +41,8 @@ import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.Tv
+import androidx.compose.material.icons.rounded.Replay
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.ViewAgenda
 import androidx.compose.material.icons.rounded.ViewHeadline
 import androidx.compose.material3.Button
@@ -310,7 +312,7 @@ private fun DiaryBody(
                             ix.item("galleryTop") { Spacer(Modifier.height(8.dp)) }
                             ix.grid(rows, 3, { "g:" + it.second.id }, gap = GALLERY_GAP, mark = { it.third }) { (t, w), m ->
                                 val nav = LocalNav.current
-                                GalleryTile(t, m, shared = "d:" + w.id, peekTop = { DiaryPeekTop(t, w) }, peekBottom = { DiaryPeekBottom(w) }) { nav.open(Route.TitlePage(t.id, from = "d:" + w.id)) }
+                                GalleryTile(t, m, shared = "d:" + w.id, peek = { diaryPeek(nav, t, w) }) { nav.open(Route.TitlePage(t.id, from = "d:" + w.id)) }
                             }
                         }
                     } else if (sort == DiarySort.DATE) {
@@ -407,14 +409,30 @@ private const val TNUM = "tnum"
  */
 @androidx.compose.runtime.Composable
 private fun ListRow(t: Title, w: Watch, byDate: Boolean, shape: androidx.compose.ui.graphics.Shape, onClick: () -> Unit) {
+    // Long-press lifts the row in place and opens the window (0.93.11), as in the Gallery.
+    val nav = LocalNav.current
+    val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
+    val anchor = rememberLiftAnchor()
+    val key = "d:" + w.id
+    val lifted = nav.isLifted(key)
+    ListRowContent(t, w, byDate, shape, if (lifted) null else key, onClick, Modifier.liftAnchor(anchor, lifted)) {
+        nav.lift(haptics, PeekSpec(key, key, t, anchor.rect, ROW_LIFT_SHAPE, 1.03f, diaryPeek(nav, t, w), onClick) { sh, open ->
+            ListRowContent(t, w, byDate, ROW_LIFT_SHAPE, sh, open, Modifier, null)
+        })
+    }
+}
+
+@androidx.compose.runtime.Composable
+private fun ListRowContent(t: Title, w: Watch, byDate: Boolean, shape: androidx.compose.ui.graphics.Shape, shared: String?, onClick: () -> Unit, modifier: Modifier, onLongClick: (() -> Unit)?) {
     val v = scoreLine(w)
     val part = if (t.kind == Kind.TV) Shows.part(w, t).ifBlank { null } else null
     // Poster · title + the day · score (0.89: the day back, muted; no review text): "Fri 11" under its month
     // heading, "11 Dec 2026" when sorted by rating. With no date to say, the title sits centred on the poster.
     val day = whenOf(w, byDate)
     PosterRow(
-        t, shape, onClick,
-        shared = "d:" + w.id,
+        t, shape, onClick, onLongClick = onLongClick,
+        shared = shared,
+        modifier = modifier,
         title = t.name + if (w.id in Store.rewatchIds()) " ↺" else "",
         titleLines = 1,
         line = day?.let { d -> { Text(d, style = rowSub(), color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis) } },
@@ -432,21 +450,28 @@ private fun ListRow(t: Title, w: Watch, byDate: Boolean, shape: androidx.compose
     )
 }
 
-/** The Diary Gallery's lifted card (0.93.4): what it is (part of a show in the name), then when you watched it and your score. */
-@Composable
-private fun DiaryPeekTop(t: Title, w: Watch) {
+/**
+ * The Diary's long-press window (0.93.11): the name (part of a show with it), year · director · runtime, your score
+ * and when you watched it, then Story · Edit · Log again.
+ */
+private fun diaryPeek(nav: Nav, t: Title, w: Watch): PeekContent {
     val part = if (t.kind == Kind.TV) Shows.part(w, t).ifBlank { null } else null
-    PeekAbout(t, t.name + (part?.let { " · $it" } ?: ""))
-}
-
-@Composable
-private fun DiaryPeekBottom(w: Watch) {
     val v = scoreLine(w)
-    PeekYours(
-        lead = if (v.isNotBlank()) ({ ScorePill(v, large = true) }) else null,
-        // The date alone on the line ("Watched 13 Dec 2026" was cut beside the pill); what it was, under it.
-        line = heroDate(w) ?: "Date unknown",
-        sub = if (w.id in Store.rewatchIds()) "Rewatch" else "Watched",
+    val date = heroDate(w)
+    val again = w.id in Store.rewatchIds()
+    return PeekContent(
+        name = t.name + (part?.let { " · $it" } ?: ""),
+        meta = peekMeta(t),
+        yours = if (v.isBlank() && date == null) null else ({
+            if (v.isNotBlank()) ScorePill(v)
+            if (v.isNotBlank() && date != null) Spacer(Modifier.width(10.dp))
+            if (date != null) PeekMuted((if (again) "Rewatched " else "Watched ") + date)
+        }),
+        actions = listOf(
+            PeekAction("Story", Icons.Rounded.Share) { nav.storyFor = w.id },
+            PeekAction("Edit", Icons.Rounded.Edit) { nav.open(Route.Log(t.id, w.id)) },
+            PeekAction("Log again", Icons.Rounded.Replay) { nav.open(Route.Log(t.id)) },
+        ),
     )
 }
 

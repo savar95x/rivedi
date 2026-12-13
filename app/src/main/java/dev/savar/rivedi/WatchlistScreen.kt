@@ -40,6 +40,8 @@ import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.GridOn
 import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.PushPin
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.ViewModule
 import androidx.compose.material3.Button
@@ -419,9 +421,7 @@ private fun BoxScope.WatchlistList(
                 if (w != null) {
                     val nav = LocalNav.current
                     val since = Spotlight.since(java.time.Instant.ofEpochMilli(w.updatedAt).atZone(java.time.ZoneId.systemDefault()).toLocalDate(), LocalDate.now())
-                    GalleryTile(t, m, peekTop = { PeekAbout(t) }, peekBottom = {
-                        PeekYours(lead = null, line = "At " + Shows.progress(w).label, sub = "Moved on " + since.lowercase().let { if (it == "today" || it == "yesterday") it else "$it ago" })
-                    }) { nav.open(Route.Progress(w.id)) }
+                    GalleryTile(t, m, key = "watching:" + w.id, peek = { watchingPeek(nav, t, w, since) }) { nav.open(Route.Progress(w.id)) }
                 } else {
                     WatchlistItem(t, view, m)
                 }
@@ -467,12 +467,28 @@ private fun BoxScope.WatchlistList(
 @Composable
 private fun WatchingRow(t: Title, w: Watch, since: String, shape: androidx.compose.ui.graphics.Shape, modifier: Modifier) {
     val nav = LocalNav.current
-    Pill(onClick = { nav.open(Route.Progress(w.id)) }, modifier = modifier, shape = shape, padding = PaddingValues(start = CONTENT_INSET, end = 20.dp, top = 12.dp, bottom = 12.dp)) {
-        Poster(t, 52.dp, corner = 12.dp, showName = false)
-        Spacer(Modifier.width(16.dp))
+    val haptics = LocalHapticFeedback.current
+    val anchor = rememberLiftAnchor()
+    val key = "watching:" + w.id
+    val lifted = nav.isLifted(key)
+    val open = { nav.open(Route.Progress(w.id)) }
+    Box(modifier) {
+        WatchingRowContent(t, w, since, shape, Modifier.liftAnchor(anchor, lifted), open) {
+            nav.lift(haptics, PeekSpec(key, null, t, anchor.rect, ROW_LIFT_SHAPE, 1.03f, watchingPeek(nav, t, w, since), open) { _, o ->
+                WatchingRowContent(t, w, since, ROW_LIFT_SHAPE, Modifier, o, null)
+            })
+        }
+    }
+}
+
+@Composable
+private fun WatchingRowContent(t: Title, w: Watch, since: String, shape: androidx.compose.ui.graphics.Shape, modifier: Modifier, onClick: () -> Unit, onLongClick: (() -> Unit)?) {
+    Pill(onClick = onClick, modifier = modifier, shape = shape, onLongClick = onLongClick, padding = PaddingValues(start = CONTENT_INSET, end = 20.dp, top = ROW_PAD, bottom = ROW_PAD)) {
+        Poster(t, ROW_POSTER, corner = 10.dp, showName = false)
+        Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
             Text(t.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Spacer(Modifier.height(4.dp))
+            Spacer(Modifier.height(3.dp))
             Text(Shows.progress(w).label, style = rowSub(), color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
         }
         Spacer(Modifier.width(12.dp))
@@ -536,53 +552,64 @@ internal fun removeFromWatchlist(nav: Nav, t: Title) {
 }
 
 /**
- * The Watchlist Gallery's lifted card, bottom tier (0.93.4): IMDb's score, when known. Pin and Remove are the menu under
- * the card ([watchlistActions]).
+ * The Watchlist's long-press window (0.93.11): the name, year · director · runtime, "IMDb 7.7" when known, then
+ * Pin (Unpin) · Log (the main action) · Remove.
  */
-@Composable
-private fun ColumnScope.WatchlistPeekBottom(t: Title) {
-    Critics.imdb(t)?.let { r -> PeekYours(lead = { ImdbMark(Scores.text(r)) }, line = "IMDb", sub = null) }
-}
-
-/** The menu under the lifted card (0.93.6, again since 0.93.9): the list's long-press menu, word for word. */
-private fun watchlistActions(nav: Nav, t: Title) = listOf(
-    PeekAction(if (t.pinnedAt != null) "Unpin" else "Pin to top", Icons.Rounded.PushPin) { togglePin(nav, t) },
-    PeekAction("Remove from watchlist", Icons.Rounded.BookmarkRemove, destructive = true) { removeFromWatchlist(nav, t) },
+private fun watchlistPeek(nav: Nav, t: Title): PeekContent = PeekContent(
+    name = t.name,
+    meta = peekMeta(t),
+    yours = Critics.imdb(t)?.let { r -> { PeekImdb(Scores.text(r)) } },
+    actions = listOf(
+        PeekAction(if (t.pinnedAt != null) "Unpin" else "Pin", Icons.Rounded.PushPin) { togglePin(nav, t) },
+        PeekAction("Log", Icons.Rounded.Edit, PeekStyle.PRIMARY) { nav.open(Route.Log(t.id)) },
+        PeekAction("Remove", Icons.Rounded.BookmarkRemove, PeekStyle.DESTRUCTIVE, collapses = true) { removeFromWatchlist(nav, t) },
+    ),
 )
 
-/** IMDb's score as a quiet neutral pill (coral is only for your own scores). */
-@Composable
-private fun ImdbMark(text: String) {
-    androidx.compose.material3.Surface(shape = androidx.compose.foundation.shape.CircleShape, color = MaterialTheme.colorScheme.surfaceContainerHighest) {
-        Text(text, style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"), modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp))
-    }
-}
+/**
+ * A show you're watching (0.93.11): where you are and when you last moved on, then +1 episode · Log (finish it) ·
+ * Remove (stop watching, with Undo; nothing is lost).
+ */
+private fun watchingPeek(nav: Nav, t: Title, w: Watch, since: String): PeekContent = PeekContent(
+    name = t.name,
+    meta = peekMeta(t),
+    yours = {
+        Text("At " + Shows.progress(w).label, style = MaterialTheme.typography.bodyMedium)
+        PeekMuted(" · moved on " + since.lowercase().let { if (it == "today" || it == "yesterday") it else "$it ago" })
+    },
+    actions = listOf(
+        PeekAction("+1 episode", Icons.Rounded.Add) {
+            val before = w
+            val now = Shows.plusOne(t, w)
+            nav.undo("At ${now.label}") { Store.saveWatch(before) }
+        },
+        PeekAction("Log", Icons.Rounded.Edit, PeekStyle.PRIMARY) { nav.open(Route.Log(t.id, w.id, finish = true)) },
+        PeekAction("Remove", Icons.Rounded.Close, PeekStyle.DESTRUCTIVE, collapses = true) {
+            Store.saveWatch(w.copy(stoppedAt = System.currentTimeMillis()))
+            nav.undo("Stopped watching ${t.name}") { Store.saveWatch(w.copy(stoppedAt = null)) }
+        },
+    ),
+)
 
-/** A tile or row with a long-press menu: pin to the top (or unpin), or take it off the watchlist. */
+/** A watchlist title as a tile or row; long-press lifts it and opens the window (0.93.11; it was a menu). */
 @Composable
 private fun WatchlistItem(t: Title, view: ListView, modifier: Modifier, shape: androidx.compose.ui.graphics.Shape = RoundedCornerShape(24.dp)) {
     val nav = LocalNav.current
-    var menu by remember { mutableStateOf(false) }
     val haptics = LocalHapticFeedback.current
     val onClick = { nav.open(Route.TitlePage(t.id, from = "w:" + t.id)) }
-    val onLong = { haptics.performHapticFeedback(HapticFeedbackType.LongPress); menu = true }
     Box(modifier) {
         when (view) {
-            ListView.LIST -> TitleRow(t, shape, onClick, onLong)
-            ListView.GALLERY -> GalleryTile(t, Modifier.fillMaxWidth(), shared = "w:" + t.id, peekTop = { PeekAbout(t) }, peekBottom = { WatchlistPeekBottom(t) }, peekActions = watchlistActions(nav, t), onClick = onClick)
-        }
-        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-            val pinned = t.pinnedAt != null
-            DropdownMenuItem(
-                text = { Text(if (pinned) "Unpin" else "Pin to top") },
-                leadingIcon = { Icon(Icons.Rounded.PushPin, null) },
-                onClick = { menu = false; togglePin(nav, t) },
-            )
-            DropdownMenuItem(
-                text = { Text("Remove from watchlist") },
-                leadingIcon = { Icon(Icons.Rounded.BookmarkRemove, null) },
-                onClick = { menu = false; removeFromWatchlist(nav, t) },
-            )
+            ListView.LIST -> {
+                val anchor = rememberLiftAnchor()
+                val key = "w:" + t.id
+                val lifted = nav.isLifted(key)
+                TitleRow(t, shape, if (lifted) null else key, onClick, Modifier.liftAnchor(anchor, lifted)) {
+                    nav.lift(haptics, PeekSpec(key, key, t, anchor.rect, ROW_LIFT_SHAPE, 1.03f, watchlistPeek(nav, t), onClick) { sh, open ->
+                        TitleRow(t, ROW_LIFT_SHAPE, sh, open, Modifier, null)
+                    })
+                }
+            }
+            ListView.GALLERY -> GalleryTile(t, Modifier.fillMaxWidth(), shared = "w:" + t.id, peek = { watchlistPeek(nav, t) }, onClick = onClick)
         }
     }
 }
@@ -592,10 +619,11 @@ private fun WatchlistItem(t: Title, view: ListView, modifier: Modifier, shape: a
  * run and seasons ("2013 – 2016 · 4 seasons"). Director, runtime and when you added it live on the title page.
  */
 @Composable
-private fun TitleRow(t: Title, shape: androidx.compose.ui.graphics.Shape, onClick: () -> Unit, onLongClick: () -> Unit) {
+private fun TitleRow(t: Title, shape: androidx.compose.ui.graphics.Shape, shared: String?, onClick: () -> Unit, modifier: Modifier, onLongClick: (() -> Unit)?) {
     PosterRow(
         t, shape, onClick, onLongClick = onLongClick,
-        shared = "w:" + t.id,
+        shared = shared,
+        modifier = modifier,
         title = t.name,
         line = { YearLine(t, extra = if (t.kind == Kind.TV) t.seasons?.let { "$it season" + if (it == 1) "" else "s" } else null, mark = false, style = rowSub()) },
         trailing = if (t.pinnedAt != null) ({ Badge(icon = Icons.Rounded.PushPin, desc = "Pinned", accent = true) }) else null,
