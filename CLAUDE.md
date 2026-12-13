@@ -1,7 +1,7 @@
 # Rivedi: handoff for AI agents
 
 Android **watch journal** for films and shows: a watchlist, a diary of every watch with private voice/text
-thoughts, state of mind, a headline score (more scores behind Advanced), and an Instagram story card that announces
+thoughts, a headline score (Memorable asked later), where and with whom, and an Instagram story card that announces
 the watch without revealing the review. Kotlin + Compose, package `dev.savar.rivedi`, minSdk 29 · targetSdk 36 ·
 compileSdk 37. Owner: Savar Verma (GitHub `savar95x`), daily driver **OnePlus 13s, OxygenOS 16**, IST. Personal use.
 Sibling projects with the same conventions: `savar95x/regista` (template for this repo), `savar95x/hiatus`,
@@ -29,9 +29,19 @@ Sibling projects with the same conventions: `savar95x/regista` (template for thi
    Double for averages; `Insights.f1` delegates to it), never a format string of its own; the slider snaps to halves, − / + move a tenth. Keep it small beside the title: the owner
    rejected a big standalone number; there is no computed average (Rewind shows counts, never an averaged score).
    `Tier`/`Watch.tier` no longer exist; an old file's `"tier"` is ignored on read. Don't bring verdicts back.
-   **Advanced logging (0.40, `Settings.advanced`, off by default):** off, the log asks for the headline only
-   (`Settings.logAxes`) and hides going in / how you watched / what it asks of you; on, it's the old full log and
-   Settings shows Scores and How you watch. A watch that already holds those fields shows them in Edit regardless.
+   **Lighter logging (0.93.16, the owner's call: collect only what's worth collecting).** A log asks for the headline
+   (Overall), the date / From memory, voice memos and Thoughts, Why this score, lines you kept, the story line, and
+   **Where** (Cinema · Home · On the go) / **With** (Alone · Someone · Group), both optional, one tap each
+   (`HowWatched`, `WatchPlace` / `WatchCompany`, stored in `Watch.context` as `where` / `with`, `none` = cleared).
+   Memorable isn't on a new log: it's the later "Rate how it's stayed" prompt (card slot + title page, Edit lists it
+   from 2 days on). **Removed from the UI, never from the data:** the Advanced switch, Settings → Scores and → How you
+   watch (`JournalSettings.kt` deleted), extra and custom scores, Going in (wanted, energy), state of mind, What it asks
+   (effort, best with), and the detailed dimensions (screen, sound, light, attention, place) and setups. Old values stay
+   in the journal files and in Export (unchanged) and round-trip untouched (`ModelTest.oldFieldsLoadAndRoundTrip`).
+   Old detail reads as Where / With for display and analytics (`HowWatched.place` / `company`: screen cinema/IMAX or
+   place cinema → Cinema; phone or travelling → On the go; any other screen or a room → Home; alone → Alone; partner →
+   Someone; friends/family/crowd → Group; else empty). Old free-text notes (state of mind, a hand-typed "wanted") show
+   read-only on the entry (`oldNotes`). Don't bring the removed inputs back.
 6. **At most 2 views and 3 sorts per screen (owner's rule, 0.41); every option must serve a real job.** Most people
    never change the default, so the default is the design. Don't add views, sorts or filters back. **Views
    since 0.93.5: List and Gallery, in both the Diary and the Watchlist** (the Gallery replaced Posters, the owner's
@@ -66,7 +76,7 @@ names) and `stoppedAt` (Stop watching: off the shelf, nothing lost); `scores` ax
 | `Backup.kt` | Zip export/import of journal.json + memos (merge on import). |
 | `Export.kt`, `Ladder.kt` | Export for analysis: one flat JSON via the file picker, schema in `docs/export-schema.md` (bump `Export.SCHEMA` on breaking changes). `Ladder`: the "nearest films on this score" line under each slider (sorted once, binary search). Analytics UI: Rewind's insights (0.45). |
 | `Story.kt`, `StorySheet.kt` | 1080×1920 story card drawn on a platform Canvas in the family palette, three `StoryTemplate`s (Poster, Ticket, Placard), all clear of Instagram's top bar and reply bar; Instagram ADD_TO_STORY intent with share-sheet fallback; save to Pictures/Rivedi. Opens from the title page's Story button, from Share story on the ending page (0.62, `Nav.storyFor`, an overlay over any screen since 0.78) and by itself after a backfill: the card is the app's reason to exist, keep it discoverable and beautiful. |
-| `LogScreen.kt` (layers) | **Three layers (0.40, the owner's spec):** quick (title/date group, Talk about it, the score(s)), "If you like" (Thoughts, State of mind, lines, Why this score, story line), then Advanced (Going in, How you watched, What it asks of you) only when `settings.advanced` or the watch has data there. **Lines are a log field:** `Line.watchId` ties a line to its watch; the log edits that watch's lines (blank = delete on save) and saves them onto the title with `Store.saveLine`. A transcript segment starting with "quote" (`SPOKEN_LINE`, `END_QUOTE`, tested) goes to a line instead of Thoughts. |
+| `LogScreen.kt` (layers) | **Since 0.93.16 (lighter logging):** the film card and date, Talk about it, the score (the headline; Memorable too when editing 2+ days on or once given), "If you like" (Thoughts, lines, Why this score, story line), then How you watched: Where and With as one-tap chips (`OneTap`). Nothing else. **Lines are a log field:** `Line.watchId` ties a line to its watch; the log edits that watch's lines (blank = delete on save) and saves them onto the title with `Store.saveLine`. A transcript segment starting with "quote" (`SPOKEN_LINE`, `END_QUOTE`, tested) goes to a line instead of Thoughts. |
 | `LogScreen.kt` (calendar) | "When did you watch it?" uses `MonthCalendar` (0.36), not Material's `DatePicker`: the stock picker's fixed min width cut off Saturday on the owner's phone. Seven weight-1 columns, locale's first weekday, 6 fixed rows, tap the month for a year grid. Don't switch back. |
 | `RewindScreen.kt` | The Rewind tab (0.40): `object Rewind` (on this day, numbers; pure, tested) and its screen. |
 | `Glow.kt`, `Shared.kt` | The poster glow (0.50) and the poster-to-page transition (0.50); see **Shared look**. |
@@ -75,13 +85,12 @@ names) and `stoppedAt` (Stop watching: off the shelf, nothing lost); `scores` ax
 | `Waves.kt` | `Brand` palette, `Waves` (bars, wave from audio, cached), `LiveWave`, `WaveBars`, `MemoPlayer(s)`, `MemoChip` (0.44). |
 | `Insights.kt`, `InsightsUi.kt` | Rewind's insights (0.45): pure engine with thresholds, cards and charts, `InsightPage`. |
 | `Spotlight.kt` | The Diary's card slot (`Spotlight.pick`, pure and tested; `SpotlightCard`; `SpotPrefs`) and `YearPage`. See **Screens today**. |
-| `JournalSettings.kt` | Settings → Scores (toggle/reorder/rename/add) and Settings → How you watch (options per dimension, saved setups). |
 | `DiaryScreen.kt`, `WatchlistScreen.kt`, `ExploreScreen.kt`, `TitleScreen.kt`, `LogScreen.kt`, `LinesScreen.kt`, `Search.kt`, `SettingsScreen.kt` | Screens; see **Screens today** below. `MainActivity.kt` holds the tabs + a small route stack (`Route`, `Nav`, `LocalNav`). |
 | `Browse.kt` | Long-list helpers. `FilterPage`/`ActiveFilters`/facets are unused leftovers from 0.21–0.24; don't put filters back on the Diary or Watchlist (the only choosing is Tonight's chips and moods). `Genres.of` folds Wikidata genres into ~19 plain ones for display (compounds split, styles like "Flashback" dropped; stored data untouched). `narrow`/`facetOf` pure and tested (OR within a facet, AND across). Headings scroll with the list (`Indexer.header`; sticky headers were removed in 0.22: pinned under the collapsed bar they read as a second bar); `FastScroller` bubble labels from `Marks` (`Indexer.grid(mark = …)` marks rows, e.g. A–Z). `YearLine`: the same film/TV mark + year for both kinds. **Scale:** `Store.rewatchIds()` (one pass, cached), search haystacks prebuilt (the Diary's off the main thread, only while searching), names folded once for sorting; `ModelTest.scalesToThousands` (3,000 titles, 6,000 watches) guards it. |
 | Launcher icon | One icon, the ticket (`ic_launcher_ticket`), on MainActivity itself. The owner removed the icon picker in 0.10.2: don't add switchable icons back. **Rivedi's own mark since 0.53, not the family palette:** a solid cream ticket with small notches and a three-dash perforation, tilted −12°, on a tonal gradient tile, coral-red `#FF6A55` → `#E23E4A` (0.66, the owner's pick t2; 0.55's coral → magenta felt cheap, its deep notches read as a camera); see **App icon** in `DESIGN.md`. The tile is a gradient vector background layer (`ic_bg_ticket`), not a colour. The bolder colours are for the icon only: in-app coral stays `Brand.Coral`. Drawables from `docs/icon/make.py --write` (`SHAPE_PICK` + `TILE_PICK` = the chosen mark and tile; ~80 px on OxygenOS + 10%, optically centred, safe-zone checked); never hand-edit them. `docs/icon/rivedi-512.png` is the 512 px Play Store/README icon. |
 | `Theme.kt`, `Fonts.kt`, `Components.kt`, `Updater.kt`, `Posters.kt`, `Fmt.kt`, `Http.kt` | Shared with the siblings: theme, the fixed DM Sans (`Fonts.kt`), Group/NavRow/Page, GitHub Releases updater; poster cache (+ `PosterBackdrop` and `Blur`: pre-blurred, cached poster backdrops). |
 
-## Screens today (0.93.15)
+## Screens today (0.93.16)
 Owner's direction (Dec 2026): **minimal, only what makes the app useful**; he dictates changes and tests each
 release on his phone. History of what he tried and rejected is in `CHANGELOG.md`; the "don't" notes below are the
 ones that matter.
@@ -207,7 +216,7 @@ even 8 dp margins above and below). Keep it plain: a fade under it (0.43) was re
 Settings and "Add past watches" live in the ⋮ (`TabMenu`) on each tab.
 
 **Settings** (`SettingsScreen.kt`, 0.52): serif title, grey-caps `Group` headers (all groups app-wide), no coral. Look
-(Pure black only, since 0.93.12: the app is dark only) · Journal (Advanced logging, Transcription language →
+(Pure black only, since 0.93.12: the app is dark only) · Journal (Transcription language only since 0.93.16 →
 `Route.LanguagePage`) · Sync and backup (Drive, **Use mobile data for sync** = `Net.mobileData` in Http.kt, governing
 Drive sync and the IMDb file; Back up, Restore, Export) · About (version/updates, source, the privacy line, data
 credits; TVmaze's CC BY-SA needs the credit and link, keep it). No sheets in Settings. **Font: none (0.93.6, the owner's
@@ -239,7 +248,7 @@ only dates or rating bands). Show rows read "Arcane" + TV mark, or "Arcane · S2
 update card, the year line (`yearLine`: "14 films · 1 show in 2026 ›" → `Route.YearPage`; shows count as shows
 since 0.81, as on the year page, the year card and the ending page; it replaced the "2026 so far" card in 0.41
 and left the title bar in 0.42 so it scrolls away), then **one card slot** (`SpotlightCard`, hidden while
-searching): an action first (`StillWithYou` = Memorable 2–14 days on, only with Advanced; `Unrated` = finished in the
+searching): an action first (`StillWithYou` = Memorable 2–14 days on, for any watch with its headline score (0.93.16: no Advanced switch); `Unrated` = finished in the
 last 14 days without a headline score; `StillWatching` → "Finished it" opens `Route.Log(finish = true)`), else a
 memory (`Memory`: Rewind's on-this-day, one with a memo first, memo playable on the card; or `KeptLine`, the line of
 the day), else nothing (an empty diary never shows it). **Even spacing (0.67):** search bar → year line → card → first heading all 20 dp apart (0.68; 16 felt cramped; the first heading's top is 12 dp, later ones 20). Only action cards have × (`SpotPrefs.dismiss`, per watch);
@@ -321,7 +330,7 @@ lines as a `Deck` (swipe; dealt by `LinesPrefs.seed` once per launch) with "All 
 search + "By film" poster grid with counts → `FilmLinesPage`), then **Insights (0.45)**: `Insights.all` (Insights.kt,
 pure, tested) ranks ~19 insights, each a function returning null below its threshold (`MIN_FILMS` 5 for averages,
 `MIN_GROUP` 3 per group, `MIN_DIRECTOR` 2): hot takes, genres by score, grew/faded, scale, love words, vs IMDb,
-directors, talk length vs score, words, runtime sweet spot, context (hidden if < 0.3 apart), rewatch changes, memo
+directors, talk length vs score, words, runtime sweet spot, context (0.93.16: Where / With only, cinema vs elsewhere or alone vs with others, each side ≥ `MIN_FILMS`; hidden if < 0.3 apart), rewatch changes, memo
 time, decades, weekdays, months (all time only), streaks, films vs shows, watchlist health (`Watch.listedAt`, stamped
 in `Store.saveWatch` since 0.45). `Span` This year / All time (`InsightPrefs`). Cards (`InsightsUi.kt`): grey-caps topic,
 one sentence in `QuoteFont`, a small chart with **at most one coral highlight** (0.51: the hot bar, the lead film's
@@ -346,8 +355,8 @@ label); Thoughts (upright serif 17/26 sp, four lines + More, opening in place); 
 and **never offered when already in Thoughts** (`Tidy.covered`: ≥ 85 % of the transcript's words there); opened, a
 transcript reads at full card width, upright serif, **tidied** (`Tidy.tidy`, rule-based on the phone: fillers, filler
 "you know", stutters, spacing, capitals; tested) with Hide and an Original toggle (the stored transcript and Export
-are untouched); "Finished it" / "Rate how it's stayed" after that; details last (`Detail`: going in, how you watched,
-what it asks, story line) small and muted under grey caps. The transcript no longer opens by itself while playing.
+are untouched); "Finished it" / "Rate how it's stayed" after that; details last, small and muted: an older entry's own notes (`oldNotes`, read-only), "Cinema · With someone"
+(`HowWatched.line`, only if set), the story line. Only the headline and Memorable are shown; old extra scores aren't. The transcript no longer opens by itself while playing.
 Nothing about the story (see `Extras.kt`). No high-res poster sources with non-commercial terms (iTunes, TMDB).
 
 **Log** (`LogScreen.kt`): see the layers row above. Since 0.49 "Talk about it" comes before the score (talk first,
@@ -363,9 +372,8 @@ Unrated sliders are a "Tap to rate" capsule (tap position → score).
 `Nav`); files are deleted only on Save (gone from the draft) or Discard (`recordedHere`). Re-transcribing a memo that
 already has a transcript replaces only that transcript, never Thoughts. `MemoChip` puts Transcribe/Delete behind one
 ⋯. Scores are `ScoreRow`s (name left, coral value right; one open at a time, the headline open on a new log, none on
-Edit; Clear under the slider, with Undo). Going in / How you watched / What it asks of you are three summary rows
-(`AdvancedSection`) opening a page *inside* LogScreen (an `AnimatedContent` overlay with its own `BackHandler`, not a
-`Route`, so the draft stays). Only Thoughts is always a field; State of mind, lines, Why and Story line are "+" chips
+Edit; Clear under the slider, with Undo). How you watched is two chip rows, Where and With (0.93.16; 0.61–0.93.15's
+Advanced pages are gone). Only Thoughts is always a field; lines, Why and Story line are "+" chips
 (`OptField`) until they hold text, and fold back when left empty (a deleted line gets Undo).
 **Closure (0.62):** a new log for today (not From memory, not Still watching) shows only `FilmCard` with a "Today"
 link (opens the date page) above Talk about it, no Watched / From memory rows (0.62 had a big serif `QuietHeader`;

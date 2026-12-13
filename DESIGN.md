@@ -209,6 +209,10 @@ coral stays `Brand.Coral` / `CoralDeep`, the one accent, never a large area.
 - Material 3 Expressive components, shapes and motion. Pages, not bottom sheets, for browsing.
 - Lists are Material list groups: rows of one block, big corners at the ends and small ones between, 2 dp apart.
 - Text fields in the log are softly filled and borderless, so the log reads like a journal and not a form.
+- **The log, top to bottom (0.93.16, lighter logging):** the film card and date (From memory), Talk about it, the
+  score (Overall; Memorable only when coming back later), If you like (Thoughts, lines, Why this score, story line),
+  then How you watched: **Where** (Cinema · Home · On the go) and **With** (Alone · Someone · Group) as one row of
+  chips each, optional, tap again to clear. Nothing else: no extra scores, going in, state of mind or what it asks.
 
 ## Long-press window (0.93.11)
 **The window adds only what the anchor doesn't show (0.93.14).** One component; its `PeekAnchor` decides the

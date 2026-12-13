@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.93.16] - 2026-12-13
+- Lighter logging: a log asks only for what's worth collecting: the score, the date, your voice and thoughts, why this
+  score, a line you kept, your story line, and two optional one-tap choices, Where (Cinema · Home · On the go) and With
+  (Alone · Someone · Group).
+- Gone from the app: the Advanced logging switch, Settings → Scores and → How you watch, the extra scores, Going in,
+  state of mind, What it asks of you and the detailed setup (screen, sound, light, attention, place). Nothing stored
+  is deleted: old values stay in your journal and in Export.
+- Older entries read their old setup as Where / With (a cinema screen → Cinema, a partner → Someone, and so on), and
+  an old state-of-mind note still shows, read-only, on its entry.
+- Memorable is now asked a few days later for every rated watch ("Still with you?"), not only with Advanced on.
+- Rewind's "how you watch" insight compares the cinema with elsewhere, or alone with others, and waits for at least
+  five watches on each side. Story cards say "At the cinema with a group"-style lines.
+
 ## [0.93.15] - 2026-12-13
 - Long-press on a List row: the row's corners now round smoothly from its place in the group to the lifted shape (each
   corner on its own, with the lift, about 200 ms), and back when it settles; the cream outline fades in and out with
