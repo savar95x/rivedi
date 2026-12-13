@@ -12,22 +12,22 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -72,8 +72,10 @@ import kotlinx.coroutines.launch
  * goes back into the tile. Tap the card and the poster flies from the card into the title page (0.93.4): the layer
  * lives inside the tabs' page ([LocalPageScope]), so its poster carries the tile's shared key while lifted.
  *
- * 0.93.6 (the owner's pick): the card only says things; what you can *do* ([actions]) is a small menu of its own under
- * the card, as on iOS's long-press, never buttons inside the card.
+ * 0.93.7 (the owner's pick, after 0.93.6's side-by-side card cut long names and shows' lines and its separate menu
+ * read as iOS): **stacked**. The poster centred at the top, every line of text under it at the card's full width
+ * (nothing is cut for want of room; the card grows with the content), then [actions] as a row of equal tonal buttons
+ * inside the card, at its foot.
  *
  * [from] is the tile's bounds in root coordinates; [tileWidth] the size the poster was decoded at.
  */
@@ -90,20 +92,17 @@ class PeekSpec(
     val actions: List<PeekAction> = emptyList(),
 )
 
-/** One row of the menu under a lifted card (0.93.6). [destructive] reads in the error colour. */
+/** One button in the lifted card's row (0.93.7). Keep [label] to a word or two; [destructive] reads in the error colour. */
 class PeekAction(val label: String, val icon: ImageVector, val destructive: Boolean = false, val onClick: () -> Unit)
 
 /** How much the poster grows once lifted (0.93.4, the owner: "slightly … you decide"). */
 private const val PEEK_ZOOM = 1.2f
-private val PEEK_PAD = 18.dp
-private val PEEK_GAP = 18.dp
+private val PEEK_PAD = 20.dp
+/** Between the poster and the name under it. */
+private val PEEK_GAP = 16.dp
 // 0.93.6: back to 0.93.4's rounder corners (the owner tried 18 / 8 in 0.93.5 and preferred these).
 private val PEEK_CORNER = 28.dp
 private val PEEK_POSTER_CORNER = 14.dp
-/** The menu under the card (0.93.6): its gap from the card, least width (it fits its longest label) and row height. */
-private val MENU_GAP = 10.dp
-private val MENU_MIN_WIDTH = 200.dp
-private val MENU_ROW = 52.dp
 private val PEEK_MARGIN = 16.dp
 
 /** How far the backdrop blurs at full lift (0.93.3: "slight"). */
@@ -168,16 +167,15 @@ internal fun PeekLayer(nav: Nav) {
         val zoom = 1f + (PEEK_ZOOM - 1f) * t
         val posterW = tileW * zoom
         val posterH = tileH * zoom
-        // The card: the screen's width less margins, the poster on the left, the details beside it; as tall as the
-        // taller of the two, centred on the screen.
+        // The card: the screen's width less margins; the poster centred at the top, the details under it at full
+        // width; as tall as both, centred on the screen.
         val cardW = maxWidth - PEEK_MARGIN * 2
-        val cardH = PEEK_PAD * 2 + maxOf(tileH * PEEK_ZOOM, detailsHeight)
-        // The card and its menu are centred together.
-        val menuH = if (spec.actions.isEmpty()) 0.dp else MENU_GAP + MENU_ROW * spec.actions.size
-        val toTop = ((maxHeight - cardH - menuH) / 2).coerceAtLeast(24.dp)
+        val cardH = PEEK_PAD + tileH * PEEK_ZOOM + PEEK_GAP + detailsHeight + PEEK_PAD
+        val toTop = ((maxHeight - cardH) / 2).coerceAtLeast(24.dp)
         val cardLeft = lerp(fromLeft, PEEK_MARGIN, t)
         val cardTop = lerp(fromTop, toTop, t)
-        val inset = lerp(0.dp, PEEK_PAD, t)
+        val posterX = lerp(0.dp, (cardW - tileW * PEEK_ZOOM) / 2, t)
+        val posterY = lerp(0.dp, PEEK_PAD, t)
         val shape = RoundedCornerShape(lerp(4.dp, PEEK_CORNER, t))
         Box(
             Modifier
@@ -192,7 +190,7 @@ internal fun PeekLayer(nav: Nav) {
             // The poster, decoded at the tile's size and scaled: it moves and grows a little, nothing reloads.
             Box(
                 Modifier
-                    .offset { IntOffset(inset.roundToPx(), inset.roundToPx()) }
+                    .offset { IntOffset(posterX.roundToPx(), posterY.roundToPx()) }
                     .posterShared(spec.shared)
                     .size(posterW, posterH)
                     .shadow(lerp(0.dp, 6.dp, t), RoundedCornerShape(lerp(4.dp, PEEK_POSTER_CORNER, t)))
@@ -206,60 +204,36 @@ internal fun PeekLayer(nav: Nav) {
                     showName = true,
                 )
             }
-            // The details come in from behind the poster as the card opens, and leave first on the way back.
+            // The details rise in under the poster as the card opens, and leave first on the way back.
             val d = ((t - 0.45f) / 0.55f).coerceIn(0f, 1f)
-            val left = PEEK_PAD + tileW * PEEK_ZOOM + PEEK_GAP
             CompositionLocalProvider(LocalContentColor provides scheme.onSurface) {
                 Column(
                     Modifier
-                        .offset { IntOffset(left.roundToPx(), PEEK_PAD.roundToPx()) }
-                        .width(cardW - left - PEEK_PAD)
+                        .offset { IntOffset(PEEK_PAD.roundToPx(), (PEEK_PAD + tileH * PEEK_ZOOM + PEEK_GAP).roundToPx()) }
+                        .width(cardW - PEEK_PAD * 2)
                         .wrapContentHeight(unbounded = true, align = Alignment.Top)
                         .onGloballyPositioned { c -> detailsHeight = with(density) { c.size.height.toDp() } }
-                        .heightIn(min = tileH * PEEK_ZOOM)
-                        .graphicsLayer { alpha = d; translationX = (1f - d) * -16.dp.toPx() },
-                    verticalArrangement = Arrangement.SpaceBetween,
+                        .graphicsLayer { alpha = d; translationY = (1f - d) * -12.dp.toPx() },
+                    horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    // What it is, at the top; your part in it, at the bottom, level with the poster's foot.
-                    Column { spec.top(this) }
-                    Column(Modifier.padding(top = 16.dp)) { spec.bottom(this) }
-                }
-            }
-        }
-        if (spec.actions.isNotEmpty()) {
-            // The menu: its own small surface under the card, in after the details, out before them.
-            val d = ((t - 0.5f) / 0.5f).coerceIn(0f, 1f)
-            val menuShape = RoundedCornerShape(20.dp)
-            Column(
-                Modifier
-                    .offset { IntOffset(PEEK_MARGIN.roundToPx(), (toTop + cardH + MENU_GAP).roundToPx()) }
-                    .width(IntrinsicSize.Max)
-                    .widthIn(min = MENU_MIN_WIDTH, max = maxWidth - PEEK_MARGIN * 2)
-                    .graphicsLayer {
-                        alpha = d
-                        val k = 0.92f + 0.08f * d
-                        scaleX = k; scaleY = k
-                        transformOrigin = TransformOrigin(0f, 0f)
-                        translationY = (1f - d) * -8.dp.toPx()
-                    }
-                    .shadow(lerp(0.dp, 12.dp, d), menuShape)
-                    .clip(menuShape)
-                    .background(scheme.surfaceContainerHigh),
-            ) {
-                spec.actions.forEachIndexed { i, a ->
-                    if (i > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(scheme.outlineVariant.copy(alpha = 0.5f)))
-                    val c = if (a.destructive) scheme.error else scheme.onSurface
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .height(if (i > 0) MENU_ROW - 1.dp else MENU_ROW)
-                            .clickable(enabled = !closing) { close(); a.onClick() }
-                            .padding(horizontal = 18.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Icon(a.icon, null, tint = c, modifier = Modifier.size(20.dp))
-                        Spacer(Modifier.width(14.dp))
-                        Text(a.label, style = MaterialTheme.typography.bodyLarge, color = c, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    // What it is, then your part in it, then what you can do.
+                    spec.top(this)
+                    spec.bottom(this)
+                    if (spec.actions.isNotEmpty()) {
+                        Row(Modifier.fillMaxWidth().padding(top = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            spec.actions.forEach { a ->
+                                FilledTonalButton(
+                                    onClick = { close(); a.onClick() },
+                                    enabled = !closing,
+                                    modifier = Modifier.weight(1f).height(48.dp),
+                                    colors = if (a.destructive) ButtonDefaults.filledTonalButtonColors(contentColor = scheme.error) else ButtonDefaults.filledTonalButtonColors(),
+                                ) {
+                                    Icon(a.icon, null, modifier = Modifier.size(18.dp))
+                                    Spacer(Modifier.width(8.dp))
+                                    Text(a.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -267,51 +241,50 @@ internal fun PeekLayer(nav: Nav) {
     }
 }
 
-/** The lifted card's name: the serif of the title pages, roomy, up to three lines. */
+/** The lifted card's name: the serif of the title pages, centred under the poster, up to three lines. */
 @Composable
 internal fun PeekTitle(name: String) {
     Text(
         name,
-        style = MaterialTheme.typography.titleLarge.copy(fontFamily = QuoteFont, fontSize = 23.sp, lineHeight = 28.sp),
+        style = MaterialTheme.typography.titleLarge.copy(fontFamily = QuoteFont, fontSize = 24.sp, lineHeight = 30.sp),
         color = MaterialTheme.colorScheme.onSurface,
+        textAlign = TextAlign.Center,
         maxLines = 3,
         overflow = TextOverflow.Ellipsis,
     )
 }
 
-/** One muted line under the name; nothing for a blank one. */
+/** One centred line under the name; nothing for a blank one. Full width, so it wraps (to two lines) rather than cut. */
 @Composable
-internal fun PeekLine(text: String?, strong: Boolean = false, top: Dp = if (strong) 8.dp else 3.dp) {
+internal fun PeekLine(text: String?, strong: Boolean = false, top: Dp = if (strong) 8.dp else 4.dp) {
     if (text.isNullOrBlank()) return
     Text(
         text,
         style = if (strong) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodySmall,
         color = if (strong) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.86f) else MaterialTheme.colorScheme.onSurfaceVariant,
-        // One line each (0.93.6: wrapped lines broke "2019 – 2026 · 5 / seasons" and the creators mid-name).
-        maxLines = 1,
+        textAlign = TextAlign.Center,
+        maxLines = 2,
         overflow = TextOverflow.Ellipsis,
         modifier = Modifier.padding(top = top),
     )
 }
 
 /**
- * The top tier (0.93.4): the name, then year · length (the facts you check), then who made it, then two genres,
- * each a step quieter than the one above.
+ * What it is (0.93.7): the name, then the run and length on one line (the facts you check), then who made it, then two
+ * genres, each a step quieter than the one above.
  */
 @Composable
 internal fun PeekAbout(t: Title, name: String = t.name) {
     PeekTitle(name)
-    // The run on its own line, its length under it (0.93.6): each reads whole, never broken across two lines.
-    PeekLine(Fmt.years(t, short = true), strong = true)
-    PeekLine(Fmt.length(t), strong = true, top = 2.dp)
+    PeekLine(listOfNotNull(Fmt.years(t, short = true), Fmt.length(t)).joinToString(" · "), strong = true)
     PeekLine(t.credit)
-    PeekLine(Genres.of(t).take(2).joinToString(" · "))
+    PeekLine(Genres.of(t).take(2).joinToString(" · "), top = 2.dp)
 }
 
-/** A bottom-tier pairing: something prominent on the left ([lead]), a two-line caption beside it. */
+/** Your part in it (0.93.7): something prominent ([lead]) beside a caption, centred under the details. */
 @Composable
 internal fun PeekYours(lead: (@Composable () -> Unit)?, line: String, sub: String? = null) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.padding(top = 16.dp), verticalAlignment = Alignment.CenterVertically) {
         if (lead != null) {
             lead()
             Spacer(Modifier.width(12.dp))

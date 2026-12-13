@@ -420,7 +420,7 @@ private fun BoxScope.WatchlistList(
                     val nav = LocalNav.current
                     val since = Spotlight.since(java.time.Instant.ofEpochMilli(w.updatedAt).atZone(java.time.ZoneId.systemDefault()).toLocalDate(), LocalDate.now())
                     GalleryTile(t, m, peekTop = { PeekAbout(t) }, peekBottom = {
-                        PeekYours(lead = null, line = "At " + Shows.progress(w).label, sub = "Moved on " + since.lowercase().let { if (it.endsWith("d") || it.endsWith("w") || it.endsWith("mo") || it.endsWith("y")) "$it ago" else it })
+                        PeekYours(lead = null, line = "At " + Shows.progress(w).label, sub = "Moved on " + since.lowercase().let { if (it == "today" || it == "yesterday") it else "$it ago" })
                     }) { nav.open(Route.Progress(w.id)) }
                 } else {
                     WatchlistItem(t, view, m)
@@ -536,18 +536,18 @@ internal fun removeFromWatchlist(nav: Nav, t: Title) {
 }
 
 /**
- * The Watchlist Gallery's lifted card, bottom tier (0.93.4): IMDb's score, when known. Pin and Remove moved to the
- * menu under the card in 0.93.6 ([watchlistActions]).
+ * The Watchlist Gallery's lifted card, bottom tier (0.93.4): IMDb's score, when known. Pin and Remove are the card's
+ * buttons ([watchlistActions]).
  */
 @Composable
 private fun ColumnScope.WatchlistPeekBottom(t: Title) {
     Critics.imdb(t)?.let { r -> PeekYours(lead = { ImdbMark(Scores.text(r)) }, line = "IMDb", sub = null) }
 }
 
-/** The lifted card's menu (0.93.6): the list's long-press menu, word for word. */
+/** The lifted card's buttons (0.93.7): the list's long-press menu, in a word each. */
 private fun watchlistActions(nav: Nav, t: Title) = listOf(
-    PeekAction(if (t.pinnedAt != null) "Unpin" else "Pin to top", Icons.Rounded.PushPin) { togglePin(nav, t) },
-    PeekAction("Remove from watchlist", Icons.Rounded.BookmarkRemove, destructive = true) { removeFromWatchlist(nav, t) },
+    PeekAction(if (t.pinnedAt != null) "Unpin" else "Pin", Icons.Rounded.PushPin) { togglePin(nav, t) },
+    PeekAction("Remove", Icons.Rounded.BookmarkRemove, destructive = true) { removeFromWatchlist(nav, t) },
 )
 
 /** IMDb's score as a quiet neutral pill (coral is only for your own scores). */

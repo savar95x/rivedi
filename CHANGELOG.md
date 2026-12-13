@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.93.7] - 2026-12-13
+- Long-press in the Gallery, take two: the poster sits at the top of the card and the details run under it at full
+  width, so long names and shows' details are no longer cut or spill past the poster. Pin and Remove are buttons at
+  the card's foot again, side by side, instead of the separate menu.
+- "Moved on yesterday ago" reads "Moved on yesterday".
+
 ## [0.93.6] - 2026-12-13
 - Long-press in the Gallery: the card only shows the title's details now; Pin and Remove moved to a small menu of
   their own under it. Every detail line stays on one line (the run, then its length under it).
