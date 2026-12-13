@@ -252,7 +252,7 @@ internal fun PeekLayer(nav: Nav) {
                 Modifier
                     .offset { IntOffset(PEEK_MARGIN.roundToPx(), (toTop + cardH + MENU_GAP).roundToPx()) }
                     .width(IntrinsicSize.Max)
-                    .widthIn(min = MENU_MIN_WIDTH, max = maxWidth - PEEK_MARGIN * 2)
+                    .widthIn(min = MENU_MIN_WIDTH, max = cardW)
                     .graphicsLayer {
                         alpha = d
                         val k = 0.92f + 0.08f * d
