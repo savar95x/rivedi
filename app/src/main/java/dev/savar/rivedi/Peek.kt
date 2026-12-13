@@ -84,7 +84,9 @@ class PeekSpec(
 private const val PEEK_ZOOM = 1.2f
 private val PEEK_PAD = 18.dp
 private val PEEK_GAP = 18.dp
-private val PEEK_CORNER = 28.dp
+// 0.93.5: less round (the owner found 28 dp / 14 dp a lot).
+private val PEEK_CORNER = 18.dp
+private val PEEK_POSTER_CORNER = 8.dp
 private val PEEK_MARGIN = 16.dp
 
 /** How far the backdrop blurs at full lift (0.93.3: "slight"). */
@@ -167,16 +169,15 @@ internal fun PeekLayer(nav: Nav) {
                 .background(scheme.surfaceContainerHigh.copy(alpha = t.coerceIn(0f, 1f)))
                 .clickable(enabled = !closing) { open() },
         ) {
-            // The poster's own colour, faintly, from behind it (the Diary card slot's glow), so the card belongs to it.
-            Box(Modifier.matchParentSize().graphicsLayer { alpha = t.coerceIn(0f, 1f) }.heroGlow(spec.title, scheme.surfaceContainerHigh, scheme.surface))
+            // A plain surface (0.93.5: 0.93.4's poster glow behind the card was too much and muddied the buttons).
             // The poster, decoded at the tile's size and scaled: it moves and grows a little, nothing reloads.
             Box(
                 Modifier
                     .offset { IntOffset(inset.roundToPx(), inset.roundToPx()) }
                     .posterShared(spec.shared)
                     .size(posterW, posterH)
-                    .shadow(lerp(0.dp, 6.dp, t), RoundedCornerShape(lerp(4.dp, 14.dp, t)))
-                    .clip(RoundedCornerShape(lerp(4.dp, 14.dp, t))),
+                    .shadow(lerp(0.dp, 6.dp, t), RoundedCornerShape(lerp(4.dp, PEEK_POSTER_CORNER, t)))
+                    .clip(RoundedCornerShape(lerp(4.dp, PEEK_POSTER_CORNER, t))),
             ) {
                 Poster(
                     spec.title,

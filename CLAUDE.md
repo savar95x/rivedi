@@ -33,8 +33,9 @@ Sibling projects with the same conventions: `savar95x/regista` (template for thi
    (`Settings.logAxes`) and hides going in / how you watched / what it asks of you; on, it's the old full log and
    Settings shows Scores and How you watch. A watch that already holds those fields shows them in Edit regardless.
 6. **At most 2 views and 3 sorts per screen (owner's rule, 0.41); every option must serve a real job.** Most people
-   never change the default, so the default is the design. Don't add views, sorts or filters back. The one exception
-   is the owner's own experiment: the **Gallery** view (0.93) in the Diary and the Watchlist, a third view on trial.
+   never change the default, so the default is the design. Don't add views, sorts or filters back. **Views
+   since 0.93.5: List and Gallery, in both the Diary and the Watchlist** (the Gallery replaced Posters, the owner's
+   call: it's for skimming everything without bumps; Posters is gone from the app, don't bring it back).
 7. **Material 3 (Expressive), minimal copy, same look as the siblings** (Group rows, Page large top bar, pure black).
    **`DESIGN.md` holds Rivedi's design constants** (neutral surfaces, coral as the one accent, serif rules, blur only
    from posters, every hex value and where it may be used). Follow it on every change; ask the owner before breaking it.
@@ -80,7 +81,7 @@ names) and `stoppedAt` (Stop watching: off the shelf, nothing lost); `scores` ax
 | Launcher icon | One icon, the ticket (`ic_launcher_ticket`), on MainActivity itself. The owner removed the icon picker in 0.10.2: don't add switchable icons back. **Rivedi's own mark since 0.53, not the family palette:** a solid cream ticket with small notches and a three-dash perforation, tilted −12°, on a tonal gradient tile, coral-red `#FF6A55` → `#E23E4A` (0.66, the owner's pick t2; 0.55's coral → magenta felt cheap, its deep notches read as a camera); see **App icon** in `DESIGN.md`. The tile is a gradient vector background layer (`ic_bg_ticket`), not a colour. The bolder colours are for the icon only: in-app coral stays `Brand.Coral`. Drawables from `docs/icon/make.py --write` (`SHAPE_PICK` + `TILE_PICK` = the chosen mark and tile; ~80 px on OxygenOS + 10%, optically centred, safe-zone checked); never hand-edit them. `docs/icon/rivedi-512.png` is the 512 px Play Store/README icon. |
 | `Theme.kt`, `Fonts.kt`, `Components.kt`, `Updater.kt`, `Posters.kt`, `Fmt.kt`, `Http.kt` | Shared with the siblings: theme, Google Fonts, Group/NavRow/Page, GitHub Releases updater; poster cache (+ `PosterBackdrop` and `Blur`: pre-blurred, cached poster backdrops). |
 
-## Screens today (0.93.4)
+## Screens today (0.93.5)
 Owner's direction (Dec 2026): **minimal, only what makes the app useful**; he dictates changes and tests each
 release on his phone. History of what he tried and rejected is in `CHANGELOG.md`; the "don't" notes below are the
 ones that matter.
@@ -186,8 +187,7 @@ shown: nothing for `whole` or when `seasons` covers every season of `Title.seaso
 Episodes are progress only, never reviewed. **Watching lives in Watchlist → Shows (0.80; it was the Diary's shelf in
 0.76–0.79):** a "Watching" section first (`Store.shelf()`, most recently moved on first, through the same search),
 then the watchlist's groups. List = `WatchingRow` (poster, title, "S2 · E3", muted `Spotlight.since` on `updatedAt`
-on the right: "Today", "Yesterday", "3d", "2w", "3mo"); Posters = `WatchingTile` ("S2 · E3" `Badge` inside the poster,
-"Today" under the title). Starting a show takes it off the watchlist (`Store.saveWatch`), so the Shows count in the
+on the right: "Today", "Yesterday", "3d", "2w", "3mo"); Gallery = the poster, its lifted card saying "At S2 · E3". Starting a show takes it off the watchlist (`Store.saveWatch`), so the Shows count in the
 pill = unstarted watchlist shows + shows in progress. Tap → **`ProgressPage`** (a page, not a sheet: big
 "+1 episode", which rolls into the next season past a known last episode (`Shows.bump`), becomes "Finished" at the
 show's last known episode (`Shows.done`); Season/Episode steppers; a tonal Finished → `Route.Log(finish = true)`;
@@ -213,37 +213,32 @@ date + tonal pill (memory; a memo plays from the corner), the quote in serif ita
 day muted (`whenOf`: "Fri 11" by date, "11 Dec 2026" by rating; 0.87 dropped dates and 0.88 tried your verdict there,
 both reverted), a show's TV mark and "· S3" inline (`titleSuffix`), the coral `ScorePill` in a fixed 44 dp slot (no
 pill when unrated). Films carry no kind mark; the Watchlist shows none at all (its Films | Shows switch says it). A
-saved `COMPACT` reads as List. **Posters** (0.90): three across (`POSTER_HGAP` 8 / `POSTER_VGAP` 16 dp, the Watchlist's too: two across
-stretched Wikipedia's ~250 px posters), nothing on the artwork, a caption under each: the title (" · S3" for part of
-a show), then the date muted on the left and the tonal `ScorePill` on the right. By date the Posters view groups
-**by year** (`groupDiaryByYear`: "2026", "Sometime in 2026" right after it, …, "Date unknown"; caption "11 Dec",
-`posterDate`), since one poster a month made a staircase of empty rows; the List keeps month headings and "Fri 11".
-By rating the posters are **one grid, no band headings** (caption "11 Dec 2026"; the scrollbar bubble still names the
-band). **Undated watches sit under "Date unknown" (`UNDATED`, 0.93), last:** "Earlier" claimed they came before
-everything else, and they could belong anywhere. **Gallery** (0.93, the owner's trial to replace Posters: "seamlessly
-skim through all the movies"; **keep Posters until he says to remove it**): every poster in the sort's order as one
+saved `COMPACT` reads as List, a saved `POSTERS` as Gallery (0.93.5: Posters was removed; its year groups, `PosterCell` and captions went with it). **Undated watches sit under "Date unknown" (`UNDATED`, 0.93), last:** "Earlier" claimed they came before
+everything else, and they could belong anywhere. **Gallery** (0.93; it replaced Posters in 0.93.5, the owner's call:
+"seamlessly skim through all the movies"): every poster in the sort's order as one
 grid, three across, `GALLERY_GAP` 2 dp, 4 dp corners (`GalleryTile` in Browse.kt), no captions, badges or headings
 (the scrollbar bubble still names the month or band). **0.93.1:** the wall starts right under the search bar (no
-year line or card slot in Gallery: they belong to reading the diary, in List and Posters), 16 dp below the search
+year line or card slot in Gallery: they belong to reading the diary, in List), 16 dp below the search
 bar (0.93.2, as the Watchlist's wall sits under its pill); **long-press lifts the poster** (0.93.2, `Peek.kt`, the
 owner's ask "animate fluidly"): `GalleryTile` sets `Nav.peek` (`PeekSpec`: the tile's root bounds, the details) and
 hides itself; `PeekLayer` (over everything in `RivediRoot`) grows a card out of the tile, centred, the screen's width
 less 20 dp margins (`surfaceContainerHigh`, 26 dp corners, 20 dp padding, shadow) on one no-bounce spring
 (0.86 / MediumLow). **0.93.3–0.93.4, the owner's calls:** the poster rides along and grows **slightly**
 (`PEEK_ZOOM` 1.2, decoded at the tile's size and scaled: Wikipedia's posters are only a little larger than a tile;
-0.93.3's no-zoom felt flat); the card is about the details, beside the poster, in **two tiers** (`PeekSpec.top` /
+0.93.3's no-zoom felt flat); **0.93.5:** a plain `surfaceContainerHigh` card (0.93.4's poster glow behind it was "too
+much" and muddied the buttons: don't put it back) with tighter corners (`PEEK_CORNER` 18 dp, poster 8 dp; 28/14 felt
+too round); the card is about the details, beside the poster, in **two tiers** (`PeekSpec.top` /
 `bottom`, the column as tall as the poster, `SpaceBetween`): top = `PeekAbout` (serif name 23 sp up to 3 lines, then
 years · `Fmt.length` a step quieter, credit, two `Genres`); bottom = your part, level with the poster's foot
 (`PeekYours`: Diary = large `ScorePill` + "13 Dec 2026" over "Watched" / "Rewatch"; Watchlist = IMDb in a neutral pill
-(coral is only your scores) + a tonal Pin and Remove; Watching = "At S2 · E3"). The card carries the poster's
-`heroGlow`. Details fade in from behind the poster over the last 55 %; text sits in `LocalContentColor` onSurface (the
+(coral is only your scores) + a tonal Pin and Remove, words only and snug so both fit (0.93.5); Watching = "At S2 · E3"). Details fade in from behind the poster over the last 55 %; text sits in `LocalContentColor` onSurface (the
 layer has no Surface: 0.93.2's name rendered black). **Tap the card and the poster flies from the card into the
 page (0.93.4):** `PeekLayer` lives *inside the tabs' page* in `RivediRoot` (over the Scaffold and tab bar), so its
 poster carries the tile's shared key (`PeekSpec.shared`; the tile drops it while lifted); the peek is let go 600 ms
 after the page opens. The screen behind **blurs slightly** (8 dp at full lift,
 `peekBackdrop` on the tabs' Scaffold, read in the draw phase from `Nav.peekAmount`) and dims 32 %: **a live blur,
 the owner's experiment against DESIGN.md's "blur only from posters"; don't spread it without asking.** Tap outside
-or Back shrinks it back into its tile; tap the card opens the page. Sorts: **Date watched** (months; years in Posters) and **Rating** (`Band`s named Great/Good/Decent/Weak/Unrated). Search covers your notes too (index built off the main thread).
+or Back shrinks it back into its tile; tap the card opens the page. Sorts: **Date watched** (months) and **Rating** (`Band`s named Great/Good/Decent/Weak/Unrated). Search covers your notes too (index built off the main thread).
 
 **Year page** (`YearPage` in `Spotlight.kt`): year chips, the numbers card (0.76: films and hours of film, then
 seasons and hours of shows, the latter only where TVmaze counted the episodes), facts
@@ -253,7 +248,7 @@ the insights) → `Story.yearCard`, a 1080×1920 placard-style card in bundled N
 hours, top rated with poster, hot take, grew on me, most-used word. No review text.
 
 **Watchlist** (`WatchlistScreen.kt`) = a herd that only grows. Pinned titles first (long-press: pin/unpin, remove).
-**Films | Shows** (0.76): a compact `SlidePill` (0.78, Components.kt: as wide as its labels, at `CONTENT_INSET`,
+**Films | Shows** (0.76): a compact `SlidePill` (0.78, Components.kt: as wide as its labels, flush left since 0.93.5,
 sliding thumb on the spatial spring, `SlidePillState` hoisted, label colours crossing with the thumb, a segment tick,
 muted counts). **0.80, no flicker:** the lists crossfade 150 ms (`WatchlistList` per segment), but the pill and the
 search bar are drawn once, over them: each list keeps an empty `"segments"` item (`PILL_HEIGHT` + `PILL_PAD`) and the
@@ -264,12 +259,12 @@ deleted on load):** changing either in one segment applies to both, and both lis
 via `WatchlistPrefs.stale` → `rememberKeptListState(top = true)`, so its kept position isn't put back over the jump).
 Each segment still keeps its own scroll position otherwise (`rememberSaveableStateHolder`, inside the tab's saved state); the placeholder ("Search 9 shows") and the search
 follow the selected segment. Not a third view or a sort.
-Views: **List** (default: notification-style row with a small poster, title, `YearLine`), **Posters**
-(`ListView.LARGE`, three across since 0.90, the Diary's gaps) and **Gallery** (0.93, the experiment: Watching then
+Views: **List** (default: notification-style row with a small poster, title, `YearLine`) and **Gallery** (0.93;
+it replaced Posters in 0.93.5, a saved `LARGE` reads as Gallery: Watching then
 the watchlist as one poster grid, no headings or captions, 16 dp under the pill; long-press lifts it with
 `PeekAbout` and `WatchlistPeekBottom`: IMDb, and Pin/Unpin · Remove, the list's long-press menu; Watching tiles show
 "At S2 · E3"). **The pill sits 8 dp under the search bar, 4 dp above the list (0.93.2): the two read as one set of
-controls.**
+controls; flush with the search bar's left edge (0.93.5, the owner's ask; it was indented by `CONTENT_INSET`).**
 **Sorts (0.93, the owner's call: two pills; 0.93.1 labels):** **Added** (the default; tapping it again flips to
 oldest first, `ADDED_OLD`; the label never changes, a 16 dp `ArrowDownward` beside it turns 180°, so the pill doesn't
 shift; `nextListSort`) and **Rating** (IMDb, in the Diary's `Band`s on IMDb's score:

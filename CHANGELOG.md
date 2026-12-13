@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.93.5] - 2026-12-13
+- The Posters view is gone from the Diary and the Watchlist: Gallery takes its place. If you had Posters picked,
+  you're on Gallery now.
+- The lifted Gallery card is a plain surface again (the poster's colour behind it made the buttons hard to read),
+  with tighter corners. Pin and Remove both fit.
+- The Films | Shows pill lines up with the search bar's left edge.
+
 ## [0.93.4] - 2026-12-13
 - The lifted Gallery card: the poster grows a little as it lifts; the details sit in two tiers beside it, what the
   title is at the top (name, year and length, who made it, genres) and your part at the bottom (your score and when

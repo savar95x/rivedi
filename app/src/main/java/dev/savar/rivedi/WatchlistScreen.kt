@@ -109,16 +109,13 @@ internal fun nextListSort(current: ListSort, i: Int): ListSort = when {
 
 
 /**
- * How the watchlist is laid out (0.41: two views): a row with a small poster (List, the default: you haven't seen
- * these, so the poster helps you recall them), or posters three across (0.90: two across stretched Wikipedia's
- * ~250 px posters to twice their size). Names are saved: never rename one; LARGE is
- * shown as Posters, and a saved COMPACT or GRID reads as List.
+ * How the watchlist is laid out (two views): a row with a small poster (List, the default: you haven't seen these, so
+ * the poster helps you recall them), or the Gallery, every poster in one grid (0.93; 0.93.5: it replaced Posters, the
+ * owner's call). Names are saved: never rename one; a saved LARGE (Posters) reads as Gallery, COMPACT or GRID as List.
  */
-enum class ListView(val label: String, val columns: Int, val icon: ImageVector) {
-    LIST("List", 1, Icons.AutoMirrored.Rounded.ViewList),
-    LARGE("Posters", 3, Icons.Rounded.GridView),
-    // 0.93, an experiment (the owner's ask, past the two-view rule): posters only, three across, tiny gaps.
-    GALLERY("Gallery", 3, Icons.Rounded.GridOn),
+enum class ListView(val label: String, val icon: ImageVector) {
+    LIST("List", Icons.AutoMirrored.Rounded.ViewList),
+    GALLERY("Gallery", Icons.Rounded.GridOn),
 }
 
 /**
@@ -150,7 +147,8 @@ object WatchlistPrefs {
         val p = ctx.getSharedPreferences("watchlist", Context.MODE_PRIVATE)
         sort = ListSort.entries.firstOrNull { it.name == p.getString("sort", null) } ?: ListSort.ADDED_NEW
         // A row with a poster by default: on a watchlist you need it to remember what a film is. "layout" since 0.23.
-        view = ListView.entries.firstOrNull { it.name == p.getString("layout", null) } ?: ListView.LIST
+        val saved = p.getString("layout", null).let { if (it == "LARGE") "GALLERY" else it }
+        view = ListView.entries.firstOrNull { it.name == saved } ?: ListView.LIST
         segment = Kind.entries.firstOrNull { it.name == p.getString("segment", null) } ?: Kind.MOVIE
         // The shows' own pair (0.76–0.90) is gone; a removed sort name is saved back as Recently added.
         p.edit().remove("sort_tv").remove("layout_tv").putString("sort", sort.name).apply()
@@ -298,7 +296,8 @@ fun WatchlistScreen(onAdd: () -> Unit, onPast: () -> Unit) {
                         { (if (it == Kind.TV) "Shows" else "Films") to (counts[it] ?: 0).toString() },
                         Modifier
                             .offset { IntOffset(0, pillTop.value ?: -100_000) }
-                            .padding(start = 16.dp + CONTENT_INSET),
+                            // Flush with the search bar's left edge (0.93.5, the owner's ask; was CONTENT_INSET in).
+                            .padding(start = 16.dp),
                     ) { WatchlistPrefs.choose(ctx, it) }
                     // The search bar rides over the list, moving with it 1:1 (0.73; 0.42 slid it in and out on a trigger).
                     val atTop by remember { derivedStateOf { lists[WatchlistPrefs.segment]?.canScrollBackward != true } }
@@ -356,7 +355,7 @@ private fun BoxScope.WatchlistList(
     // Posters a screen ahead (0.81), at the grid's size: three across, as the Diary's (0.90).
     if (view != ListView.LIST) {
         val ahead = remember(watching, groups) { watching.map { it.second } + groups.flatMap { it.second } }
-        PrefetchPosters(list, ahead, if (view == ListView.GALLERY) galleryCellWidth() else posterCellWidth())
+        PrefetchPosters(list, ahead, galleryCellWidth())
     }
     androidx.compose.runtime.DisposableEffect(list) {
         lists[seg] = list
@@ -366,7 +365,7 @@ private fun BoxScope.WatchlistList(
     ListManners(list, "${sort.name}/${view.name}", query) { WatchlistPrefs.query = "" }
     val heading = @Composable { label: String ->
         // List headings at CONTENT_INSET (over the row posters); Posters headings flush with the grid (0.78).
-        Box(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).padding(start = if (view == ListView.LARGE) GRID_INSET else CONTENT_INSET, top = 12.dp, bottom = 10.dp)) {
+        Box(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).padding(start = CONTENT_INSET, top = 12.dp, bottom = 10.dp)) {
             Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
         }
     }
@@ -434,14 +433,10 @@ private fun BoxScope.WatchlistList(
             ix.header("h:watching", "Watching") { heading("Watching") }
             val today = LocalDate.now()
             fun since(w: Watch) = Spotlight.since(java.time.Instant.ofEpochMilli(w.updatedAt).atZone(java.time.ZoneId.systemDefault()).toLocalDate(), today)
-            if (view == ListView.LIST) {
-                watching.forEachIndexed { i, (w, t) ->
-                    ix.item("watching:" + w.id) {
-                        WatchingRow(t, w, since(w), groupShape(i, watching.size), Modifier.padding(bottom = if (i == watching.lastIndex) 0.dp else ListGap))
-                    }
+            watching.forEachIndexed { i, (w, t) ->
+                ix.item("watching:" + w.id) {
+                    WatchingRow(t, w, since(w), groupShape(i, watching.size), Modifier.padding(bottom = if (i == watching.lastIndex) 0.dp else ListGap))
                 }
-            } else {
-                ix.grid(watching, view.columns, { "watching:" + it.first.id }, gap = POSTER_VGAP, hgap = POSTER_HGAP) { (w, t), m -> WatchingTile(t, w, since(w), m) }
             }
         }
         groups.forEach { (label, titles) ->
@@ -451,14 +446,10 @@ private fun BoxScope.WatchlistList(
                 ix.item("pad:$label") { Spacer(Modifier.height(8.dp)) }
             }
             // Rows sit in one Material list group (big corners at its ends, small between, 2 dp apart).
-            if (view == ListView.LIST) {
-                titles.forEachIndexed { i, t ->
-                    ix.item(t.id) {
-                        WatchlistItem(t, view, Modifier.padding(bottom = if (i == titles.lastIndex) 0.dp else ListGap), groupShape(i, titles.size))
-                    }
+            titles.forEachIndexed { i, t ->
+                ix.item(t.id) {
+                    WatchlistItem(t, view, Modifier.padding(bottom = if (i == titles.lastIndex) 0.dp else ListGap), groupShape(i, titles.size))
                 }
-            } else {
-                ix.grid(titles, view.columns, { it.id }, gap = POSTER_VGAP, hgap = POSTER_HGAP) { t, m -> WatchlistItem(t, view, m) }
             }
         }
         if (!searching) ix.item("end") {
@@ -486,18 +477,6 @@ private fun WatchingRow(t: Title, w: Watch, since: String, shape: androidx.compo
         }
         Spacer(Modifier.width(12.dp))
         Text(since, style = rowSub(), color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, softWrap = false)
-    }
-}
-
-/** A show you're watching, as a poster tile (0.80): "S2 · E3" as a small badge inside the poster, when under the title. */
-@Composable
-private fun WatchingTile(t: Title, w: Watch, since: String, modifier: Modifier) {
-    val nav = LocalNav.current
-    Column(modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).focusProperties { canFocus = false }.clickable { nav.open(Route.Progress(w.id)) }) {
-        CellPoster(t, corner = 12.dp, badge = { Badge(Shows.progress(w).label) })
-        Spacer(Modifier.height(6.dp))
-        Text(t.name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text(since, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 2.dp, bottom = 4.dp))
     }
 }
 
@@ -565,16 +544,17 @@ private fun ColumnScope.WatchlistPeekBottom(t: Title, close: () -> Unit) {
     val nav = LocalNav.current
     Critics.imdb(t)?.let { r -> PeekYours(lead = { ImdbMark(Scores.text(r)) }, line = "IMDb", sub = null) }
     Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        // Words only, snug, so both fit beside the poster (0.93.5: "Remove" was cut off behind the pin icon).
         androidx.compose.material3.FilledTonalButton(
             onClick = { close(); togglePin(nav, t) },
             contentPadding = PaddingValues(horizontal = 14.dp),
             modifier = Modifier.height(36.dp),
-        ) {
-            Icon(Icons.Rounded.PushPin, null, Modifier.size(16.dp))
-            Spacer(Modifier.width(6.dp))
-            Text(if (t.pinnedAt != null) "Unpin" else "Pin")
-        }
-        androidx.compose.material3.TextButton(onClick = { close(); removeFromWatchlist(nav, t) }, modifier = Modifier.height(36.dp)) { Text("Remove") }
+        ) { Text(if (t.pinnedAt != null) "Unpin" else "Pin", maxLines = 1, softWrap = false) }
+        androidx.compose.material3.TextButton(
+            onClick = { close(); removeFromWatchlist(nav, t) },
+            contentPadding = PaddingValues(horizontal = 10.dp),
+            modifier = Modifier.height(36.dp),
+        ) { Text("Remove", maxLines = 1, softWrap = false) }
     }
 }
 
@@ -597,7 +577,6 @@ private fun WatchlistItem(t: Title, view: ListView, modifier: Modifier, shape: a
     Box(modifier) {
         when (view) {
             ListView.LIST -> TitleRow(t, shape, onClick, onLong)
-            ListView.LARGE -> PosterTile(t, view, onClick, onLong)
             ListView.GALLERY -> GalleryTile(t, Modifier.fillMaxWidth(), shared = "w:" + t.id, peekTop = { PeekAbout(t) }, peekBottom = { close -> WatchlistPeekBottom(t, close) }, onClick = onClick)
         }
         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
@@ -613,22 +592,6 @@ private fun WatchlistItem(t: Title, view: ListView, modifier: Modifier, shape: a
                 onClick = { menu = false; removeFromWatchlist(nav, t) },
             )
         }
-    }
-}
-
-/** A poster tile with its title and the year line under it. The ripple stays inside the rounded shape. */
-@Composable
-private fun PosterTile(t: Title, view: ListView, onClick: () -> Unit, onLongClick: () -> Unit) {
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).focusProperties { canFocus = false }.combinedClickable(onClick = onClick, onLongClick = onLongClick)) {
-        CellPoster(t, corner = 12.dp, shared = "w:" + t.id, badge = if (t.pinnedAt != null) ({ Badge(icon = Icons.Rounded.PushPin, desc = "Pinned", accent = true) }) else null)
-        Spacer(Modifier.height(6.dp))
-        Text(
-            t.name,
-            style = if (view == ListView.LARGE) MaterialTheme.typography.titleSmall else MaterialTheme.typography.labelLarge,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        YearLine(t, Modifier.padding(top = 2.dp, bottom = 4.dp), mark = false)
     }
 }
 

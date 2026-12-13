@@ -183,7 +183,7 @@ class Screenshots {
 
     @Test fun diaryPostersRating() {
         Fixtures.seed()
-        DiaryPrefs.reset(); DiaryPrefs.set(ctx, DiarySort.RATING, DiaryView.POSTERS)
+        DiaryPrefs.reset(); DiaryPrefs.set(ctx, DiarySort.RATING, DiaryView.GALLERY)
         shot("diary_posters_rating_dark", ThemeMode.DARK) { RivediRoot(preview = true) }
         DiaryPrefs.reset()
     }
@@ -222,7 +222,7 @@ class Screenshots {
     @Test
     @Config(sdk = [35], qualifiers = "w411dp-h1200dp-xxhdpi")
     fun bigDiaryCardPosters() {
-        big(); pending(); DiaryPrefs.set(ctx, DiarySort.DATE, DiaryView.POSTERS)
+        big(); pending(); DiaryPrefs.set(ctx, DiarySort.DATE, DiaryView.GALLERY)
         shot("big_diary_card_posters_dark", ThemeMode.DARK) { RivediRoot(preview = true) }; done()
     }
 
@@ -241,7 +241,7 @@ class Screenshots {
     @Test
     @Config(sdk = [35], qualifiers = "w411dp-h4000dp-xxhdpi")
     fun bigDiaryPostersBusy() {
-        big(); DiaryPrefs.set(ctx, DiarySort.DATE, DiaryView.POSTERS); busy()
+        big(); DiaryPrefs.set(ctx, DiarySort.DATE, DiaryView.GALLERY); busy()
         val films = Store.titles.values.filter { it.kind == Kind.MOVIE && !it.deleted }.drop(9).take(2)
         films.forEachIndexed { i, t -> Store.saveWatch(Watch(id = "yearOnly$i", titleId = t.id, day = java.time.LocalDate.of(2025, 1, 1).toEpochDay(), precision = Precision.YEAR)) }
         shot("big_diary_posters_busy_dark", ThemeMode.DARK) { RivediRoot(preview = true) }; done()
@@ -277,11 +277,11 @@ class Screenshots {
 
     @Test
     @Config(sdk = [35], qualifiers = "w411dp-h1800dp-xxhdpi")
-    fun bigDiaryPosters() { big(); DiaryPrefs.set(ctx, DiarySort.RATING, DiaryView.POSTERS); shot("big_diary_posters_rating_dark", ThemeMode.DARK) { RivediRoot(preview = true) }; done() }
+    fun bigDiaryPosters() { big(); DiaryPrefs.set(ctx, DiarySort.RATING, DiaryView.GALLERY); shot("big_diary_posters_rating_dark", ThemeMode.DARK) { RivediRoot(preview = true) }; done() }
 
     @Test
     @Config(sdk = [35], qualifiers = "w411dp-h1800dp-xxhdpi")
-    fun bigDiaryPostersDate() { big(); DiaryPrefs.set(ctx, DiarySort.DATE, DiaryView.POSTERS); shot("big_diary_posters_date_dark", ThemeMode.DARK) { RivediRoot(preview = true) }; done() }
+    fun bigDiaryPostersDate() { big(); DiaryPrefs.set(ctx, DiarySort.DATE, DiaryView.GALLERY); shot("big_diary_posters_date_dark", ThemeMode.DARK) { RivediRoot(preview = true) }; done() }
 
     @Test
     @Config(sdk = [35], qualifiers = "w411dp-h1600dp-xxhdpi")
@@ -330,7 +330,7 @@ class Screenshots {
     @Test
     @Config(sdk = [35], qualifiers = "w411dp-h1400dp-xxhdpi")
     fun bigWatchlistFilmsPosters() {
-        big(); WatchlistPrefs.set(ctx, ListSort.ADDED_NEW, ListView.LARGE)
+        big(); WatchlistPrefs.set(ctx, ListSort.ADDED_NEW, ListView.GALLERY)
         shot("big_watchlist_films_posters_dark", ThemeMode.DARK) { RivediRoot(preview = true, startTab = Tab.WATCHLIST) }
         WatchlistPrefs.set(ctx, ListSort.ADDED_NEW, ListView.LIST); done()
     }
@@ -338,7 +338,7 @@ class Screenshots {
     @Test
     @Config(sdk = [35], qualifiers = "w411dp-h1400dp-xxhdpi")
     fun bigWatchlistShowsPosters() {
-        big(); WatchlistPrefs.segment = Kind.TV; WatchlistPrefs.set(ctx, ListSort.ADDED_NEW, ListView.LARGE)
+        big(); WatchlistPrefs.segment = Kind.TV; WatchlistPrefs.set(ctx, ListSort.ADDED_NEW, ListView.GALLERY)
         shot("big_watchlist_shows_posters_dark", ThemeMode.DARK) { RivediRoot(preview = true, startTab = Tab.WATCHLIST) }
         WatchlistPrefs.set(ctx, ListSort.ADDED_NEW, ListView.LIST); WatchlistPrefs.segment = Kind.MOVIE; done()
     }
@@ -531,7 +531,7 @@ class Screenshots {
     }
 
     @Test fun bigWatchlistGrid() {
-        big(); WatchlistPrefs.set(ctx, ListSort.ADDED_OLD, ListView.LARGE)
+        big(); WatchlistPrefs.set(ctx, ListSort.ADDED_OLD, ListView.GALLERY)
         shot("big_watchlist_posters_dark", ThemeMode.DARK) { RivediRoot(preview = true, startTab = Tab.WATCHLIST) }; done()
     }
 
@@ -560,7 +560,7 @@ class Screenshots {
     }
 
     @Test fun bigWatchlistPostersLight() {
-        big(); WatchlistPrefs.set(ctx, ListSort.ADDED_NEW, ListView.LARGE)
+        big(); WatchlistPrefs.set(ctx, ListSort.ADDED_NEW, ListView.GALLERY)
         shot("big_watchlist_posters_light", ThemeMode.LIGHT) { RivediRoot(preview = true, startTab = Tab.WATCHLIST) }; done()
     }
 
@@ -634,7 +634,7 @@ class Screenshots {
 
     @Test
     @Config(sdk = [35], qualifiers = "w411dp-h1400dp-xxhdpi")
-    fun bigDiaryPostersLight() { big(); DiaryPrefs.set(ctx, DiarySort.DATE, DiaryView.POSTERS); shot("big_diary_posters_date_light", ThemeMode.LIGHT) { RivediRoot(preview = true) }; done() }
+    fun bigDiaryPostersLight() { big(); DiaryPrefs.set(ctx, DiarySort.DATE, DiaryView.GALLERY); shot("big_diary_posters_date_light", ThemeMode.LIGHT) { RivediRoot(preview = true) }; done() }
 
     /** The Diary's card slot with something pending (a recent watch without a score), and the year subtitle. */
     @Test fun diarySpotlightAction() {
@@ -674,7 +674,7 @@ class Screenshots {
     @Test fun watchlist() {
         Fixtures.seed()
         WatchlistPrefs.query = ""; WatchlistPrefs.picks = emptyMap()
-        WatchlistPrefs.set(ctx, ListSort.ADDED_NEW, ListView.LARGE)
+        WatchlistPrefs.set(ctx, ListSort.ADDED_NEW, ListView.GALLERY)
         shot("watchlist_dark", ThemeMode.DARK) { RivediRoot(preview = true, startTab = Tab.WATCHLIST) }
     }
 
@@ -683,7 +683,7 @@ class Screenshots {
         WatchlistPrefs.query = ""; WatchlistPrefs.picks = emptyMap()
         WatchlistPrefs.set(ctx, ListSort.ADDED_OLD, ListView.LIST)
         shot("watchlist_list_dark", ThemeMode.DARK) { RivediRoot(preview = true, startTab = Tab.WATCHLIST) }
-        WatchlistPrefs.set(ctx, ListSort.ADDED_NEW, ListView.LARGE)
+        WatchlistPrefs.set(ctx, ListSort.ADDED_NEW, ListView.GALLERY)
     }
 
     @Test fun titlePage() {

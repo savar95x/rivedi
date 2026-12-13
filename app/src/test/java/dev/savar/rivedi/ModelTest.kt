@@ -152,25 +152,6 @@ class ModelTest {
         assertEquals(labels.size, labels.distinct().size)
     }
 
-    @Test fun diaryYearGroups() {
-        val d = { y: Int, m: Int, day: Int -> java.time.LocalDate.of(y, m, day).toEpochDay() }
-        val ws = listOf(
-            Watch(id = "a", titleId = "t", day = d(2026, 12, 11)),
-            Watch(id = "b", titleId = "t", day = d(2025, 3, 2)),
-            Watch(id = "c", titleId = "t", day = d(2026, 1, 5)),
-            Watch(id = "y", titleId = "t", day = d(2026, 1, 1), precision = Precision.YEAR),
-            Watch(id = "u", titleId = "t", day = 0, precision = Precision.UNKNOWN),
-        )
-        val g = groupDiaryByYear(ws)
-        assertEquals(listOf("2026", "Sometime in 2026", "2025", "Date unknown"), g.map { it.first })
-        assertEquals(listOf("a", "c"), g[0].second.map { it.id })
-        assertEquals("11 Dec", posterDate(ws[0], byDate = true))
-        assertEquals("11 Dec 2026", posterDate(ws[0], byDate = false))
-        assertEquals("", posterDate(ws[3], byDate = true))
-        assertEquals("2026", posterDate(ws[3], byDate = false))
-        assertEquals("", posterDate(ws[4], byDate = false))
-    }
-
     @Test fun postersAskForTheOriginalFile() {
         assertEquals(
             "https://upload.wikimedia.org/wikipedia/en/1/15/Dunkirk_Film_poster.jpg",
