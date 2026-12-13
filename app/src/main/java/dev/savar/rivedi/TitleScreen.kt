@@ -802,7 +802,7 @@ fun WatchCard(
                             }
                             if (nudge) {
                                 Text(
-                                    "Rate how it's stayed  ›",
+                                    "How memorable was it?  ›",
                                     style = MaterialTheme.typography.labelLarge,
                                     color = scheme.onSurfaceVariant,
                                     modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onEdit).padding(vertical = 6.dp),
@@ -831,6 +831,7 @@ fun WatchCard(
  * hand (not one of the old chips). Shown read-only, so personal notes aren't lost; null when there are none.
  */
 internal fun oldNotes(w: Watch): String? = listOfNotNull(
+    w.energy.takeIf { it.isNotBlank() }?.let { "Going in " + Opts.label(it).lowercase() },
     w.mood.trim().ifBlank { null },
     w.wanted.trim().takeIf { it.isNotBlank() && it !in Watching.WANTED }?.let { "Wanted $it" },
 ).joinToString(" · ").ifBlank { null }

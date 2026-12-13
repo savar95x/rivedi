@@ -33,6 +33,11 @@ Sibling projects with the same conventions: `savar95x/regista` (template for thi
    (Overall), the date / From memory, voice memos and Thoughts, Why this score, lines you kept, the story line, and
    **Where** (Cinema · Home · On the go) / **With** (Alone · Someone · Group), both optional, one tap each
    (`HowWatched`, `WatchPlace` / `WatchCompany`, stored in `Watch.context` as `where` / `with`, `none` = cleared).
+   **0.93.17, the owner brought back** Energy going in (Fresh · Tired · Distracted, one tap, `Watch.energy`) and State
+   of mind (free text, a "+" chip, `Watch.mood`); the title page shows them in its muted notes line (`oldNotes`).
+   **Memorable is not a rescore** (0.93.17): it's how memorable a film was, whatever its score; no insight compares it
+   with Overall ("grew on you / faded" is gone; the year card's "grew on me" is a rewatch scored higher). The prompt
+   reads "How memorable was it?".
    Memorable isn't on a new log: it's the later "Rate how it's stayed" prompt (card slot + title page, Edit lists it
    from 2 days on). **Removed from the UI, never from the data:** the Advanced switch, Settings → Scores and → How you
    watch (`JournalSettings.kt` deleted), extra and custom scores, Going in (wanted, energy), state of mind, What it asks
@@ -90,7 +95,7 @@ names) and `stoppedAt` (Stop watching: off the shelf, nothing lost); `scores` ax
 | Launcher icon | One icon, the ticket (`ic_launcher_ticket`), on MainActivity itself. The owner removed the icon picker in 0.10.2: don't add switchable icons back. **Rivedi's own mark since 0.53, not the family palette:** a solid cream ticket with small notches and a three-dash perforation, tilted −12°, on a tonal gradient tile, coral-red `#FF6A55` → `#E23E4A` (0.66, the owner's pick t2; 0.55's coral → magenta felt cheap, its deep notches read as a camera); see **App icon** in `DESIGN.md`. The tile is a gradient vector background layer (`ic_bg_ticket`), not a colour. The bolder colours are for the icon only: in-app coral stays `Brand.Coral`. Drawables from `docs/icon/make.py --write` (`SHAPE_PICK` + `TILE_PICK` = the chosen mark and tile; ~80 px on OxygenOS + 10%, optically centred, safe-zone checked); never hand-edit them. `docs/icon/rivedi-512.png` is the 512 px Play Store/README icon. |
 | `Theme.kt`, `Fonts.kt`, `Components.kt`, `Updater.kt`, `Posters.kt`, `Fmt.kt`, `Http.kt` | Shared with the siblings: theme, the fixed DM Sans (`Fonts.kt`), Group/NavRow/Page, GitHub Releases updater; poster cache (+ `PosterBackdrop` and `Blur`: pre-blurred, cached poster backdrops). |
 
-## Screens today (0.93.16)
+## Screens today (0.93.17)
 Owner's direction (Dec 2026): **minimal, only what makes the app useful**; he dictates changes and tests each
 release on his phone. History of what he tried and rejected is in `CHANGELOG.md`; the "don't" notes below are the
 ones that matter.

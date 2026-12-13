@@ -82,7 +82,7 @@ object Spotlight {
         val day = today.toEpochDay()
         val recent = diary.filter { !it.watching && it.dated && ChronoUnit.DAYS.between(it.date, today) in 0..RECENT_DAYS }
             .sortedWith(compareByDescending<Watch> { it.day }.thenByDescending { it.createdAt })
-        // Memorable is asked later, for every watch (0.93.16: no Advanced switch any more): it feeds "grew on you".
+        // Memorable is asked later, for every watch: how memorable it was, not a second score (0.93.17).
         val memorable = settings.axes.any { it.id == "memorable" }
         val actions = sequence {
             // Only once it has its headline score: an unrated watch is asked for that first.

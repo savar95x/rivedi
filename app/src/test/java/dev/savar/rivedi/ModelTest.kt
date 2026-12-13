@@ -456,8 +456,8 @@ class ModelTest {
         assertEquals(WatchPlace.HOME, HowWatched.place(again)) // a 4K OLED TV at Grandma's
         assertEquals(WatchCompany.SOMEONE, HowWatched.company(again)) // a partner
         // The old notes still show, read-only: the state of mind (the chip-picked "wanted" isn't a note).
-        assertEquals("m", oldNotes(again))
-        assertEquals("m · Wanted to see the sequel", oldNotes(again.copy(wanted = "to see the sequel")))
+        assertEquals("Going in tired · m", oldNotes(again))
+        assertEquals("Going in tired · m · Wanted to see the sequel", oldNotes(again.copy(wanted = "to see the sequel")))
         // And Export still carries every stored field.
         val title = Title(id = "wd:Q1", kind = Kind.MOVIE, name = "One")
         val e = Export.json(listOf(title), listOf(again), Settings(), 0, "0.93.16").getJSONArray("watches").getJSONObject(0)
@@ -1045,10 +1045,11 @@ class ModelTest {
         assertEquals(null, Insights.hotTakes(ins(ts, ws, imdb.filterKeys { it != "t6" && it != "t5" }))) // under 5 with IMDb
     }
 
-    @Test fun grewOnYou() {
+    /** Memorable isn't a rescore (0.93.17): no insight compares it with Overall. */
+    @Test fun memorableIsNoRescore() {
         val ts = (1..3).map { film("g$it") }
         val ws = listOf(seen(ts[0], 75, mem = 87), seen(ts[1], 80, mem = 82), seen(ts[2], 70, mem = 71))
-        assertEquals("G1 grew on you most: 7.5 → 8.7 a few days later, and most films do.", Insights.grewOnYou(ins(ts, ws))!!.sentence)
+        assertTrue(Insights.all(ins(ts, ws)).none { it.id == "grew" })
     }
 
     @Test fun wordsSkipFillerAndTitles() {
@@ -1103,7 +1104,7 @@ class ModelTest {
         assertEquals("r6", r.top?.first?.id); assertEquals(9.2, r.top!!.second, 0.001) // last year's 9.9 isn't this year's
         assertEquals("R5", r.hotTake?.label)
         assertEquals("haunting", r.word)
-        assertEquals(null, r.grew) // no Memorable scores
+        assertEquals(null, r.grew) // no rewatch scored higher
     }
 
     // ---------- 0.47: Tonight's pool ----------

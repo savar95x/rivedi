@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.93.17] - 2026-12-13
+- Back on the log: Energy going in (Fresh · Tired · Distracted, one tap) and State of mind (a few words, under "If you
+  like"). Both show on the entry.
+- Memorable is how memorable a film was, not a second score: Rewind no longer has a "grew on you / faded" insight
+  comparing it with your score, the prompt asks "How memorable was it?", and the year card's "grew on me" is a rewatch
+  you scored higher.
+
 ## [0.93.16] - 2026-12-13
 - Lighter logging: a log asks only for what's worth collecting: the score, the date, your voice and thoughts, why this
   score, a line you kept, your story line, and two optional one-tap choices, Where (Cinema · Home · On the go) and With

@@ -65,7 +65,7 @@ object Insights {
     const val MIN_DIRECTOR = 2
 
     fun all(i: InsightInput): List<Insight> = listOfNotNull(
-        hotTakes(i), genres(i), grewOnYou(i), scale(i), loveWords(i), crowd(i), directors(i), talkVsScore(i),
+        hotTakes(i), genres(i), scale(i), loveWords(i), crowd(i), directors(i), talkVsScore(i),
         words(i), runtime(i), context(i), changedMind(i), memoTime(i), decades(i), weekdays(i), months(i), streaks(i),
         filmsVsShows(i), watchlist(i),
     ).sortedByDescending { it.rank }
@@ -242,26 +242,8 @@ object Insights {
 
     // ---------- how opinions change ----------
 
-    fun grewOnYou(src: InsightInput): Insight? {
-        val i = view(src)
-        val h = i.headline ?: return null
-        val both = i.done.filter { h in it.scores && "memorable" in it.scores && h != "memorable" }
-            .distinctBy { it.titleId }.map { Triple(named(i.titles.getValue(it.titleId), it), it.scores.getValue(h) / 10.0, it.scores.getValue("memorable") / 10.0) }
-        if (both.size < MIN_GROUP) return null
-        val moved = both.sortedByDescending { abs(it.third - it.second) }
-        val (t, from, to) = moved.first()
-        if (abs(to - from) < 0.2) return null
-        val grew = both.count { it.third > it.second }
-        val sentence = if (to > from) "${t.name} grew on you most: ${f1(from)} → ${f1(to)} a few days later" + (if (grew * 2 > both.size) ", and most films do." else ".")
-        else "${t.name} faded most: ${f1(from)} → ${f1(to)} a few days later" + (if (grew * 2 < both.size) ", and most films do." else ".")
-        return Insight(
-            "grew", "How opinions change", sentence,
-            Chart.Change(moved.take(5).map { ChangeRow(it.first.name, it.second, it.third) }),
-            moved.map { Behind(it.first.id, "${f1(it.second)} → ${f1(it.third)}") },
-            rank = 90,
-            film = t.id,
-        )
-    }
+    // 0.93.17: no "grew on you / faded" insight. Memorable says how memorable a film was, whatever its score; it was
+    // never a second look at the Overall score (the owner: to change a score, change it). Only rewatches compare scores.
 
     fun changedMind(src: InsightInput): Insight? {
         val i = view(src)
@@ -592,7 +574,8 @@ object Insights {
         val hours = i.done.filter { titles[it.titleId]?.kind == Kind.MOVIE }.sumOf { titles.getValue(it.titleId).runtime ?: 0 } / 60
         val top = i.rated.sortedWith(compareByDescending<Triple<Title, Watch, Double>> { it.third }.thenByDescending { it.second.day }).firstOrNull()?.let { it.first to it.third }
         val hot = (hotTakes(input)?.chart as? Chart.Versus)?.rows?.maxByOrNull { abs(it.me - it.crowd) }
-        val grew = (grewOnYou(input)?.chart as? Chart.Change)?.rows?.filter { it.to > it.from }?.maxByOrNull { it.to - it.from }
+        // A rewatch you scored higher than before (0.93.17; Memorable isn't a rescore).
+        val grew = (changedMind(input)?.chart as? Chart.Change)?.rows?.filter { it.to > it.from }?.maxByOrNull { it.to - it.from }
         val word = (words(input)?.chart as? Chart.Words)?.words?.firstOrNull()?.first
         val shows = ids.count { it.kind == Kind.TV }
         return YearRecap(year, films.size, shows, hours, top, hot, grew, word)

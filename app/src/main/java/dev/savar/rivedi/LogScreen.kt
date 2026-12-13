@@ -468,7 +468,7 @@ fun LogScreen(titleId: String, watchId: String?, finish: Boolean = false, previe
 
 
             // The score: the headline (Overall) alone (0.93.16, lighter logging: the other scores and the Advanced
-            // switch are gone). Memorable is asked only later: coming back a few days on ("Rate how it's stayed"), or
+            // switch are gone). Memorable is asked only later: coming back a few days on ("How memorable was it?"), or
             // once it's been given, it's listed under the headline. Old extra scores stay in the file, unshown.
             val later = existing != null && draft.dated && java.time.temporal.ChronoUnit.DAYS.between(draft.date, LocalDate.now()) >= 2
             val axes = listOfNotNull(
@@ -583,6 +583,16 @@ fun LogScreen(titleId: String, watchId: String?, finish: Boolean = false, previe
                             modifier = Modifier.fillMaxWidth().optional(OptField.WHY.name, focusNext, { focusNext = null }, { draft.why.isBlank() }) { revealed = revealed - OptField.WHY },
                         )
                     }
+                    // State of mind (back in 0.93.17, the owner's call): free text, how you were going in.
+                    if (draft.mood.isNotBlank() || OptField.MOOD in revealed) {
+                        SoftField(
+                            draft.mood, { draft = draft.copy(mood = it) },
+                            label = { Text("State of mind") },
+                            placeholder = { Text("How you were, going in") },
+                            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                            modifier = Modifier.fillMaxWidth().optional(OptField.MOOD.name, focusNext, { focusNext = null }, { draft.mood.isBlank() }) { revealed = revealed - OptField.MOOD },
+                        )
+                    }
                     if (draft.line.isNotBlank() || OptField.STORY in revealed) {
                         SoftField(
                             draft.line, { draft = draft.copy(line = it.take(120)) },
@@ -596,6 +606,7 @@ fun LogScreen(titleId: String, watchId: String?, finish: Boolean = false, previe
                     val chips = buildList {
                         if (lines.isEmpty()) add(OptField.LINE)
                         if (draft.why.isBlank() && OptField.WHY !in revealed) add(OptField.WHY)
+                        if (draft.mood.isBlank() && OptField.MOOD !in revealed) add(OptField.MOOD)
                         if (draft.line.isBlank() && OptField.STORY !in revealed) add(OptField.STORY)
                     }
                     if (chips.isNotEmpty()) {
@@ -618,6 +629,8 @@ fun LogScreen(titleId: String, watchId: String?, finish: Boolean = false, previe
             // detailed setup reads as; tapping the chosen one again clears it.
             Section("How you watched") {
                 Column(Modifier.padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    // Going in: your energy (back in 0.93.17). One tap, optional.
+                    OneTap("Energy", Watching.ENERGY, draft.energy.ifBlank { null }, { Opts.label(it) }) { draft = draft.copy(energy = it.orEmpty()) }
                     OneTap("Where", WatchPlace.entries, HowWatched.place(draft), { it.label }) { draft = HowWatched.withPlace(draft, it) }
                     OneTap("With", WatchCompany.entries, HowWatched.company(draft), { it.label }) { draft = HowWatched.withCompany(draft, it) }
                 }
@@ -676,7 +689,7 @@ fun LogScreen(titleId: String, watchId: String?, finish: Boolean = false, previe
 }
 
 /** The log's optional fields that wait as "+" chips until they hold something (0.61). */
-internal enum class OptField(val chip: String) { LINE("A line"), WHY("Why this score"), STORY("Story line") }
+internal enum class OptField(val chip: String) { LINE("A line"), WHY("Why this score"), MOOD("State of mind"), STORY("Story line") }
 
 /**
  * An optional field: focused when [focusNext] names it (just tapped open from its chip); left empty, it calls
