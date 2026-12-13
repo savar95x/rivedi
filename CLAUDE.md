@@ -81,7 +81,7 @@ names) and `stoppedAt` (Stop watching: off the shelf, nothing lost); `scores` ax
 | Launcher icon | One icon, the ticket (`ic_launcher_ticket`), on MainActivity itself. The owner removed the icon picker in 0.10.2: don't add switchable icons back. **Rivedi's own mark since 0.53, not the family palette:** a solid cream ticket with small notches and a three-dash perforation, tilted −12°, on a tonal gradient tile, coral-red `#FF6A55` → `#E23E4A` (0.66, the owner's pick t2; 0.55's coral → magenta felt cheap, its deep notches read as a camera); see **App icon** in `DESIGN.md`. The tile is a gradient vector background layer (`ic_bg_ticket`), not a colour. The bolder colours are for the icon only: in-app coral stays `Brand.Coral`. Drawables from `docs/icon/make.py --write` (`SHAPE_PICK` + `TILE_PICK` = the chosen mark and tile; ~80 px on OxygenOS + 10%, optically centred, safe-zone checked); never hand-edit them. `docs/icon/rivedi-512.png` is the 512 px Play Store/README icon. |
 | `Theme.kt`, `Fonts.kt`, `Components.kt`, `Updater.kt`, `Posters.kt`, `Fmt.kt`, `Http.kt` | Shared with the siblings: theme, the fixed DM Sans (`Fonts.kt`), Group/NavRow/Page, GitHub Releases updater; poster cache (+ `PosterBackdrop` and `Blur`: pre-blurred, cached poster backdrops). |
 
-## Screens today (0.93.9)
+## Screens today (0.93.10)
 Owner's direction (Dec 2026): **minimal, only what makes the app useful**; he dictates changes and tests each
 release on his phone. History of what he tried and rejected is in `CHANGELOG.md`; the "don't" notes below are the
 ones that matter.
@@ -237,8 +237,8 @@ mostly empty space; don't go back to it. The details sit beside the poster in **
 `bottom`, the column as tall as the poster, `SpaceBetween`), **made to fit there (0.93.9)**: top = `PeekAbout` (serif
 name 21 sp up to 3 lines; films "1993 · 3h 15m", shows the run then "8 seasons · 22m" under it via
 `Fmt.length(short = true)`; two `Genres`; **no credit line**, the owner dropped director/creators for room); every
-line one line with "…" (`PeekLine`); bottom = your part, level with the poster's foot (`PeekYours`: Diary = large
-`ScorePill` + "13 Dec 2026" over "Watched" / "Rewatch"; Watchlist = IMDb in a neutral pill, coral being only your
+line one line with "…" (`PeekLine`); bottom = your part, level with the poster's foot (`PeekYours`: the lead *above* its caption, 0.93.10, since
+beside it the date was cut to "22 May 20…"; Diary = large `ScorePill`, then "13 Dec 2026" over "Watched" / "Rewatch"; Watchlist = IMDb in a neutral pill, coral being only your
 scores, with Pin to top / Unpin · Remove from watchlist in the menu; Watching = "At S2 · E3" over "Moved on
 yesterday" / "3d ago"). **The lift is clipped (0.93.9):** `PeekSpec.visible` (the tile's on-screen part,
 `boundsInRoot`) clips card and menu at rest, opening to the whole screen by half way, so a tile half under the tab bar

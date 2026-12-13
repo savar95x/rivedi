@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.93.10] - 2026-12-13
+- Long-press card: your score sits above the date and "Watched" instead of beside them, so the date is no longer cut
+  off ("22 May 20…"). The same for the IMDb score in the Watchlist.
+
 ## [0.93.9] - 2026-12-13
 - Long-press in the Gallery: back to the card with the poster beside the details and the small menu under it (Pin and
   Remove in the Watchlist), now fitted to the space: no director line, "22m" instead of "22m episodes", a slightly

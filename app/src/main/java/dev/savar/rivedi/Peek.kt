@@ -329,17 +329,18 @@ internal fun PeekAbout(t: Title, name: String = t.name) {
     PeekLine(Genres.of(t).take(2).joinToString(" · "))
 }
 
-/** A bottom-tier pairing: something prominent on the left ([lead]), a two-line caption beside it. */
+/**
+ * The bottom tier (0.93.10): something prominent ([lead]) with its caption *under* it, not beside it. Beside it, the
+ * date ran out of room ("22 May 20…") in the column next to the poster while the middle stood empty.
+ */
 @Composable
 internal fun PeekYours(lead: (@Composable () -> Unit)?, line: String, sub: String? = null) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
+    Column {
         if (lead != null) {
             lead()
-            Spacer(Modifier.width(12.dp))
+            Spacer(Modifier.height(10.dp))
         }
-        Column {
-            Text(line, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (!sub.isNullOrBlank()) Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
-        }
+        Text(line, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (!sub.isNullOrBlank()) Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
