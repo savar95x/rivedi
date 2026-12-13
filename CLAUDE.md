@@ -81,7 +81,7 @@ names) and `stoppedAt` (Stop watching: off the shelf, nothing lost); `scores` ax
 | Launcher icon | One icon, the ticket (`ic_launcher_ticket`), on MainActivity itself. The owner removed the icon picker in 0.10.2: don't add switchable icons back. **Rivedi's own mark since 0.53, not the family palette:** a solid cream ticket with small notches and a three-dash perforation, tilted −12°, on a tonal gradient tile, coral-red `#FF6A55` → `#E23E4A` (0.66, the owner's pick t2; 0.55's coral → magenta felt cheap, its deep notches read as a camera); see **App icon** in `DESIGN.md`. The tile is a gradient vector background layer (`ic_bg_ticket`), not a colour. The bolder colours are for the icon only: in-app coral stays `Brand.Coral`. Drawables from `docs/icon/make.py --write` (`SHAPE_PICK` + `TILE_PICK` = the chosen mark and tile; ~80 px on OxygenOS + 10%, optically centred, safe-zone checked); never hand-edit them. `docs/icon/rivedi-512.png` is the 512 px Play Store/README icon. |
 | `Theme.kt`, `Fonts.kt`, `Components.kt`, `Updater.kt`, `Posters.kt`, `Fmt.kt`, `Http.kt` | Shared with the siblings: theme, the fixed DM Sans (`Fonts.kt`), Group/NavRow/Page, GitHub Releases updater; poster cache (+ `PosterBackdrop` and `Blur`: pre-blurred, cached poster backdrops). |
 
-## Screens today (0.93.7)
+## Screens today (0.93.8)
 Owner's direction (Dec 2026): **minimal, only what makes the app useful**; he dictates changes and tests each
 release on his phone. History of what he tried and rejected is in `CHANGELOG.md`; the "don't" notes below are the
 ones that matter.
@@ -222,7 +222,7 @@ grid, three across, `GALLERY_GAP` 2 dp, 4 dp corners (`GalleryTile` in Browse.kt
 (the scrollbar bubble still names the month or band). **0.93.1:** the wall starts right under the search bar (no
 year line or card slot in Gallery: they belong to reading the diary, in List), 16 dp below the search
 bar (0.93.2, as the Watchlist's wall sits under its pill); **long-press lifts the poster** (0.93.2, `Peek.kt`, the
-owner's ask "animate fluidly"): `GalleryTile` sets `Nav.peek` (`PeekSpec`: the tile's root bounds, the details) and
+owner's ask "animate fluidly"): `GalleryTile` sets `Nav.peek` (`PeekSpec`: the tile's full rect in root coordinates, never `boundsInRoot`, which is clipped for a tile half off screen (0.93.8); the details) and
 hides itself; `PeekLayer` (over everything in `RivediRoot`) grows a card out of the tile, centred, the screen's width
 less 16 dp margins (`surfaceContainerHigh`, 18 dp padding, shadow) on one no-bounce spring
 (0.86 / MediumLow). **0.93.3–0.93.4, the owner's calls:** the poster rides along and grows **slightly**

@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.93.8] - 2026-12-13
+- Long-press on a Gallery poster that's partly off the screen (or under the bar) now lifts the whole poster, not a
+  squashed strip of it.
+
 ## [0.93.7] - 2026-12-13
 - Long-press in the Gallery, take two: the poster sits at the top of the card and the details run under it at full
   width, so long names and shows' details are no longer cut or spill past the poster. Pin and Remove are buttons at
