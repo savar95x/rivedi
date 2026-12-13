@@ -527,7 +527,9 @@ class Screenshots {
         compose.mainClock.autoAdvance = false
         compose.setContent { RivediTheme { RivediRoot(preview = true) } }
         compose.mainClock.advanceTimeBy(1_000)
-        compose.onAllNodes(androidx.compose.ui.test.hasText("Dunkirk", substring = true)).onLast().performTouchInput { longClick() }
+        val d = ctx.resources.displayMetrics.density
+        // Oppenheimer's row, by rating.
+        compose.onRoot().performTouchInput { longClick(androidx.compose.ui.geometry.Offset(200f * d, 690f * d)) }
         compose.mainClock.advanceTimeBy(1_000)
         compose.onNode(androidx.compose.ui.test.hasText("Log again")).assertExists()
         compose.onRoot().captureToImage().asAndroidBitmap().let { b -> File(out, "diary_row_peek_dark.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) } }
