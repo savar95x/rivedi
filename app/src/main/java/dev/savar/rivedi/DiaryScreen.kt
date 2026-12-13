@@ -456,7 +456,7 @@ private fun ListRowContent(t: Title, w: Watch, byDate: Boolean, shape: androidx.
  */
 private fun diaryPeek(nav: Nav, t: Title, w: Watch): PeekContent {
     val part = if (t.kind == Kind.TV) Shows.part(w, t).ifBlank { null } else null
-    val v = scoreLine(w)
+    val v = Store.settings.headlineOf(w)?.let(Scores::text).orEmpty()
     val date = heroDate(w)
     val again = w.id in Store.rewatchIds()
     val yours: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {
