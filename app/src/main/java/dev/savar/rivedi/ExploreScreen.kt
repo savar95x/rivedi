@@ -544,7 +544,7 @@ private fun Stage(shown: List<Found>, onPager: (androidx.compose.foundation.page
                             },
                         )
                         // Seen titles wear your score (0.47), as the coral pill on posters (0.85).
-                        if (f.seen && f.score != null) ScorePill(Scores.text(f.score), Modifier.align(Alignment.TopEnd).padding(8.dp), onPoster = true)
+                        if (f.seen && f.score != null) PillOn(PillSurface.POSTER) { ScorePill(Scores.text(f.score), Modifier.align(Alignment.TopEnd).padding(8.dp)) }
                     }
                 }
             }

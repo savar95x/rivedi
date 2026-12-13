@@ -379,11 +379,14 @@ internal fun Pill(
                 PosterBackdrop(glow, Modifier.matchParentSize(), blur = 24.dp, placeholder = false)
                 Box(Modifier.matchParentSize().background(container.copy(alpha = 0.84f)))
             }
-            Row(
-                Modifier.combinedClickable(onClick = onClick, onLongClick = onLongClick).padding(padding),
-                verticalAlignment = Alignment.CenterVertically,
-                content = content,
-            )
+            // Over the blurred poster, a score pill is solid (0.93.13).
+            PillOn(if (glow != null && glow.poster.isNotBlank()) PillSurface.TINTED else LocalPillSurface.current) {
+                Row(
+                    Modifier.combinedClickable(onClick = onClick, onLongClick = onLongClick).padding(padding),
+                    verticalAlignment = Alignment.CenterVertically,
+                    content = content,
+                )
+            }
         }
     }
 }
@@ -865,6 +868,12 @@ internal fun FastScroller(
     modifier: Modifier = Modifier,
     /** Room the bubble keeps clear of at the bottom: the screen's floating button (0.81). */
     clearBottom: androidx.compose.ui.unit.Dp = FAB_CLEARANCE,
+    /**
+     * Room kept clear at the top (0.93.13): the floating search bar's. Like Gmail, whose scrollbar runs in the list's
+     * padded area and never passes under its search bar, the track (thumb, bubble and the strip you drag) starts below
+     * it, whether the bar is showing or has slid away.
+     */
+    clearTop: androidx.compose.ui.unit.Dp = 0.dp,
 ) {
     // 0.51, smoother: the thumb follows the list continuously (item and offset, not whole items), fades in and out
     // gently, picks up where it is when you grab it (no jump to the finger), and the list follows the drag through one
@@ -910,7 +919,8 @@ internal fun FastScroller(
             state.scrollToItem(index, offset)
         }
     }
-    BoxWithConstraints(modifier.fillMaxSize()) {
+    val topPx = with(density) { clearTop.toPx() }
+    BoxWithConstraints(modifier.fillMaxSize().padding(top = clearTop)) {
         val range = (constraints.maxHeight - thumbPx).coerceAtLeast(1f)
         val latestRange = rememberUpdatedState(range)
         val fraction = if (dragging) held else at
@@ -920,7 +930,7 @@ internal fun FastScroller(
         // thumb's middle, in the list's own coordinates.
         val text = run {
             val i = state.layoutInfo
-            val mid = y + thumbPx / 2 - i.beforeContentPadding
+            val mid = topPx + y + thumbPx / 2 - i.beforeContentPadding
             val under = i.visibleItemsInfo.lastOrNull { it.offset <= mid } ?: i.visibleItemsInfo.firstOrNull()
             latestLabel.value(under?.index ?: state.firstVisibleItemIndex)
         }

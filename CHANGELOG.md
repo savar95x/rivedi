@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.93.13] - 2026-12-13
+- The scrollbar in the Diary and the Watchlist no longer slides under the search bar: like Gmail's, it runs from just
+  below the bar to the bottom.
+- Scores on tinted backgrounds (the long-press window, the Diary's card and Rewind's memories, with the poster's glow)
+  are now a solid coral pill with the number in ink, sized to the date beside it; on plain rows and cards it stays the
+  soft tonal pill. Before, the tonal coral turned muddy over the tint.
+
 ## [0.93.12] - 2026-12-13
 - Rivedi is dark only now: a dark cinema, and the films are the light. The Theme setting (Auto / Light / Dark) is gone
   and the app is dark whatever the phone's setting; if you had Light or Auto, you simply get dark.

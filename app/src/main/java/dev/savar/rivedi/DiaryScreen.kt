@@ -326,7 +326,7 @@ private fun DiaryBody(
                         EndCount(distinct.count { it.kind == Kind.MOVIE }, distinct.count { it.kind == Kind.TV }, if (view == DiaryView.LIST) CONTENT_INSET else GRID_INSET)
                     }
                 }
-                FastScroller(list, { marks.marks.at(it) })
+                FastScroller(list, { marks.marks.at(it) }, clearTop = QuickBarSpace)
                 // The search bar rides over the list, moving with it 1:1 (0.73; 0.42 slid it in and out on a trigger).
                 if (diary.isNotEmpty()) {
                     val atTop by remember { derivedStateOf { !list.canScrollBackward } }

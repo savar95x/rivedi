@@ -81,7 +81,7 @@ names) and `stoppedAt` (Stop watching: off the shelf, nothing lost); `scores` ax
 | Launcher icon | One icon, the ticket (`ic_launcher_ticket`), on MainActivity itself. The owner removed the icon picker in 0.10.2: don't add switchable icons back. **Rivedi's own mark since 0.53, not the family palette:** a solid cream ticket with small notches and a three-dash perforation, tilted −12°, on a tonal gradient tile, coral-red `#FF6A55` → `#E23E4A` (0.66, the owner's pick t2; 0.55's coral → magenta felt cheap, its deep notches read as a camera); see **App icon** in `DESIGN.md`. The tile is a gradient vector background layer (`ic_bg_ticket`), not a colour. The bolder colours are for the icon only: in-app coral stays `Brand.Coral`. Drawables from `docs/icon/make.py --write` (`SHAPE_PICK` + `TILE_PICK` = the chosen mark and tile; ~80 px on OxygenOS + 10%, optically centred, safe-zone checked); never hand-edit them. `docs/icon/rivedi-512.png` is the 512 px Play Store/README icon. |
 | `Theme.kt`, `Fonts.kt`, `Components.kt`, `Updater.kt`, `Posters.kt`, `Fmt.kt`, `Http.kt` | Shared with the siblings: theme, the fixed DM Sans (`Fonts.kt`), Group/NavRow/Page, GitHub Releases updater; poster cache (+ `PosterBackdrop` and `Blur`: pre-blurred, cached poster backdrops). |
 
-## Screens today (0.93.12)
+## Screens today (0.93.13)
 Owner's direction (Dec 2026): **minimal, only what makes the app useful**; he dictates changes and tests each
 release on his phone. History of what he tried and rejected is in `CHANGELOG.md`; the "don't" notes below are the
 ones that matter.
@@ -99,8 +99,11 @@ looks (shared artifacts, not app UI). **One look only: dynamic colour and the Ma
 setting were removed in 0.50, don't bring them back.** No hue on any surface (`Brand.Ink`, neutral greys), primary
 cream, no secondary or tertiary hues, errors in coral. Coral only through `Accent` (pins, small highlights, the score
 slider while editing) and `Brand` (signature moments). **Scores are the coral `ScorePill` (Components.kt):** one component
-everywhere; tonal in lists and cards (coral at 18 %, coral number), small solid coral with an ink number and a soft
-shadow on posters (0.86). 0.84 tried the serif in cream (reverted), 0.85 a filled pill with a dark ring on posters
+everywhere, **styled by what it sits on (0.93.13, `LocalPillSurface`, set by containers with `PillOn`; no screen picks
+its own):** neutral surfaces (List rows, plain cards, the watch card) get the **tonal** pill (coral at 18 %, coral
+number); tinted ones (the long-press window, `HeroCard`s with the poster glow, `Pill(glow = …)` rows) the **solid**
+pill (`Brand.Coral`, ink number, bodyMedium like the text beside it, 4 dp above and below, no shadow), because tonal
+coral went muddy and dim over a tint; posters the small solid pill with a soft shadow (0.86). 0.84 tried the serif in cream (reverted), 0.85 a filled pill with a dark ring on posters
 (too heavy): don't bring either back. Poster tiles aren't focusable (0.86: a focused tile kept a grey state layer). Selected chips/segments use `chipColors()`/`segmentColors()`, the FAB `Accent.action`. Don't seed
 a tonal scheme from coral again (0.47 tinted every surface). **Poster glow** (`Glow.kt`, 0.50): Palette colours stored
 on the title (`Title.glow`/`glowOf`, never bumps updatedAt, `Glow.sweep` at start), on scrolling pages it scrolls with the
@@ -165,7 +168,9 @@ is hidden with `Modifier.hiddenWhile`); two screens' content is never visible at
 shared poster. **Scroll positions (0.81, `rememberKeptListState(name)` in Browse.kt):** every list keeps its index
 and offset per page (`LocalRouteKey`, `ListMemory`; popped pages forget) and re-applies it once enough items have
 laid out, so late rows (Rewind's insights) no longer leave it clamped lower. **Fast-scroll bubble:** labelled by the
-row under the thumb, and stops `FAB_CLEARANCE` above the bottom so it never covers the floating button.
+row under the thumb, and stops `FAB_CLEARANCE` above the bottom so it never covers the floating button. **The track
+starts below the floating search bar (0.93.13, `FastScroller(clearTop = QuickBarSpace)`, Gmail's way):** the thumb,
+bubble and drag strip never pass under the search bar, whether it's showing or slid away.
 **Posters (0.81):** an eighth of memory for decoded posters, `PrefetchPosters` loads a screen ahead in poster grids,
 and a loading tile is plain (the title's name only when there's no poster to wait for). **Sharpness (0.90):** films
 ask for the English Wikipedia file itself, not a scaled thumbnail (`Wiki.original`: non-free posters are ~220–300 px

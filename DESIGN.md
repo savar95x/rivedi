@@ -16,7 +16,11 @@ fixed. Check every change against them. If a change needs to break one, ask the 
    recording view, waveforms, Rewind insight highlights, the tab underline, pins, the score slider while editing, and
    error text. Never on surfaces, bars or large areas.
    **Scores are a coral pill (`ScorePill`; 0.84's serif-and-cream was tried and reverted, 0.85's filled pill was
-   too heavy):** in lists and cards a **tonal** pill, `Brand.Coral` at 18 % behind the number in coral (`Accent.text`),
+   too heavy). One rule (0.93.13): tonal on neutral surfaces, solid on tinted ones or over imagery**, chosen by the
+   container (`PillOn(PillSurface…)`), never by the screen. **Solid** (the long-press window, hero and memory cards
+   with the poster glow, Rewind's glowing rows): `Brand.Coral` fill, the number in ink, bodyMedium (the size of the
+   text beside it), medium, tabular, 4 dp above and below, 8 dp to the sides, no shadow. **Tonal** (neutral) in lists
+   and cards: `Brand.Coral` at 18 % behind the number in coral (`Accent.text`),
    the body sans, medium, tabular, labelMedium (the second line's size), 24 dp tall, 8 dp side
    padding, min 40 dp wide so pills line up (the Diary's fixed 44 dp slot, right-aligned); `large` (30 dp, labelLarge)
    on the watch card. On posters (the Diary's Posters view, Tonight's seen titles) a small **solid** coral pill,

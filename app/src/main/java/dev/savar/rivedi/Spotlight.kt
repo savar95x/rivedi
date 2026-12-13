@@ -285,7 +285,8 @@ internal fun HeroCard(
 ) {
     val scheme = MaterialTheme.colorScheme
     Surface(onClick = onClick, color = scheme.surfaceContainer, contentColor = scheme.onSurface, shape = RoundedCornerShape(24.dp), modifier = modifier.fillMaxWidth().height(HERO_HEIGHT)) {
-        Box(Modifier.fillMaxSize().heroGlow(t, scheme.surfaceContainer, scheme.surface)) {
+        // Tinted by the poster's glow: its score pills are solid (0.93.13).
+        Box(Modifier.fillMaxSize().heroGlow(t, scheme.surfaceContainer, scheme.surface)) { PillOn(PillSurface.TINTED) {
             Row(Modifier.fillMaxSize().padding(start = 16.dp, top = 16.dp, bottom = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 // As tall as the card allows: 120 dp, 80 across.
                 Poster(t, (HERO_HEIGHT - 32.dp) / 1.5f, Modifier.shadow(6.dp, RoundedCornerShape(12.dp)), corner = 12.dp, showName = false)
@@ -293,7 +294,7 @@ internal fun HeroCard(
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center, content = content)
                 if (trailing != null) Box(Modifier.align(Alignment.Top)) { trailing() } else Spacer(Modifier.width(16.dp))
             }
-        }
+        } }
     }
 }
 

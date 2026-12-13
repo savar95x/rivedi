@@ -820,28 +820,50 @@ internal fun Modifier.hiddenWhile(hidden: Boolean): Modifier {
 }
 
 /**
- * A score (0.86: lighter than 0.85's filled pill). In lists and cards a tonal pill: coral at 18 % behind the number
- * in coral, the body sans, medium, tabular figures, at the second line's size; 24 dp
- * tall, at least as wide as "8.8" so pills line up down a list. [large] for the watch card. [onPoster]: a small
- * solid coral pill with the number in ink and a very soft shadow, nothing more (no ring). One decimal, "10" for a
- * perfect score (see [Scores.text]); no pill when unrated.
+ * What a score pill sits on (0.93.13), which decides its style, so no screen picks its own: [NEUTRAL] surfaces (List
+ * rows, plain cards) get the tonal pill; [TINTED] ones (the long-press window, hero and memory cards with the poster's
+ * glow, Rewind's glowing rows) and [POSTER]s get the solid one, because the tonal coral turns muddy and its number dim
+ * over a tint. Containers declare it with [PillOn]; the default is neutral.
+ */
+enum class PillSurface { NEUTRAL, TINTED, POSTER }
+
+internal val LocalPillSurface = androidx.compose.runtime.staticCompositionLocalOf { PillSurface.NEUTRAL }
+
+/** Marks [content] as sitting on [surface], for the score pills in it. */
+@Composable
+internal fun PillOn(surface: PillSurface, content: @Composable () -> Unit) =
+    androidx.compose.runtime.CompositionLocalProvider(LocalPillSurface provides surface, content = content)
+
+/**
+ * A score, one component everywhere: one decimal, "10" for a perfect score ([Scores.text]); no pill when unrated. Its
+ * style comes from where it sits ([LocalPillSurface]):
+ *  - neutral: a **tonal** pill (0.86), coral at 18 % behind the number in coral, the body sans, medium, tabular, at the
+ *    second line's size; 24 dp tall, at least as wide as "8.8" so pills line up down a list; [large] for the watch card.
+ *  - tinted: a **solid** pill, `Brand.Coral` with the number in ink, the same font, sized to the text beside it
+ *    (bodyMedium, "Watched 10 Dec 2026") with 4 dp above and below. No shadow.
+ *  - poster: the same solid pill, small, with a very soft shadow (no ring).
  */
 @Composable
-internal fun ScorePill(text: String, modifier: Modifier = Modifier, large: Boolean = false, onPoster: Boolean = false) {
+internal fun ScorePill(text: String, modifier: Modifier = Modifier, large: Boolean = false) {
     val shape = CircleShape
     val type = MaterialTheme.typography
-    val style = (if (large) type.labelLarge else type.labelMedium)
-        .copy(fontFeatureSettings = "tnum", fontWeight = androidx.compose.ui.text.font.FontWeight.Medium)
-    val box = if (onPoster) {
-        modifier.shadow(2.dp, shape, ambientColor = Color.Black.copy(alpha = 0.18f), spotColor = Color.Black.copy(alpha = 0.18f))
+    val on = LocalPillSurface.current
+    val medium = androidx.compose.ui.text.font.FontWeight.Medium
+    val style = when (on) {
+        PillSurface.TINTED -> type.bodyMedium
+        else -> if (large) type.labelLarge else type.labelMedium
+    }.copy(fontFeatureSettings = "tnum", fontWeight = medium)
+    val box = when (on) {
+        PillSurface.POSTER -> modifier.shadow(2.dp, shape, ambientColor = Color.Black.copy(alpha = 0.18f), spotColor = Color.Black.copy(alpha = 0.18f))
             .background(Brand.Coral, shape)
             .heightIn(min = 21.dp).widthIn(min = 34.dp).padding(horizontal = 7.dp)
-    } else {
-        modifier.background(Brand.Coral.copy(alpha = 0.18f), shape)
+        PillSurface.TINTED -> modifier.background(Brand.Coral, shape)
+            .widthIn(min = 38.dp).padding(horizontal = 8.dp, vertical = 4.dp)
+        PillSurface.NEUTRAL -> modifier.background(Brand.Coral.copy(alpha = 0.18f), shape)
             .heightIn(min = if (large) 30.dp else 24.dp).widthIn(min = if (large) 48.dp else 40.dp)
             .padding(horizontal = if (large) 10.dp else 8.dp)
     }
     Box(box, contentAlignment = Alignment.Center) {
-        Text(text, style = style, color = if (onPoster) Brand.Ink else Accent.text, maxLines = 1, softWrap = false)
+        Text(text, style = style, color = if (on == PillSurface.NEUTRAL) Accent.text else Brand.Ink, maxLines = 1, softWrap = false)
     }
 }

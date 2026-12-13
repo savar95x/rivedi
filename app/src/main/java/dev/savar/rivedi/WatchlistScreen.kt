@@ -457,7 +457,7 @@ private fun BoxScope.WatchlistList(
             EndCount(if (seg == Kind.MOVIE) n else 0, if (seg == Kind.TV) n else 0, if (view == ListView.LIST) CONTENT_INSET else GRID_INSET)
         }
     }
-    FastScroller(list, { marks.marks.at(it) })
+    FastScroller(list, { marks.marks.at(it) }, clearTop = QuickBarSpace)
 }
 
 /**

@@ -298,7 +298,8 @@ private fun Window(content: PeekContent, glow: Color?, below: Boolean, closing: 
     // The poster's colour mixed in at ~30 % on the facing edge (never darker than the page), plain by the far edge.
     val tint = remember(glow, surface) { glow?.let { g -> g.copy(alpha = heroAlpha(g, surface, scheme.surface, 0.30f)) } }
     val hairline = Color.White.copy(alpha = 0.07f)
-    CompositionLocalProvider(LocalContentColor provides scheme.onSurface) {
+    // Tinted by the poster: its score pill is solid (0.93.13).
+    CompositionLocalProvider(LocalContentColor provides scheme.onSurface, LocalPillSurface provides PillSurface.TINTED) {
         Column(
             Modifier
                 .fillMaxWidth()
