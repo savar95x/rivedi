@@ -507,27 +507,32 @@ object Insights {
         )
     }
 
-    /** Where and with whom: the one option that splits your scores most ("cinema", "alone"), when both sides have enough. */
+    /**
+     * Where and with whom (0.93.16: only Where / With, read through [HowWatched], old detail included): at the cinema vs
+     * elsewhere, or alone vs with others, whichever splits your scores most. Only once both sides of a split hold
+     * [MIN_FILMS] rated watches, and the gap is at least 0.3: otherwise nothing.
+     */
     fun context(src: InsightInput): Insight? {
         val i = view(src)
-        val withCtx = i.rated.filter { it.second.context.isNotEmpty() }
-        data class Split(val dim: String, val key: String, val a: List<Triple<Title, Watch, Double>>, val b: List<Triple<Title, Watch, Double>>)
-        val splits = listOf("screen" to "cinema", "company" to "alone").mapNotNull { (dim, key) ->
-            val has = withCtx.filter { dim in it.second.context }
-            val a = has.filter { it.second.context[dim] == key }; val b = has.filter { it.second.context[dim] != key }
-            if (a.size >= MIN_GROUP && b.size >= MIN_GROUP) Split(dim, key, a, b) else null
-        }
+        data class Split(val cinema: Boolean, val a: List<Triple<Title, Watch, Double>>, val b: List<Triple<Title, Watch, Double>>)
+        val placed = i.rated.filter { HowWatched.place(it.second) != null }
+        val withWho = i.rated.filter { HowWatched.company(it.second) != null }
+        val splits = listOfNotNull(
+            placed.partition { HowWatched.place(it.second) == WatchPlace.CINEMA }.let { (a, b) -> Split(true, a, b).takeIf { a.size >= MIN_FILMS && b.size >= MIN_FILMS } },
+            withWho.partition { HowWatched.company(it.second) == WatchCompany.ALONE }.let { (a, b) -> Split(false, a, b).takeIf { a.size >= MIN_FILMS && b.size >= MIN_FILMS } },
+        )
         if (splits.isEmpty()) return null
         val s = splits.maxBy { abs(mean(it.a.map { x -> x.third }) - mean(it.b.map { x -> x.third })) }
         val am = mean(s.a.map { it.third }); val bm = mean(s.b.map { it.third }); val d = am - bm
-        val (aLabel, bLabel) = if (s.dim == "screen") "at the cinema" to "elsewhere" else "watching alone" to "with someone"
+        val (aLabel, bLabel) = if (s.cinema) "at the cinema" to "elsewhere" else "watching alone" to "with others"
         // A difference too small to matter isn't an insight: hide it rather than say "barely matters".
         if (abs(d) < 0.3) return null
         val sentence = "You rate ${f1(abs(d))} ${if (d > 0) "higher" else "lower"} $aLabel: ${f1(am)} to ${f1(bm)} $bLabel."
+        fun what(w: Watch) = if (s.cinema) HowWatched.place(w)?.label.orEmpty() else HowWatched.company(w)?.label.orEmpty()
         return Insight(
             "context", "How and when you watch", sentence,
             Chart.Bars(listOf(Bar(aLabel.replaceFirstChar { it.uppercase() }, am, "${f1(am)} · ${s.a.size}", hot = d > 0), Bar(bLabel.replaceFirstChar { it.uppercase() }, bm, "${f1(bm)} · ${s.b.size}", hot = d < 0)), 10.0),
-            (s.a + s.b).sortedByDescending { it.third }.map { Behind(it.first.id, "${Opts.label(it.second.context.getValue(s.dim))} · ${f1(it.third)}") },
+            (s.a + s.b).sortedByDescending { it.third }.map { Behind(it.first.id, "${what(it.second)} · ${f1(it.third)}") },
             rank = 50,
         )
     }

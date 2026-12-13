@@ -77,7 +77,7 @@ object Story {
         val kind: String,
         val date: String,
         val dateYear: Int,
-        val how: List<Pair<String, String>>, // dimension id → option key: only screen and company make the card
+        val how: Pair<WatchPlace?, WatchCompany?>, // Where / With (0.93.16); (null, null) for none
         val score: String?, // headline score, "8.5"
         val scoreLabel: String, // "Engagement"
         val line: String,
@@ -115,7 +115,7 @@ object Story {
                 Precision.UNKNOWN -> ""
             },
             dateYear = watch.date.year,
-            how = if (opt.how) listOf("screen", "company").mapNotNull { d -> watch.context[d]?.let { d to it } } else emptyList(),
+            how = if (opt.how) HowWatched.place(watch) to HowWatched.company(watch) else null to null,
             score = Store.settings.headlineOf(watch)?.takeIf { opt.score }?.let(Scores::text),
             scoreLabel = Store.settings.headline?.label.orEmpty(),
             line = if (opt.line) watch.line.trim() else "",
@@ -170,7 +170,7 @@ object Story {
         var fy = H - 250f
         val fp = paint(f.medium, 34f, CREAM).apply { textAlign = Paint.Align.CENTER }
         if (footer.isNotEmpty()) c.drawText(footer, W / 2f, fy, fp) else fy += 40f
-        val how = howLine(x.how)
+        val how = howLine(x.how.first, x.how.second)
         if (how.isNotBlank()) {
             fy -= 58f
             val sp = paint(f.regular, 30f, withAlpha(CREAM, 0.6f)).apply { textAlign = Paint.Align.CENTER }
@@ -261,8 +261,8 @@ object Story {
             x.score?.let { add("RATING" to "$it / 10") }
             if (x.date.isNotBlank()) add("DATE" to x.date)
             if (x.number > 0) add("NO." to "${x.kind} ${x.number} of ${x.dateYear}")
-            x.how.toMap()["screen"]?.let { add("SEEN ON" to Opts.label(it)) }
-            x.how.toMap()["company"]?.let { add("WITH" to if (it == "alone") "Just me" else Opts.label(it)) }
+            x.how.first?.let { add("WHERE" to it.label) }
+            x.how.second?.let { add("WITH" to when (it) { WatchCompany.ALONE -> "Just me"; WatchCompany.SOMEONE -> "Someone"; WatchCompany.GROUP -> "A group" }) }
         }.take(6)
         val col = inner / 2
         fields.chunked(2).forEach { row ->
@@ -353,7 +353,7 @@ object Story {
             if (x.year != null) append(", ${x.year}")
         }
         y += text(c, t, f.serif, if (x.name.length > 22) 50f else 60f, INK, lx, y, lw, 2, Layout.Alignment.ALIGN_NORMAL)
-        val how = howLine(x.how)
+        val how = howLine(x.how.first, x.how.second)
         if (how.isNotBlank()) {
             y += 10f
             y += text(c, how, f.regular, 30f, withAlpha(INK, 0.6f), lx, y, lw, 2, Layout.Alignment.ALIGN_NORMAL)
@@ -461,36 +461,26 @@ object Story {
 
     /** "Out 26 Nov 2026", "Released 14 Nov 2025", "First aired Jan 2008"; or just the year. */
     /**
-     * How you watched, as one plain line for the card: "On a laptop, alone", "In IMAX with friends". Only where and
-     * with whom; the sound, light and interruptions stay in your journal.
+     * How you watched, as one plain line for the card (0.93.16: Where / With only): "At the cinema with a group",
+     * "At home, alone", "On the go"; "With someone" when only that's known; "" when neither is.
      */
-    internal fun howLine(how: List<Pair<String, String>>): String {
-        val m = how.toMap()
-        val screen = m["screen"]?.let {
-            when (it) {
-                "4k_oled_tv" -> "On the TV"
-                "laptop" -> "On a laptop"
-                "phone" -> "On a phone"
-                "projector" -> "On a projector"
-                "cinema" -> "In a cinema"
-                "imax" -> "In IMAX"
-                else -> "On " + it
-            }
+    internal fun howLine(place: WatchPlace?, company: WatchCompany?): String {
+        val where = when (place) {
+            WatchPlace.CINEMA -> "At the cinema"
+            WatchPlace.HOME -> "At home"
+            WatchPlace.ON_THE_GO -> "On the go"
+            null -> null
         }
-        val company = m["company"]?.takeUnless { it == "crowd" && m["screen"] in setOf("cinema", "imax") }?.let {
-            when (it) {
-                "alone" -> "alone"
-                "partner" -> "with my partner"
-                "friends" -> "with friends"
-                "family" -> "with family"
-                "crowd" -> "with a crowd"
-                else -> "with " + it
-            }
+        val with = when (company) {
+            WatchCompany.ALONE -> "alone"
+            WatchCompany.SOMEONE -> "with someone"
+            WatchCompany.GROUP -> "with a group"
+            null -> null
         }
         return when {
-            screen != null && company != null -> if (company == "alone") "$screen, alone" else "$screen $company"
-            screen != null -> screen
-            company != null -> company.replaceFirstChar { it.uppercase() }
+            where != null && with != null -> if (company == WatchCompany.ALONE) "$where, alone" else "$where $with"
+            where != null -> where
+            with != null -> with.replaceFirstChar { it.uppercase() }
             else -> ""
         }
     }

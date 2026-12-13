@@ -82,7 +82,8 @@ object Spotlight {
         val day = today.toEpochDay()
         val recent = diary.filter { !it.watching && it.dated && ChronoUnit.DAYS.between(it.date, today) in 0..RECENT_DAYS }
             .sortedWith(compareByDescending<Watch> { it.day }.thenByDescending { it.createdAt })
-        val memorable = settings.advanced && settings.activeAxes.any { it.id == "memorable" }
+        // Memorable is asked later, for every watch (0.93.16: no Advanced switch any more): it feeds "grew on you".
+        val memorable = settings.axes.any { it.id == "memorable" }
         val actions = sequence {
             if (memorable) recent.filter { "memorable" !in it.scores && ChronoUnit.DAYS.between(it.date, today) >= 2 }
                 .forEach { yield(Spot.StillWithYou(it, ChronoUnit.DAYS.between(it.date, today))) }

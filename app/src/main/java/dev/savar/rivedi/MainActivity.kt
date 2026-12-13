@@ -150,8 +150,6 @@ sealed interface Route {
     data object LanguagePage : Route
     /** [finish]: a show marked "still watching" is being finished, so it opens with today's date and watching off. */
     data class Log(val titleId: String, val watchId: String? = null, val finish: Boolean = false) : Route
-    data object ScoresPage : Route
-    data object WatchingPage : Route
     /** Settings left the tab bar in 0.25: it opens from the ⋮ at the top of each tab. */
     data object SettingsPage : Route
     data object PickForLine : Route
@@ -379,8 +377,6 @@ fun RivediRoot(
                             when (r) {
                                 is Route.TitlePage -> TitleScreen(r.id, r.from)
                                 is Route.Log -> LogScreen(r.titleId, r.watchId, finish = r.finish)
-                                Route.ScoresPage -> ScoresScreen()
-                                Route.WatchingPage -> WatchingScreen()
                                 Route.SettingsPage -> SettingsScreen(onBack = { nav.back() })
                                 Route.PickForLine -> PickForLinePage()
                                 is Route.FilmLines -> FilmLinesPage(r.titleId)

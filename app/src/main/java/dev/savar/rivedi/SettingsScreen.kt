@@ -163,23 +163,7 @@ fun SettingsScreen(onBack: (() -> Unit)? = null) {
             }
 
             Group("Journal") {
-                // Off by default (0.40): a log is the headline score and your voice. On, it also asks for the other
-                // scores and how you watched, and their settings appear here.
-                item {
-                    SwitchRow("Advanced logging", s.advanced, icon = Icons.Rounded.Layers, summary = "More scores, how you watched") { on ->
-                        Store.updateSettings(ctx) { it.copy(advanced = on) }
-                    }
-                }
-                if (s.advanced) {
-                    item {
-                        NavRow(Icons.Rounded.Tune, "Scores", s.activeAxes.let { a -> if (a.isEmpty()) "None" else "${a.first().label} first · ${a.size} on" }) { nav.open(Route.ScoresPage) }
-                    }
-                    item {
-                        NavRow(Icons.Rounded.Weekend, "How you watch", if (s.presets.isEmpty()) "" else "${s.presets.size} saved ${if (s.presets.size == 1) "setup" else "setups"}") {
-                            nav.open(Route.WatchingPage)
-                        }
-                    }
-                }
+                // Lighter logging (0.93.16): nothing to configure. The Advanced switch, Scores and How you watch went.
                 item {
                     NavRow(
                         Icons.Rounded.Language,

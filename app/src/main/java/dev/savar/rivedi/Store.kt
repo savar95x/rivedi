@@ -24,19 +24,11 @@ data class Settings(
     val options: Map<String, List<String>> = emptyMap(),
     /** Saved setups. */
     val presets: List<Preset> = emptyList(),
-    /**
-     * Advanced logging (0.40), off by default: the extra scores and how you watched (with going in and what it asks
-     * of you). Off, a log is the headline score, your voice, thoughts, state of mind and a line. Data already saved in
-     * those fields is kept and still shows.
-     */
-    val advanced: Boolean = false,
 ) {
     val dimensions: List<Dimension> get() = Watching.DIMENSIONS.map { d -> options[d.id]?.let { d.copy(options = it) } ?: d }
     val activeAxes: List<AxisDef> get() = axes.filter { it.on }
     /** The headline score: the first one in your list (Engagement unless you move another up). */
     val headline: AxisDef? get() = activeAxes.firstOrNull()
-    /** The scores the log offers: all you've switched on with Advanced, otherwise the headline alone. */
-    val logAxes: List<AxisDef> get() = if (advanced) activeAxes else listOfNotNull(headline)
     fun headlineOf(w: Watch): Int? = headline?.let { w.scores[it.id] }
     fun axisLabel(id: String): String = axes.firstOrNull { it.id == id }?.label
         ?: Axes.BUILT_IN.firstOrNull { it.id == id }?.label ?: "Score"
@@ -77,7 +69,6 @@ object Store {
                 o.keys().asSequence().associateWith { o.getJSONArray(it).strings().map(Opts::key) }
             }.getOrDefault(emptyMap()),
             presets = runCatching { JSONArray(p.getString("presets", "[]")).mapObjects(Preset::fromJson) }.getOrDefault(emptyList()),
-            advanced = p.getBoolean("advanced", false),
         )
         val f = file(ctx)
         if (f.exists()) runCatching { read(f.readText()) }.onSuccess { (t, w) ->
@@ -364,7 +355,6 @@ object Store {
             .putString("axes", JSONArray(s.axes.map { it.toJson() }).toString())
             .putString("options", JSONObject().apply { s.options.forEach { (k, v) -> put(k, JSONArray(v)) } }.toString())
             .putString("presets", JSONArray(s.presets.map { it.toJson() }).toString())
-            .putBoolean("advanced", s.advanced)
             .apply()
     }
 

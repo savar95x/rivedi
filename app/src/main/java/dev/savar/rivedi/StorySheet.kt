@@ -112,7 +112,7 @@ fun StoryPage(t: Title, w: Watch, onDismiss: () -> Unit) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.align(Alignment.CenterHorizontally)) {
                 Chip(opt.count, { opt = opt.copy(count = !opt.count) }) { Text("${t.kind.label} number") }
                 Store.settings.headline?.takeIf { it.id in w.scores }?.let { h -> Chip(opt.score, { opt = opt.copy(score = !opt.score) }) { Text(h.label) } }
-                if (w.context.isNotEmpty()) Chip(opt.how, { opt = opt.copy(how = !opt.how) }) { Text("How you watched") }
+                if (HowWatched.line(w) != null) Chip(opt.how, { opt = opt.copy(how = !opt.how) }) { Text("How you watched") }
                 if (w.line.isNotBlank()) Chip(opt.line, { opt = opt.copy(line = !opt.line) }) { Text("Your line") }
             }
             Spacer(Modifier.height(16.dp))

@@ -153,16 +153,12 @@ fun LogScreen(titleId: String, watchId: String?, finish: Boolean = false, previe
     // Memos recorded on this screen. Deleting one only takes it out of the draft (0.61): its file stays until Save
     // (deleted then) or Discard (all of these deleted), so Undo and "Discard changes" can always bring it back.
     val recordedHere = remember { mutableStateListOf<Memo>() }
-    // Advanced sections open as a page inside this screen (0.61), so the draft stays right here.
-    var section by remember { mutableStateOf<AdvancedSection?>(null) }
     // Optional fields shown though still empty (tapped open from their chip), and the one to focus next.
     var revealed by remember { mutableStateOf(emptySet<OptField>()) }
     var focusNext by remember { mutableStateOf<String?>(null) }
     var datePicker by remember { mutableStateOf(false) }
     var discard by remember { mutableStateOf(false) }
     val settings = Store.settings
-    var savePreset by remember { mutableStateOf(false) }
-    var addOption by remember { mutableStateOf<Dimension?>(null) }
     // "From memory" follows the date (a year, or more than two weeks ago) until you flip it yourself.
     var backfillSet by remember { mutableStateOf(existing != null) }
     val dirty = draft != (existing ?: Watch(id = draft.id, titleId = titleId, day = draft.day, createdAt = draft.createdAt, updatedAt = draft.updatedAt)) ||
@@ -339,7 +335,7 @@ fun LogScreen(titleId: String, watchId: String?, finish: Boolean = false, previe
     val scroll = rememberScrollState()
     Box(Modifier.fillMaxSize()) {
     // The log fades out before a subpage or the recording view comes in, and back after (0.81): never both at once.
-    Box(Modifier.fillMaxSize().hiddenWhile(section != null || recording || datePicker)) {
+    Box(Modifier.fillMaxSize().hiddenWhile(recording || datePicker)) {
     // A task screen (0.64): a small bar, the plain page (no page glow), content right below. The film's colour lives
     // in the film card at the top, as in the Diary's card slot.
     Page(
@@ -471,21 +467,16 @@ fun LogScreen(titleId: String, watchId: String?, finish: Boolean = false, previe
             }
 
 
-            // The score: the headline alone, unless Advanced is on (then the others, as chips you tap to add).
-            // Scores already given stay out whatever the setting, so nothing saved goes missing while editing.
-            val axes = (settings.logAxes + settings.axes.filter { it.id in draft.scores }).distinctBy { it.id }
+            // The score: the headline (Overall) alone (0.93.16, lighter logging: the other scores and the Advanced
+            // switch are gone). Memorable is asked only later: coming back a few days on ("Rate how it's stayed"), or
+            // once it's been given, it's listed under the headline. Old extra scores stay in the file, unshown.
+            val later = existing != null && draft.dated && java.time.temporal.ChronoUnit.DAYS.between(draft.date, LocalDate.now()) >= 2
+            val axes = listOfNotNull(
+                settings.headline,
+                settings.axes.firstOrNull { it.id == "memorable" }?.takeIf { (later || it.id in draft.scores) && it.id != settings.headline?.id },
+            )
             if (axes.isNotEmpty()) {
-                // Listed from the start: whatever you've rated, the headline, and Engagement (asked while it's fresh).
-                // Memorable waits for a few days later; coming back then (the card's link), it's listed too.
-                val later = existing != null && draft.dated && java.time.temporal.ChronoUnit.DAYS.between(draft.date, LocalDate.now()) >= 2
-                var listed by remember {
-                    mutableStateOf(
-                        draft.scores.keys + axes.first().id + listOfNotNull(
-                            axes.firstOrNull { it.id == "engagement" }?.id,
-                            axes.firstOrNull { it.id == "memorable" && later }?.id,
-                        ),
-                    )
-                }
+                val listed = axes.map { it.id }.toSet()
                 // One row open at a time (0.61): a new log opens on the headline, Edit opens on none.
                 var open by remember { mutableStateOf(if (existing == null) axes.first().id else null) }
                 Section(if (axes.size == 1) "Score" else "Scores") {
@@ -512,14 +503,6 @@ fun LogScreen(titleId: String, watchId: String?, finish: Boolean = false, previe
                                 }
                             }
                         }
-                        val more = axes.filter { it.id !in listed }
-                        if (more.isNotEmpty()) {
-                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                more.forEach { a ->
-                                    AssistChip(onClick = { listed = listed + a.id; open = a.id }, label = { Text(a.label) }, leadingIcon = { Icon(Icons.Rounded.Add, null, Modifier.size(18.dp)) })
-                                }
-                            }
-                        }
                     }
                 }
             }
@@ -536,16 +519,6 @@ fun LogScreen(titleId: String, watchId: String?, finish: Boolean = false, previe
                         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                         modifier = Modifier.fillMaxWidth(),
                     )
-                    if (draft.mood.isNotBlank() || OptField.MOOD in revealed) {
-                        SoftField(
-                            draft.mood, { draft = draft.copy(mood = it) },
-                            label = { Text("State of mind") },
-                            placeholder = { Text("Wiped out after a long week, wanted something huge") },
-                            minLines = 2,
-                            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-                            modifier = Modifier.fillMaxWidth().optional(OptField.MOOD.name, focusNext, { focusNext = null }, { draft.mood.isBlank() }) { revealed = revealed - OptField.MOOD },
-                        )
-                    }
                     // Lines you liked. Saying "quote" while you record fills one in too.
                     lines.forEach { l ->
                         key(l.id) {
@@ -621,7 +594,6 @@ fun LogScreen(titleId: String, watchId: String?, finish: Boolean = false, previe
                     }
                     // What isn't there yet, as small chips in one row.
                     val chips = buildList {
-                        if (draft.mood.isBlank() && OptField.MOOD !in revealed) add(OptField.MOOD)
                         if (lines.isEmpty()) add(OptField.LINE)
                         if (draft.why.isBlank() && OptField.WHY !in revealed) add(OptField.WHY)
                         if (draft.line.isBlank() && OptField.STORY !in revealed) add(OptField.STORY)
@@ -642,16 +614,12 @@ fun LogScreen(titleId: String, watchId: String?, finish: Boolean = false, previe
                 }
             }
 
-            // Advanced (off by default): going in, how you watched, what it asks of you, as three summary rows that
-            // open their page (0.61: their ~40 chips used to sit on this screen). A watch that already has any of
-            // these shows them anyway, so editing never hides what you saved.
-            val hasAdvanced = draft.wanted.isNotBlank() || draft.energy.isNotBlank() || draft.context.isNotEmpty() ||
-                draft.effort.isNotBlank() || draft.bestWith.isNotBlank()
-            if (settings.advanced || hasAdvanced) {
-                Group {
-                    AdvancedSection.entries.forEach { sec ->
-                        item { SummaryRow(sec.title, sec.summary(draft, settings.dimensions)) { section = sec } }
-                    }
+            // How you watched (0.93.16): two optional one-tap choices, nothing to set up. An older watch shows what its
+            // detailed setup reads as; tapping the chosen one again clears it.
+            Section("How you watched") {
+                Column(Modifier.padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    OneTap("Where", WatchPlace.entries, HowWatched.place(draft), { it.label }) { draft = HowWatched.withPlace(draft, it) }
+                    OneTap("With", WatchCompany.entries, HowWatched.company(draft), { it.label }) { draft = HowWatched.withCompany(draft, it) }
                 }
             }
 
@@ -662,59 +630,6 @@ fun LogScreen(titleId: String, watchId: String?, finish: Boolean = false, previe
     }
     }
 
-    // Going in / How you watched / What it asks of you, each as a page over the log (0.61). Not a route: the draft
-    // lives in this screen. Back and Done both keep what you picked. Fades through (0.81) with the log hidden under it.
-    androidx.compose.animation.AnimatedContent(
-        section,
-        transitionSpec = { Through.transform using null },
-        label = "advanced",
-    ) { sec ->
-        if (sec != null) {
-            Page(sec.title, onBack = { section = null }, actions = { TextButton(onClick = { section = null }) { Text("Done") } }) { pad ->
-                Column(
-                    Modifier.fillMaxSize().padding(pad).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(top = 8.dp, bottom = 32.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
-                ) {
-                    when (sec) {
-                        AdvancedSection.GOING_IN -> {
-                            Pick("Wanted", Watching.WANTED, draft.wanted) { draft = draft.copy(wanted = it) }
-                            Pick("Energy", Watching.ENERGY, draft.energy) { draft = draft.copy(energy = it) }
-                        }
-                        // How you watched: a saved setup in one tap, or each part on its own. Your own options via "+".
-                        AdvancedSection.HOW -> {
-                            if (settings.presets.isNotEmpty() || draft.context.isNotEmpty()) {
-                                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    settings.presets.forEach { p ->
-                                        Chip(draft.context == p.values, { draft = draft.copy(context = p.values) }) {
-                                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                                Icon(Icons.Rounded.Bookmark, null, Modifier.size(16.dp))
-                                                Spacer(Modifier.width(6.dp))
-                                                Text(p.name)
-                                            }
-                                        }
-                                    }
-                                    if (draft.context.isNotEmpty() && settings.presets.none { it.values == draft.context }) {
-                                        AssistChip(onClick = { savePreset = true }, label = { Text("Save as setup") }, leadingIcon = { Icon(Icons.Rounded.Add, null, Modifier.size(18.dp)) })
-                                    }
-                                }
-                            }
-                            settings.dimensions.forEach { d ->
-                                Pick(d.label, d.options, draft.context[d.id].orEmpty(), onAdd = { addOption = d }) { v ->
-                                    draft = draft.copy(context = if (v.isBlank()) draft.context - d.id else draft.context + (d.id to v))
-                                }
-                            }
-                        }
-                        // What the film asks of you: notes to your future self.
-                        AdvancedSection.ASKS -> {
-                            Pick("Effort", Watching.EFFORT, draft.effort) { draft = draft.copy(effort = it) }
-                            Pick("Best with", Watching.BEST_WITH, draft.bestWith) { draft = draft.copy(bestWith = it) }
-                        }
-                    }
-                }
-            }
-        }
-    }
-    BackHandler(enabled = section != null) { section = null }
 
     // The recording view, over everything while the mic is open (0.44).
     androidx.compose.animation.AnimatedVisibility(
@@ -749,23 +664,6 @@ fun LogScreen(titleId: String, watchId: String?, finish: Boolean = false, previe
             }
         }
     }
-    if (savePreset) {
-        TextDialog("Save this setup", "Name", "My room", onDismiss = { savePreset = false }) { name ->
-            Store.updateSettings(ctx) { st -> st.copy(presets = st.presets.filter { it.name != name } + Preset(name, draft.context)) }
-            savePreset = false
-        }
-    }
-    addOption?.let { d ->
-        TextDialog("Add to ${d.label}", d.label, "", onDismiss = { addOption = null }) { typed ->
-            val v = Opts.key(typed.trim())
-            Store.updateSettings(ctx) { st ->
-                val cur = st.dimensions.first { it.id == d.id }.options
-                st.copy(options = st.options + (d.id to (cur.filter { it != v } + v)))
-            }
-            draft = draft.copy(context = draft.context + (d.id to v))
-            addOption = null
-        }
-    }
     if (discard) {
         AlertDialog(
             onDismissRequest = { discard = false },
@@ -777,20 +675,8 @@ fun LogScreen(titleId: String, watchId: String?, finish: Boolean = false, previe
     }
 }
 
-/** The three Advanced parts of a log, each a summary row that opens its own page (0.61). */
-internal enum class AdvancedSection(val title: String) {
-    GOING_IN("Going in"), HOW("How you watched"), ASKS("What it asks of you");
-
-    /** What's chosen, joined with " · " ("4K OLED TV · Headphones · Dark · Alone"), or "Add". */
-    fun summary(w: Watch, dims: List<Dimension>): String = when (this) {
-        GOING_IN -> listOf(w.wanted, w.energy)
-        HOW -> dims.map { w.context[it.id].orEmpty() }
-        ASKS -> listOf(w.effort, w.bestWith)
-    }.filter { it.isNotBlank() }.joinToString(" · ") { Opts.label(it) }.ifEmpty { "Add" }
-}
-
 /** The log's optional fields that wait as "+" chips until they hold something (0.61). */
-internal enum class OptField(val chip: String) { MOOD("State of mind"), LINE("A line"), WHY("Why this score"), STORY("Story line") }
+internal enum class OptField(val chip: String) { LINE("A line"), WHY("Why this score"), STORY("Story line") }
 
 /**
  * An optional field: focused when [focusNext] names it (just tapped open from its chip); left empty, it calls
@@ -804,21 +690,6 @@ private fun Modifier.optional(key: String, focusNext: String?, onFocusDone: () -
     return focusRequester(focus).onFocusChanged { f ->
         if (f.isFocused) had = true
         else if (had && isEmpty()) { had = false; onLeftEmpty() }
-    }
-}
-
-/** A row with a name, a muted one-line summary, and a chevron. */
-@Composable
-private fun SummaryRow(title: String, summary: String, onClick: () -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().clickable(onClick = onClick).heightIn(min = 64.dp).padding(start = 20.dp, end = 12.dp, top = 10.dp, bottom = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.bodyLarge)
-            Text(summary, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
-        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -932,19 +803,13 @@ private fun ScoreRow(
     }
 }
 
-/** One choice from a few, as chips; tap the chosen one again to clear. [onAdd] shows a "+" chip for your own. */
+/** One optional choice from a few (0.93.16, Where / With), as chips; tap the chosen one again to clear it. */
 @Composable
-private fun Pick(label: String, options: List<String>, value: String, onAdd: (() -> Unit)? = null, onPick: (String) -> Unit) {
+private fun <T> OneTap(label: String, options: List<T>, value: T?, name: (T) -> String, onPick: (T?) -> Unit) {
     Column {
         Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 4.dp, bottom = 4.dp))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            // A value no longer in the list (renamed or removed) still shows, so it can be seen and cleared.
-            (options + listOfNotNull(value.takeIf { it.isNotBlank() && it !in options })).forEach { o ->
-                Chip(value == o, { onPick(if (value == o) "" else o) }) { Text(Opts.label(o)) }
-            }
-            if (onAdd != null) {
-                AssistChip(onClick = onAdd, label = { Icon(Icons.Rounded.Add, "Add your own", Modifier.size(18.dp)) })
-            }
+            options.forEach { o -> Chip(value == o, { onPick(if (value == o) null else o) }) { Text(name(o)) } }
         }
     }
 }

@@ -681,12 +681,13 @@ fun WatchCard(
     var shown by remember(w.id) { mutableStateOf(open) }
     val scheme = MaterialTheme.colorScheme
     val st = Store.settings
-    val empty = !w.watching && w.scores.isEmpty() && w.mood.isBlank() && w.thoughts.isBlank() && w.why.isBlank() &&
-        w.context.isEmpty() && w.memos.isEmpty() && w.wanted.isBlank() && w.energy.isBlank() && w.effort.isBlank() && w.bestWith.isBlank() && w.line.isBlank()
-    // The scores: the headline leads (any other first score keeps its name), the rest behind "· n more".
-    val ids = st.axes.map { it.id }.filter { it in w.scores } + w.scores.keys.filter { k -> st.axes.none { it.id == k } }
-    val head = st.axes.firstOrNull { it.id in w.scores } ?: ids.firstOrNull()?.let { id -> AxisDef(id, st.axisLabel(id)) }
-    val rest = ids.filter { it != head?.id }
+    // Lighter logging (0.93.16): only the headline and Memorable are shown; old extra scores stay in the file.
+    val memorable = st.axes.firstOrNull { it.id == "memorable" } ?: AxisDef("memorable", "Memorable")
+    val head = st.headline?.takeIf { it.id in w.scores } ?: memorable.takeIf { it.id in w.scores }
+    val rest = listOf(memorable.id).filter { it in w.scores && it != head?.id }
+    val notes = oldNotes(w)
+    val empty = !w.watching && head == null && w.thoughts.isBlank() && w.why.isBlank() && notes == null &&
+        HowWatched.line(w) == null && w.memos.isEmpty() && w.line.isBlank()
     var all by remember(w.id) { mutableStateOf(false) }
     Surface(color = scheme.surfaceContainer, shape = RoundedCornerShape(24.dp), modifier = modifier.fillMaxWidth()) {
         Column(Modifier.animateContentSize()) {
@@ -789,7 +790,7 @@ fun WatchCard(
                     }
                     // Memorable is asked a few days after: a quiet text action, not a row (0.51).
                     val days = if (w.dated) java.time.temporal.ChronoUnit.DAYS.between(w.date, java.time.LocalDate.now()) else -1
-                    val nudge = st.advanced && !w.watching && "memorable" !in w.scores && st.activeAxes.any { it.id == "memorable" } && days in 2..60
+                    val nudge = !w.watching && "memorable" !in w.scores && days in 2..60
                     if (w.watching || nudge) {
                         Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
                             if (w.watching) {
@@ -809,28 +810,13 @@ fun WatchCard(
                             }
                         }
                     }
-                    // The rest, smaller and muted, close together.
-                    val goingIn = listOfNotNull(
-                        w.mood.takeIf { it.isNotBlank() },
-                        w.wanted.takeIf { it.isNotBlank() }?.let { "Wanted ${Opts.label(it).replaceFirstChar { c -> c.lowercase() }}" },
-                        w.energy.takeIf { it.isNotBlank() }?.let(Opts::label),
-                    )
-                    val how = st.dimensions.mapNotNull { w.context[it.id]?.let(Opts::label) }
-                    val asks = listOfNotNull(
-                        w.effort.takeIf { it.isNotBlank() }?.let(Opts::label),
-                        w.bestWith.takeIf { it.isNotBlank() }?.let {
-                            when (it) {
-                                "alone" -> "Best alone"
-                                "a_cinema" -> "Best in a cinema"
-                                else -> "Best with " + Opts.label(it).replaceFirstChar { c -> c.lowercase() }
-                            }
-                        },
-                    )
-                    if (goingIn.isNotEmpty() || how.isNotEmpty() || asks.isNotEmpty() || w.line.isNotBlank()) {
+                    // The rest, smaller and muted, close together: how you watched in one line ("Cinema · With
+                    // someone"), only if set; older entries' own notes (state of mind, read-only since 0.93.16).
+                    val how = HowWatched.line(w)
+                    if (how != null || notes != null || w.line.isNotBlank()) {
                         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            if (goingIn.isNotEmpty()) Detail("Going in") { ExpandableText(goingIn.joinToString(" · "), lines = 2, style = detailStyle()) }
-                            if (how.isNotEmpty()) Detail("How you watched") { Text(how.joinToString(" · "), style = detailStyle()) }
-                            if (asks.isNotEmpty()) Detail("What it asks") { Text(asks.joinToString(" · "), style = detailStyle()) }
+                            if (notes != null) ExpandableText(notes, lines = 2, style = detailStyle())
+                            if (how != null) Text(how, style = detailStyle())
                             if (w.line.isNotBlank()) Detail("On your story") { Text("“${w.line}”", style = detailStyle(), fontStyle = FontStyle.Italic) }
                         }
                     }
@@ -839,6 +825,15 @@ fun WatchCard(
         }
     }
 }
+
+/**
+ * Notes an older entry holds that nothing asks for since 0.93.16: its free-text state of mind, and a "wanted" typed by
+ * hand (not one of the old chips). Shown read-only, so personal notes aren't lost; null when there are none.
+ */
+internal fun oldNotes(w: Watch): String? = listOfNotNull(
+    w.mood.trim().ifBlank { null },
+    w.wanted.trim().takeIf { it.isNotBlank() && it !in Watching.WANTED }?.let { "Wanted $it" },
+).joinToString(" · ").ifBlank { null }
 
 private val CARD_DAY = java.time.format.DateTimeFormatter.ofPattern("EEE d MMM yyyy", java.util.Locale.getDefault())
 

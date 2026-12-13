@@ -161,6 +161,57 @@ data class Preset(val name: String, val values: Map<String, String>) {
     }
 }
 
+/**
+ * How you watched, since 0.93.16 (the owner's "lighter logging"): two optional one-tap choices, Where and With. New
+ * choices are stored in [Watch.context] under [HowWatched.WHERE] / [HowWatched.WITH]; older watches keep their detailed
+ * context ([Watching.DIMENSIONS]) untouched, and it's read into these for display and analytics (files never rewritten).
+ */
+enum class WatchPlace(val key: String, val label: String) { CINEMA("cinema", "Cinema"), HOME("home", "Home"), ON_THE_GO("on_the_go", "On the go") }
+
+enum class WatchCompany(val key: String, val label: String, val phrase: String) {
+    ALONE("alone", "Alone", "Alone"), SOMEONE("someone", "Someone", "With someone"), GROUP("group", "Group", "With a group"),
+}
+
+object HowWatched {
+    const val WHERE = "where"
+    const val WITH = "with"
+    /** Stored when you clear a choice on an older watch, so its old detail doesn't show through again. */
+    const val NONE = "none"
+
+    /**
+     * Where: the new choice if made, else read from old data. Screen Cinema/IMAX (or place Cinema) → Cinema; a phone or
+     * travelling → On the go; any other screen or a room → Home; nothing recorded → null.
+     */
+    fun place(w: Watch): WatchPlace? {
+        w.context[WHERE]?.let { v -> return WatchPlace.entries.firstOrNull { it.key == v } }
+        val screen = w.context["screen"]
+        val where = w.context["place"]
+        return when {
+            screen == "cinema" || screen == "imax" || where == "cinema" -> WatchPlace.CINEMA
+            screen == "phone" || where == "travelling" -> WatchPlace.ON_THE_GO
+            screen != null || where in setOf("my_room", "friends_room", "living_room") -> WatchPlace.HOME
+            else -> null
+        }
+    }
+
+    /** With: the new choice if made, else old company. Alone → Alone; partner → Someone; friends, family, a crowd → Group. */
+    fun company(w: Watch): WatchCompany? {
+        w.context[WITH]?.let { v -> return WatchCompany.entries.firstOrNull { it.key == v } }
+        return when (w.context["company"]) {
+            "alone" -> WatchCompany.ALONE
+            "partner" -> WatchCompany.SOMEONE
+            "friends", "family", "crowd" -> WatchCompany.GROUP
+            else -> null
+        }
+    }
+
+    fun withPlace(w: Watch, p: WatchPlace?): Watch = w.copy(context = w.context + (WHERE to (p?.key ?: NONE)))
+    fun withCompany(w: Watch, c: WatchCompany?): Watch = w.copy(context = w.context + (WITH to (c?.key ?: NONE)))
+
+    /** "Cinema · With someone", or null when neither is known. */
+    fun line(w: Watch): String? = listOfNotNull(place(w)?.label, company(w)?.phrase).joinToString(" · ").ifBlank { null }
+}
+
 object Watching {
     val DIMENSIONS = listOf(
         // Options are [Opts] keys; the screen shows [Opts.label].

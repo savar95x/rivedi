@@ -711,14 +711,6 @@ class Screenshots {
         shot("log_quick_dark") { WithNav { LogScreen(Fixtures.dunkirk.id, null) } }
     }
 
-    /** The same with Advanced on: the other scores as chips, going in, how you watched, what it asks of you. */
-    @Test
-    @Config(sdk = [35], qualifiers = "w411dp-h3400dp-xxhdpi")
-    fun logAdvanced() {
-        Fixtures.seed(); Store.seed(Fixtures.titles, Fixtures.watches, Settings(advanced = true))
-        shot("log_advanced_dark") { WithNav { LogScreen(Fixtures.dunkirk.id, null) } }
-    }
-
     @Test fun logNewShow() {
         Fixtures.seed()
         shot("log_new_show_dark") { WithNav { LogScreen(Fixtures.arcane.id, null) } }
@@ -742,13 +734,6 @@ class Screenshots {
 
     @Test fun languagePage() { Fixtures.seed(); shot("language_page_dark") { RivediRoot(preview = true, startRoute = Route.LanguagePage) } }
 
-    @Test fun scoresPage() { Fixtures.seed(); shot("scores_dark", black = true) { WithNav { ScoresScreen() } } }
-
-    @Test fun watchingPage() {
-        Fixtures.seed()
-        Store.seed(Fixtures.titles, Fixtures.watches, Settings(presets = listOf(Preset("My room", mapOf("screen" to "laptop", "sound" to "speaker", "light" to "dark", "company" to "alone")))))
-        shot("watching_dark", black = true) { WithNav { WatchingScreen() } }
-    }
 
 
     @Test fun update() {

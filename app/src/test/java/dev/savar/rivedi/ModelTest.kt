@@ -408,12 +408,60 @@ class ModelTest {
     }
 
     @Test fun storyHowLine() {
-        assertEquals("On a laptop, alone", Story.howLine(listOf("screen" to "laptop", "company" to "alone")))
-        assertEquals("In IMAX with friends", Story.howLine(listOf("screen" to "imax", "company" to "friends")))
-        assertEquals("In a cinema", Story.howLine(listOf("screen" to "cinema", "company" to "crowd")))
-        assertEquals("With family", Story.howLine(listOf("company" to "family")))
-        assertEquals("On Grandma's TV with my partner", Story.howLine(listOf("screen" to "Grandma's TV", "company" to "partner")))
-        assertEquals("", Story.howLine(emptyList()))
+        assertEquals("At home, alone", Story.howLine(WatchPlace.HOME, WatchCompany.ALONE))
+        assertEquals("At the cinema with a group", Story.howLine(WatchPlace.CINEMA, WatchCompany.GROUP))
+        assertEquals("On the go", Story.howLine(WatchPlace.ON_THE_GO, null))
+        assertEquals("With someone", Story.howLine(null, WatchCompany.SOMEONE))
+        assertEquals("", Story.howLine(null, null))
+    }
+
+    // ---------- 0.93.16: lighter logging ----------
+
+    /** Old detailed context reads as Where / With, for display and analytics; the file is never rewritten. */
+    @Test fun oldContextMapsToWhereAndWith() {
+        fun w(vararg c: Pair<String, String>) = Watch(titleId = "t", context = mapOf(*c))
+        assertEquals(WatchPlace.CINEMA, HowWatched.place(w("screen" to "imax")))
+        assertEquals(WatchPlace.CINEMA, HowWatched.place(w("screen" to "cinema")))
+        assertEquals(WatchPlace.CINEMA, HowWatched.place(w("place" to "cinema")))
+        assertEquals(WatchPlace.ON_THE_GO, HowWatched.place(w("screen" to "phone")))
+        assertEquals(WatchPlace.ON_THE_GO, HowWatched.place(w("place" to "travelling", "screen" to "laptop")))
+        assertEquals(WatchPlace.HOME, HowWatched.place(w("screen" to "4k_oled_tv")))
+        assertEquals(WatchPlace.HOME, HowWatched.place(w("screen" to "Grandma's TV")))
+        assertEquals(WatchPlace.HOME, HowWatched.place(w("place" to "my_room")))
+        assertEquals(null, HowWatched.place(w("light" to "dark")))
+        assertEquals(null, HowWatched.place(w("place" to "Grandma's")))
+        assertEquals(WatchCompany.ALONE, HowWatched.company(w("company" to "alone")))
+        assertEquals(WatchCompany.SOMEONE, HowWatched.company(w("company" to "partner")))
+        assertEquals(WatchCompany.GROUP, HowWatched.company(w("company" to "friends")))
+        assertEquals(WatchCompany.GROUP, HowWatched.company(w("company" to "family")))
+        assertEquals(WatchCompany.GROUP, HowWatched.company(w("company" to "crowd")))
+        assertEquals(null, HowWatched.company(w("company" to "the dog")))
+        // A choice made since wins; clearing it on an old watch stays cleared.
+        val old = w("screen" to "cinema", "company" to "alone")
+        assertEquals(WatchPlace.HOME, HowWatched.place(HowWatched.withPlace(old, WatchPlace.HOME)))
+        assertEquals(null, HowWatched.place(HowWatched.withPlace(old, null)))
+        assertEquals(WatchCompany.GROUP, HowWatched.company(HowWatched.withCompany(old, WatchCompany.GROUP)))
+        assertEquals("Cinema · Alone", HowWatched.line(old))
+        assertEquals("Home · With a group", HowWatched.line(w("where" to "home", "with" to "group")))
+        assertEquals(null, HowWatched.line(w()))
+    }
+
+    /** A watch holding every removed field still loads, round-trips unchanged, and reads as Where / With. */
+    @Test fun oldFieldsLoadAndRoundTrip() {
+        val w = Watch.fromJson(JSONObject(v015))
+        val again = Watch.fromJson(w.toJson())
+        assertEquals(w, again)
+        assertEquals(mapOf("overall" to 77, "engagement" to 90, "memorable" to 85), again.scores)
+        assertEquals(listOf("blown_away", "tired", "demanding", "a_cinema", "m"), listOf(again.wanted, again.energy, again.effort, again.bestWith, again.mood))
+        assertEquals(WatchPlace.HOME, HowWatched.place(again)) // a 4K OLED TV at Grandma's
+        assertEquals(WatchCompany.SOMEONE, HowWatched.company(again)) // a partner
+        // The old notes still show, read-only: the state of mind (the chip-picked "wanted" isn't a note).
+        assertEquals("m", oldNotes(again))
+        assertEquals("m · Wanted to see the sequel", oldNotes(again.copy(wanted = "to see the sequel")))
+        // And Export still carries every stored field.
+        val title = Title(id = "wd:Q1", kind = Kind.MOVIE, name = "One")
+        val e = Export.json(listOf(title), listOf(again), Settings(), 0, "0.93.16").getJSONArray("watches").getJSONObject(0)
+        listOf("context", "wanted", "energy", "effort", "bestWith", "mood").forEach { assertTrue(it, e.has(it)) }
     }
 
     @Test fun exportShape() {
@@ -873,11 +921,8 @@ class ModelTest {
         assertEquals("", Line.fromJson(JSONObject("""{"id":"o","text":"old"}""")).watchId)
     }
 
-    @Test fun advancedOffAsksForTheHeadlineOnly() {
-        val s = Settings()
-        assertFalse(s.advanced)
-        assertEquals(listOf("overall"), s.logAxes.map { it.id })
-        assertTrue(Settings(advanced = true).logAxes.size > 1)
+    @Test fun theHeadlineIsOverall() {
+        assertEquals("overall", Settings().headline?.id)
         // Old files with a verdict still read.
         assertEquals(77, Watch.fromJson(JSONObject(v015)).scores["overall"])
     }
@@ -889,13 +934,12 @@ class ModelTest {
         fun w(id: String, daysAgo: Long, scores: Map<String, Int> = emptyMap(), watching: Boolean = false, memos: List<Memo> = emptyList()) =
             Watch(id = id, titleId = "t$id", day = today.minusDays(daysAgo).toEpochDay(), scores = scores, watching = watching, memos = memos)
         val basic = Settings()
-        val adv = Settings(advanced = true)
+        val adv = basic // Memorable is asked for every watch since 0.93.16 (no Advanced switch).
         // A recent watch with no score: rate it.
         val unrated = w("u", 3)
         assertEquals("rate:u", Spotlight.pick(listOf(unrated), basic, today, emptySet())?.key)
         // Rated, and Advanced on: Memorable a few days later comes first.
         val rated = w("r", 3, mapOf("overall" to 80))
-        assertEquals(null, Spotlight.pick(listOf(rated), basic, today, emptySet()))
         assertEquals("memorable:r", Spotlight.pick(listOf(rated), adv, today, emptySet())?.key)
         assertEquals(null, Spotlight.pick(listOf(w("fresh", 1, mapOf("overall" to 80))), adv, today, emptySet())) // too soon for Memorable
         // Old ones aren't pending.
