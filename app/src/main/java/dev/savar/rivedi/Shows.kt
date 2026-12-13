@@ -154,6 +154,18 @@ object Shows {
         return w
     }
 
+    /**
+     * Saved shows without an episode length get TVmaze's average (0.93.3), one at a time in the background at start
+     * (TVmaze allows about 20 calls per 10 s). Shows TVmaze doesn't know stay without one.
+     */
+    suspend fun fillRuntimes(titles: List<Title>) {
+        titles.filter { it.kind == Kind.TV && !it.deleted && it.runtime == null }.forEach { t ->
+            val m = withContext(Dispatchers.IO) { runCatching { Maze.showFor(t)?.runtime }.getOrNull() }
+            if (m != null) Store.setRuntime(t.id, m)
+            kotlinx.coroutines.delay(800)
+        }
+    }
+
     /** Fetches a show's episodes per season once, in the background, if we don't have them. */
     suspend fun ensureEpisodes(t: Title) {
         if (t.kind != Kind.TV || t.seasonEpisodes.any { it > 0 }) return

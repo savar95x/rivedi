@@ -24,6 +24,8 @@ object Maze {
         val network: String, // "Netflix", "HBO"
         val endYear: Int? = null,
         val status: String = "", // "Running", "Ended", "To Be Determined", "In Development"
+        /** Minutes in an average episode (0.93.3): TVmaze's averageRuntime, else its fixed runtime. */
+        val runtime: Int? = null,
     ) {
         /** Still going (or not yet started): shown as "2022–present". */
         val ongoing get() = status == "Running" || status == "To Be Determined" || status == "In Development"
@@ -43,6 +45,18 @@ object Maze {
 
     private fun enc(s: String) = URLEncoder.encode(s, "UTF-8")
 
+    /** TVmaze's id for [t]: its own (TVmaze-only titles), else by IMDb id, else by name and year. */
+    private fun showId(t: Title): Int? =
+        t.id.removePrefix("custom:tvmaze-").takeIf { t.id.startsWith("custom:tvmaze-") }?.toIntOrNull()
+            ?: byImdb(t.imdb)?.id
+            ?: runCatching { search(t.name).firstOrNull { t.year == null || it.year == t.year }?.id }.getOrNull()
+
+    /** The TVmaze show for a saved title (0.93.3, for its episode length), or null if TVmaze doesn't know it. */
+    fun showFor(t: Title): Show? {
+        val id = showId(t) ?: return null
+        return runCatching { parseShow(JSONObject(Http.get("$API/shows/$id"))) }.getOrNull()
+    }
+
     /** Shows matching [q], best first (TVmaze's own search is forgiving about typos and spacing). */
     fun search(q: String): List<Show> = parseSearch(JSONArray(Http.get("$API/search/shows?q=${enc(q)}")))
 
@@ -55,9 +69,7 @@ object Maze {
      * by its id (TVmaze-only titles), else its IMDb id, else by name and year. Empty when TVmaze doesn't know it.
      */
     fun episodes(t: Title): List<Int> {
-        val id = t.id.removePrefix("custom:tvmaze-").takeIf { t.id.startsWith("custom:tvmaze-") }?.toIntOrNull()
-            ?: byImdb(t.imdb)?.id
-            ?: runCatching { search(t.name).firstOrNull { t.year == null || it.year == t.year }?.id }.getOrNull()
+        val id = showId(t)
             ?: return emptyList()
         return parseSeasons(JSONArray(Http.get("$API/shows/$id/seasons")))
     }
@@ -89,6 +101,7 @@ object Maze {
             network = (o.optJSONObject("webChannel") ?: o.optJSONObject("network"))?.optString("name").orEmpty(),
             endYear = o.optString("ended").take(4).toIntOrNull(),
             status = o.optString("status").takeIf { it != "null" }.orEmpty(),
+            runtime = listOf("averageRuntime", "runtime").firstNotNullOfOrNull { k -> o.optInt(k, 0).takeIf { !o.isNull(k) && it > 0 } },
         )
     }
 }

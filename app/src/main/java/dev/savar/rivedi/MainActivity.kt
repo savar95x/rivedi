@@ -212,6 +212,9 @@ class Nav(
     /** A Gallery poster lifted into its floating card (0.93.2, [PeekLayer]); null when none is. */
     var peek by mutableStateOf<PeekSpec?>(null)
 
+    /** How far the lifted poster is out (0–1), for the blur behind it ([peekBackdrop]). */
+    var peekAmount by androidx.compose.runtime.mutableFloatStateOf(0f)
+
     /** How far the floating button rises over a message at the bottom (0.93.1, [RivediSnackbarHost]). */
     var lift by mutableStateOf(0.dp)
 
@@ -278,6 +281,8 @@ fun RivediRoot(
         Bg.scope.launch(kotlinx.coroutines.Dispatchers.IO) {
             Wiki.refreshStaleShows(Store.titles.values.toList()) { t -> kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) { Store.putTitle(t) } }
         }
+        // Shows' average episode length from TVmaze, for the ones saved before 0.93.3.
+        Bg.scope.launch { kotlinx.coroutines.delay(4000); Shows.fillRuntimes(Store.titles.values.toList()) }
         // Every poster's colours, worked out once and kept, so a film's page opens already lit (0.50).
         Bg.scope.launch(kotlinx.coroutines.Dispatchers.IO) { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) { Store.sharpenPosters() }; Glow.sweep(ctx) }
     }
@@ -311,7 +316,7 @@ fun RivediRoot(
         // tile showed a stuck grey state behind its caption).
         val focus = androidx.compose.ui.platform.LocalFocusManager.current
         LaunchedEffect(layer == null) { if (layer == null) focus.clearFocus(force = true) }
-        Box(Modifier.fillMaxSize().hiddenWhile(layer != null)) {
+        Box(Modifier.fillMaxSize().hiddenWhile(layer != null).peekBackdrop(nav)) {
         // Poster-to-page (0.50, Shared.kt): the stack sits in a SharedTransitionLayout, each page gets its scope.
         androidx.compose.animation.SharedTransitionLayout { CompositionLocalProvider(LocalShared provides this) {
         AnimatedContent(

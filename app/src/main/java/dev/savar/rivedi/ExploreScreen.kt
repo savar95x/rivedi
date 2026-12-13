@@ -556,7 +556,7 @@ private fun Stage(shown: List<Found>, onPager: (androidx.compose.foundation.page
                     Text(
                         if (sliding) "${pager.currentPage % n + 1} / $n" else if (f.next != null) "Up next · " + f.next.short else listOfNotNull(
                             Fmt.years(f.title, short = true),
-                            if (f.title.kind == Kind.MOVIE) Fmt.runtime(f.title.runtime) else f.title.seasons?.let { "$it season" + if (it == 1) "" else "s" },
+                            Fmt.length(f.title),
                         ).joinToString(" · "),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,

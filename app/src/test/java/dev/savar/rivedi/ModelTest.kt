@@ -489,6 +489,13 @@ class ModelTest {
         assertTrue(running.ongoing); assertEquals(null, running.endYear)
         val ended = Maze.parseShow(JSONObject("""{"id":2,"name":"B","premiered":"2013-01-11","ended":"2016-05-20","status":"Ended"}"""))!!
         assertEquals(false, ended.ongoing); assertEquals(2016, ended.endYear)
+        // 0.93.3: a show's average episode, TVmaze's averageRuntime first, else its runtime; nothing for null or 0.
+        assertEquals(52, Maze.parseShow(JSONObject("""{"id":3,"name":"C","runtime":null,"averageRuntime":52}"""))!!.runtime)
+        assertEquals(30, Maze.parseShow(JSONObject("""{"id":4,"name":"D","runtime":30,"averageRuntime":null}"""))!!.runtime)
+        assertEquals(null, Maze.parseShow(JSONObject("""{"id":5,"name":"E","runtime":null,"averageRuntime":0}"""))!!.runtime)
+        assertEquals("4 seasons · 50m episodes", Fmt.length(Title(id = "s", kind = Kind.TV, name = "S", seasons = 4, runtime = 50)))
+        assertEquals("1h episodes", Fmt.length(Title(id = "s", kind = Kind.TV, name = "S", runtime = 60)))
+        assertEquals("2h 49m", Fmt.length(Title(id = "f", kind = Kind.MOVIE, name = "F", runtime = 169)))
     }
 
     @Test fun pinnedComeFirst() {

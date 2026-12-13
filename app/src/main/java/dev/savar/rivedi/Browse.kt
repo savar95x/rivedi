@@ -677,17 +677,6 @@ internal fun GalleryTile(
 
 private val GALLERY_CORNER = 4.dp
 
-/** The peek's lines: the name, then muted details. Shared so the Diary's and the Watchlist's read the same. */
-@Composable
-internal fun PeekTitle(name: String) {
-    Text(name, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-}
-
-@Composable
-internal fun PeekLine(text: String) {
-    Text(text, style = rowSub(), color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
-}
-
 /** Room at the end of the Diary and Watchlist for the floating button: 16 dp margin, the 56 dp button, 40 dp of air. */
 internal val LIST_END = 112.dp
 

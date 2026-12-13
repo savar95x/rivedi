@@ -253,6 +253,14 @@ object Store {
     }
 
     /** A show's episodes per season (0.76, from TVmaze). Not an edit: updatedAt stays, like the glow. */
+    /** A show's average episode from TVmaze (0.93.3), filled in the background; like the glow, no updatedAt bump. */
+    fun setRuntime(id: String, minutes: Int) {
+        val t = titles[id] ?: return
+        if (t.runtime != null) return
+        titles = titles + (id to t.copy(runtime = minutes))
+        changed()
+    }
+
     fun setEpisodes(id: String, counts: List<Int>) {
         val t = titles[id] ?: return
         if (t.seasonEpisodes == counts) return

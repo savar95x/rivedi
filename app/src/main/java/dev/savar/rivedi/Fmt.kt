@@ -110,6 +110,17 @@ object Fmt {
     fun meta(t: Title, short: Boolean = false): String = listOfNotNull(
         years(t, short),
         t.credit.takeIf { it.isNotBlank() },
-        if (t.kind == Kind.TV) t.seasons?.let { "$it season" + if (it == 1) "" else "s" } else runtime(t.runtime),
+        length(t),
     ).joinToString(" · ")
+
+    /**
+     * How long it is: a film's runtime ("2h 49m"); a show's seasons and its average episode (0.93.3, the owner's ask:
+     * "4 seasons · 50m episodes", TVmaze's average). Null when nothing is known.
+     */
+    fun length(t: Title): String? = if (t.kind == Kind.TV) {
+        listOfNotNull(
+            t.seasons?.let { "$it season" + if (it == 1) "" else "s" },
+            runtime(t.runtime)?.let { "$it episodes" },
+        ).joinToString(" · ").ifBlank { null }
+    } else runtime(t.runtime)
 }

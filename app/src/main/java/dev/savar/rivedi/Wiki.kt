@@ -37,6 +37,7 @@ object Wiki {
         val genres: List<String> = emptyList(),
         val endYear: Int? = null,
         val ongoing: Boolean = false,
+        val runtime: Int? = null, // a show's average episode, from TVmaze (0.93.3)
     ) {
         // A show only TVmaze knows has no Wikidata id: it's kept as a hand-added title (linkable later).
         val id get() = if (qid.isNotBlank()) idFor(qid) else "custom:tvmaze-$maze"
@@ -149,14 +150,14 @@ object Wiki {
             }
             if (show != null) {
                 used += show.id
-                h.copy(poster = show.poster.ifBlank { h.poster }, maze = show.id, imdb = show.imdb, endYear = show.endYear, ongoing = show.ongoing) to i
+                h.copy(poster = show.poster.ifBlank { h.poster }, maze = show.id, imdb = show.imdb, endYear = show.endYear, ongoing = show.ongoing, runtime = show.runtime) to i
             } else {
                 h to i
             }
         }.toMutableList()
         // Shows Wikipedia doesn't have, a little below its own at the same place.
         shows.filter { it.id !in used }.take(6).forEachIndexed { i, s ->
-            out += Hit(Kind.TV, "", "", s.name, s.year, s.poster, s.description, maze = s.id, imdb = s.imdb, genres = s.genres, endYear = s.endYear, ongoing = s.ongoing) to i + 2
+            out += Hit(Kind.TV, "", "", s.name, s.year, s.poster, s.description, maze = s.id, imdb = s.imdb, genres = s.genres, endYear = s.endYear, ongoing = s.ongoing, runtime = s.runtime) to i + 2
         }
         return out.sortedWith(compareByDescending<Pair<Hit, Int>> { matchScore(it.first.name, q) }.thenBy { it.second })
             .map { it.first }.take(20)
@@ -236,7 +237,7 @@ object Wiki {
             // Only on TVmaze: what it gave is all there is ("Link to Wikidata" can add the rest later).
             return Title(
                 id = hit.id, kind = hit.kind, name = hit.name, year = hit.year, poster = hit.poster,
-                imdb = hit.imdb, genres = hit.genres.take(3), endYear = hit.endYear, ongoing = hit.ongoing,
+                imdb = hit.imdb, genres = hit.genres.take(3), endYear = hit.endYear, ongoing = hit.ongoing, runtime = hit.runtime,
                 detailsV = DETAILS_V, detailsAt = System.currentTimeMillis(),
             )
         }
@@ -266,7 +267,8 @@ object Wiki {
             people = people,
             countries = facts.countries.mapNotNull { labels[it] }.distinct(),
             languages = facts.languages.mapNotNull { labels[it] }.distinct(),
-            runtime = facts.runtime,
+            // A show's length is its average episode: TVmaze's, else Wikidata's (0.93.3).
+            runtime = if (hit.kind == Kind.TV) show?.runtime ?: hit.runtime ?: facts.runtime else facts.runtime,
             seasons = facts.seasons,
             genres = facts.genres.mapNotNull { labels[it]?.let(::cleanGenre) }.filter { it.isNotBlank() }.distinct().take(3),
             overview = page?.first.orEmpty(),

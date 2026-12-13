@@ -422,7 +422,8 @@ private fun BoxScope.WatchlistList(
                     val since = Spotlight.since(java.time.Instant.ofEpochMilli(w.updatedAt).atZone(java.time.ZoneId.systemDefault()).toLocalDate(), LocalDate.now())
                     GalleryTile(t, m, peek = {
                         PeekTitle(t.name)
-                        PeekLine(Shows.progress(w).label + " · " + since)
+                        PeekFacts(t)
+                        PeekLine("At " + Shows.progress(w).label + " · " + since)
                     }) { nav.open(Route.Progress(w.id)) }
                 } else {
                     WatchlistItem(t, view, m)
@@ -562,8 +563,9 @@ internal fun removeFromWatchlist(nav: Nav, t: Title) {
 private fun ColumnScope.WatchlistPeek(t: Title, close: () -> Unit) {
     val nav = LocalNav.current
     PeekTitle(t.name)
-    PeekLine(listOfNotNull(Fmt.years(t, short = true), Critics.imdb(t)?.let { "IMDb " + Scores.text(it) }).joinToString(" · ").ifBlank { t.kind.label })
-    Row(Modifier.padding(top = 6.dp).offset(x = (-12).dp)) {
+    PeekFacts(t)
+    PeekLine(Critics.imdb(t)?.let { "IMDb " + Scores.text(it) })
+    Row(Modifier.padding(top = 8.dp).offset(x = (-12).dp)) {
         androidx.compose.material3.TextButton(onClick = { close(); togglePin(nav, t) }) { Text(if (t.pinnedAt != null) "Unpin" else "Pin") }
         androidx.compose.material3.TextButton(onClick = { close(); removeFromWatchlist(nav, t) }) { Text("Remove") }
     }

@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.93.3] - 2026-12-13
+- The lifted Gallery card is about the details now: the poster keeps its size (never stretched past its resolution)
+  and the name, director, year and length sit beside it, with your watch date and score in the Diary, IMDb and
+  Pin / Remove in the Watchlist. The name is readable again, in the serif, with more room around everything.
+- While a poster is lifted, the screen behind blurs slightly (an experiment).
+- Shows have a length: their average episode from TVmaze, as in "4 seasons · 50m episodes" on the title page,
+  Tonight and the lifted card. Shows already saved pick it up in the background.
+
 ## [0.93.2] - 2026-12-13
 - The count at the end of the Diary and the Watchlist ("16 films · 2 shows") now sits beside the Log / Add button,
   in the space to its left, instead of on its own line above it. In every view, not just Gallery.

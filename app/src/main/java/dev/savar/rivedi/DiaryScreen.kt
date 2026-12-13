@@ -460,9 +460,11 @@ private fun ListRow(t: Title, w: Watch, byDate: Boolean, shape: androidx.compose
 private fun DiaryPeek(t: Title, w: Watch) {
     val part = if (t.kind == Kind.TV) Shows.part(w, t).ifBlank { null } else null
     PeekTitle(t.name + (part?.let { " · $it" } ?: ""))
-    PeekLine(listOfNotNull(heroDate(w) ?: "Date unknown", "Rewatch".takeIf { w.id in Store.rewatchIds() }).joinToString(" · "))
+    PeekFacts(t)
+    // When you watched it, then your score (0.93.3: the details are what the lifted card is for).
+    PeekLine(listOfNotNull(heroDate(w)?.let { "Watched $it" } ?: "Date unknown", "Rewatch".takeIf { w.id in Store.rewatchIds() }).joinToString(" · "))
     val v = scoreLine(w)
-    if (v.isNotBlank()) ScorePill(v, Modifier.padding(top = 10.dp))
+    if (v.isNotBlank()) ScorePill(v, Modifier.padding(top = 12.dp))
 }
 
 private val DAY_IN_MONTH = java.time.format.DateTimeFormatter.ofPattern("EEE d", Locale.getDefault())
