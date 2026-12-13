@@ -467,8 +467,9 @@ private fun DiaryPeekBottom(w: Watch) {
     val v = scoreLine(w)
     PeekYours(
         lead = if (v.isNotBlank()) ({ ScorePill(v, large = true) }) else null,
-        line = heroDate(w)?.let { "Watched $it" } ?: "Date unknown",
-        sub = if (w.id in Store.rewatchIds()) "Rewatch" else null,
+        // The date alone on the line ("Watched 13 Dec 2026" was cut beside the pill); what it was, under it.
+        line = heroDate(w) ?: "Date unknown",
+        sub = if (w.id in Store.rewatchIds()) "Rewatch" else "Watched",
     )
 }
 

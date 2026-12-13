@@ -234,7 +234,7 @@ less 20 dp margins (`surfaceContainerHigh`, 26 dp corners, 20 dp padding, shadow
 0.93.3's no-zoom felt flat); the card is about the details, beside the poster, in **two tiers** (`PeekSpec.top` /
 `bottom`, the column as tall as the poster, `SpaceBetween`): top = `PeekAbout` (serif name 23 sp up to 3 lines, then
 years · `Fmt.length` a step quieter, credit, two `Genres`); bottom = your part, level with the poster's foot
-(`PeekYours`: Diary = large `ScorePill` + "Watched 13 Dec 2026" / "Rewatch"; Watchlist = IMDb in a neutral pill
+(`PeekYours`: Diary = large `ScorePill` + "13 Dec 2026" over "Watched" / "Rewatch"; Watchlist = IMDb in a neutral pill
 (coral is only your scores) + a tonal Pin and Remove; Watching = "At S2 · E3"). The card carries the poster's
 `heroGlow`. Details fade in from behind the poster over the last 55 %; text sits in `LocalContentColor` onSurface (the
 layer has no Surface: 0.93.2's name rendered black). **Tap the card and the poster flies from the card into the
