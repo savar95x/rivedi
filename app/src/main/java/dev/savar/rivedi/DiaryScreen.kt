@@ -459,14 +459,15 @@ private fun diaryPeek(nav: Nav, t: Title, w: Watch): PeekContent {
     val v = scoreLine(w)
     val date = heroDate(w)
     val again = w.id in Store.rewatchIds()
+    val yours: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {
+        if (v.isNotBlank()) ScorePill(v)
+        if (v.isNotBlank() && date != null) Spacer(Modifier.width(10.dp))
+        if (date != null) PeekMuted((if (again) "Rewatched " else "Watched ") + date)
+    }
     return PeekContent(
         name = t.name + (part?.let { " · $it" } ?: ""),
         meta = peekMeta(t),
-        yours = if (v.isBlank() && date == null) null else ({
-            if (v.isNotBlank()) ScorePill(v)
-            if (v.isNotBlank() && date != null) Spacer(Modifier.width(10.dp))
-            if (date != null) PeekMuted((if (again) "Rewatched " else "Watched ") + date)
-        }),
+        yours = if (v.isBlank() && date == null) null else yours,
         actions = listOf(
             PeekAction("Story", Icons.Rounded.Share) { nav.storyFor = w.id },
             PeekAction("Edit", Icons.Rounded.Edit) { nav.open(Route.Log(t.id, w.id)) },

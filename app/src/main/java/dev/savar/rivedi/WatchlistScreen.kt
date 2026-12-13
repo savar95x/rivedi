@@ -558,7 +558,7 @@ internal fun removeFromWatchlist(nav: Nav, t: Title) {
 private fun watchlistPeek(nav: Nav, t: Title): PeekContent = PeekContent(
     name = t.name,
     meta = peekMeta(t),
-    yours = Critics.imdb(t)?.let { r -> { PeekImdb(Scores.text(r)) } },
+    yours = Critics.imdb(t)?.let { r -> val y: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = { PeekImdb(Scores.text(r)) }; y },
     actions = listOf(
         PeekAction(if (t.pinnedAt != null) "Unpin" else "Pin", Icons.Rounded.PushPin) { togglePin(nav, t) },
         PeekAction("Log", Icons.Rounded.Edit, PeekStyle.PRIMARY) { nav.open(Route.Log(t.id)) },

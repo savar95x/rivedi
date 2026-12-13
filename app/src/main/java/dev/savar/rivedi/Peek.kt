@@ -95,10 +95,10 @@ import kotlin.math.roundToInt
  */
 
 /** How a window button looks: plain (white 7 %), the main action (filled cream), or destructive (coral). */
-internal enum class PeekStyle { PLAIN, PRIMARY, DESTRUCTIVE }
+enum class PeekStyle { PLAIN, PRIMARY, DESTRUCTIVE }
 
 /** One of the window's three buttons. [collapses]: the poster shrinks out of the wall first (Remove). */
-internal class PeekAction(
+class PeekAction(
     val label: String,
     val icon: ImageVector,
     val style: PeekStyle = PeekStyle.PLAIN,
@@ -107,7 +107,7 @@ internal class PeekAction(
 )
 
 /** What the window says: the name, a muted meta line, your part in it (a row), and its buttons. */
-internal class PeekContent(
+class PeekContent(
     val name: String,
     val meta: String?,
     val yours: (@Composable RowScope.() -> Unit)?,
@@ -119,7 +119,7 @@ internal class PeekContent(
  * clipped for one half off screen, 0.93.8). [lifted] draws it again over the blur, at its size: with [shared] as its
  * poster's shared key (so tapping it flies the poster into the page), and [open] for a tap on it.
  */
-internal class PeekSpec(
+class PeekSpec(
     val key: String,
     val shared: String?,
     val title: Title,
@@ -132,7 +132,7 @@ internal class PeekSpec(
 )
 
 /** Where a liftable poster or row is (its full rect), kept up to date by [liftAnchor]. */
-internal class LiftAnchor { var rect: Rect = Rect.Zero }
+class LiftAnchor { var rect: Rect = Rect.Zero }
 
 @Composable
 internal fun rememberLiftAnchor(): LiftAnchor = remember { LiftAnchor() }
