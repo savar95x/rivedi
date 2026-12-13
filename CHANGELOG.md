@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.93.14] - 2026-12-13
+- Long-press on a List row no longer repeats the row: the window shows just one line of what the row doesn't (year ·
+  director · runtime, or years · seasons for a show, plus IMDb in the Watchlist) and the buttons. Only one score is on
+  screen. In the Gallery, where only the poster is lifted, the window is unchanged.
+
 ## [0.93.13] - 2026-12-13
 - The scrollbar in the Diary and the Watchlist no longer slides under the search bar: like Gmail's, it runs from just
   below the bar to the bottom.

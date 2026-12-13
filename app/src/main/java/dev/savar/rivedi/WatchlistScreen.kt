@@ -474,7 +474,7 @@ private fun WatchingRow(t: Title, w: Watch, since: String, shape: androidx.compo
     val open = { nav.open(Route.Progress(w.id)) }
     Box(modifier) {
         WatchingRowContent(t, w, since, shape, Modifier.liftAnchor(anchor, lifted), open) {
-            nav.lift(haptics, PeekSpec(key, null, t, anchor.rect, ROW_LIFT_SHAPE, 1.03f, watchingPeek(nav, t, w, since), open) { _, o ->
+            nav.lift(haptics, PeekSpec(key, null, t, anchor.rect, ROW_LIFT_SHAPE, 1.03f, watchingPeek(nav, t, w, since), open, PeekAnchor.ROW) { _, o ->
                 WatchingRowContent(t, w, since, ROW_LIFT_SHAPE, Modifier, o, null)
             })
         }
@@ -559,6 +559,7 @@ private fun watchlistPeek(nav: Nav, t: Title): PeekContent = PeekContent(
     name = t.name,
     meta = peekMeta(t),
     yours = Critics.imdb(t)?.let { r -> val y: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = { PeekImdb(Scores.text(r)) }; y },
+    rowLine = peekRowLine(t, Critics.imdb(t)?.let { Scores.text(it) }),
     actions = listOf(
         PeekAction(if (t.pinnedAt != null) "Unpin" else "Pin", Icons.Rounded.PushPin) { togglePin(nav, t) },
         PeekAction("Log", Icons.Rounded.Edit, PeekStyle.PRIMARY) { nav.open(Route.Log(t.id)) },
@@ -577,6 +578,7 @@ private fun watchingPeek(nav: Nav, t: Title, w: Watch, since: String): PeekConte
         Text("At " + Shows.progress(w).label, style = MaterialTheme.typography.bodyMedium)
         PeekMuted(" · moved on " + since.lowercase().let { if (it == "today" || it == "yesterday") it else "$it ago" })
     },
+    rowLine = peekRowLine(t),
     actions = listOf(
         PeekAction("+1 episode", Icons.Rounded.Add) {
             val before = w
@@ -604,7 +606,7 @@ private fun WatchlistItem(t: Title, view: ListView, modifier: Modifier, shape: a
                 val key = "w:" + t.id
                 val lifted = nav.isLifted(key)
                 TitleRow(t, shape, if (lifted) null else key, onClick, Modifier.liftAnchor(anchor, lifted)) {
-                    nav.lift(haptics, PeekSpec(key, key, t, anchor.rect, ROW_LIFT_SHAPE, 1.03f, watchlistPeek(nav, t), onClick) { sh, open ->
+                    nav.lift(haptics, PeekSpec(key, key, t, anchor.rect, ROW_LIFT_SHAPE, 1.03f, watchlistPeek(nav, t), onClick, PeekAnchor.ROW) { sh, open ->
                         TitleRow(t, ROW_LIFT_SHAPE, sh, open, Modifier, null)
                     })
                 }

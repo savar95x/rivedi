@@ -211,6 +211,12 @@ coral stays `Brand.Coral` / `CoralDeep`, the one accent, never a large area.
 - Text fields in the log are softly filled and borderless, so the log reads like a journal and not a form.
 
 ## Long-press window (0.93.11)
+**The window adds only what the anchor doesn't show (0.93.14).** One component; its `PeekAnchor` decides the
+header. A lifted **poster** (Gallery): the name, the meta line, your part (solid score pill + "Watched 10 Dec 2026",
+or "IMDb 7.7"), then the buttons. A lifted **row** (List): it already shows the name, date and score, so the window is
+compact, one muted line of what the row doesn't (films year · director · runtime, shows years · seasons, " · IMDb 7.7"
+in the Watchlist) and the buttons; the row keeps its own tonal pill, and only one score is ever on screen. Placement,
+tinted edge, motion and dismissal are the same for both.
 The one long-press in the app (Diary and Watchlist, Gallery tiles and List rows), `Peek.kt`:
 - **Lifted element:** stays in place; scale 1.06 (poster) / 1.03 (row), never more (posters are ~220–300 px); 1.5 dp
   `Brand.Cream` outline at 85 %; soft black shadow; a halo of the poster's glow colour behind it (radial, ~55 %).

@@ -112,7 +112,17 @@ class PeekContent(
     val meta: String?,
     val yours: (@Composable RowScope.() -> Unit)?,
     val actions: List<PeekAction>,
+    /** For a lifted row (0.93.14): the one muted line of what the row doesn't show ([peekRowLine]). */
+    val rowLine: String? = null,
 )
+
+/**
+ * What's lifted (0.93.14), which decides the window's header: **the window adds only what the anchor doesn't show.**
+ * A [POSTER] shows nothing but artwork, so the window says the name, the meta line and your part (score and date, or
+ * IMDb). A [ROW] already shows the name, date and score, so the window is compact: [PeekContent.rowLine] and the
+ * buttons, and the only score on screen is the row's own.
+ */
+enum class PeekAnchor { POSTER, ROW }
 
 /**
  * A lifted poster or row ([Nav.peek]). [from]: its full rect in root coordinates (not `boundsInRoot`, which is
@@ -128,6 +138,7 @@ class PeekSpec(
     val scale: Float,
     val content: PeekContent,
     val onOpen: () -> Unit,
+    val anchor: PeekAnchor = PeekAnchor.POSTER,
     val lifted: @Composable (shared: String?, open: () -> Unit) -> Unit,
 )
 
@@ -261,7 +272,7 @@ internal fun PeekLayer(nav: Nav) {
         val w = t.let { ((t - 0.15f) / 0.85f).coerceIn(0f, 1f) }
         Layout(
             content = {
-                Window(spec.content, glow, below, closing) { action ->
+                Window(spec.content, spec.anchor, glow, below, closing) { action ->
                     close(then = action.onClick, collapse = action.collapses)
                 }
             },
@@ -291,7 +302,7 @@ internal fun PeekLayer(nav: Nav) {
 
 /** The floating window itself: tinted on the edge facing the poster, then name, meta, your part and three buttons. */
 @Composable
-private fun Window(content: PeekContent, glow: Color?, below: Boolean, closing: Boolean, act: (PeekAction) -> Unit) {
+private fun Window(content: PeekContent, anchor: PeekAnchor, glow: Color?, below: Boolean, closing: Boolean, act: (PeekAction) -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(WINDOW_CORNER)
     val surface = scheme.surfaceContainerHigh
@@ -315,6 +326,12 @@ private fun Window(content: PeekContent, glow: Color?, below: Boolean, closing: 
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
                 .padding(WINDOW_PAD),
         ) {
+          if (anchor == PeekAnchor.ROW) {
+            // A lifted row: the row says the name, date and score; the window adds one line and the buttons.
+            if (!content.rowLine.isNullOrBlank()) {
+                Text(content.rowLine, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
+          } else {
             Text(
                 content.name,
                 style = MaterialTheme.typography.headlineSmall.copy(fontFamily = QuoteFont, fontSize = 26.sp, lineHeight = 31.sp),
@@ -334,8 +351,10 @@ private fun Window(content: PeekContent, glow: Color?, below: Boolean, closing: 
             content.yours?.let { y ->
                 Row(Modifier.padding(top = 14.dp), verticalAlignment = Alignment.CenterVertically) { y() }
             }
+          }
             if (content.actions.isNotEmpty()) {
-                Row(Modifier.fillMaxWidth().padding(top = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                val gap = if (anchor == PeekAnchor.ROW && content.rowLine.isNullOrBlank()) 0.dp else if (anchor == PeekAnchor.ROW) 16.dp else 20.dp
+                Row(Modifier.fillMaxWidth().padding(top = gap), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     content.actions.forEach { a -> WindowButton(a, enabled = !closing, modifier = Modifier.weight(1f)) { act(a) } }
                 }
             }
@@ -374,6 +393,19 @@ internal fun RowScope.PeekImdb(score: String) {
 @Composable
 internal fun PeekMuted(text: String, modifier: Modifier = Modifier) {
     Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = modifier)
+}
+
+/**
+ * The compact window's line for a lifted row (0.93.14): what the row doesn't show. Films: year · director · runtime;
+ * shows: years · seasons. [imdb] ("7.7", the Watchlist) is added as "IMDb 7.7".
+ */
+internal fun peekRowLine(t: Title, imdb: String? = null): String? {
+    val parts = if (t.kind == Kind.TV) {
+        listOfNotNull(Fmt.years(t, short = true), t.seasons?.let { "$it season" + if (it == 1) "" else "s" })
+    } else {
+        listOfNotNull(Fmt.years(t, short = true), t.credit.ifBlank { null }, Fmt.length(t))
+    }
+    return (parts + listOfNotNull(imdb?.let { "IMDb $it" })).joinToString(" · ").ifBlank { null }
 }
 
 /** The meta line: year · director · runtime (for shows: run · creators · "8 seasons · 22m"), missing parts skipped. */

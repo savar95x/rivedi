@@ -81,7 +81,7 @@ names) and `stoppedAt` (Stop watching: off the shelf, nothing lost); `scores` ax
 | Launcher icon | One icon, the ticket (`ic_launcher_ticket`), on MainActivity itself. The owner removed the icon picker in 0.10.2: don't add switchable icons back. **Rivedi's own mark since 0.53, not the family palette:** a solid cream ticket with small notches and a three-dash perforation, tilted −12°, on a tonal gradient tile, coral-red `#FF6A55` → `#E23E4A` (0.66, the owner's pick t2; 0.55's coral → magenta felt cheap, its deep notches read as a camera); see **App icon** in `DESIGN.md`. The tile is a gradient vector background layer (`ic_bg_ticket`), not a colour. The bolder colours are for the icon only: in-app coral stays `Brand.Coral`. Drawables from `docs/icon/make.py --write` (`SHAPE_PICK` + `TILE_PICK` = the chosen mark and tile; ~80 px on OxygenOS + 10%, optically centred, safe-zone checked); never hand-edit them. `docs/icon/rivedi-512.png` is the 512 px Play Store/README icon. |
 | `Theme.kt`, `Fonts.kt`, `Components.kt`, `Updater.kt`, `Posters.kt`, `Fmt.kt`, `Http.kt` | Shared with the siblings: theme, the fixed DM Sans (`Fonts.kt`), Group/NavRow/Page, GitHub Releases updater; poster cache (+ `PosterBackdrop` and `Blur`: pre-blurred, cached poster backdrops). |
 
-## Screens today (0.93.13)
+## Screens today (0.93.14)
 Owner's direction (Dec 2026): **minimal, only what makes the app useful**; he dictates changes and tests each
 release on his phone. History of what he tried and rejected is in `CHANGELOG.md`; the "don't" notes below are the
 ones that matter.
@@ -151,7 +151,11 @@ creators · "8 seasons · 22m"), your part (Diary: tonal `ScorePill` + "Watched 
 `PeekImdb` "IMDb 7.7", the number in cream; Watching: "At S2 · E3 · moved on 3d ago"), then three equal buttons
 (`PeekAction`, 54 dp, 16 dp corners, white 7 %, icon over label): **Diary** Story · Edit · Log again; **Watchlist**
 Pin/Unpin · **Log** (`PeekStyle.PRIMARY`: cream fill, ink) · Remove (`DESTRUCTIVE`: coral); **Watching** +1 episode
-(`Shows.plusOne`, Undo) · Log (finish) · Remove (stop watching, Undo). Tap the lifted poster: its page (poster-to-page
+(`Shows.plusOne`, Undo) · Log (finish) · Remove (stop watching, Undo). **The window adds only what the anchor doesn't show (0.93.14, `PeekAnchor`):** a lifted **poster** (Gallery) gets the
+full header above; a lifted **row** (List) already shows the name, date and score, so its window is compact: one muted
+line (`peekRowLine`: films year · director · runtime, shows years · seasons, the Watchlist adding " · IMDb 7.7") and the
+buttons, no name, score or date (0.93.11 repeated them: two pills, the date twice). Only one score is ever visible.
+Tap the lifted poster: its page (poster-to-page
 from the copy, which carries the shared key; the original drops it while lifted); tap outside, Back or swipe the
 window: dismiss. Remove (`collapses`) dismisses, shrinks the poster away, then removes with the Undo toast. Motion:
 one no-overshoot spring (~200 ms), the window fading in and sliding 8 dp out from the poster's side. Elements opt in

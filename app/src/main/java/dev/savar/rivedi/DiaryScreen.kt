@@ -416,7 +416,7 @@ private fun ListRow(t: Title, w: Watch, byDate: Boolean, shape: androidx.compose
     val key = "d:" + w.id
     val lifted = nav.isLifted(key)
     ListRowContent(t, w, byDate, shape, if (lifted) null else key, onClick, Modifier.liftAnchor(anchor, lifted)) {
-        nav.lift(haptics, PeekSpec(key, key, t, anchor.rect, ROW_LIFT_SHAPE, 1.03f, diaryPeek(nav, t, w), onClick) { sh, open ->
+        nav.lift(haptics, PeekSpec(key, key, t, anchor.rect, ROW_LIFT_SHAPE, 1.03f, diaryPeek(nav, t, w), onClick, PeekAnchor.ROW) { sh, open ->
             ListRowContent(t, w, byDate, ROW_LIFT_SHAPE, sh, open, Modifier, null)
         })
     }
@@ -468,6 +468,7 @@ private fun diaryPeek(nav: Nav, t: Title, w: Watch): PeekContent {
         name = t.name + (part?.let { " · $it" } ?: ""),
         meta = peekMeta(t),
         yours = if (v.isBlank() && date == null) null else yours,
+        rowLine = peekRowLine(t),
         actions = listOf(
             PeekAction("Story", Icons.Rounded.Share) { nav.storyFor = w.id },
             PeekAction("Edit", Icons.Rounded.Edit) { nav.open(Route.Log(t.id, w.id)) },
