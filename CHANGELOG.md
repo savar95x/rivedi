@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.93.18] - 2026-12-13
+- The log no longer asks for a story line or lines you kept. A small note under "If you like" says where lines live:
+  Rewind → Lines. Saying "quote" while you record still keeps a line. Story lines you already wrote stay.
+
 ## [0.93.17] - 2026-12-13
 - Back on the log: Energy going in (Fresh · Tired · Distracted, one tap) and State of mind (a few words, under "If you
   like"). Both show on the entry.

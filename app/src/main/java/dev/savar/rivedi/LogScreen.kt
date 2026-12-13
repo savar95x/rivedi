@@ -519,59 +519,6 @@ fun LogScreen(titleId: String, watchId: String?, finish: Boolean = false, previe
                         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                         modifier = Modifier.fillMaxWidth(),
                     )
-                    // Lines you liked. Saying "quote" while you record fills one in too.
-                    lines.forEach { l ->
-                        key(l.id) {
-                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                // Emptying a line and leaving it deletes it, with Undo.
-                                var kept by remember { mutableStateOf<Line?>(null) }
-                                var had by remember { mutableStateOf(false) }
-                                val focus = remember { androidx.compose.ui.focus.FocusRequester() }
-                                LaunchedEffect(focusNext) { if (focusNext == "line:${l.id}") { runCatching { focus.requestFocus() }; focusNext = null } }
-                                SoftField(
-                                    l.text, { tx -> lines.indexOfFirst { it.id == l.id }.takeIf { it >= 0 }?.let { lines[it] = lines[it].copy(text = tx) } },
-                                    label = { Text("A line you liked") },
-                                    placeholder = { Text("Type it, or say \"quote\" and the line") },
-                                    leadingIcon = { Icon(Icons.Rounded.FormatQuote, null) },
-                                    textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = QuoteFont),
-                                    minLines = 1,
-                                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-                                    modifier = Modifier.fillMaxWidth().focusRequester(focus).onFocusChanged { f ->
-                                        val i = lines.indexOfFirst { it.id == l.id }
-                                        if (i < 0) return@onFocusChanged
-                                        val now = lines[i]
-                                        if (f.isFocused) { had = true; kept = now }
-                                        else if (had && now.text.isBlank()) {
-                                            had = false
-                                            lines.removeAt(i)
-                                            val before = kept
-                                            if (before != null && before.text.isNotBlank()) {
-                                                nav.undo("Line deleted") {
-                                                    if (lines.none { it.id == before.id }) lines.add(i.coerceIn(0, lines.size), before)
-                                                }
-                                            }
-                                        }
-                                    },
-                                )
-                                if (l.text.isNotBlank() || l.who.isNotBlank()) {
-                                    SoftField(
-                                        l.who, { w -> lines.indexOfFirst { it.id == l.id }.takeIf { it >= 0 }?.let { lines[it] = lines[it].copy(who = w) } },
-                                        label = { Text("Who said it · optional") },
-                                        singleLine = true,
-                                        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
-                                        modifier = Modifier.fillMaxWidth(),
-                                    )
-                                }
-                            }
-                        }
-                    }
-                    if (lines.isNotEmpty() && lines.none { it.text.isBlank() }) {
-                        AssistChip(
-                            onClick = { addLine() },
-                            label = { Text("Another line") },
-                            leadingIcon = { Icon(Icons.Rounded.Add, null, Modifier.size(18.dp)) },
-                        )
-                    }
                     // The reasoning behind the number (0.37, the owner's ask): what earned it, what held it back.
                     if (draft.why.isNotBlank() || OptField.WHY in revealed) {
                         SoftField(
@@ -593,35 +540,30 @@ fun LogScreen(titleId: String, watchId: String?, finish: Boolean = false, previe
                             modifier = Modifier.fillMaxWidth().optional(OptField.MOOD.name, focusNext, { focusNext = null }, { draft.mood.isBlank() }) { revealed = revealed - OptField.MOOD },
                         )
                     }
-                    if (draft.line.isNotBlank() || OptField.STORY in revealed) {
-                        SoftField(
-                            draft.line, { draft = draft.copy(line = it.take(120)) },
-                            label = { Text("A line for your story") },
-                            singleLine = true,
-                            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-                            modifier = Modifier.fillMaxWidth().optional(OptField.STORY.name, focusNext, { focusNext = null }, { draft.line.isBlank() }) { revealed = revealed - OptField.STORY },
-                        )
-                    }
                     // What isn't there yet, as small chips in one row.
                     val chips = buildList {
-                        if (lines.isEmpty()) add(OptField.LINE)
                         if (draft.why.isBlank() && OptField.WHY !in revealed) add(OptField.WHY)
                         if (draft.mood.isBlank() && OptField.MOOD !in revealed) add(OptField.MOOD)
-                        if (draft.line.isBlank() && OptField.STORY !in revealed) add(OptField.STORY)
                     }
                     if (chips.isNotEmpty()) {
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             chips.forEach { o ->
                                 AssistChip(
-                                    onClick = {
-                                        if (o == OptField.LINE) addLine() else { revealed = revealed + o; focusNext = o.name }
-                                    },
+                                    onClick = { revealed = revealed + o; focusNext = o.name },
                                     label = { Text(o.chip) },
                                     leadingIcon = { Icon(Icons.Rounded.Add, null, Modifier.size(18.dp)) },
                                 )
                             }
                         }
                     }
+                    // Lines live in Rewind (0.93.18, the owner's call): no line fields here, just where to keep one.
+                    // Saying "quote" while you record still keeps it as a line.
+                    Text(
+                        "Kept a line? Add it in Rewind → Lines.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(start = 4.dp, top = 2.dp),
+                    )
                 }
             }
 
@@ -689,7 +631,7 @@ fun LogScreen(titleId: String, watchId: String?, finish: Boolean = false, previe
 }
 
 /** The log's optional fields that wait as "+" chips until they hold something (0.61). */
-internal enum class OptField(val chip: String) { LINE("A line"), WHY("Why this score"), MOOD("State of mind"), STORY("Story line") }
+internal enum class OptField(val chip: String) { WHY("Why this score"), MOOD("State of mind") }
 
 /**
  * An optional field: focused when [focusNext] names it (just tapped open from its chip); left empty, it calls
