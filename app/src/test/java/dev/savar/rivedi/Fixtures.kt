@@ -7,6 +7,7 @@ object Fixtures {
     private fun day(daysAgo: Long) = LocalDate.now().minusDays(daysAgo).toEpochDay()
 
     val interstellar = Title("wd:Q13417189", Kind.MOVIE, "Interstellar", 2014, qid = "Q13417189", credit = "Christopher Nolan", runtime = 169,
+        cast = listOf("Matthew McConaughey", "Anne Hathaway", "Jessica Chastain", "Bill Irwin"), released = "2014-11-07",
         scores = listOf(Score("Rotten Tomatoes", "73%"), Score("Metacritic", "74")), trailer = "zSWdZVtXT7E", imdb = "tt0816692",
         detailsAt = Long.MAX_VALUE / 2, detailsV = Wiki.DETAILS_V,
         genres = listOf("Adventure", "Drama", "Science Fiction"),

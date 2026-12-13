@@ -1,5 +1,6 @@
 package dev.savar.rivedi
 
+import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -405,6 +406,61 @@ class ModelTest {
         assertEquals(2026, s.year); assertEquals("https://x/o.jpg", s.poster); assertEquals("Netflix", s.network); assertEquals("tt3", s.imdb)
         val bare = Maze.parseShow(JSONObject("""{"id":5,"name":"X","premiered":null,"image":null,"externals":{"imdb":null}}"""))!!
         assertEquals(null, bare.year); assertEquals("", bare.poster); assertEquals("", bare.imdb)
+    }
+
+    // ---------- 0.94: the title page ----------
+
+    @Test fun starringFromInfobox() {
+        val wt = """
+            {{Infobox film
+            | name = Interstellar
+            | director = [[Christopher Nolan]]
+            | starring = {{Plainlist|
+            * [[Matthew McConaughey]]
+            * [[Anne Hathaway]]
+            * [[Jessica Chastain]]<ref>x</ref>
+            * {{nowrap|[[Bill Irwin]]}}
+            * [[Ellen Burstyn]]
+            * [[Michael Caine]]
+            }}
+            | music = [[Hans Zimmer]]
+            }}
+        """.trimIndent()
+        assertEquals(listOf("Matthew McConaughey", "Anne Hathaway", "Jessica Chastain", "Bill Irwin", "Ellen Burstyn"), Wiki.starring(wt))
+        assertEquals(listOf("Jake Gyllenhaal", "Michelle Monaghan", "Vera Farmiga"), Wiki.starring("{{Infobox film|starring={{ubl|[[Jake Gyllenhaal]]|[[Michelle Monaghan]]|[[Vera Farmiga]]}}|music=x}}"))
+        assertEquals(listOf("Tom Hanks", "Robin Wright"), Wiki.starring("| starring = [[Tom Hanks]]<br />[[Robin Wright|Robin Wright]]<!-- billing -->\n| music = y"))
+        assertEquals(emptyList<String>(), Wiki.starring("{{Infobox film | director = X }}"))
+    }
+
+    @Test fun castFromTvmaze() {
+        val a = JSONArray("""[{"person":{"name":"Diego Luna"}},{"person":{"name":"Stellan Skarsgård"}},{"person":{"name":"Diego Luna"}},{"person":{}}]""")
+        assertEquals(listOf("Diego Luna", "Stellan Skarsgård"), Maze.parseCast(a))
+    }
+
+    @Test fun castRoundTrips() {
+        val t = Fixtures.interstellar
+        assertEquals(t.cast, Title.fromJson(t.toJson()).cast)
+        assertEquals(emptyList<String>(), Title.fromJson(JSONObject("""{"id":"x","kind":"MOVIE","name":"X"}""")).cast)
+    }
+
+    @Test fun titlePageLines() {
+        val f = Title("x", Kind.MOVIE, "Source Code", 2011, runtime = 93, released = "2011-04-01")
+        assertEquals(listOf("1 Apr 2011", "1h 33m"), TitlePage.dateLine(f))
+        assertEquals(listOf("Apr 2011", "45m"), TitlePage.dateLine(f.copy(released = "2011-04", runtime = 45)))
+        assertEquals(listOf("2011", "2h"), TitlePage.dateLine(f.copy(released = "2011", runtime = 120)))
+        assertEquals(listOf("2011"), TitlePage.dateLine(f.copy(released = "", runtime = null)))
+        assertEquals(emptyList<String>(), TitlePage.dateLine(Title("y", Kind.MOVIE, "Bare")))
+        val s = Title("s", Kind.TV, "Dark", 2017, seasons = 3, released = "2017-12-01")
+        assertEquals(listOf("1 Dec 2017", "3 seasons"), TitlePage.dateLine(s))
+        assertEquals(listOf("1 Dec 2017", "1 season"), TitlePage.dateLine(s.copy(seasons = 1)))
+        assertEquals("Dark 2017 TV series", TitlePage.searchQuery(s))
+        assertEquals("Source Code 2011", TitlePage.searchQuery(f))
+        // Only the ratings there are, in order: Tomatoes, Metacritic, IMDb.
+        val r = f.copy(scores = listOf(Score("Metacritic", "74"), Score("Rotten Tomatoes", "92%")))
+        assertEquals(listOf("Tomatoes", "Metacritic", "IMDb"), TitlePage.ratings(r, "7.5").map { it.first })
+        assertEquals(listOf("IMDb"), TitlePage.ratings(f, "7.5").map { it.first })
+        assertEquals(emptyList<String>(), TitlePage.ratings(f, null).map { it.first })
+        assertEquals("Too loud", TitlePage.firstLine(Watch(titleId = "x", why = "\nToo loud\nand more")))
     }
 
     @Test fun storyHowLine() {

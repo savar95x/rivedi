@@ -169,6 +169,8 @@ sealed interface Route {
     data class Progress(val watchId: String) : Route
     /** The ending after logging a new watch (0.62): over its title page; Done or Back returns there. */
     data class Closing(val watchId: String) : Route
+    /** One entry on its own page (0.94), from the title page's entry card and rows. */
+    data class Entry(val watchId: String) : Route
 }
 
 /** Navigation and messages for every screen. */
@@ -387,6 +389,7 @@ fun RivediRoot(
                                 is Route.YearCard -> YearCardPage(r.year)
                                 is Route.Closing -> ClosingScreen(r.watchId)
                                 is Route.Progress -> ProgressPage(r.watchId)
+                                is Route.Entry -> EntryPage(r.watchId)
                                 Route.LanguagePage -> LanguagePage()
                             }
                         }

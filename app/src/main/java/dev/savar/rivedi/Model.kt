@@ -297,6 +297,8 @@ data class Title(
     val wiki: String = "", // English Wikipedia article, "Interstellar (film)"
     val poster: String = "", // image URL (Wikipedia lead image)
     val credit: String = "", // director(s) for films, creator(s) for shows
+    /** Top-billed cast in billing order (0.94, up to 5 stored, 3 shown): Wikipedia's infobox, else Wikidata P161; shows from TVmaze. */
+    val cast: List<String> = emptyList(),
     val runtime: Int? = null, // minutes; for shows, per episode
     val seasons: Int? = null,
     /** Shows: episodes in each season, season 1 first (0.76, from TVmaze; 0 = unknown). Empty until fetched. */
@@ -331,7 +333,7 @@ data class Title(
 
     fun toJson(): JSONObject = JSONObject()
         .put("id", id).put("kind", kind.name).put("name", name).putOpt("year", year).put("qid", qid).put("wiki", wiki)
-        .put("poster", poster).put("credit", credit).putOpt("runtime", runtime)
+        .put("poster", poster).put("credit", credit).put("cast", JSONArray(cast)).putOpt("runtime", runtime)
         .putOpt("seasons", seasons).put("genres", JSONArray(genres)).put("overview", overview)
         .apply { if (seasonEpisodes.isNotEmpty()) put("seasonEpisodes", JSONArray(seasonEpisodes)) }
         .putOpt("watchlistAt", watchlistAt).putOpt("pinnedAt", pinnedAt).putOpt("endYear", endYear).put("ongoing", ongoing).put("note", note)
@@ -352,6 +354,7 @@ data class Title(
             wiki = o.optString("wiki"),
             poster = o.optString("poster"),
             credit = o.optString("credit"),
+            cast = o.optJSONArray("cast")?.strings() ?: emptyList(),
             runtime = o.optIntOrNull("runtime"),
             seasons = o.optIntOrNull("seasons"),
             seasonEpisodes = o.optJSONArray("seasonEpisodes")?.let { a -> (0 until a.length()).map { a.optInt(it).coerceAtLeast(0) } } ?: emptyList(),

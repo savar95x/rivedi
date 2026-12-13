@@ -31,7 +31,7 @@ fixed. Check every change against them. If a change needs to break one, ask the 
 3. **Serif means "you said this" or "this is the film"**, plus the big page titles. The bundled Newsreader
    (`QuoteFont`): page titles, the film's name on its title page and in the recording view, lines and quotes, memo transcripts, Rewind insight sentences, "Talk
    about it". Everything else is the app's sans, DM Sans (bundled, fixed since 0.93.6).
-4. **Blur only from posters.** Only where a poster is behind it: the title page header, the recording view, the
+4. **Blur only from posters.** Only where a poster is behind it: the recording view, the
    log's film card (the Diary's card slot is lit by the glow instead since 0.89). (Tonight's backdrop is the glow, not a blur, since 0.50.) No blurred bars, menus or sheets. Blurs are pre-blurred cached bitmaps
    (`PosterBackdrop(blur = …)`, `Images.blurred`), never a live `Modifier.blur`, so nothing costs frames at 120 Hz.
 5. **Ticket and paper details, sparingly.** Story cards (Poster, Ticket, Placard), the year card, the launcher
@@ -47,9 +47,9 @@ fixed. Check every change against them. If a change needs to break one, ask the 
   top into the page, its second colour from the top right. Strength `GLOW_DARK` 0.26 on ink. The reference is the Diary card slot's veiled poster. Never a full colour wash; text always sits on
   the page or on a card.
 - It scrolls with the page wherever the page scrolls (title page, Tonight) and fades fully to the page within
-  about a screen, so the content below sits on the plain page; it stays put only where nothing scrolls (recording,
-  the unwatched title page).
-- **Page glow:** the title page (on the header, scrolling with it) and the recording view (full screen: that's the
+  about a screen, so the content below sits on the plain page; it stays put only where nothing scrolls (recording).
+- **Page glow:** the title page (0.94: a soft radial wash centred behind the poster, gone by the ratings, scrolling
+  with the hero) and the recording view (full screen: that's the
   moment). Also Tonight (the spotlight's poster, blending into the next one's as you swipe) and the ending page after
   a log (0.62), and inside a Rewind insight card about one film (hot take, grew on you, changed your mind;
   `Insight.film`). Nowhere else.
@@ -104,9 +104,22 @@ fixed. Check every change against them. If a change needs to break one, ask the 
 - **Labels on cards are muted (0.81):** "This week, 2 years ago", "A line you kept" in `onSurfaceVariant`, never
   coral. Rewind's on-this-day rows carry the same poster glow as the Diary's card slot
   (`Pill(glow = …)`: blurred poster under the surface at 84 %), with no "2 years ago" caption under them.
-- **Title page actions (0.81):** Log again (or Log a watch) is the one full-width button; under it one row of small
-  icon-and-label buttons (44 dp circles, labelMedium): Story, Start / "S2 · E5" (shows; hidden once finished unless
-  you're watching it again), Watchlist, Trailer, Streaming.
+- **Title page (0.94, the owner's design: "the poster is on stage"):** one centred column for every title, watched or
+  not, nothing side by side but the ratings. Top bar: back · bookmark (watchlist, with Undo) · ⋮ (Trailer is in it;
+  Streaming is gone). Hero: the poster 146 dp wide, 14 dp corners, a deep soft shadow, a 1 dp hairline at white 6 %,
+  no score on it; 30 dp, the genres (up to 3, UPPERCASE, 11.5 sp, 0.2 em, Medium, muted); 10 dp, the name in the
+  serif 34 / 37 sp, centred, balanced lines (`LineBreak.Heading`), never ellipsised; 14 dp, the date line
+  `── 1 Apr 2011 | 1h 33m ──` (14 sp tabular, `#AAA49C`, fading 44 dp rules at white 9 %, an 11 dp hairline at white
+  12 %; shows "26 Jul 2019 | 5 seasons"; only what's known). 26 dp, the ratings strip (Tomatoes · Metacritic · IMDb,
+  only those there are, equal columns, white 7 % hairlines around and between, value 17 sp Medium over its label
+  11.5 sp muted; tap = Google). 24 dp, **Log it / Log again** (54 dp, fully round, cream), a show's tonal Start /
+  "Watching · S2 · E3" under it, the waiting line. Sections 34 dp apart, labels in small spaced caps 14 dp above:
+  **Your entries · n** (the latest as a 24 dp card: tonal score pill, date, a 36 dp round Share; what you said at
+  17.5 sp Medium, 5 lines; the memos. Older ones as 20 dp slim rows: pill, date over the first line, ›; long-press
+  shares. Three, then "Show all n" in place. Tap opens `EntryPage`, the full watch card), Lines you kept (plain
+  rows), **Starring** (top 3 names, 15.5 sp cream, 13 dp padding, white 6 % hairlines; then "Directed by **X**" /
+  "Created by"; names search Google), then an outlined 52 dp "Search on Google" pill (white 10 % border). Cards and
+  buttons 20 dp in, text 24 dp. No other boxes, chips or dividers. The serif is for the name only on this page.
 - **Diary List row (0.89, the default view):** poster · title + the day · score, the Watchlist's `PosterRow`:
   52 dp poster with 12 dp corners at `CONTENT_INSET`, 16 dp, the title (titleMedium, one line; a show's 14 dp TV mark
   inline after it and "· S3" muted for part of a show) over the day in muted bodyMedium (`whenOf`: "Fri 11" under
@@ -146,7 +159,7 @@ fixed. Check every change against them. If a change needs to break one, ask the 
   - History: 0.50 dot → 0.51–0.59 label-wide coral line (0.52 swapped the ripple for a label dip) → 0.54 soft glow
     and 0.56–0.57 feathered ripple (dropped) → 0.60 icons in a sliding pill ("too bulky") → 0.63 back to 0.50 → 0.65 bold label, the dot became a low thin pill → 0.71 medium instead of bold (bold was too heavy a change) → 0.72 semibold (medium too quiet).
     Keep it minimal; ask the owner before changing it.
-- Poster to page: the poster you tap grows into its title page's header and Back shrinks it home (`Shared.kt`), from
+- Poster to page: the poster you tap grows into its title page's poster and Back shrinks it home (`Shared.kt`), from
   the Diary, Watchlist, Tonight and Rewind.
 
 ## Colours

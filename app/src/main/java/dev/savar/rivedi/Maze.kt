@@ -57,6 +57,16 @@ object Maze {
         return runCatching { parseShow(JSONObject(Http.get("$API/shows/$id"))) }.getOrNull()
     }
 
+    /** The show's cast in TVmaze's order (top-billed first), person names only, at most [max] (0.94). */
+    fun cast(showId: Int, max: Int = 5): List<String> = parseCast(JSONArray(Http.get("$API/shows/$showId/cast")), max)
+
+    /** [cast] for a saved title, finding its TVmaze id as [episodes] does. */
+    fun castFor(t: Title): List<String> = showId(t)?.let { cast(it) } ?: emptyList()
+
+    internal fun parseCast(a: JSONArray, max: Int = 5): List<String> =
+        (0 until a.length()).mapNotNull { a.optJSONObject(it)?.optJSONObject("person")?.optString("name")?.trim()?.takeIf { n -> n.isNotBlank() } }
+            .distinct().take(max)
+
     /** Shows matching [q], best first (TVmaze's own search is forgiving about typos and spacing). */
     fun search(q: String): List<Show> = parseSearch(JSONArray(Http.get("$API/search/shows?q=${enc(q)}")))
 

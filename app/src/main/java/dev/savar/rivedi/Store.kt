@@ -252,6 +252,14 @@ object Store {
         changed()
     }
 
+    /** A TVmaze-only show's cast (0.94), fetched on its page; like the runtime, no updatedAt bump. */
+    fun setCast(id: String, cast: List<String>) {
+        val t = titles[id] ?: return
+        if (t.cast == cast) return
+        titles = titles + (id to t.copy(cast = cast))
+        changed()
+    }
+
     fun setEpisodes(id: String, counts: List<Int>) {
         val t = titles[id] ?: return
         if (t.seasonEpisodes == counts) return

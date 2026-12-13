@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.94.0] - 2026-12-13
+- New title page: centred poster, cleaner header, entries with their own scores and share, top-billed cast, Google search.
+  - The poster sits centred with its colour glowing softly behind it, then the genres, the name (balanced over lines,
+    never cut short), and the release date with the runtime or seasons.
+  - Tomatoes · Metacritic · IMDb in one strip, only the ones there are; tap one to search for it.
+  - Log it / Log again; shows keep Start / where you are under it. The watchlist is a bookmark in the top bar; the
+    trailer is in ⋮; Streaming is gone.
+  - Your entries: the latest as a card with a share button, older ones as slim rows (long-press to share), three and
+    then "Show all". Each opens its own page with everything you said.
+  - Starring: the top three billed names, then who directed or created it. Tap a name to search Google.
+  - Search on Google at the end. The synopsis stays hidden.
+- The score slider takes Material 3 Expressive's look: a thick track and a slim bar for a thumb.
+- Titles refresh once to pick up their cast.
+
 ## [0.93.19] - 2026-12-13
 - How you watched: Where is now **Setup** (Cinema · Home theatre · TV / laptop · Phone), and a new log starts on the
   setup you picked last. New **Attention** row: Locked in · Mostly · Half-watching. With stays.

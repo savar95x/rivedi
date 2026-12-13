@@ -80,7 +80,7 @@ names) and `stoppedAt` (Stop watching: off the shelf, nothing lost); `scores` ax
 | `Store.kt` | All state as Compose state in `files/journal.json`; tombstones (`deleted`) so deletes sync. `merge()` = last write wins per item, memos unioned. Settings (speech language, axes order/switches, extra dimension options, presets) in prefs, not synced. `changed()` → `Drive.soon` (3 s debounce). |
 | `Wiki.kt` | Film/show data, no key. **Search** (`Wiki.search`, suspend) asks in parallel and merges: full-text search limited by `hastemplate:"Infobox film"` / `"Infobox television"`, the completion suggester (`prefixsearch`, profile `fuzzy-subphrases`: typos, mid-title words), a re-spaced query for one long word ("spiderverse" → "spider verse"), and TVmaze; a typo (`~`) round if under 3 hits. Ranked by `matchScore` (exact / starts with / contains on `squash`ed titles, leading article ignored), then source position. Short description decides film vs show. Details from Wikidata claims (P57 director, P170 creator, P577/P580 year, P2047 runtime, P136 genre, P2437 seasons, P495 country, P364 language) + article intro. Owner rejected TMDB (licence terms, blocked on Indian ISPs): don't bring it back. |
 | `Maze.kt` | TVmaze (CC BY-SA, no key, ~20 calls/10 s; credited with a link in Settings → About): show search and IMDb lookup. **A show's `Title.runtime` is its average episode (0.93.3):** TVmaze's `averageRuntime` (else `runtime`) on add/refresh, preferred over Wikidata's P2047; shows saved before get it once in the background (`Shows.fillRuntimes` → `Maze.showFor` → `Store.setRuntime`, no updatedAt bump). Shown by `Fmt.length` ("4 seasons · 50m episodes") on title pages, the log's film card, Tonight and the lifted card. Shows take TVmaze's portrait poster (Wikipedia's lead image for a series is usually a wide title card); shows only TVmaze has become `custom:tvmaze-<id>` titles. Shows only, never films. |
-| `Extras.kt` | Parses the few title-page extras from the Wikidata entity `Wiki.details` already fetched: Rotten Tomatoes/Metacritic (P444 by P447), trailer (P1651), IMDb id (P345). Saved on the `Title` (`scores`, `trailer`, `imdb`, `detailsAt`) so the page never waits or shifts; refreshed once a month on open. Owner rejected cast/crew/awards/more-by as "just a browser" and dropped the watchlist note: Rivedi is a logger, don't add encyclopedia sections. The page shows nothing about the story: no plot, no premise, and no tagline either (tried Wikiquote taglines in 0.5–0.7.1; owner found even those reveal too much). Don't bring any of them back. `Title.detailsV` < `Wiki.DETAILS_V` triggers a one-time refresh. |
+| `Extras.kt` | Parses the few title-page extras from the Wikidata entity `Wiki.details` already fetched: Rotten Tomatoes/Metacritic (P444 by P447), trailer (P1651), IMDb id (P345). Saved on the `Title` (`scores`, `trailer`, `imdb`, `detailsAt`) so the page never waits or shifts; refreshed once a month on open. **Cast (0.94, the owner's ask):** `Title.cast`, top-billed names only (≤ 5 stored, 3 shown, no characters or photos): films from the English Wikipedia infobox's Starring (`Wiki.starring`, billing order, tested), else Wikidata P161; shows from TVmaze `/shows/{id}/cast` (`Maze.cast`; TVmaze-only shows fetch it on their page, `Store.setCast`). `DETAILS_V` 8 refreshes old titles once. Still no crew lists, awards or more-by: Rivedi is a logger, don't add encyclopedia sections. The page shows nothing about the story: no plot, no premise, and no tagline either (tried Wikiquote taglines in 0.5–0.7.1; owner found even those reveal too much). Don't bring any of them back. `Title.detailsV` < `Wiki.DETAILS_V` triggers a one-time refresh. |
 | `Imdb.kt` | IMDb ratings from IMDb's non-commercial `title.ratings.tsv.gz` (Wikidata has none): downloaded weekly on unmetered networks only, scanned for the journal's IMDb ids into a small local map (`imdb-ratings.json`), not synced. |
 | `Voice.kt` | `Recorder` (pause/resume since 0.37: while paused the mic is read and dropped, timestamps follow samples written so the memo has no gap, the transcriber is fed silence; AudioRecord 16 kHz → Opus .ogg at 16 kbps via MediaCodec/MediaMuxer, AAC .m4a fallback, PCM tee), `Transcriber` (SpeechRecognizer with `EXTRA_AUDIO_SOURCE` pipe + segmented session, on-device first; Android 13+), `Pcm.decode` (transcribe a saved memo; `To16k` brings Opus's 48 kHz down), `Player`. Untested on hardware beyond CI: the recognizer path is the least certain piece and fails soft (memo still saved). |
 | `Drive.kt` | All sync, in the user's own Google Drive app folder: Google Identity `AuthorizationClient` (scope `drive.appdata` + `email`, non-sensitive) and plain Drive REST v3. One JSON file per title/watch (`title-<id>.json`, `watch-<id>.json`, `appProperties.u` = updatedAt) beside the memo audio files; local index `files/drive-index.json` (ids, u, cursor), incremental `modifiedTime >` listings, a full listing daily (dedupe, orphan memos older than a week). Pull newer → `Store.merge`, push newer, then audio. Other phones download a memo on first play (`fetch`). Needs the Cloud setup below. |
@@ -101,7 +101,7 @@ names) and `stoppedAt` (Stop watching: off the shelf, nothing lost); `scores` ax
 | Launcher icon | One icon, the ticket (`ic_launcher_ticket`), on MainActivity itself. The owner removed the icon picker in 0.10.2: don't add switchable icons back. **Rivedi's own mark since 0.53, not the family palette:** a solid cream ticket with small notches and a three-dash perforation, tilted −12°, on a tonal gradient tile, coral-red `#FF6A55` → `#E23E4A` (0.66, the owner's pick t2; 0.55's coral → magenta felt cheap, its deep notches read as a camera); see **App icon** in `DESIGN.md`. The tile is a gradient vector background layer (`ic_bg_ticket`), not a colour. The bolder colours are for the icon only: in-app coral stays `Brand.Coral`. Drawables from `docs/icon/make.py --write` (`SHAPE_PICK` + `TILE_PICK` = the chosen mark and tile; ~80 px on OxygenOS + 10%, optically centred, safe-zone checked); never hand-edit them. `docs/icon/rivedi-512.png` is the 512 px Play Store/README icon. |
 | `Theme.kt`, `Fonts.kt`, `Components.kt`, `Updater.kt`, `Posters.kt`, `Fmt.kt`, `Http.kt` | Shared with the siblings: theme, the fixed DM Sans (`Fonts.kt`), Group/NavRow/Page, GitHub Releases updater; poster cache (+ `PosterBackdrop` and `Blur`: pre-blurred, cached poster backdrops). |
 
-## Screens today (0.93.18)
+## Screens today (0.94.0)
 Owner's direction (Dec 2026): **minimal, only what makes the app useful**; he dictates changes and tests each
 release on his phone. History of what he tried and rejected is in `CHANGELOG.md`; the "don't" notes below are the
 ones that matter.
@@ -354,21 +354,29 @@ enough data" text: hidden instead. Raw counts live on the year page.
 log; also from a title's ⋮ or a film's lines page. Quotes use `QuoteFont` (Newsreader bundled in `res/font`;
 `FontFamily.Serif` is sans on OxygenOS, don't go back to it). `Store.putTitle` keeps them through refreshes.
 
-**Title page** (`TitleScreen.kt`). Unwatched titles: one fixed, unscrollable, **centred** screen (blurred backdrop,
-sharp poster sized to the space, title, critics' scores, actions, "On your watchlist since …"); the owner rejected
-both side-by-side versions, keep it centred. Logged titles: scrolling page opening on `PosterBackdrop` (full-width
-blurred poster fading into the page, title on the fade, left-aligned; tap → `PosterViewer`) with the glow riding on
-the header (`scrollingGlow`), a fixed top bar (back, the name in the serif once scrolled, ⋮) that fills in behind
-(0.51), then the watches, then lines. **Watch card (0.51, reordered 0.74):** the score as a large `ScorePill` (0.85) + "· n more"
+**Title page** (`TitleScreen.kt`, redesigned in 0.94 to the owner's spec, "the poster is on stage"; every constant is
+in `DESIGN.md` → Title page). One scrolling, centred column for every title, watched or not (0.27–0.93's fixed
+unwatched screen and full-width blurred header are gone): `StageHero` (poster 146 dp with shadow and hairline,
+`posterShared` from the tapped poster, tap → `PosterViewer`, a radial glow behind it; genres; the serif name with
+balanced breaks; `TitlePage.dateLine`), `RatingsStrip` (`TitlePage.ratings`: Tomatoes, Metacritic, IMDb, only what
+exists, tap → Google), `PrimaryAction` (Log it / Log again; a show's Start / "Watching · S2 · E3"; `Fmt.waiting`),
+**Your entries** (`LatestEntry` card with a round Share → story card; older `EntryRow`s, long-press shares; three,
+then "Show all n" in place; tap → `Route.Entry` → `EntryPage`, the full `WatchCard` with Edit / Share / Delete in its
+⋮), Lines you kept (plain rows → the film's lines), **Starring** (`Title.cast`, 3 names; `CreditLine` "Directed by" /
+"Created by"; names → Google), **Search on Google** (`TitlePage.searchQuery`, " TV series" for shows). Top bar: back,
+bookmark (watchlist, Undo), ⋮ (Share with friends, Trailer, refresh, pin, link, Wikipedia, Add a line, remove); the
+name fades into it once the big one has scrolled under it. Removed: the action row (Story → entry cards, Watchlist →
+bookmark, Trailer → ⋮, Streaming/JustWatch gone), the overview (kept in the data, never shown), the wall of every
+entry's full text. **Watch card** (now on `EntryPage`, 0.51, reordered 0.74): the score as a large `ScorePill` + "· n more"
 expander, date small and muted ("Fri 11 Dec 2026"); then **Why this score** right under it (upright serif 20/28 sp, no
 label); Thoughts (upright serif 17/26 sp, four lines + More, opening in place); memos as one `MemoStack` row ("7 memos
 · 7:42", Play all via `Player.playAll`, tap for `MemoPlayers`) whose transcripts are **folded** behind "Transcript"
 and **never offered when already in Thoughts** (`Tidy.covered`: ≥ 85 % of the transcript's words there); opened, a
-transcript reads at full card width, upright serif, **tidied** (`Tidy.tidy`, rule-based on the phone: fillers, filler
-"you know", stutters, spacing, capitals; tested) with Hide and an Original toggle (the stored transcript and Export
-are untouched); "Finished it" / "Rate how it's stayed" after that; details last, small and muted: an older entry's own notes (`oldNotes`, read-only), "Cinema · With someone"
-(`HowWatched.line`, only if set), the story line. Only the headline and Memorable are shown; old extra scores aren't. The transcript no longer opens by itself while playing.
-Nothing about the story (see `Extras.kt`). No high-res poster sources with non-commercial terms (iTunes, TMDB).
+transcript reads at full card width, upright serif, **tidied** (`Tidy.tidy`) with Hide and an Original toggle (the
+stored transcript and Export are untouched); "Finished it" / "How memorable was it?" after that; details last, small
+and muted: an older entry's own notes (`oldNotes`), "Cinema · Locked in · With someone" (`HowWatched.line`, only if
+set), the story line. Nothing about the story (see `Extras.kt`). No high-res poster sources with non-commercial terms
+(iTunes, TMDB).
 
 **Log** (`LogScreen.kt`): see the layers row above. Since 0.49 "Talk about it" comes before the score (talk first,
 rate after), and the "If you like" fields are `SoftField`s (filled, borderless), not outlined boxes. **Recording (0.44, the signature moment):** the mic (coral, under
@@ -378,7 +386,10 @@ rate after), and the "If you like" fields are `SoftField`s (filled, borderless),
 haptics (`buzz`). Back stops and keeps. Each `Memo` keeps `wave` (from `Recorder.wave()`) and `transcript`
 (`noteSegment`, also when re-transcribed); old memos get a wave from the audio (`Waves.of`, cached). Memos show as
 `MemoChip`s in the log and `MemoPlayers` on the title page (scrub on the waveform; transcript shows while playing).
-Unrated sliders are a "Tap to rate" capsule (tap position → score).
+Unrated sliders are a "Tap to rate" capsule (tap position → score). **The slider has Material 3 Expressive's look
+(0.94, `ExpressiveTrack` / `ExpressiveThumb` in Slider's slots):** a 16 dp rounded track, coral (`Accent.fill`) up to
+a 4 × 44 dp bar thumb with a 6 dp gap either side, coral at 16 % after it, a stop dot at the end; steps, range and the
+number in the row unchanged.
 **Calmer log (0.61):** deleting a memo only takes it out of the draft (Undo via `nav.undo`, the snackbar helper in
 `Nav`); files are deleted only on Save (gone from the draft) or Discard (`recordedHere`). Re-transcribing a memo that
 already has a transcript replaces only that transcript, never Thoughts. `MemoChip` puts Transcribe/Delete behind one

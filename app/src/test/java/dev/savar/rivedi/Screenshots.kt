@@ -681,6 +681,64 @@ class Screenshots {
         shot("title_show_dark") { RivediRoot(preview = true, startRoute = Route.TitlePage(Fixtures.andor.id)) }
     }
 
+    // ---------- 0.94: the new title page, five cases ----------
+
+    private fun stage(name: String, id: String) {
+        shot(name) { RivediRoot(preview = true, startRoute = Route.TitlePage(id)) }
+    }
+
+    /** A watched film with several entries: the latest as a card, two rows, Show all. */
+    @Test
+    @Config(sdk = [35], qualifiers = "w411dp-h2600dp-xxhdpi")
+    fun stageWatched() {
+        Fixtures.seed()
+        val i = Fixtures.interstellar.id
+        Store.saveWatch(Watch(id = "w9", titleId = i, day = java.time.LocalDate.now().minusDays(800).toEpochDay(), scores = mapOf("overall" to 90), why = "First time in IMAX. Too loud and I loved it.", createdAt = 0))
+        Store.saveWatch(Watch(id = "w10", titleId = i, day = java.time.LocalDate.now().minusDays(1200).toEpochDay(), scores = mapOf("overall" to 85), thoughts = "Watched it on a laptop on a train. Still got me.", createdAt = 0))
+        stage("stage_watched_dark", i)
+    }
+
+    /** A film on the watchlist: no entries, the waiting line. */
+    @Test
+    @Config(sdk = [35], qualifiers = "w411dp-h2600dp-xxhdpi")
+    fun stageWatchlist() {
+        Fixtures.seed()
+        Store.putTitle(Fixtures.godfather.copy(runtime = 175, released = "1972-03-24", genres = listOf("Crime film", "Drama"), cast = listOf("Marlon Brando", "Al Pacino", "James Caan"), scores = listOf(Score("Rotten Tomatoes", "97%"), Score("Metacritic", "100"))))
+        stage("stage_watchlist_dark", Fixtures.godfather.id)
+    }
+
+    /** A very long name, balanced over lines; a year-month release date. */
+    @Test
+    @Config(sdk = [35], qualifiers = "w411dp-h2600dp-xxhdpi")
+    fun stageLongTitle() {
+        Fixtures.seed()
+        val t = Title("wd:Q1", Kind.MOVIE, "Spider-Man: Brand New Day", 2026, qid = "Q1", credit = "Destin Daniel Cretton", runtime = 133, released = "2026-07",
+            genres = listOf("Superhero film", "Adventure"), cast = listOf("Tom Holland", "Zendaya"), watchlistAt = System.currentTimeMillis() - 9L * 86_400_000,
+            detailsAt = Long.MAX_VALUE / 2, detailsV = Wiki.DETAILS_V)
+        Store.putTitle(t)
+        stage("stage_long_dark", t.id)
+    }
+
+    /** A show with only an IMDb rating: one centred column, seasons on the date line, Created by. */
+    @Test
+    @Config(sdk = [35], qualifiers = "w411dp-h2600dp-xxhdpi")
+    fun stageShow() {
+        Fixtures.seed()
+        Imdb.seed(mapOf("tt0816692" to "8.7", "tt9253284" to "8.6"))
+        Store.putTitle(Fixtures.andor.copy(imdb = "tt9253284", released = "2022-09-21", genres = listOf("Science fiction television series", "Thriller"), cast = listOf("Diego Luna", "Stellan Skarsgård", "Genevieve O'Reilly", "Adria Arjona")))
+        stage("stage_show_dark", Fixtures.andor.id)
+    }
+
+    /** Added by hand, nothing known: still a poster, the name and Log. */
+    @Test
+    @Config(sdk = [35], qualifiers = "w411dp-h2600dp-xxhdpi")
+    fun stageBare() {
+        Fixtures.seed()
+        val t = Title("custom:bare", Kind.MOVIE, "Grandpa's wedding tape")
+        Store.putTitle(t)
+        stage("stage_bare_dark", t.id)
+    }
+
     @Test fun pastSheet() {
         Fixtures.seed()
         shot("past_sheet_dark") { RivediRoot(preview = true, startSearch = SearchFor.PAST) }

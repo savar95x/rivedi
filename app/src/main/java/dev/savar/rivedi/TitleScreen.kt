@@ -1,7 +1,21 @@
-@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@file:OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 
 package dev.savar.rivedi
 
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.ui.draw.shadow
+import androidx.compose.foundation.border
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.unit.em
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.text.withLink
+import androidx.compose.material.icons.rounded.Replay
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeOut
@@ -137,6 +151,13 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+/**
+ * A film or show's page (0.94, the owner's design: "the poster is on stage"). One centred column for every title,
+ * watched or not: the poster with its glow, genres, the name in the serif, release date and length, the critics in
+ * one strip, Log, your entries (the latest as a card, older ones as slim rows, each opening its own page), the
+ * top-billed cast and who made it, and a Google search to end on. Nothing about the story, and nothing shown that
+ * isn't known: a missing piece hides its row.
+ */
 @Composable
 fun TitleScreen(id: String, from: String? = null) {
     val nav = LocalNav.current
@@ -146,24 +167,27 @@ fun TitleScreen(id: String, from: String? = null) {
         LaunchedEffect(Unit) { nav.back() }
         return
     }
-    val watches = Store.watchesOf(id)
-    var deleteWatch by remember { mutableStateOf<Watch?>(null) }
+    val watches = Store.watchesOf(id).sortedWith(compareByDescending<Watch> { it.day }.thenByDescending { it.createdAt })
     var deleteTitle by remember { mutableStateOf(false) }
     var link by remember { mutableStateOf(false) }
     val linkScope = rememberCoroutineScope()
-
-    // The story card is one app-wide page (0.78; a page, not a sheet, since 0.81): `Nav.storyFor` opens it.
+    val preview = androidx.compose.ui.platform.LocalInspectionMode.current
 
     // Scores and trailer are saved with the title, so the page is complete the moment it opens. Titles
     // fetched by an older version (detailsV) are refreshed once, and any title once its details are a month old.
     LaunchedEffect(t.id) {
         val old = System.currentTimeMillis() - t.detailsAt > 30L * 24 * 3600 * 1000 || t.detailsV < Wiki.DETAILS_V
-        if (t.qid.isBlank() || !old || !refreshedThisRun.add(t.id)) return@LaunchedEffect
+        if (preview || t.qid.isBlank() || !old || !refreshedThisRun.add(t.id)) return@LaunchedEffect
         withContext(Dispatchers.IO) { runCatching { Wiki.refresh(t) }.getOrNull() }?.let { Store.putTitle(it) }
     }
+    // A show only TVmaze knows never refreshes from Wikidata: its cast comes straight from TVmaze, once (0.94).
+    LaunchedEffect(t.id) {
+        if (preview || t.kind != Kind.TV || t.qid.isNotBlank() || t.cast.isNotEmpty() || !castTried.add(t.id)) return@LaunchedEffect
+        val cast = withContext(Dispatchers.IO) { runCatching { Maze.castFor(t) }.getOrDefault(emptyList()) }
+        if (cast.isNotEmpty()) Store.setCast(t.id, cast)
+    }
 
-    // Scroll only when there's something to scroll to. The page often ends just past the screen (bottom padding),
-    // and a few pixels of travel plus Android's stretch effect makes it feel loose for nothing.
+    // Scroll only when there's something to scroll to: a few pixels of travel plus Android's stretch feels loose.
     val list = rememberKeptListState("title")
     val slack = with(LocalDensity.current) { 72.dp.roundToPx() }
     val scrollable by remember {
@@ -176,110 +200,100 @@ fun TitleScreen(id: String, from: String? = null) {
     }
     val density = LocalDensity.current
     val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-    // How far the header has gone: 0 at the top, 1 once the film's name has scrolled under the top bar.
+    // Where the big name ends, in the window; once it has risen under the top bar, the bar shows the name.
+    var nameBottom by remember { mutableFloatStateOf(Float.MAX_VALUE) }
     val gone by remember {
         derivedStateOf {
             val first = list.layoutInfo.visibleItemsInfo.firstOrNull() ?: return@derivedStateOf 0f
             if (first.index > 0) return@derivedStateOf 1f
-            // The big name sits in the header's last ~110 dp; once that has risen under the bar, the bar shows it.
             val bar = with(density) { (statusTop + TitleBarHeight).toPx() }
-            val nameTop = first.offset + first.size - with(density) { 110.dp.toPx() }
-            ((bar - nameTop) / with(density) { 80.dp.toPx() }).coerceIn(0f, 1f)
+            ((bar - nameBottom) / with(density) { 48.dp.toPx() } + 1f).coerceIn(0f, 1f)
         }
     }
     val scrolled by remember { derivedStateOf { list.firstVisibleItemIndex > 0 || list.firstVisibleItemScrollOffset > 0 } }
-    if (watches.isEmpty()) {
-        Unwatched(t, from, onDelete = { deleteTitle = true }, onLink = { link = true })
-    } else Box(Modifier.fillMaxSize()) {
-    // The film's glow rides with the header (0.51): it scrolls with the page instead of sitting behind it.
-    LazyColumn(Modifier.fillMaxSize().scrollingGlow(rememberGlow(t), list), state = list, userScrollEnabled = scrollable) {
-        item { Hero(t, from, onDelete = { deleteTitle = true }, onLink = { link = true }) }
+    var allEntries by remember(t.id) { mutableStateOf(false) }
+    Box(Modifier.fillMaxSize()) {
+        LazyColumn(Modifier.fillMaxSize(), state = list, userScrollEnabled = scrollable) {
+            item(key = "hero") { StageHero(t, from, top = statusTop + TitleBarHeight + 12.dp) { nameBottom = it } }
 
-        // Log (and Story, once you've watched it) as one pair; the quieter extras as three round buttons below.
-        item { TitleActions(t, watches) { nav.storyFor = it.id } }
-
-        // Your watches. Shows: grouped by what they cover ("Season 2", "Whole show"), anything in progress first.
-        if (watches.isNotEmpty()) {
-            item { SectionTitle(if (watches.size == 1) "Your watch" else "Your watches · ${watches.size}") }
-            val first = watches.firstOrNull { it.watching }?.id ?: watches.first().id
-            val groups: List<Pair<String?, List<Watch>>> = if (t.kind == Kind.TV) {
-                (watches.filter { it.watching } + watches.filter { !it.watching })
-                    .groupBy { Shows.part(it, t).ifBlank { "Whole show" } }.toList()
-            } else {
-                listOf(null to watches)
+            val ratings = TitlePage.ratings(t, Imdb.rating(t.imdb))
+            if (ratings.isNotEmpty()) item(key = "ratings") {
+                RatingsStrip(ratings, Modifier.padding(top = 26.dp)) { source ->
+                    openUrl(ctx, TitlePage.google(listOfNotNull(t.name, t.year?.toString(), source).joinToString(" ")))
+                }
             }
-            groups.forEach { (label, list) ->
-                if (label != null && groups.size > 1) {
-                    item(key = "h:$label") {
-                        Text(
-                            label,
-                            style = MaterialTheme.typography.titleSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(start = 24.dp, top = 8.dp, bottom = 2.dp),
+
+            item(key = "act") { PrimaryAction(t, watches, Modifier.padding(top = if (ratings.isEmpty()) 30.dp else 24.dp)) }
+
+            // Your entries (0.94): the latest as a card, older ones as slim rows; three, then "Show all n" in place.
+            if (watches.isNotEmpty()) {
+                item(key = "entries") { SpacedCaps("Your entries · ${watches.size}", Modifier.padding(top = 34.dp)) }
+                val shown = if (allEntries) watches else watches.take(3)
+                shown.forEachIndexed { i, w ->
+                    item(key = "w:" + w.id) {
+                        if (i == 0) {
+                            LatestEntry(t, w, Modifier.padding(horizontal = 20.dp), onStory = { nav.storyFor = w.id }) { nav.open(Route.Entry(w.id)) }
+                        } else {
+                            EntryRow(t, w, Modifier.padding(horizontal = 20.dp).padding(top = 8.dp), onStory = { nav.storyFor = w.id }) { nav.open(Route.Entry(w.id)) }
+                        }
+                    }
+                }
+                if (watches.size > 3 && !allEntries) item(key = "all") {
+                    TextButton(onClick = { allEntries = true }, modifier = Modifier.padding(start = 12.dp, top = 4.dp)) { Text("Show all ${watches.size}") }
+                }
+            }
+
+            // Lines you kept from it (0.38), as plain rows like the cast: their home is Rewind → Lines.
+            if (t.lines.isNotEmpty()) {
+                item(key = "lines") { SpacedCaps(if (t.lines.size == 1) "A line you kept" else "Lines you kept · ${t.lines.size}", Modifier.padding(top = 34.dp)) }
+                val lines = t.lines.asReversed()
+                lines.forEachIndexed { i, l ->
+                    item(key = "line:" + l.id) {
+                        PlainRow(
+                            "“" + l.text + "”",
+                            sub = listOfNotNull(l.who.ifBlank { null }?.let { "— $it" }, l.note.ifBlank { null }).joinToString(" · ").ifBlank { null },
+                            divider = i > 0,
+                            onClick = { nav.open(Route.FilmLines(t.id)) },
                         )
                     }
                 }
-                items(list, key = { it.id }) { w ->
-                    WatchCard(
-                        t, w,
-                        open = w.id == first,
-                        onEdit = { nav.open(Route.Log(t.id, w.id)) },
-                        onFinish = { nav.open(Route.Log(t.id, w.id, finish = true)) },
-                        onStory = { nav.storyFor = w.id },
-                        onDelete = { deleteWatch = w },
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-                    )
-                }
             }
-        }
 
-        // Lines you kept from it (0.38), in a serif like the Lines tab, where they're edited.
-        if (t.lines.isNotEmpty()) {
-            item { SectionTitle(if (t.lines.size == 1) "A line you kept" else "Lines you kept · ${t.lines.size}") }
-            items(t.lines.asReversed(), key = { "line:" + it.id }) { l ->
-                Surface(
-                    color = MaterialTheme.colorScheme.surfaceContainer,
-                    shape = RoundedCornerShape(20.dp),
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 3.dp),
-                ) {
-                    Column(Modifier.padding(horizontal = 20.dp, vertical = 14.dp)) {
-                        Text("“" + l.text + "”", style = MaterialTheme.typography.bodyLarge, fontFamily = QuoteFont)
-                        val by = listOfNotNull(l.who.ifBlank { null }?.let { "— $it" }, l.note.ifBlank { null }).joinToString(" · ")
-                        if (by.isNotBlank()) Text(by, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp))
+            // Starring: the top-billed cast, then who made it. Names open a Google search.
+            val cast = t.cast.take(3)
+            if (cast.isNotEmpty() || t.credit.isNotBlank()) {
+                if (cast.isNotEmpty()) {
+                    item(key = "cast") { SpacedCaps("Starring", Modifier.padding(top = 34.dp)) }
+                    cast.forEachIndexed { i, name ->
+                        item(key = "cast:$i") { PlainRow(name, divider = i > 0, onClick = { openUrl(ctx, TitlePage.google(name)) }) }
                     }
                 }
+                if (t.credit.isNotBlank()) item(key = "credit") {
+                    CreditLine(t, Modifier.padding(horizontal = 24.dp).padding(top = if (cast.isEmpty()) 34.dp else 14.dp)) { openUrl(ctx, TitlePage.google(it)) }
+                }
             }
+
+            item(key = "google") {
+                SearchOnGoogle(Modifier.padding(horizontal = 20.dp).padding(top = 34.dp, bottom = 36.dp)) { openUrl(ctx, TitlePage.google(TitlePage.searchQuery(t))) }
+            }
+            item(key = "end") { Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars)) }
         }
-
-        item { Spacer(Modifier.height(32.dp)) }
-        item { Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars)) }
-    }
-    // The top bar (0.51): back and ⋮ stay put; behind them the page's colour fills in as the header scrolls away, so
-    // nothing runs under the clock, and the film's name settles in once the big one has gone.
-    val surface = MaterialTheme.colorScheme.surface
-    val fill = if (scrolled) gone else 0f
-    Column(
-        Modifier.fillMaxWidth()
-            .drawBehind {
-                // A soft band under the clock as soon as anything scrolls, then the solid bar.
-                val band = if (scrolled) 0.85f else 0f
-                drawRect(Brush.verticalGradient(0f to surface.copy(alpha = maxOf(band, fill)), 1f to surface.copy(alpha = fill)))
-            }
-            .statusBarsPadding(),
-    ) {
-        TitleBar(t, onDelete = { deleteTitle = true }, onLink = { link = true }, name = gone)
-    }
+        // The top bar (0.51): back, the bookmark and ⋮ stay put; behind them the page's colour fills in as the poster
+        // scrolls away, and the name settles in once the big one has gone.
+        val surface = MaterialTheme.colorScheme.surface
+        val fill = if (scrolled) gone else 0f
+        Column(
+            Modifier.fillMaxWidth()
+                .drawBehind {
+                    val band = if (scrolled) 0.85f else 0f
+                    drawRect(Brush.verticalGradient(0f to surface.copy(alpha = maxOf(band, fill)), 1f to surface.copy(alpha = fill)))
+                }
+                .statusBarsPadding(),
+        ) {
+            TitleBar(t, onDelete = { deleteTitle = true }, onLink = { link = true }, name = fill)
+        }
     }
 
-    deleteWatch?.let { w ->
-        AlertDialog(
-            onDismissRequest = { deleteWatch = null },
-            title = { Text("Delete this watch?") },
-            text = { Text("Your thoughts from " + (if (w.dated) Fmt.longDay(w.date) else "this watch") + if (w.memos.isNotEmpty()) " and its voice memos will be gone." else " will be gone.") },
-            confirmButton = { TextButton(onClick = { Store.deleteWatch(w.id); deleteWatch = null }) { Text("Delete") } },
-            dismissButton = { TextButton(onClick = { deleteWatch = null }) { Text("Cancel") } },
-        )
-    }
     if (deleteTitle) {
         AlertDialog(
             onDismissRequest = { deleteTitle = false },
@@ -313,50 +327,200 @@ fun TitleScreen(id: String, from: String? = null) {
 }
 
 private val refreshedThisRun = mutableSetOf<String>()
+private val castTried = mutableSetOf<String>()
 
-/** Log (and Story once watched), then Watchlist · Trailer · Streaming, then how long it has waited. */
+/** The title page's pure parts (0.94), tested. */
+object TitlePage {
+    private val DAY = java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy", java.util.Locale.ENGLISH)
+    private val MONTH = java.time.format.DateTimeFormatter.ofPattern("MMM yyyy", java.util.Locale.ENGLISH)
+
+    /** "1 Apr 2011", "Apr 2011" or "2011" from [Title.released]; else the year; else null. */
+    fun date(t: Title): String? {
+        val r = t.released
+        return when (r.length) {
+            10 -> runCatching { DAY.format(java.time.LocalDate.parse(r)) }.getOrNull()
+            7 -> runCatching { MONTH.format(java.time.YearMonth.parse(r)) }.getOrNull()
+            4 -> r.toIntOrNull()?.toString()
+            else -> null
+        } ?: t.year?.toString()
+    }
+
+    /** The second half of the date line: a film's runtime ("1h 33m"), a show's seasons ("5 seasons"); null if unknown. */
+    fun length(t: Title): String? = if (t.kind == Kind.TV) {
+        (t.seasons ?: t.seasonEpisodes.size.takeIf { it > 0 })?.let { if (it == 1) "1 season" else "$it seasons" }
+    } else {
+        Fmt.runtime(t.runtime)
+    }
+
+    /** The date line's parts, only those known: two, one or none. */
+    fun dateLine(t: Title): List<String> = listOfNotNull(date(t), length(t))
+
+    /** Tomatoes, Metacritic, IMDb, in that order, only the ones there are: (label, value, the source's full name). */
+    fun ratings(t: Title, imdb: String?): List<Triple<String, String, String>> = listOfNotNull(
+        t.scores.firstOrNull { it.source == "Rotten Tomatoes" && it.value.isNotBlank() }?.let { Triple("Tomatoes", it.value, "Rotten Tomatoes") },
+        t.scores.firstOrNull { it.source == "Metacritic" && it.value.isNotBlank() }?.let { Triple("Metacritic", it.value, "Metacritic") },
+        imdb?.takeIf { it.isNotBlank() }?.let { Triple("IMDb", it, "IMDb") },
+    )
+
+    /** "Source Code 2011", "Dark 2017 TV series": the page's own search. */
+    fun searchQuery(t: Title): String = listOfNotNull(t.name, t.year?.toString(), "TV series".takeIf { t.kind == Kind.TV }).joinToString(" ")
+
+    fun google(q: String): String = "https://www.google.com/search?q=" + Uri.encode(q)
+
+    /** The first line of what you said about a watch, for a slim row: why this score, else Thoughts, else a transcript. */
+    fun firstLine(w: Watch): String? =
+        (w.why.ifBlank { null } ?: w.thoughts.ifBlank { null } ?: w.memos.firstNotNullOfOrNull { it.transcript.ifBlank { null } })
+            ?.lineSequence()?.map { it.trim() }?.firstOrNull { it.isNotBlank() }
+}
+
+/** The muted label above a section: small spaced caps, 24 dp in, 14 dp above its content. */
 @Composable
-private fun TitleActions(t: Title, watches: List<Watch>, modifier: Modifier = Modifier.padding(horizontal = 20.dp).padding(top = 12.dp), gap: androidx.compose.ui.unit.Dp = 24.dp, onStory: (Watch) -> Unit) {
-    val nav = LocalNav.current
-    val ctx = LocalContext.current
-    val latest = watches.maxWithOrNull(compareBy<Watch>({ it.day }, { it.createdAt }))
-    // Log again is the one big button; everything else is one row of small icon-and-label buttons under it (0.81: no
-    // more stacked full-width buttons).
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(gap)) {
-        Button(onClick = { nav.open(Route.Log(t.id)) }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
-            Icon(Icons.Rounded.Edit, null, Modifier.size(18.dp))
-            Spacer(Modifier.width(8.dp))
-            Text(if (watches.isEmpty()) "Log a watch" else "Log again", maxLines = 1, overflow = TextOverflow.Ellipsis)
+private fun SpacedCaps(text: String, modifier: Modifier = Modifier) {
+    Text(
+        text.uppercase(),
+        style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.5.sp, letterSpacing = 0.2.em, fontWeight = FontWeight.Medium),
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = modifier.padding(start = 24.dp, end = 24.dp, bottom = 14.dp),
+    )
+}
+
+/** The date line's colour: a step brighter than the genres (≈ #AAA49C). */
+private val Caption = Color(0xFFAAA49C)
+
+/**
+ * The poster on stage: centred, with the poster's colour as a soft wash behind it that's gone by the ratings; then the
+ * genres, the name (balanced lines, never cut short) and the date line. [onName] gets where the name ends, in the window.
+ */
+@Composable
+private fun StageHero(t: Title, from: String?, top: androidx.compose.ui.unit.Dp, onName: (Float) -> Unit) {
+    var viewer by remember { mutableStateOf(false) }
+    if (viewer) PosterViewer(t) { viewer = false }
+    val glow = rememberGlow(t)
+    val shown by animateFloatAsState(if (glow.isEmpty()) 0f else 1f, androidx.compose.animation.core.tween(450), label = "glow")
+    val posterW = 146.dp
+    val shape = RoundedCornerShape(14.dp)
+    Column(
+        Modifier.fillMaxWidth().drawBehind {
+            if (shown <= 0f) return@drawBehind
+            val main = glow.first()
+            val second = glow.getOrNull(1) ?: main
+            val c = Offset(size.width / 2, top.toPx() + posterW.toPx() * 0.75f)
+            // Out to just past the bottom of the hero, where the ratings begin.
+            val r = (size.height - c.y + 40.dp.toPx()).coerceAtLeast(posterW.toPx())
+            drawRect(Brush.radialGradient(0f to main.copy(alpha = GLOW_DARK * 1.3f * shown), 0.55f to main.copy(alpha = GLOW_DARK * 0.5f * shown), 1f to Color.Transparent, center = c, radius = r * 1.1f))
+            drawRect(Brush.radialGradient(0f to second.copy(alpha = GLOW_DARK * 0.5f * shown), 1f to Color.Transparent, center = c + Offset(size.width * 0.18f, -r * 0.2f), radius = r * 0.8f))
+        },
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Spacer(Modifier.height(top))
+        Poster(
+            t, posterW, corner = 14.dp, shared = from,
+            modifier = Modifier
+                .shadow(28.dp, shape, ambientColor = Color.Black, spotColor = Color.Black)
+                .border(1.dp, Color.White.copy(alpha = 0.06f), shape)
+                .clip(shape)
+                .clickable(onClickLabel = "View poster") { viewer = true },
+        )
+        val genres = Genres.of(t).take(3)
+        if (genres.isNotEmpty()) {
+            Spacer(Modifier.height(30.dp))
+            Text(
+                genres.joinToString(" · ").uppercase(),
+                style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.5.sp, letterSpacing = 0.2.em, fontWeight = FontWeight.Medium),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(horizontal = 24.dp),
+            )
+            Spacer(Modifier.height(10.dp))
+        } else {
+            Spacer(Modifier.height(26.dp))
         }
-        Row(Modifier.fillMaxWidth().offset(y = -(gap / 3))) {
-            if (latest != null) Action(Icons.Rounded.AutoAwesome, "Story") { onStory(latest) }
-            // Shows (0.76): start watching (it goes to Watchlist → Shows); while watching, where you are, opening the
-            // progress page. Hidden once you've finished it, unless you're watching it again.
-            if (t.kind == Kind.TV) {
-                val on = watches.firstOrNull { Shows.onShelf(it) }
-                val finished = watches.any { !it.watching }
-                if (on != null || !finished) {
-                    Action(Icons.Rounded.Tv, if (on != null) Shows.progress(on).label else "Start", selected = on != null) {
-                        nav.open(Route.Progress((on ?: Shows.start(t)).id))
-                    }
-                }
+        // The film's name in the serif (DESIGN.md: serif means "this is the film"): balanced lines, never cut short.
+        Text(
+            t.name,
+            style = MaterialTheme.typography.headlineLarge.copy(
+                fontFamily = QuoteFont,
+                fontSize = 34.sp,
+                lineHeight = 37.sp,
+                lineBreak = androidx.compose.ui.text.style.LineBreak.Heading,
+                textAlign = TextAlign.Center,
+            ),
+            modifier = Modifier.padding(horizontal = 24.dp).onGloballyPositioned { onName(it.positionInWindow().y + it.size.height) },
+        )
+        val line = TitlePage.dateLine(t)
+        if (line.isNotEmpty()) {
+            Spacer(Modifier.height(14.dp))
+            DateLine(line)
+        }
+    }
+}
+
+/** `── 1 Apr 2011 | 1h 33m ──`: fading rules either side, a hairline between the two values. */
+@Composable
+private fun DateLine(parts: List<String>) {
+    val hair = Color.White.copy(alpha = 0.09f)
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Box(Modifier.width(44.dp).height(1.dp).background(Brush.horizontalGradient(listOf(Color.Transparent, hair))))
+        parts.forEachIndexed { i, p ->
+            if (i > 0) Box(Modifier.width(1.dp).height(11.dp).background(Color.White.copy(alpha = 0.12f)))
+            Text(p, style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp, fontFeatureSettings = "tnum"), color = Caption, maxLines = 1)
+        }
+        Box(Modifier.width(44.dp).height(1.dp).background(Brush.horizontalGradient(listOf(hair, Color.Transparent))))
+    }
+}
+
+/** The critics, one equal column each, hairlines between and around; tap one to search for it. */
+@Composable
+private fun RatingsStrip(ratings: List<Triple<String, String, String>>, modifier: Modifier = Modifier, onTap: (String) -> Unit) {
+    val hair = Color.White.copy(alpha = 0.07f)
+    Row(
+        modifier.padding(horizontal = 20.dp).fillMaxWidth()
+            .drawBehind {
+                drawRect(hair, size = androidx.compose.ui.geometry.Size(size.width, 1.dp.toPx()))
+                drawRect(hair, topLeft = Offset(0f, size.height - 1.dp.toPx()), size = androidx.compose.ui.geometry.Size(size.width, 1.dp.toPx()))
             }
-            Action(
-                if (t.onWatchlist) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder,
-                "Watchlist",
-                selected = t.onWatchlist,
+            .height(IntrinsicSize.Min),
+    ) {
+        ratings.forEachIndexed { i, (label, value, source) ->
+            if (i > 0) Box(Modifier.padding(vertical = 16.dp).width(1.dp).fillMaxHeight().background(hair))
+            Column(
+                Modifier.weight(1f).clickable(onClickLabel = "Search $source") { onTap(source) }.padding(vertical = 16.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                // With Undo (0.93.1): the button is the only sign it happened.
-                if (t.onWatchlist) removeFromWatchlist(nav, t) else {
-                    Store.setWatchlist(t.id, true)
-                    nav.undo("Added to your watchlist") { Store.restoreWatchlist(t) }
+                Text(value, style = MaterialTheme.typography.titleMedium.copy(fontSize = 17.sp, fontWeight = FontWeight.Medium, fontFeatureSettings = "tnum"), color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
+                Spacer(Modifier.height(2.dp))
+                Text(label, style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.5.sp), color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+            }
+        }
+    }
+}
+
+/** Log it / Log again, full width; a show's Start / where you are under it; how long it has waited. */
+@Composable
+private fun PrimaryAction(t: Title, watches: List<Watch>, modifier: Modifier = Modifier) {
+    val nav = LocalNav.current
+    Column(modifier.padding(horizontal = 20.dp).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        Button(onClick = { nav.open(Route.Log(t.id)) }, shape = CircleShape, modifier = Modifier.fillMaxWidth().height(54.dp)) {
+            Icon(if (watches.isEmpty()) Icons.Rounded.Edit else Icons.Rounded.Replay, null, Modifier.size(18.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(if (watches.isEmpty()) "Log it" else "Log again", maxLines = 1)
+        }
+        // Shows (0.76): start watching; while watching, where you are, opening the progress page. Hidden once you've
+        // finished it, unless you're watching it again.
+        if (t.kind == Kind.TV) {
+            val on = watches.firstOrNull { Shows.onShelf(it) }
+            val finished = watches.any { !it.watching }
+            if (on != null || !finished) {
+                FilledTonalButton(
+                    onClick = { nav.open(Route.Progress((on ?: Shows.start(t)).id)) },
+                    shape = CircleShape,
+                    modifier = Modifier.padding(top = 10.dp).fillMaxWidth().height(50.dp),
+                ) {
+                    Icon(Icons.Rounded.Tv, null, Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(if (on != null) "Watching · " + Shows.progress(on).label else "Start watching", maxLines = 1)
                 }
-            }
-            Action(Icons.Rounded.PlayArrow, "Trailer", enabled = t.trailer.isNotBlank()) {
-                openUrl(ctx, "https://www.youtube.com/watch?v=${t.trailer}")
-            }
-            Action(Icons.Rounded.LiveTv, "Streaming") {
-                openUrl(ctx, "https://www.justwatch.com/in/search?q=" + Uri.encode(t.name))
             }
         }
         // How long it has waited: the one thing that helps you prune a list that only grows.
@@ -366,16 +530,179 @@ private fun TitleActions(t: Title, watches: List<Watch>, modifier: Modifier = Mo
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth().offset(y = -(gap / 3)),
+                modifier = Modifier.padding(top = 12.dp),
             )
         }
+    }
+}
+
+/** When a watch was, for its card or row: "Fri 11 Dec 2026", "Watching since …", with the part of a show and Rewatch. */
+internal fun entryDate(t: Title, w: Watch): String {
+    val date = when {
+        w.watching && w.stoppedAt != null -> "Stopped at " + Shows.progress(w).label
+        w.watching -> "Watching since " + (if (w.dated) Fmt.day(w.date) else Fmt.watched(w, long = false))
+        w.dated -> CARD_DAY.format(w.date)
+        else -> Fmt.watched(w, long = false)
+    }
+    return listOfNotNull(date, Shows.part(w, t).takeIf { t.kind == Kind.TV && it.isNotBlank() }, "Rewatch".takeIf { Store.isRewatch(w) }).joinToString(" · ")
+}
+
+/** The latest entry: score and date, a share button, what you said, the memos. Tap for the whole entry. */
+@Composable
+private fun LatestEntry(t: Title, w: Watch, modifier: Modifier = Modifier, onStory: () -> Unit, onOpen: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    val head = Store.settings.headlineOf(w)
+    Surface(onClick = onOpen, color = scheme.surfaceContainer, shape = RoundedCornerShape(24.dp), modifier = modifier.fillMaxWidth()) {
+        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (head != null) {
+                    ScorePill(Scores.text(head))
+                    Spacer(Modifier.width(10.dp))
+                }
+                Text(entryDate(t, w), style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                Box(
+                    Modifier.size(36.dp).clip(CircleShape).background(scheme.surfaceContainerHighest).clickable(onClickLabel = "Share to story", onClick = onStory),
+                    contentAlignment = Alignment.Center,
+                ) { Icon(Icons.Rounded.Share, "Share to story", Modifier.size(18.dp)) }
+            }
+            val said = w.why.ifBlank { null } ?: w.thoughts.ifBlank { null }
+            if (said != null) {
+                Text(
+                    said.trim(),
+                    style = MaterialTheme.typography.bodyLarge.copy(fontSize = 17.5.sp, lineHeight = 26.sp, fontWeight = FontWeight.Medium),
+                    color = scheme.onSurface,
+                    maxLines = 5,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            if (w.memos.isNotEmpty()) MemoStack(w.memos, w.thoughts)
+        }
+    }
+}
+
+/** An older entry: score, date over the first line of what you said, ›. Tap to open; long-press to share. */
+@Composable
+private fun EntryRow(t: Title, w: Watch, modifier: Modifier = Modifier, onStory: () -> Unit, onOpen: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
+    val head = Store.settings.headlineOf(w)
+    val shape = RoundedCornerShape(20.dp)
+    Row(
+        modifier.fillMaxWidth().clip(shape).background(scheme.surfaceContainer)
+            .combinedClickable(
+                onClickLabel = "Open entry",
+                onLongClickLabel = "Share to story",
+                onLongClick = { haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress); onStory() },
+                onClick = onOpen,
+            )
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (head != null) {
+            ScorePill(Scores.text(head))
+            Spacer(Modifier.width(12.dp))
+        }
+        Column(Modifier.weight(1f)) {
+            Text(entryDate(t, w), style = rowSub(), color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            TitlePage.firstLine(w)?.let {
+                Text(it, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp))
+            }
+        }
+        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = scheme.onSurfaceVariant)
+    }
+}
+
+/** A plain row of the page's lists (cast, lines): cream text, 13 dp above and below, a hairline above all but the first. */
+@Composable
+private fun PlainRow(text: String, sub: String? = null, divider: Boolean, onClick: () -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp)) {
+        if (divider) Box(Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = 0.06f)))
+        Column(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 13.dp)) {
+            Text(text, style = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.5.sp), color = MaterialTheme.colorScheme.onSurface)
+            if (sub != null) Text(sub, style = rowSub(), color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 2.dp))
+        }
+    }
+}
+
+/** "Directed by **Duncan Jones**" (shows: "Created by"), each name brighter and tappable. */
+@Composable
+private fun CreditLine(t: Title, modifier: Modifier = Modifier, onName: (String) -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    val names = t.credit.split(",").map { it.trim() }.filter { it.isNotBlank() }
+    val text = androidx.compose.ui.text.buildAnnotatedString {
+        append(if (t.kind == Kind.TV) "Created by " else "Directed by ")
+        names.forEachIndexed { i, n ->
+            if (i > 0) append(if (i == names.lastIndex) " and " else ", ")
+            withLink(
+                androidx.compose.ui.text.LinkAnnotation.Clickable(
+                    "person:$i",
+                    androidx.compose.ui.text.TextLinkStyles(androidx.compose.ui.text.SpanStyle(color = scheme.onSurface, fontWeight = FontWeight.Medium)),
+                ) { onName(n) },
+            ) { append(n) }
+        }
+    }
+    Text(text, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant, modifier = modifier)
+}
+
+/** The page's last word: an outlined pill that searches Google for the title. */
+@Composable
+private fun SearchOnGoogle(modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    Row(
+        modifier.fillMaxWidth().height(52.dp).clip(CircleShape)
+            .border(1.dp, Color.White.copy(alpha = 0.10f), CircleShape)
+            .clickable(onClick = onClick),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Icons.Rounded.Search, null, Modifier.size(18.dp), tint = scheme.onSurfaceVariant)
+        Spacer(Modifier.width(8.dp))
+        Text("Search on Google", style = MaterialTheme.typography.labelLarge, color = scheme.onSurfaceVariant)
+    }
+}
+
+/**
+ * One entry on its own page (0.94): the whole watch card (score, why, thoughts, memos and transcripts, the details),
+ * opened from the title page's entry card or rows. Edit, share and delete from its ⋮.
+ */
+@Composable
+fun EntryPage(watchId: String) {
+    val nav = LocalNav.current
+    val w = Store.watch(watchId)
+    val t = w?.let { Store.title(it.titleId) }
+    if (w == null || t == null) {
+        LaunchedEffect(Unit) { nav.back() }
+        return
+    }
+    var delete by remember { mutableStateOf(false) }
+    Page(t.name, onBack = { nav.back() }, serif = true, small = true) { pad ->
+        Column(Modifier.fillMaxSize().padding(pad).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(top = 8.dp, bottom = 32.dp)) {
+            WatchCard(
+                t, w,
+                open = true,
+                onEdit = { nav.open(Route.Log(t.id, w.id)) },
+                onFinish = { nav.open(Route.Log(t.id, w.id, finish = true)) },
+                onStory = { nav.storyFor = w.id },
+                onDelete = { delete = true },
+            )
+            Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
+        }
+    }
+    if (delete) {
+        AlertDialog(
+            onDismissRequest = { delete = false },
+            title = { Text("Delete this watch?") },
+            text = { Text("Your thoughts from " + (if (w.dated) Fmt.longDay(w.date) else "this watch") + if (w.memos.isNotEmpty()) " and its voice memos will be gone." else " will be gone.") },
+            confirmButton = { TextButton(onClick = { delete = false; Store.deleteWatch(w.id); nav.back() }) { Text("Delete") } },
+            dismissButton = { TextButton(onClick = { delete = false }) { Text("Cancel") } },
+        )
     }
 }
 
 /** The top bar's height under the status bar: back and ⋮ (40 dp buttons with 4 dp around). */
 internal val TitleBarHeight = 56.dp
 
-/** Back, and the ⋮ menu (share, refresh, pin, link, Wikipedia, remove), floating over the poster. */
+/** Back; then the watchlist bookmark and the ⋮ menu (share, trailer, refresh, pin, link, Wikipedia, a line, remove). */
 @Composable
 private fun TitleBar(t: Title, onDelete: () -> Unit, onLink: () -> Unit, name: Float = 0f) {
     val nav = LocalNav.current
@@ -398,6 +725,18 @@ private fun TitleBar(t: Title, onDelete: () -> Unit, onLink: () -> Unit, name: F
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f).padding(horizontal = 12.dp).graphicsLayer { alpha = name },
         )
+        // On your watchlist or not (0.94: the bookmark lives up here), with Undo: the icon is the only sign it happened.
+        FilledIconButton(
+            onClick = {
+                if (t.onWatchlist) removeFromWatchlist(nav, t) else {
+                    Store.setWatchlist(t.id, true)
+                    nav.undo("Added to your watchlist") { Store.restoreWatchlist(t) }
+                }
+            },
+            colors = IconButtonDefaults.filledIconButtonColors(containerColor = surface.copy(alpha = 0.7f), contentColor = MaterialTheme.colorScheme.onSurface),
+        ) {
+            Icon(if (t.onWatchlist) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder, if (t.onWatchlist) "Remove from watchlist" else "Add to watchlist")
+        }
         Box {
             FilledIconButton(
                 onClick = { menu = true },
@@ -409,6 +748,13 @@ private fun TitleBar(t: Title, onDelete: () -> Unit, onLink: () -> Unit, name: F
                     leadingIcon = { Icon(Icons.Rounded.Share, null) },
                     onClick = { menu = false; nav.inviteFor = t.id },
                 )
+                if (t.trailer.isNotBlank()) {
+                    DropdownMenuItem(
+                        text = { Text("Trailer") },
+                        leadingIcon = { Icon(Icons.Rounded.PlayArrow, null) },
+                        onClick = { menu = false; openUrl(ctx, "https://www.youtube.com/watch?v=${t.trailer}") },
+                    )
+                }
                 if (t.qid.isNotBlank()) {
                     DropdownMenuItem(
                         text = { Text("Refresh details") },
@@ -457,204 +803,6 @@ private fun TitleBar(t: Title, onDelete: () -> Unit, onLink: () -> Unit, name: F
                 )
             }
         }
-    }
-}
-
-/**
- * A title you haven't watched yet (0.27, the owner's ask): one fixed screen, nothing to scroll and nothing to bounce.
- * Centred on purpose: 0.28–0.29 tried the poster on the left with the words beside it and the owner disliked both;
- * he chose this one back (0.30).
- * The blurred poster fills the back; the poster itself, sharp, takes whatever height is left after the title, the
- * scores and the buttons, so it's as big as the screen allows. Tap it for the full poster.
- */
-@Composable
-private fun Unwatched(t: Title, from: String?, onDelete: () -> Unit, onLink: () -> Unit) {
-    var viewer by remember { mutableStateOf(false) }
-    if (viewer) PosterViewer(t) { viewer = false }
-    val surface = MaterialTheme.colorScheme.surface
-    Box(Modifier.fillMaxSize().background(surface)) {
-        if (t.poster.isNotBlank()) {
-            PosterBackdrop(t, Modifier.fillMaxSize(), blur = 32.dp)
-            Box(
-                Modifier.fillMaxSize().background(
-                    Brush.verticalGradient(
-                        0f to surface.copy(alpha = 0.55f),
-                        0.45f to surface.copy(alpha = 0.7f),
-                        0.7f to surface.copy(alpha = 0.95f),
-                        1f to surface,
-                    ),
-                ),
-            )
-        }
-        // The film's glow over the veil, so the lower half is lit faintly too (0.50).
-        Box(Modifier.fillMaxSize().filmGlow(rememberGlow(t), reach = 0.6f, floor = 0.35f))
-        Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
-            TitleBar(t, onDelete, onLink)
-            BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 32.dp, vertical = 4.dp), contentAlignment = Alignment.Center) {
-                val w = minOf(maxWidth, maxHeight / 1.5f)
-                if (w >= 48.dp) {
-                    Poster(
-                        t, w, corner = 16.dp, shared = from,
-                        modifier = Modifier.clip(RoundedCornerShape(16.dp)).clickable(onClickLabel = "View poster") { viewer = true },
-                    )
-                }
-            }
-            Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(top = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                if (Genres.of(t).isNotEmpty()) {
-                    Text(
-                        Genres.of(t).take(2).joinToString("  ·  ").uppercase(),
-                        style = MaterialTheme.typography.labelSmall,
-                        letterSpacing = 1.5.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Spacer(Modifier.height(6.dp))
-                }
-                Text(t.name, style = MaterialTheme.typography.headlineMedium.copy(fontFamily = QuoteFont), textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                val meta = Fmt.meta(t)
-                if (meta.isNotBlank()) {
-                    Spacer(Modifier.height(4.dp))
-                    Text(meta, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                }
-            }
-            val scores = listOfNotNull(Imdb.rating(t.imdb)?.let { Score("IMDb", it) }) + t.scores
-            if (scores.isNotEmpty()) Scores(scores, Modifier.padding(horizontal = 40.dp).padding(top = 20.dp))
-            TitleActions(t, emptyList(), Modifier.padding(horizontal = 20.dp).padding(top = 20.dp, bottom = 12.dp), gap = 18.dp) {}
-        }
-    }
-}
-
-@Composable
-private fun SectionTitle(text: String, modifier: Modifier = Modifier) {
-    Text(
-        text,
-        style = MaterialTheme.typography.labelLarge,
-        color = MaterialTheme.colorScheme.primary,
-        // The cards sit 16 dp in; the heading starts CONTENT_INSET into them (0.77).
-        modifier = modifier.padding(start = 16.dp + CONTENT_INSET, end = 24.dp, top = 28.dp, bottom = 8.dp),
-    )
-}
-
-/**
- * The film the way a streaming app opens it: its poster across the whole width, fading into the page, with the
- * title set on the fade at the bottom. Then the critics' scores in one even strip. Nothing about the story: no
- * plot, no premise, no tagline. Without a poster (added by hand), just the bar and the title.
- */
-@Composable
-private fun Hero(t: Title, from: String?, onDelete: () -> Unit, onLink: () -> Unit) {
-    val nav = LocalNav.current
-    val ctx = LocalContext.current
-    var viewer by remember { mutableStateOf(false) }
-    if (viewer) PosterViewer(t) { viewer = false }
-    val surface = MaterialTheme.colorScheme.surface
-    // The back and ⋮ buttons live in the page's own top bar since 0.51 (it stays put and fills in as you scroll), so
-    // the header only keeps room for them.
-    val title: @Composable () -> Unit = {
-        // Genres as a small overline, the title, one line of facts. Then air, then the critics, quietly.
-        Column(Modifier.padding(horizontal = 24.dp), horizontalAlignment = Alignment.Start) {
-            if (Genres.of(t).isNotEmpty()) {
-                Text(
-                    Genres.of(t).take(2).joinToString("  ·  ").uppercase(),
-                    style = MaterialTheme.typography.labelSmall,
-                    letterSpacing = 1.5.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Start,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Spacer(Modifier.height(8.dp))
-            }
-            // The film's name in the serif (0.49, DESIGN.md: serif means "this is the film").
-            Text(t.name, style = MaterialTheme.typography.headlineLarge.copy(fontFamily = QuoteFont), textAlign = TextAlign.Start, maxLines = 3, overflow = TextOverflow.Ellipsis)
-            val meta = Fmt.meta(t)
-            if (meta.isNotBlank()) {
-                Spacer(Modifier.height(4.dp))
-                Text(meta, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Start)
-            }
-        }
-    }
-    Column(Modifier.fillMaxWidth()) {
-        if (t.poster.isNotBlank()) {
-            BoxWithConstraints(Modifier.fillMaxWidth()) {
-                // Most of a 2:3 poster: tall enough to fill the screen's top, cropped from the bottom.
-                // Softly blurred (0.26): Wikipedia's posters are small, and stretched this wide they looked low-res.
-                // Tap the header for the poster itself, sharp, at a size it can hold.
-                // The poster you tapped grows into this header (0.50, Shared.kt).
-                Box(Modifier.posterShared(from).fillMaxWidth().height(maxWidth * 1.3f).clickable(onClickLabel = "View poster") { viewer = true }) {
-                    // The poster melts into the page by fading out (0.50), not by painting the page's colour over it,
-                    // so the film's glow behind the page shows through without a seam.
-                    PosterBackdrop(
-                        t,
-                        Modifier.matchParentSize()
-                            .graphicsLayer(compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen)
-                            .drawWithContent {
-                                drawContent()
-                                drawRect(
-                                    Brush.verticalGradient(0.42f to Color.Black, 0.78f to Color.Black.copy(alpha = 0.25f), 1f to Color.Transparent),
-                                    blendMode = androidx.compose.ui.graphics.BlendMode.DstIn,
-                                )
-                            },
-                        blur = 10.dp,
-                        placeholder = false,
-                    )
-                    // A touch of shade under the status bar and the buttons.
-                    Box(
-                        Modifier.matchParentSize().background(
-                            Brush.verticalGradient(
-                                0f to surface.copy(alpha = 0.45f),
-                                0.16f to surface.copy(alpha = 0f),
-                            ),
-                        ),
-                    )
-                    Box(Modifier.align(Alignment.BottomStart).fillMaxWidth()) { title() }
-                }
-            }
-        } else {
-            Column(Modifier.fillMaxWidth().statusBarsPadding()) {
-                Spacer(Modifier.height(TitleBarHeight + 24.dp))
-                title()
-            }
-        }
-        val scores = listOfNotNull(Imdb.rating(t.imdb)?.let { Score("IMDb", it) }) + t.scores
-        if (scores.isNotEmpty()) {
-            Spacer(Modifier.height(28.dp))
-            Scores(scores, Modifier.padding(horizontal = 40.dp))
-        }
-        Spacer(Modifier.height(16.dp))
-    }
-}
-
-/** IMDb, Rotten Tomatoes, Metacritic side by side: equal cells, full names, no lines or box. */
-@Composable
-private fun Scores(scores: List<Score>, modifier: Modifier = Modifier) {
-    Row(modifier.fillMaxWidth()) {
-        scores.take(3).forEach { s ->
-            Column(Modifier.weight(1f).padding(horizontal = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(s.value, style = MaterialTheme.typography.titleMedium, maxLines = 1)
-                Text(s.source, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-        }
-    }
-}
-
-/** An icon in a tonal circle with a short label under it. */
-@Composable
-private fun RowScope.Action(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, selected: Boolean = false, enabled: Boolean = true, onClick: () -> Unit) {
-    Column(
-        Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).clickable(enabled = enabled, onClick = onClick).padding(vertical = 6.dp)
-            .alpha(if (enabled) 1f else 0.38f),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Box(
-            Modifier.size(44.dp).clip(CircleShape)
-                .background(if (selected) Accent.selected else MaterialTheme.colorScheme.surfaceContainerHighest),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(icon, null, Modifier.size(20.dp), tint = if (selected) Accent.onSelected else MaterialTheme.colorScheme.onSurface)
-        }
-        Spacer(Modifier.height(6.dp))
-        Text(label, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 

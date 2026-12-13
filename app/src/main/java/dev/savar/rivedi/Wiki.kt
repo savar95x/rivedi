@@ -237,6 +237,7 @@ object Wiki {
             // Only on TVmaze: what it gave is all there is ("Link to Wikidata" can add the rest later).
             return Title(
                 id = hit.id, kind = hit.kind, name = hit.name, year = hit.year, poster = hit.poster,
+                cast = hit.maze?.let { runCatching { Maze.cast(it) }.getOrNull() }.orEmpty(),
                 imdb = hit.imdb, genres = hit.genres.take(3), endYear = hit.endYear, ongoing = hit.ongoing, runtime = hit.runtime,
                 detailsV = DETAILS_V, detailsAt = System.currentTimeMillis(),
             )
@@ -252,6 +253,12 @@ object Wiki {
         // Shows: TVmaze's portrait poster beats Wikipedia's lead image, which for a series is usually a wide title card.
         // Also its run: ended when, or still going.
         val show = if (hit.kind == Kind.TV) runCatching { Maze.byImdb(extra.imdb) }.getOrNull() else null
+        // Top-billed cast (0.94): a show's from TVmaze; a film's from the infobox's Starring (billing order), else P161.
+        val cast = if (hit.kind == Kind.TV) {
+            show?.let { runCatching { Maze.cast(it.id) }.getOrNull() }.orEmpty().ifEmpty { facts.cast.mapNotNull { labels[it] } }
+        } else {
+            runCatching { starring(lead(wiki)) }.getOrNull().orEmpty().ifEmpty { facts.cast.mapNotNull { labels[it] } }
+        }.take(5)
         val showPoster = show?.poster?.takeIf { it.isNotBlank() }
         return Title(
             id = hit.id,
@@ -264,6 +271,7 @@ object Wiki {
             endYear = if (hit.kind == Kind.TV) (show?.endYear ?: facts.endYear)?.takeIf { show?.ongoing != true } else null,
             ongoing = show?.ongoing == true,
             credit = people.mapNotNull { labels[it] }.joinToString(", "),
+            cast = cast,
             people = people,
             countries = facts.countries.mapNotNull { labels[it] }.distinct(),
             languages = facts.languages.mapNotNull { labels[it] }.distinct(),
@@ -298,8 +306,9 @@ object Wiki {
         val seasons: Int?,
         val countries: List<String> = emptyList(),
         val languages: List<String> = emptyList(),
+        val cast: List<String> = emptyList(), // P161, statement order, the first few
     ) {
-        val refs get() = (directors + creators + genres + countries + languages).distinct()
+        val refs get() = (directors + creators + genres + countries + languages + cast).distinct()
     }
 
     internal fun parseEntity(e: JSONObject): Facts {
@@ -338,6 +347,7 @@ object Wiki {
             seasons = seasons?.takeIf { it > 0 },
             countries = ids("P495"),
             languages = ids("P364"),
+            cast = ids("P161").distinct().take(5),
         )
     }
 
@@ -359,7 +369,53 @@ object Wiki {
             .trim().replaceFirstChar { it.uppercase() }
 
     /** Bumped when [details] starts fetching something new, so saved titles refresh once. */
-    const val DETAILS_V = 7 // 5: countries, languages, people ids (0.16); 6: TVmaze posters for shows (0.18); 7: show runs (0.18.2)
+    const val DETAILS_V = 8 // 5: countries, languages, people ids (0.16); 6: TVmaze posters for shows (0.18); 7: show runs (0.18.2); 8: cast (0.94)
+
+    /** The article's lead section as wikitext (it holds the infobox), for [starring]. */
+    private fun lead(title: String): String {
+        if (title.isBlank()) return ""
+        val o = JSONObject(Http.get("$WP?action=parse&format=json&formatversion=2&redirects=1&prop=wikitext&section=0&page=${enc(title)}"))
+        return o.optJSONObject("parse")?.optString("wikitext").orEmpty()
+    }
+
+    /**
+     * The names in an infobox's `starring` field, in billing order (0.94): links read as their text, list templates
+     * (Plainlist, ubl, hlist…), `<br>`s and bullets split it, references and comments dropped. Empty when there's none.
+     */
+    internal fun starring(wikitext: String): List<String> {
+        val m = Regex("""\|\s*starring\s*=""", RegexOption.IGNORE_CASE).find(wikitext) ?: return emptyList()
+        // The value runs to the next "|" outside templates and links, or to the end of the infobox.
+        var i = m.range.last + 1
+        var braces = 0
+        var brackets = 0
+        val start = i
+        while (i < wikitext.length) {
+            val two = wikitext.substring(i, minOf(i + 2, wikitext.length))
+            when {
+                two == "{{" -> { braces++; i += 2; continue }
+                two == "}}" -> { if (braces == 0) break; braces--; i += 2; continue }
+                two == "[[" -> { brackets++; i += 2; continue }
+                two == "]]" -> { if (brackets > 0) brackets--; i += 2; continue }
+                wikitext[i] == '|' && braces == 0 && brackets == 0 -> break
+            }
+            i++
+        }
+        var v = wikitext.substring(start, i)
+        v = v.replace(Regex("""<!--.*?-->""", RegexOption.DOT_MATCHES_ALL), "")
+            .replace(Regex("""<ref[^>]*/>""", RegexOption.IGNORE_CASE), "")
+            .replace(Regex("""<ref[^>]*>.*?</ref>""", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL)), "")
+            .replace(Regex("""\{\{\s*(?:efn|refn|sfn|r)\b[^{}]*\}\}""", RegexOption.IGNORE_CASE), "")
+            .replace(Regex("""\[\[(?:[^\]|]*\|)?([^\]]*)\]\]"""), "$1")
+            // Any template's name goes (Plainlist, ubl, nowrap…); what it wraps stays.
+            .replace(Regex("""\{\{[^|{}]*\|"""), "\n")
+            .replace("}}", "\n").replace("{{", "\n")
+            .replace(Regex("""'{2,}"""), "")
+            .replace(Regex("""<[^>]+>"""), "\n")
+        return v.split(Regex("""[\n*|]"""))
+            .map { it.replace("&nbsp;", " ").replace(Regex("""\s+"""), " ").trim().trim(',', ';') }
+            .filter { it.isNotBlank() && it.length <= 60 && !it.contains('=') && !it.startsWith("(") && it.any(Char::isLetter) }
+            .distinct().take(5)
+    }
 
     /**
      * Brings saved shows up to date in the background, one at a time (a run, a better poster): otherwise they'd wait

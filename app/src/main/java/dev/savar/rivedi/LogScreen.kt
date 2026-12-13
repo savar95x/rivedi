@@ -739,6 +739,10 @@ private fun ScoreRow(
                         valueRange = MIN.toFloat()..100f,
                         steps = 17, // 1, 1.5 … 10
                         colors = SliderDefaults.colors(thumbColor = Accent.fill, activeTrackColor = Accent.fill, activeTickColor = Color.Transparent, inactiveTickColor = Color.Transparent),
+                        // Material 3 Expressive's look (0.94): a thick rounded track, a thin bar for a thumb with a gap
+                        // either side, a stop dot at the end. The number above stays the value display.
+                        thumb = { ExpressiveThumb() },
+                        track = { st -> ExpressiveTrack(st) },
                         modifier = Modifier.weight(1f).padding(horizontal = 4.dp),
                     )
                     IconButton(onClick = { set(value + 1) }, enabled = value < 100, modifier = Modifier.size(40.dp)) { Icon(Icons.Rounded.Add, "More", Modifier.size(18.dp)) }
@@ -761,6 +765,43 @@ private fun ScoreRow(
                 }
             }
         }
+    }
+}
+
+/** The expressive slider's thumb: a 4 × 44 dp coral bar. */
+@Composable
+private fun ExpressiveThumb() {
+    Box(Modifier.size(4.dp, 44.dp).background(Accent.fill, RoundedCornerShape(2.dp)))
+}
+
+/**
+ * The expressive slider's track: 16 dp tall, fully rounded at its ends, coral up to the thumb and coral at 16 % after
+ * it, a 6 dp gap either side of the thumb (inner corners small), and a stop dot near the end.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ExpressiveTrack(state: androidx.compose.material3.SliderState) {
+    val active = Accent.fill
+    val inactive = Accent.fill.copy(alpha = 0.16f)
+    androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(16.dp)) {
+        val r = state.valueRange
+        val f = ((state.value - r.start) / (r.endInclusive - r.start)).coerceIn(0f, 1f)
+        val gap = 6.dp.toPx()
+        val x = f * size.width
+        val h = size.height
+        val outer = androidx.compose.ui.geometry.CornerRadius(h / 2, h / 2)
+        val inner = androidx.compose.ui.geometry.CornerRadius(2.dp.toPx(), 2.dp.toPx())
+        fun bar(left: Float, right: Float, lr: androidx.compose.ui.geometry.CornerRadius, rr: androidx.compose.ui.geometry.CornerRadius, c: Color) {
+            if (right - left <= 0f) return
+            val p = androidx.compose.ui.graphics.Path().apply {
+                addRoundRect(androidx.compose.ui.geometry.RoundRect(left, 0f, right, h, topLeftCornerRadius = lr, bottomLeftCornerRadius = lr, topRightCornerRadius = rr, bottomRightCornerRadius = rr))
+            }
+            drawPath(p, c)
+        }
+        bar(0f, x - gap, outer, inner, active)
+        bar(x + gap, size.width, inner, outer, inactive)
+        // The stop dot at the end, hidden once the thumb reaches it.
+        if (x + gap < size.width - h) drawCircle(active, radius = 2.dp.toPx(), center = androidx.compose.ui.geometry.Offset(size.width - h / 2, h / 2))
     }
 }
 
