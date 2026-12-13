@@ -297,7 +297,7 @@ fun WatchlistScreen(onAdd: () -> Unit, onPast: () -> Unit) {
                         pill, listOf(Kind.MOVIE, Kind.TV), segment,
                         { (if (it == Kind.TV) "Shows" else "Films") to (counts[it] ?: 0).toString() },
                         Modifier
-                            .offset { IntOffset(0, pillTop.value?.let { it + with(density) { PILL_PAD.roundToPx() } } ?: -100_000) }
+                            .offset { IntOffset(0, pillTop.value ?: -100_000) }
                             .padding(start = 16.dp + CONTENT_INSET),
                     ) { WatchlistPrefs.choose(ctx, it) }
                     // The search bar rides over the list, moving with it 1:1 (0.73; 0.42 slid it in and out on a trigger).
@@ -373,7 +373,8 @@ private fun BoxScope.WatchlistList(
     LazyColumn(
         Modifier.fillMaxSize(),
         state = list,
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 112.dp, top = if (!any) 0.dp else QuickBarSpace),
+        // The count at the end is the bottom room when it shows (0.93.2, [EndCount]).
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = if (!any || searching || (all.isEmpty() && watchingAll.isEmpty())) LIST_END else 0.dp, top = if (!any) 0.dp else QuickBarSpace),
     ) {
         val ix = Indexer(this)
         marks.marks = ix.marks
@@ -390,7 +391,9 @@ private fun BoxScope.WatchlistList(
             return@LazyColumn
         }
         // Films | Shows (0.76): room for the pill, which is drawn over the lists (0.80, see WatchlistScreen).
-        ix.item("segments") { Spacer(Modifier.padding(vertical = PILL_PAD).height(PILL_HEIGHT).fillMaxWidth()) }
+        // 8 dp under the search bar (its own margin), 4 dp under (0.93.2: the pill and the search bar read as one set
+        // of controls; 0.80–0.93.1 had 4 dp above too).
+        ix.item("segments") { Spacer(Modifier.padding(bottom = PILL_PAD).height(PILL_HEIGHT).fillMaxWidth()) }
         if (all.isEmpty() && watchingAll.isEmpty()) {
             ix.item("none") {
                 Text(
@@ -411,6 +414,8 @@ private fun BoxScope.WatchlistList(
             watching.forEach { (w, _) -> markOf["w:" + w.id] = "Watching" }
             groups.forEach { (label, ts) -> ts.forEach { markOf[it.id] = label ?: "" } }
             fun key(c: Pair<Title, Watch?>) = c.second?.let { "w:" + it.id } ?: c.first.id
+            // 16 dp under the pill (its 4 + 12), twice the gap above it: the controls together, the wall a step apart.
+            ix.item("galleryTop") { Spacer(Modifier.height(12.dp)) }
             ix.grid(cells, 3, { "g:" + key(it) }, gap = GALLERY_GAP, mark = { markOf[key(it)]?.ifBlank { null } }) { (t, w), m ->
                 if (w != null) {
                     val nav = LocalNav.current
@@ -423,7 +428,7 @@ private fun BoxScope.WatchlistList(
                     WatchlistItem(t, view, m)
                 }
             }
-            ix.item("galleryEnd") { if (seg == Kind.TV) GalleryEnd(0, cells.size) else GalleryEnd(cells.size, 0) }
+            if (!searching) ix.item("end") { if (seg == Kind.TV) EndCount(0, cells.size, GRID_INSET) else EndCount(cells.size, 0, GRID_INSET) }
             return@LazyColumn
         }
         if (watching.isNotEmpty()) {
@@ -456,6 +461,10 @@ private fun BoxScope.WatchlistList(
             } else {
                 ix.grid(titles, view.columns, { it.id }, gap = POSTER_VGAP, hgap = POSTER_HGAP) { t, m -> WatchlistItem(t, view, m) }
             }
+        }
+        if (!searching) ix.item("end") {
+            val n = shown.size + watching.size
+            EndCount(if (seg == Kind.MOVIE) n else 0, if (seg == Kind.TV) n else 0, if (view == ListView.LIST) CONTENT_INSET else GRID_INSET)
         }
     }
     FastScroller(list, { marks.marks.at(it) })

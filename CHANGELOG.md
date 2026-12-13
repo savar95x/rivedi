@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.93.2] - 2026-12-13
+- The count at the end of the Diary and the Watchlist ("16 films · 2 shows") now sits beside the Log / Add button,
+  in the space to its left, instead of on its own line above it. In every view, not just Gallery.
+- Long-press in Gallery lifts the poster: it grows out of the wall into a floating card with the details under it,
+  and shrinks back into its place when you let it go (tap outside or Back). Tap the card to open the page.
+- The Films | Shows pill sits closer under the search bar, and Gallery's posters start a step below the controls,
+  in the Diary too.
+
 ## [0.93.1] - 2026-12-13
 - Watchlist sorts read "Added" and "Rating". Tap Added again to flip it: the arrow beside it turns, nothing else moves.
 - The grey line under list titles is back to the smaller size, the same everywhere.

@@ -209,6 +209,9 @@ class Nav(
     /** A title whose "Share with friends" page is open (0.81: a page over any screen, like the story card). */
     var inviteFor by mutableStateOf<String?>(null)
 
+    /** A Gallery poster lifted into its floating card (0.93.2, [PeekLayer]); null when none is. */
+    var peek by mutableStateOf<PeekSpec?>(null)
+
     /** How far the floating button rises over a message at the bottom (0.93.1, [RivediSnackbarHost]). */
     var lift by mutableStateOf(0.dp)
 
@@ -412,6 +415,8 @@ fun RivediRoot(
                 }
             }
         }
+        // A lifted Gallery poster, over everything (0.93.2).
+        Box(Modifier.fillMaxSize()) { PeekLayer(nav) }
     }
 }
 

@@ -90,6 +90,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -637,62 +639,43 @@ internal val GALLERY_GAP = 2.dp
 
 /**
  * One poster in the Gallery view (0.93, an experiment in the Diary and the Watchlist): the poster alone, filling its
- * cell, small corners, no caption, badge or heading. Long-press shows [peek] (0.93.1): a small card over the poster
- * with what the wall leaves out (title, date, score), so checking a detail doesn't mean opening the page.
+ * cell, small corners, no caption, badge or heading. Long-press lifts it (0.93.2, [PeekLayer]): the poster grows out of
+ * the wall into a floating card with [peek]'s details under it. [key] tells the tile it's the one lifted (hidden meanwhile).
  */
 @Composable
 internal fun GalleryTile(
     t: Title,
     modifier: Modifier,
     shared: String? = null,
+    key: String = shared ?: t.id,
     peek: (@Composable ColumnScope.(close: () -> Unit) -> Unit)? = null,
     onClick: () -> Unit,
 ) {
-    var open by remember { mutableStateOf(false) }
+    val nav = LocalNav.current
+    val density = androidx.compose.ui.platform.LocalDensity.current
     val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
+    var bounds by remember { mutableStateOf(androidx.compose.ui.geometry.Rect.Zero) }
+    val lifted = nav.peek?.key == key
     BoxWithConstraints(
-        modifier.clip(RoundedCornerShape(GALLERY_CORNER)).focusProperties { canFocus = false }
+        modifier
+            .onGloballyPositioned { bounds = it.boundsInRoot() }
+            .graphicsLayer { alpha = if (lifted) 0f else 1f }
+            .clip(RoundedCornerShape(GALLERY_CORNER)).focusProperties { canFocus = false }
             .combinedClickable(
                 onClick = onClick,
-                onLongClick = if (peek == null) null else ({ haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress); open = true }),
+                onLongClick = if (peek == null) null else ({
+                    if (bounds.width > 0f) {
+                        haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+                        nav.peek = PeekSpec(key, t, bounds, with(density) { bounds.width.toDp() }, onClick, peek)
+                    }
+                }),
             ),
     ) {
         Poster(t, maxWidth, corner = GALLERY_CORNER, showName = true, shared = shared)
-        if (open && peek != null) PeekCard(onDismiss = { open = false }, onOpen = { open = false; onClick() }) { peek { open = false } }
     }
 }
 
 private val GALLERY_CORNER = 4.dp
-
-/**
- * The Gallery's long-press card (0.93.1): a small raised card centred on the poster (kept on screen), fading and
- * growing in. Tap it to open the page; tap outside or Back to close.
- */
-@Composable
-internal fun PeekCard(onDismiss: () -> Unit, onOpen: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
-    androidx.compose.ui.window.Popup(
-        alignment = Alignment.Center,
-        onDismissRequest = onDismiss,
-        properties = androidx.compose.ui.window.PopupProperties(focusable = true),
-    ) {
-        val shown = remember { androidx.compose.animation.core.MutableTransitionState(false).apply { targetState = true } }
-        androidx.compose.animation.AnimatedVisibility(
-            shown,
-            enter = androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(120)) +
-                androidx.compose.animation.scaleIn(androidx.compose.animation.core.tween(160), initialScale = 0.92f),
-        ) {
-            Surface(
-                onClick = onOpen,
-                shape = RoundedCornerShape(20.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                shadowElevation = 8.dp,
-                modifier = Modifier.width(232.dp),
-            ) {
-                Column(Modifier.padding(start = 18.dp, end = 18.dp, top = 14.dp, bottom = 14.dp), content = content)
-            }
-        }
-    }
-}
 
 /** The peek's lines: the name, then muted details. Shared so the Diary's and the Watchlist's read the same. */
 @Composable
@@ -705,21 +688,25 @@ internal fun PeekLine(text: String) {
     Text(text, style = rowSub(), color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
 }
 
-/** The quiet line under the last poster of a Gallery (0.93.1): "28 films · 2 shows", centred, so the end is deliberate. */
+/** Room at the end of the Diary and Watchlist for the floating button: 16 dp margin, the 56 dp button, 40 dp of air. */
+internal val LIST_END = 112.dp
+
+/**
+ * The end of a long list (0.93.2, the owner's ask): the count ("28 films · 2 shows") sits in the empty space beside
+ * the floating button, on its line, rather than adding a row above it. The item is the list's whole bottom room, so
+ * the list pads nothing more. [start] lines it up with the view's headings.
+ */
 @Composable
-internal fun GalleryEnd(films: Int, shows: Int) {
+internal fun EndCount(films: Int, shows: Int, start: androidx.compose.ui.unit.Dp) {
     val text = listOfNotNull(
         films.takeIf { it > 0 }?.let { "$it film" + if (it == 1) "" else "s" },
         shows.takeIf { it > 0 }?.let { "$it show" + if (it == 1) "" else "s" },
     ).joinToString(" · ")
-    if (text.isEmpty()) return
-    Text(
-        text,
-        style = rowSub(),
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-        modifier = Modifier.fillMaxWidth().padding(top = 20.dp, bottom = 8.dp),
-    )
+    Box(Modifier.fillMaxWidth().height(LIST_END)) {
+        Box(Modifier.align(Alignment.BottomStart).padding(start = start, bottom = 16.dp).height(56.dp), contentAlignment = Alignment.CenterStart) {
+            if (text.isNotEmpty()) Text(text, style = rowSub(), color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+        }
+    }
 }
 
 /** A poster that fills its cell, with an optional badge in the corner. */

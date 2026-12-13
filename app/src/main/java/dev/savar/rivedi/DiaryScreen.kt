@@ -250,7 +250,8 @@ private fun DiaryBody(
                 LazyColumn(
                     Modifier.fillMaxSize(),
                     state = list,
-                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 112.dp, top = if (diary.isEmpty()) 0.dp else QuickBarSpace),
+                    // The count at the end is the bottom room when it shows (0.93.2, [EndCount]).
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = if (diary.isEmpty() || searching || shown.isEmpty()) LIST_END else 0.dp, top = if (diary.isEmpty()) 0.dp else QuickBarSpace),
                 ) {
                     val ix = Indexer(this)
                     marks.marks = ix.marks
@@ -304,13 +305,13 @@ private fun DiaryBody(
                         // The scrollbar's bubble still names the month or band.
                         val rows = groups.flatMap { (label, ws) -> ws.mapNotNull { w -> Store.title(w.titleId)?.let { Triple(it, w, if (sort == DiarySort.DATE) shortMark(label, ws) else label) } } }
                         if (rows.isNotEmpty()) {
-                            // Right under the search bar (its own 8 dp margin is the gap).
+                            // 16 dp under the search bar (its own 8 dp margin + 8), as the Watchlist's wall sits under
+                            // its pill (0.93.2): the controls together, the posters a step apart.
+                            ix.item("galleryTop") { Spacer(Modifier.height(8.dp)) }
                             ix.grid(rows, 3, { "g:" + it.second.id }, gap = GALLERY_GAP, mark = { it.third }) { (t, w), m ->
                                 val nav = LocalNav.current
                                 GalleryTile(t, m, shared = "d:" + w.id, peek = { DiaryPeek(t, w) }) { nav.open(Route.TitlePage(t.id, from = "d:" + w.id)) }
                             }
-                            val distinct = rows.distinctBy { it.first.id }
-                            ix.item("galleryEnd") { GalleryEnd(distinct.count { it.first.kind == Kind.MOVIE }, distinct.count { it.first.kind == Kind.TV }) }
                         }
                     } else if (sort == DiarySort.DATE && view == DiaryView.POSTERS) {
                         // Year headings say it all: the scrollbar's bubble reads "2026" too.
@@ -331,6 +332,10 @@ private fun DiaryBody(
                     } else {
 
                         groups.forEach { (label, ws) -> group(label, label, ws, byDate = false) }
+                    }
+                    if (!searching) ix.item("end") {
+                        val distinct = remember(shown) { shown.mapNotNull { Store.title(it.titleId) }.distinctBy { it.id } }
+                        EndCount(distinct.count { it.kind == Kind.MOVIE }, distinct.count { it.kind == Kind.TV }, if (view == DiaryView.LIST) CONTENT_INSET else GRID_INSET)
                     }
                 }
                 FastScroller(list, { marks.marks.at(it) })

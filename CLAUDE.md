@@ -80,7 +80,7 @@ names) and `stoppedAt` (Stop watching: off the shelf, nothing lost); `scores` ax
 | Launcher icon | One icon, the ticket (`ic_launcher_ticket`), on MainActivity itself. The owner removed the icon picker in 0.10.2: don't add switchable icons back. **Rivedi's own mark since 0.53, not the family palette:** a solid cream ticket with small notches and a three-dash perforation, tilted −12°, on a tonal gradient tile, coral-red `#FF6A55` → `#E23E4A` (0.66, the owner's pick t2; 0.55's coral → magenta felt cheap, its deep notches read as a camera); see **App icon** in `DESIGN.md`. The tile is a gradient vector background layer (`ic_bg_ticket`), not a colour. The bolder colours are for the icon only: in-app coral stays `Brand.Coral`. Drawables from `docs/icon/make.py --write` (`SHAPE_PICK` + `TILE_PICK` = the chosen mark and tile; ~80 px on OxygenOS + 10%, optically centred, safe-zone checked); never hand-edit them. `docs/icon/rivedi-512.png` is the 512 px Play Store/README icon. |
 | `Theme.kt`, `Fonts.kt`, `Components.kt`, `Updater.kt`, `Posters.kt`, `Fmt.kt`, `Http.kt` | Shared with the siblings: theme, Google Fonts, Group/NavRow/Page, GitHub Releases updater; poster cache (+ `PosterBackdrop` and `Blur`: pre-blurred, cached poster backdrops). |
 
-## Screens today (0.93.1)
+## Screens today (0.93.2)
 Owner's direction (Dec 2026): **minimal, only what makes the app useful**; he dictates changes and tests each
 release on his phone. History of what he tried and rejected is in `CHANGELOG.md`; the "don't" notes below are the
 ones that matter.
@@ -118,6 +118,11 @@ starts at `CONTENT_INSET` (20 dp from the card/grid edge, 0.77); in poster grids
 poster column (`GRID_INSET`, 2 dp optical nudge, 0.78)**: Diary (both views), year line, shelf, Watchlist
 groups and its row posters, Tonight's Mood, Rewind, Lines, year page, Group titles, the title page's sections; see
 DESIGN.md. `FastScroller` on long lists.
+**The end of a list (0.93.2, `EndCount` in Browse.kt):** the Diary and the Watchlist, in every view, end with the
+count ("28 films · 2 shows", distinct titles; the Watchlist's segment counts its own), muted bodySmall, **on the
+floating button's line, in the empty space to its left** (start at the view's heading inset). The item *is* the
+list's bottom room (`LIST_END` 112 dp), so the list pads 0 at the bottom when it shows (not while searching: the
+result line says it). Don't add it as a row above the button again.
 **Messages (0.93.1, Gmail's way):** `RivediSnackbarHost` (Components.kt) puts snackbars at the very bottom (no
 80 dp padding) and sets `Nav.lift` from its height; `FoldingFab` rises by it (animated) and settles back. A swipe to
 the right dismisses one (`SwipeAway`). Toasts with Undo where an action leaves no visible trace: pin/unpin
@@ -219,10 +224,14 @@ everything else, and they could belong anywhere. **Gallery** (0.93, the owner's 
 skim through all the movies"; **keep Posters until he says to remove it**): every poster in the sort's order as one
 grid, three across, `GALLERY_GAP` 2 dp, 4 dp corners (`GalleryTile` in Browse.kt), no captions, badges or headings
 (the scrollbar bubble still names the month or band). **0.93.1:** the wall starts right under the search bar (no
-year line or card slot in Gallery: they belong to reading the diary, in List and Posters); **long-press** opens
-`PeekCard` (a small raised card over the poster: `DiaryPeek` = title · part, date (· Rewatch), your `ScorePill`;
-tap it to open the page); a quiet **end line** under the last row (`GalleryEnd`: "28 films · 2 shows", distinct
-titles, bodySmall muted, centred). Sorts: **Date watched** (months; years in Posters) and **Rating** (`Band`s named Great/Good/Decent/Weak/Unrated). Search covers your notes too (index built off the main thread).
+year line or card slot in Gallery: they belong to reading the diary, in List and Posters), 16 dp below the search
+bar (0.93.2, as the Watchlist's wall sits under its pill); **long-press lifts the poster** (0.93.2, `Peek.kt`, the
+owner's ask "animate fluidly"): `GalleryTile` sets `Nav.peek` (`PeekSpec`: the tile's root bounds, the details) and
+hides itself; `PeekLayer` (over everything in `RivediRoot`) grows the poster out of the tile into a centred floating
+card (188 dp poster, `surfaceContainerHigh`, 22 dp corners, shadow, dimmed backdrop) on one no-bounce spring
+(0.86 / MediumLow), the details (`DiaryPeek` = title · part, date (· Rewatch), your `ScorePill`) fading and rising
+in over the last 45 %; tap outside or Back shrinks it back into its tile, tap the card opens the page. The poster is
+decoded at the tile's size and scaled, never reloaded mid-flight. Sorts: **Date watched** (months; years in Posters) and **Rating** (`Band`s named Great/Good/Decent/Weak/Unrated). Search covers your notes too (index built off the main thread).
 
 **Year page** (`YearPage` in `Spotlight.kt`): year chips, the numbers card (0.76: films and hours of film, then
 seasons and hours of shows, the latter only where TVmaze counted the episodes), facts
@@ -245,8 +254,10 @@ Each segment still keeps its own scroll position otherwise (`rememberSaveableSta
 follow the selected segment. Not a third view or a sort.
 Views: **List** (default: notification-style row with a small poster, title, `YearLine`), **Posters**
 (`ListView.LARGE`, three across since 0.90, the Diary's gaps) and **Gallery** (0.93, the experiment: Watching then
-the watchlist as one poster grid, no headings or captions; long-press → `WatchlistPeek`: title, years · IMDb, and
-Pin/Unpin · Remove, the list's long-press menu; Watching tiles peek "S2 · E3 · 3d"; `GalleryEnd` "36 films").
+the watchlist as one poster grid, no headings or captions, 16 dp under the pill; long-press lifts it with
+`WatchlistPeek`: title, years · IMDb, and Pin/Unpin · Remove, the list's long-press menu; Watching tiles show
+"S2 · E3 · 3d"). **The pill sits 8 dp under the search bar, 4 dp above the list (0.93.2): the two read as one set of
+controls.**
 **Sorts (0.93, the owner's call: two pills; 0.93.1 labels):** **Added** (the default; tapping it again flips to
 oldest first, `ADDED_OLD`; the label never changes, a 16 dp `ArrowDownward` beside it turns 180°, so the pill doesn't
 shift; `nextListSort`) and **Rating** (IMDb, in the Diary's `Band`s on IMDb's score:

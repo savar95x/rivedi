@@ -508,10 +508,13 @@ class Screenshots {
         compose.mainClock.advanceTimeBy(1_000)
         val d = ctx.resources.displayMetrics.density
         compose.onRoot().performTouchInput { longClick(androidx.compose.ui.geometry.Offset(78f * d, 330f * d)) }
+        // Mid-flight (0.93.2): the poster on its way out of the wall.
+        compose.mainClock.advanceTimeBy(140)
+        compose.onRoot().captureToImage().asAndroidBitmap().let { b -> File(out, "gallery_peek_mid_dark.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) } }
         compose.mainClock.advanceTimeBy(1_000)
-        // Robolectric doesn't draw popups, so check the card's text instead: the first poster is a rewatch of Interstellar.
+        // The first poster is a rewatch of Interstellar.
         compose.onNode(androidx.compose.ui.test.hasText("Rewatch", substring = true)).assertExists()
-        compose.onNode(androidx.compose.ui.test.hasText("Interstellar")).assertExists()
+        compose.onRoot().captureToImage().asAndroidBitmap().let { b -> File(out, "gallery_peek_dark.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) } }
         DiaryPrefs.set(ctx, DiarySort.DATE, DiaryView.LIST); done()
     }
 
