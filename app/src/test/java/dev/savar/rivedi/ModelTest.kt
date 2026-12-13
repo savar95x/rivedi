@@ -477,6 +477,7 @@ class ModelTest {
         assertEquals("4 seasons · 50m episodes", Fmt.length(Title(id = "s", kind = Kind.TV, name = "S", seasons = 4, runtime = 50)))
         assertEquals("1h episodes", Fmt.length(Title(id = "s", kind = Kind.TV, name = "S", runtime = 60)))
         assertEquals("2h 49m", Fmt.length(Title(id = "f", kind = Kind.MOVIE, name = "F", runtime = 169)))
+        assertEquals("4 seasons · 50m", Fmt.length(Title(id = "s", kind = Kind.TV, name = "S", seasons = 4, runtime = 50), short = true))
     }
 
     @Test fun pinnedComeFirst() {

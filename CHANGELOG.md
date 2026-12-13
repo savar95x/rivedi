@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.93.9] - 2026-12-13
+- Long-press in the Gallery: back to the card with the poster beside the details and the small menu under it (Pin and
+  Remove in the Watchlist), now fitted to the space: no director line, "22m" instead of "22m episodes", a slightly
+  smaller name. The menu lost its dividers.
+- A poster half under the tab bar no longer draws over the bar while it lifts or settles back.
+
 ## [0.93.8] - 2026-12-13
 - Long-press on a Gallery poster that's partly off the screen (or under the bar) now lifts the whole poster, not a
   squashed strip of it.

@@ -544,7 +544,7 @@ class Screenshots {
         val d = ctx.resources.displayMetrics.density
         compose.onRoot().performTouchInput { longClick(androidx.compose.ui.geometry.Offset(80f * d, 350f * d)) }
         compose.mainClock.advanceTimeBy(1_200)
-        compose.onNode(androidx.compose.ui.test.hasText("Remove")).assertExists()
+        compose.onNode(androidx.compose.ui.test.hasText("Remove from watchlist")).assertExists()
         compose.onRoot().captureToImage().asAndroidBitmap().let { b -> File(out, "watchlist_peek_dark.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) } }
         WatchlistPrefs.set(ctx, ListSort.ADDED_NEW, ListView.LIST); done()
     }

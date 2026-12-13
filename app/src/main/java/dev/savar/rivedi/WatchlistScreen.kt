@@ -536,18 +536,18 @@ internal fun removeFromWatchlist(nav: Nav, t: Title) {
 }
 
 /**
- * The Watchlist Gallery's lifted card, bottom tier (0.93.4): IMDb's score, when known. Pin and Remove are the card's
- * buttons ([watchlistActions]).
+ * The Watchlist Gallery's lifted card, bottom tier (0.93.4): IMDb's score, when known. Pin and Remove are the menu under
+ * the card ([watchlistActions]).
  */
 @Composable
 private fun ColumnScope.WatchlistPeekBottom(t: Title) {
     Critics.imdb(t)?.let { r -> PeekYours(lead = { ImdbMark(Scores.text(r)) }, line = "IMDb", sub = null) }
 }
 
-/** The lifted card's buttons (0.93.7): the list's long-press menu, in a word each. */
+/** The menu under the lifted card (0.93.6, again since 0.93.9): the list's long-press menu, word for word. */
 private fun watchlistActions(nav: Nav, t: Title) = listOf(
-    PeekAction(if (t.pinnedAt != null) "Unpin" else "Pin", Icons.Rounded.PushPin) { togglePin(nav, t) },
-    PeekAction("Remove", Icons.Rounded.BookmarkRemove, destructive = true) { removeFromWatchlist(nav, t) },
+    PeekAction(if (t.pinnedAt != null) "Unpin" else "Pin to top", Icons.Rounded.PushPin) { togglePin(nav, t) },
+    PeekAction("Remove from watchlist", Icons.Rounded.BookmarkRemove, destructive = true) { removeFromWatchlist(nav, t) },
 )
 
 /** IMDb's score as a quiet neutral pill (coral is only for your own scores). */

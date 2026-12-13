@@ -117,10 +117,11 @@ object Fmt {
      * How long it is: a film's runtime ("2h 49m"); a show's seasons and its average episode (0.93.3, the owner's ask:
      * "4 seasons · 50m episodes", TVmaze's average). Null when nothing is known.
      */
-    fun length(t: Title): String? = if (t.kind == Kind.TV) {
+    /** [short] (0.93.9, the lifted card): a show's episode length without " episodes" ("8 seasons · 22m"). */
+    fun length(t: Title, short: Boolean = false): String? = if (t.kind == Kind.TV) {
         listOfNotNull(
             t.seasons?.let { "$it season" + if (it == 1) "" else "s" },
-            runtime(t.runtime)?.let { "$it episodes" },
+            runtime(t.runtime)?.let { if (short) it else "$it episodes" },
         ).joinToString(" · ").ifBlank { null }
     } else runtime(t.runtime)
 }

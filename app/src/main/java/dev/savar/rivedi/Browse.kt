@@ -91,6 +91,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.unit.toSize
 import androidx.compose.ui.draw.rotate
@@ -660,12 +661,13 @@ internal fun GalleryTile(
     val density = androidx.compose.ui.platform.LocalDensity.current
     val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
     var bounds by remember { mutableStateOf(androidx.compose.ui.geometry.Rect.Zero) }
+    var visible by remember { mutableStateOf(androidx.compose.ui.geometry.Rect.Zero) }
     val lifted = nav.peek?.key == key
     BoxWithConstraints(
         modifier
             // The tile's full rect, not its visible part (0.93.8): a tile half under the screen's edge or the top bar
             // has clipped bounds, and the lifted poster took that sliver's shape (a wide strip instead of a poster).
-            .onGloballyPositioned { bounds = androidx.compose.ui.geometry.Rect(it.positionInRoot(), it.size.toSize()) }
+            .onGloballyPositioned { bounds = androidx.compose.ui.geometry.Rect(it.positionInRoot(), it.size.toSize()); visible = it.boundsInRoot() }
             .graphicsLayer { alpha = if (lifted) 0f else 1f }
             .clip(RoundedCornerShape(GALLERY_CORNER)).focusProperties { canFocus = false }
             .combinedClickable(
@@ -673,7 +675,7 @@ internal fun GalleryTile(
                 onLongClick = if (peekTop == null) null else ({
                     if (bounds.width > 0f) {
                         haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
-                        nav.peek = PeekSpec(key, shared, t, bounds, with(density) { bounds.width.toDp() }, onClick, peekTop, peekBottom, peekActions)
+                        nav.peek = PeekSpec(key, shared, t, bounds, visible = visible, tileWidth = with(density) { bounds.width.toDp() }, onOpen = onClick, top = peekTop, bottom = peekBottom, actions = peekActions)
                     }
                 }),
             ),
