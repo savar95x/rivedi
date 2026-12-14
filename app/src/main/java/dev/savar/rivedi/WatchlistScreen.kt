@@ -319,12 +319,14 @@ fun WatchlistScreen(onAdd: () -> Unit, onPast: () -> Unit) {
                         )
                     }
                     val scope = rememberCoroutineScope()
+                    // Under the bar's 8 dp margin (labels 16 dp below the field), pinned at 0 once the bar has gone.
+                    val tabsTop = { (fab.height + fab.offset).coerceAtLeast(0f) }
                     WatchlistTabs(
                         pager, kinds, counts,
-                        Modifier.align(Alignment.TopCenter).offset {
-                            // Right under the field (its 8 dp bottom margin dropped), pinned at 0 once the bar has gone.
-                            IntOffset(0, (fab.height + fab.offset - QUICK_BAR_MARGIN.toPx()).coerceAtLeast(0f).roundToInt())
-                        },
+                        Modifier.align(Alignment.TopCenter).offset { IntOffset(0, tabsTop().roundToInt()) },
+                        // Clear like the page while the search bar is above them; the bar's colour once they pin (0.94.11),
+                        // faded in over the last 16 dp so it never snaps.
+                        fill = { px16 -> (1f - tabsTop() / px16).coerceIn(0f, 1f) },
                     ) { i -> scope.launch { pager.animateScrollToPage(i) } }
                 }
             }
@@ -342,20 +344,17 @@ fun WatchlistScreen(onAdd: () -> Unit, onPast: () -> Unit) {
 }
 
 /**
- * The Films | Shows tabs row (0.94.9; 0.94.10 tightened): 40 dp, opaque, starting right under the search field, the
- * labels 8 dp below it (one control group), the coral line at its bottom; pinned under the top bar once the search
- * bar has gone.
+ * The Films | Shows tabs row (0.94.9; 0.94.11): 40 dp, under the search bar's 8 dp margin with the labels 8 dp into it
+ * (16 dp below the field), the coral line at its bottom. Clear while the search bar is above it; filled with the
+ * bar's colour once it pins under the top bar.
  */
 internal val TABS_HEIGHT = 40.dp
 
-/** The quick-return bar's margin under its field: the tabs sit in it. */
-internal val QUICK_BAR_MARGIN = 8.dp
+/** Room between the tabs' coral line and the first row (0.94.11). */
+internal val TABS_GAP = 12.dp
 
-/** Room between the tabs' coral line and the first row (0.94.10). */
-internal val TABS_GAP = 8.dp
-
-/** What the pages pad their tops by: the search field, then the tabs. */
-internal val WatchlistTop = QuickBarSpace - QUICK_BAR_MARGIN + TABS_HEIGHT
+/** What the pages pad their tops by: the search bar's room, then the tabs. */
+internal val WatchlistTop = QuickBarSpace + TABS_HEIGHT
 
 /**
  * Films | Shows (0.94.9, the owner's spec): two equal tabs, "Films 71", the label 15 sp Medium (cream when active,
@@ -369,14 +368,18 @@ private fun WatchlistTabs(
     kinds: List<Kind>,
     counts: Map<Kind, Int>,
     modifier: Modifier,
+    /** How filled the row is (0 clear, 1 the bar's colour), given 16 dp in px; read while drawing. */
+    fill: (Float) -> Float,
     onTap: (Int) -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
     val coral = Accent.fill
     val hair = Color.White.copy(alpha = 0.06f)
     Box(
-        modifier.fillMaxWidth().height(TABS_HEIGHT).background(scheme.surface)
+        modifier.fillMaxWidth().height(TABS_HEIGHT)
             .drawBehind {
+                val a = fill(16.dp.toPx())
+                if (a > 0f) drawRect(scheme.surface.copy(alpha = scheme.surface.alpha * a))
                 val inset = 16.dp.toPx()
                 drawRect(hair, topLeft = Offset(inset, size.height - 1.dp.toPx()), size = Size(size.width - inset * 2, 1.dp.toPx()))
                 // The indicator, where the swipe is: between the two tabs' centres as the pager moves.

@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.94.11] - 2026-12-14
+- Watchlist tabs: no background of their own until they pin under the top bar, so they no longer read as a block stuck to the search bar.
+- The tabs sit 16 dp below the search bar, and the first row starts 12 dp below the coral line.
+
 ## [0.94.10] - 2026-12-14
 - Watchlist: the search bar and the Films / Shows tabs sit together (8 dp apart instead of about 40).
 - A little room between the tabs' coral line and the first row of posters.
