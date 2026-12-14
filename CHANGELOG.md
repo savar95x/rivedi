@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.94.7] - 2026-12-14
+- The sort and view button is a plainer sort icon, placed to mirror the search glass at the other end of the bar.
+- Choosing a sort or a view closes the menu.
+- Title pages always open at the top instead of where you last left them.
+
 ## [0.94.6] - 2026-12-14
 - The sort and view button at the end of the search bar is now an icon instead of the "Date ⌄" label.
 

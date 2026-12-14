@@ -101,7 +101,7 @@ names) and `stoppedAt` (Stop watching: off the shelf, nothing lost); `scores` ax
 | Launcher icon | One icon, the ticket (`ic_launcher_ticket`), on MainActivity itself. The owner removed the icon picker in 0.10.2: don't add switchable icons back. **Rivedi's own mark since 0.53, not the family palette:** a solid cream ticket with small notches and a three-dash perforation, tilted −12°, on a tonal gradient tile, coral-red `#FF6A55` → `#E23E4A` (0.66, the owner's pick t2; 0.55's coral → magenta felt cheap, its deep notches read as a camera); see **App icon** in `DESIGN.md`. The tile is a gradient vector background layer (`ic_bg_ticket`), not a colour. The bolder colours are for the icon only: in-app coral stays `Brand.Coral`. Drawables from `docs/icon/make.py --write` (`SHAPE_PICK` + `TILE_PICK` = the chosen mark and tile; ~80 px on OxygenOS + 10%, optically centred, safe-zone checked); never hand-edit them. `docs/icon/rivedi-512.png` is the 512 px Play Store/README icon. |
 | `Theme.kt`, `Fonts.kt`, `Components.kt`, `Updater.kt`, `Posters.kt`, `Fmt.kt`, `Http.kt` | Shared with the siblings: theme, the fixed DM Sans (`Fonts.kt`), Group/NavRow/Page, GitHub Releases updater; poster cache (+ `PosterBackdrop` and `Blur`: pre-blurred, cached poster backdrops). |
 
-## Screens today (0.94.6)
+## Screens today (0.94.7)
 Owner's direction (Dec 2026): **minimal, only what makes the app useful**; he dictates changes and tests each
 release on his phone. History of what he tried and rejected is in `CHANGELOG.md`; the "don't" notes below are the
 ones that matter.
@@ -205,7 +205,8 @@ anchored `DropdownMenu`. **Transitions fade through (0.81, `Through` in Componen
 then the new one in over 120 ms from 97 %, with no size animation (0.81.1: AnimatedContent's default grew the layers
 out of a zero-size box, clipped), for pages, tabs, the log's subpages and the layers (what's under a layer
 is hidden with `Modifier.hiddenWhile`); two screens' content is never visible at once. Poster-to-page keeps its
-shared poster. **Scroll positions (0.81, `rememberKeptListState(name)` in Browse.kt):** every list keeps its index
+shared poster. **Scroll positions (0.81, `rememberKeptListState(name)` in Browse.kt):** every list (but the title page's, which opens at
+its top every time since 0.94.7, the owner's call) keeps its index
 and offset per page (`LocalRouteKey`, `ListMemory`; popped pages forget) and re-applies it once enough items have
 laid out, so late rows (Rewind's insights) no longer leave it clamped lower. **Fast-scroll bubble:** labelled by the
 row under the thumb, and stops `FAB_CLEARANCE` above the bottom so it never covers the floating button. **The track
@@ -225,8 +226,9 @@ and its "3d". Don't give one list its own size again.
 the top; starting a search saves the position, clearing it restores it; Back with a search clears it first. Each tab
 has its own saved state (`tabSaved` in MainActivity), Rewind's insights are cached (`InsightsCache`) so the list is
 whole on return. `FastScroller` (0.51, 0.52): position estimated in pixels from measured row heights (`Extent`; item-count fractions jittered because headings and rows differ), the same estimate for dragging, gentle fades, grab without a jump, one conflated scroll.
-The **search bar** (`SearchField`): 44 dp pill, "Search N titles", and the sort/view as a tune icon at its end (0.94.6, the owner's ask; a labelled "Date ⌄" capsule before)
-opening `OptionsPanel` (sort pills + view tiles, applies live, stays open until a tap outside). In the Diary and
+The **search bar** (`SearchField`): 44 dp pill, "Search N titles", and the sort/view as a plain sort icon at its end (0.94.7: `Sort`, 18 dp, 16 dp from the bar's end like the glass
+from its start; 0.94.6 had a tune icon, before that a labelled "Date ⌄" capsule) opening `OptionsPanel` (sort pills +
+view tiles; 0.94.7: a choice applies and closes it). In the Diary and
 Watchlist it's a **`QuickReturnBar`** overlay driven by `QuickBarState` (0.73, Gmail-like, the owner's ask): it
 follows what the list actually scrolled 1:1 (`onPostScroll` consumed, so the large title collapsing doesn't move it),
 no fade, and settles to the nearer end on release (`onPostFling`, spring MediumLow); the Log/Add `FoldingFab` goes by

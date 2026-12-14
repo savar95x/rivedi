@@ -51,7 +51,7 @@ import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Tv
-import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.automirrored.rounded.Sort
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
@@ -311,7 +311,8 @@ internal fun SearchField(
     // 0.28: lighter than Aria's pill (the owner found the big icon and the three-line button heavy). 0.41: slimmer
     // still, 44 tall with an 18 dp glass, and the list's options as a small labelled capsule inside the bar's end.
     Surface(shape = CircleShape, color = scheme.surfaceContainerHigh, modifier = modifier.fillMaxWidth().height(44.dp)) {
-        Row(Modifier.fillMaxSize().padding(start = 16.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        // The options icon mirrors the glass (0.94.7): both 18 dp, both 16 dp from their edge of the bar.
+        Row(Modifier.fillMaxSize().padding(start = 16.dp, end = if (options != null) 5.dp else 6.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Rounded.Search, null, tint = scheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(12.dp))
             Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
@@ -332,12 +333,17 @@ internal fun SearchField(
                 var open by remember { mutableStateOf(false) }
                 Box {
                     // An icon, not a labelled capsule (0.94.6, the owner's ask); the current sort is read out, not shown.
-                    IconButton(onClick = { focus.clearFocus(); open = true }, modifier = Modifier.padding(end = 2.dp)) {
+                    // 0.94.7: the plainer sort mark, 18 dp like the glass, centred in a 40 dp round target so it sits
+                    // 16 dp from the bar's end (5 dp padding + 11 dp), as the glass sits 16 dp from its start.
+                    Box(
+                        Modifier.size(40.dp).clip(CircleShape).clickable(onClickLabel = "Sort and view") { focus.clearFocus(); open = true },
+                        contentAlignment = Alignment.Center,
+                    ) {
                         Icon(
-                            Icons.Rounded.Tune,
+                            Icons.AutoMirrored.Rounded.Sort,
                             if (optionsLabel.isBlank()) "Sort and view" else "Sort and view, $optionsLabel",
                             tint = scheme.onSurfaceVariant,
-                            modifier = Modifier.size(20.dp),
+                            modifier = Modifier.size(18.dp),
                         )
                     }
                     DropdownMenu(
@@ -747,7 +753,7 @@ internal fun Badge(text: String? = null, icon: ImageVector? = null, desc: String
 /**
  * Sort and view in one small panel (0.29: the owner found the menu of headings, ticks and icon rows cluttered).
  * Sorts are words in pills, the chosen one filled; views are three or four tiles, icon over a short name. A pick
- * applies at once and the panel stays open (0.35, the owner's ask: set sort and view together, then tap outside).
+ * applies at once and closes the panel (0.94.7, the owner; 0.35–0.94.6 kept it open until a tap outside).
  */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable

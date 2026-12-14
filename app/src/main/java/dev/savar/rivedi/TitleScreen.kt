@@ -189,7 +189,8 @@ fun TitleScreen(id: String, from: String? = null) {
     }
 
     // Scroll only when there's something to scroll to: a few pixels of travel plus Android's stretch feels loose.
-    val list = rememberKeptListState("title")
+    // Every title page opens at its top (0.94.7, the owner: don't remember where you were on it).
+    val list = androidx.compose.foundation.lazy.rememberLazyListState()
     val slack = with(LocalDensity.current) { 72.dp.roundToPx() }
     val scrollable by remember {
         derivedStateOf {

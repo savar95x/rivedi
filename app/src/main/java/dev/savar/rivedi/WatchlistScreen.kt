@@ -524,8 +524,9 @@ internal fun ColumnScope.WatchlistOptions(close: () -> Unit) {
     OptionsPanel(
         listOf(ListSort.ADDED_NEW.label, ListSort.IMDB.label),
         listSortPill(cur),
-        { WatchlistPrefs.set(ctx, sort = nextListSort(WatchlistPrefs.sort, it)) },
-        ListView.entries.map { it.icon to it.label }, WatchlistPrefs.view.ordinal, { WatchlistPrefs.set(ctx, view = ListView.entries[it]) },
+        // 0.94.7, the owner: a choice closes the menu.
+        { WatchlistPrefs.set(ctx, sort = nextListSort(WatchlistPrefs.sort, it)); close() },
+        ListView.entries.map { it.icon to it.label }, WatchlistPrefs.view.ordinal, { WatchlistPrefs.set(ctx, view = ListView.entries[it]); close() },
         sortTrailing = { i ->
             if (i == 0) {
                 Spacer(Modifier.width(6.dp))
