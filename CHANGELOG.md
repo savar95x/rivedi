@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.94.5] - 2026-12-14
+- The tab bar always stays in front: a poster or row pressed while partly under it now slides out from behind it,
+  never drawn over it, even for a moment.
+
 ## [0.94.4] - 2026-12-14
 - Long-press near the edge of the screen: a poster partly under the tab bar (or the top bar) now slides into full view
   first, with its window above or below it, as Diary rows already did. Nothing ends up cut off.

@@ -54,6 +54,8 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -388,7 +390,7 @@ internal fun PeekLayer(nav: Nav) {
         // The dim, and the halo in the poster's colour behind the lifted poster.
         Canvas(Modifier.fillMaxSize()) {
             drawRect(Color.Black.copy(alpha = DIM * t))
-            if (glow != null) {
+            if (glow != null) clipRect(bottom = size.height - safe.getBottom(density) - PEEK_TAB_BAR.toPx()) {
                 val r = maxOf(a.width, a.height) * 0.85f
                 drawRect(
                     Brush.radialGradient(
@@ -400,6 +402,10 @@ internal fun PeekLayer(nav: Nav) {
                 )
             }
         }
+        // The tab bar always stays in front (0.94.5, the owner's call): the lifted element and its window are drawn only
+        // above it, so a poster or row pressed half under it slides out from behind it, never over it.
+        val tabTop = constraints.maxHeight - safe.getBottom(density) - with(density) { PEEK_TAB_BAR.toPx() }
+        Box(Modifier.fillMaxSize().drawWithContent { clipRect(bottom = tabTop) { this@drawWithContent.drawContent() } }) {
         // The lifted poster or row, where it was, a little larger: outlined in cream, or (a row with its pill) on a
         // lighter surface with a deep shadow; both keep the cream outline (0.94.2).
         val k = (1f + (spec.scale - 1f) * t) * (0.85f + 0.15f * stay.value)
@@ -462,6 +468,7 @@ internal fun PeekLayer(nav: Nav) {
             val y = (if (under) edge else edge - placeable.height).roundToInt()
             val x = if (pill) (final.center.x - placeable.width / 2f).roundToInt().coerceIn(margin, (c.maxWidth - margin - placeable.width).coerceAtLeast(margin)) else margin
             layout(c.maxWidth, c.maxHeight) { placeable.place(x, y) }
+        }
         }
     }
 }
