@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.94.4] - 2026-12-14
+- Long-press near the edge of the screen: a poster partly under the tab bar (or the top bar) now slides into full view
+  first, with its window above or below it, as Diary rows already did. Nothing ends up cut off.
+
 ## [0.94.3] - 2026-12-14
 - Diary list long-press, polished like the Gallery's window: the action pill takes the window's surface, tinted with
   the poster's colour on the side facing the row, with the same hairline; the lifted row is lit in that colour from

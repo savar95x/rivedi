@@ -111,6 +111,7 @@ fixed. Check every change against them. If a change needs to break one, ask the 
   tinted with the glow on the edge facing the row, a white 7 % hairline, soft shadow) 10 dp above the row, or below if there's no room: Story · Edit ·
   Log again, icon + label, 44 dp, never wrapping, no meta line. If row and pill don't fit between the top bar and the
   tab bar, the row slides (200 ms) to the nearest place where they do, then the pill shows; it slides back on close.
+  0.94.4: the same for a lifted Gallery poster and its window: never left partly under a bar.
 - **Every long-press (0.94.1):** the window's place is decided once, at press time, and never follows the finger or
   flips. Held, the press drags onto a button (lit) and releasing there runs it; released after a drag anywhere else,
   it closes; released without a drag, it stays open for taps. The list under it never scrolls.

@@ -364,25 +364,26 @@ internal fun PeekLayer(nav: Nav) {
         val t = p.value.coerceIn(0f, 1f)
         val a0 = spec.from.translate(-origin.x, -origin.y)
         val pill = spec.anchor == PeekAnchor.PILL
-        // A row's pill: above the row if it fits, else below; if neither fits where the row is, the row slides (once,
-        // decided now) to the nearest place where row and pill both sit between the top bar and the tab bar.
-        val plan = remember(spec, constraints.maxHeight) {
-            if (!pill) null else with(density) {
-                val e = a0.height * (spec.scale - 1f) / 2f
-                val ph = ACTION_PILL_HEIGHT.toPx()
-                val g = ACTION_PILL_GAP.toPx()
-                val topLimit = safe.getTop(density) + PEEK_TOP_BAR.toPx() + 8.dp.toPx()
-                val bottomLimit = constraints.maxHeight - safe.getBottom(density) - PEEK_TAB_BAR.toPx() - 8.dp.toPx()
-                val h = a0.height
-                fun clamp(lo: Float, hi: Float) = if (hi >= lo) a0.top.coerceIn(lo, hi) else null
-                val above = clamp(topLimit + ph + g + e, bottomLimit - h - e)
-                val below = clamp(topLimit + e, bottomLimit - h - e - g - ph)
-                val choice = listOfNotNull(above?.let { it to false }, below?.let { it to true }).minByOrNull { abs(it.first - a0.top) }
-                    ?: ((a0.top) to (a0.center.y < constraints.maxHeight / 2f))
-                choice.first - a0.top to choice.second
-            }
+        // Where it all goes, decided once (0.94.4: for posters and their window too, not only a row's pill). The window
+        // (or pill) sits above the lifted element if it fits, else below; if neither fits where the element is, the
+        // element slides to the nearest place where it and its window both sit whole between the top bar and the tab
+        // bar. Planned at the window's first measure, when its height is known; nothing shows until then.
+        var plan by remember(spec) { mutableStateOf<Pair<Float, Boolean>?>(null) }
+        val maxH = constraints.maxHeight
+        fun planFor(wh: Float, g: Float): Pair<Float, Boolean> = with(density) {
+            val e = a0.height * (spec.scale - 1f) / 2f
+            val topLimit = safe.getTop(density) + PEEK_TOP_BAR.toPx() + 8.dp.toPx()
+            val bottomLimit = maxH - safe.getBottom(density) - PEEK_TAB_BAR.toPx() - 8.dp.toPx()
+            val h = a0.height
+            fun clamp(lo: Float, hi: Float) = if (hi >= lo) a0.top.coerceIn(lo, hi) else null
+            val above = clamp(topLimit + wh + g + e, bottomLimit - h - e)
+            val below = clamp(topLimit + e, bottomLimit - h - e - g - wh)
+            val choice = listOfNotNull(above?.let { it to false }, below?.let { it to true }).minByOrNull { abs(it.first - a0.top) }
+                // Too tall for either side: at least the element itself comes fully into view.
+                ?: ((if (bottomLimit - h - e >= topLimit + e) a0.top.coerceIn(topLimit + e, bottomLimit - h - e) else a0.top) to (a0.center.y < maxH / 2f))
+            choice.first - a0.top to choice.second
         }
-        LaunchedEffect(plan) { plan?.let { if (it.first != 0f) slide.animateTo(it.first, tween(200)) } }
+        LaunchedEffect(plan) { plan?.let { if (it.first != 0f && !closing) slide.animateTo(it.first, tween(200)) } }
         val a = a0.translate(0f, slide.value)
         // The dim, and the halo in the poster's colour behind the lifted poster.
         Canvas(Modifier.fillMaxSize()) {
@@ -419,10 +420,10 @@ internal fun PeekLayer(nav: Nav) {
         val top = safe.getTop(density) + with(density) { 8.dp.toPx() }
         val bottom = constraints.maxHeight - safe.getBottom(density) - with(density) { 8.dp.toPx() }
         // Above or below, decided once (0.94.1): it never follows the finger or flips while open.
-        val below = remember(spec) { plan?.second ?: (a0.center.y < constraints.maxHeight / 2f) }
+        val below = plan?.second ?: (a0.center.y < constraints.maxHeight / 2f)
         val w = ((t - 0.15f) / 0.85f).coerceIn(0f, 1f)
-        // A sliding row shows its pill once it has arrived.
-        val arrived = plan?.first?.takeIf { it != 0f }?.let { (slide.value / it).coerceIn(0f, 1f) } ?: 1f
+        // A sliding element shows its window once it has arrived; nothing shows before the plan.
+        val arrived = plan?.let { pl -> if (pl.first == 0f) 1f else (slide.value / pl.first).coerceIn(0f, 1f) } ?: 0f
         val shown = if (closing) w else minOf(w, arrived * arrived)
         Layout(
             content = {
@@ -449,14 +450,16 @@ internal fun PeekLayer(nav: Nav) {
             val margin = with(density) { WINDOW_MARGIN.roundToPx() }
             val width = c.maxWidth - margin * 2
             val placeable = m.first().measure(if (pill) Constraints(maxWidth = width) else Constraints.fixedWidth(width))
-            // The row's final place (after its slide), not where it is mid-slide.
-            val final = a0.translate(0f, plan?.first ?: 0f)
+            val pl = plan ?: planFor(placeable.height.toFloat(), gapPx).also { plan = it }
+            val under = pl.second
+            // The element's final place (after its slide), not where it is mid-slide.
+            val final = a0.translate(0f, pl.first)
             val edge = place.edge ?: run {
-                val want = if (below) final.bottom + gapPx else final.top - gapPx - placeable.height
+                val want = if (under) final.bottom + gapPx else final.top - gapPx - placeable.height
                 val y = want.coerceIn(top, (bottom - placeable.height).coerceAtLeast(top))
-                (if (below) y else y + placeable.height).also { place.edge = it }
+                (if (under) y else y + placeable.height).also { place.edge = it }
             }
-            val y = (if (below) edge else edge - placeable.height).roundToInt()
+            val y = (if (under) edge else edge - placeable.height).roundToInt()
             val x = if (pill) (final.center.x - placeable.width / 2f).roundToInt().coerceIn(margin, (c.maxWidth - margin - placeable.width).coerceAtLeast(margin)) else margin
             layout(c.maxWidth, c.maxHeight) { placeable.place(x, y) }
         }
