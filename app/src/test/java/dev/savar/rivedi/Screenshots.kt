@@ -380,15 +380,23 @@ class Screenshots {
         org.junit.Assert.assertEquals(Kind.MOVIE, WatchlistPrefs.segment)
         WatchlistPrefs.set(ctx, ListSort.ADDED_NEW, ListView.LIST)
         compose.mainClock.advanceTimeBy(500)
-        // Films scrolled down; Shows by a tap; back to Films by a tap: Films is where it was.
-        compose.onRoot().performTouchInput { swipeUp(startY = 800f * d, endY = 400f * d, durationMillis = 500) }
-        compose.mainClock.advanceTimeBy(1_500)
+        // 0.94.17: at the top, a tap on a word switches; tap back.
         compose.onNode(androidx.compose.ui.test.hasText("Shows")).performTouchInput { click() }
         compose.mainClock.advanceTimeBy(1_500)
         org.junit.Assert.assertEquals(Kind.TV, WatchlistPrefs.segment)
-        // 0.94.14: Shows lines up under the pinned tabs; the search bar stays away.
-        capture("watchlist_tabs_to_shows_dark")
+        capture("watchlist_switch_shows_top_dark")
         compose.onNode(androidx.compose.ui.test.hasText("Films")).performTouchInput { click() }
+        compose.mainClock.advanceTimeBy(1_500)
+        org.junit.Assert.assertEquals(Kind.MOVIE, WatchlistPrefs.segment)
+        // Films scrolled down (the line has scrolled away); a swipe to Shows: the collapsed bar says "Shows" and Shows
+        // lines up under it (0.94.14). Swipe back: Films is where it was, the bar says "Films".
+        compose.onRoot().performTouchInput { swipeUp(startY = 800f * d, endY = 400f * d, durationMillis = 500) }
+        compose.mainClock.advanceTimeBy(1_500)
+        compose.onRoot().performTouchInput { swipeLeft(startX = 380f * d, endX = 40f * d, durationMillis = 300) }
+        compose.mainClock.advanceTimeBy(1_500)
+        org.junit.Assert.assertEquals(Kind.TV, WatchlistPrefs.segment)
+        capture("watchlist_tabs_to_shows_dark")
+        compose.onRoot().performTouchInput { swipeRight(startX = 40f * d, endX = 380f * d, durationMillis = 300) }
         compose.mainClock.advanceTimeBy(1_500)
         org.junit.Assert.assertEquals(Kind.MOVIE, WatchlistPrefs.segment)
         capture("watchlist_tabs_back_dark")
