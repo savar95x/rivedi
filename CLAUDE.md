@@ -101,7 +101,7 @@ names) and `stoppedAt` (Stop watching: off the shelf, nothing lost); `scores` ax
 | Launcher icon | One icon, the ticket (`ic_launcher_ticket`), on MainActivity itself. The owner removed the icon picker in 0.10.2: don't add switchable icons back. **Rivedi's own mark since 0.53, not the family palette:** a solid cream ticket with small notches and a three-dash perforation, tilted −12°, on a tonal gradient tile, coral-red `#FF6A55` → `#E23E4A` (0.66, the owner's pick t2; 0.55's coral → magenta felt cheap, its deep notches read as a camera); see **App icon** in `DESIGN.md`. The tile is a gradient vector background layer (`ic_bg_ticket`), not a colour. The bolder colours are for the icon only: in-app coral stays `Brand.Coral`. Drawables from `docs/icon/make.py --write` (`SHAPE_PICK` + `TILE_PICK` = the chosen mark and tile; ~80 px on OxygenOS + 10%, optically centred, safe-zone checked); never hand-edit them. `docs/icon/rivedi-512.png` is the 512 px Play Store/README icon. |
 | `Theme.kt`, `Fonts.kt`, `Components.kt`, `Updater.kt`, `Posters.kt`, `Fmt.kt`, `Http.kt` | Shared with the siblings: theme, the fixed DM Sans (`Fonts.kt`), Group/NavRow/Page, GitHub Releases updater; poster cache (+ `PosterBackdrop` and `Blur`: pre-blurred, cached poster backdrops). |
 
-## Screens today (0.94.17)
+## Screens today (0.94.18)
 Owner's direction (Dec 2026): **minimal, only what makes the app useful**; he dictates changes and tests each
 release on his phone. History of what he tried and rejected is in `CHANGELOG.md`; the "don't" notes below are the
 ones that matter.
@@ -342,8 +342,9 @@ posters get the outlined `ScorePill` (0.85); the spotlight adds "Seen · 9.4 · 
 revolver cylinder (neighbours rotated/scaled), the faintest tick per step (`Tick`: PRIMITIVE_LOW_TICK at 0.25, ≤ 1
 per 90 ms; stronger ticks were rejected), fast scrubbing by a sideways slide on the title (one title per 6 dp; no
 visible scrubber: capsule, dots and rolling dots were all rejected), flings up to 12 titles, two titles don't loop.
-**Shuffle** spins it. Choices: a **Time** chip (`TimeFit`: Under 2h, 2–3h, Over 3h; hidden for Shows, shows always
-fit), a **Films | Shows** chip (0.76: Films every time Tonight opens, `ExplorePrefs.opened()`; with Shows, what you're
+**Shuffle** spins it. Choices: a **Time** chip (films `TimeFit`: Under 2h, 2–3h, Over 3h; shows, 0.94.18, `EpisodeFit`
+by the average episode: About 30m (under 40) or About 1h), a **Films | Shows** chip (0.94.18, the owner's call: Tonight
+opens on the Watchlist's active list, `ExplorePrefs.opened(kind)`, and Reset goes back to it; with Shows, what you're
 watching comes first at its next episode, "Up next · S2 E6", tapping it opens the progress page; then unstarted shows;
 nothing that isn't out yet, films or shows, `Title.isOut`), the **Mood** tiles (multi-select, animated), Reset. **No search** (removed in 0.51:
 the Watchlist's job). The backdrop glow (`TonightGlow`) reads page and offset apart (`glowSpot`, tested): the looping

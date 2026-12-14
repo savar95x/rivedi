@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.94.18] - 2026-12-14
+- Tonight opens on Films or Shows, whichever list you came from in the Watchlist. Reset goes back to it.
+- Shows get a Time choice too, by episode length: About 30m or About 1h.
+
 ## [0.94.17] - 2026-12-14
 - Watchlist: Films and Shows are now a quiet line of text under the search bar, "Films 79   Shows 15", instead of underlined tabs.
   - The active word is bright, the other dimmed; they cross-fade as you swipe. Tap a word or swipe the grid.

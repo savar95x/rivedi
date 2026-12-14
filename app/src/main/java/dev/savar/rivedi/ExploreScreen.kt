@@ -121,7 +121,7 @@ import kotlin.random.Random
 
 /**
  * Time you have (0.41: three plain choices instead of five stops). A film fits by its runtime; one without a runtime
- * drops out once you pick. Shows always fit: an episode is short.
+ * drops out once you pick. Shows go by [EpisodeFit] instead (0.94.18).
  */
 enum class TimeFit(val label: String) {
     ANY("Any length"), UNDER_2H("Under 2h"), TWO_TO_3H("2–3h"), OVER_3H("Over 3h");
@@ -131,6 +131,21 @@ enum class TimeFit(val label: String) {
         UNDER_2H -> minutes != null && minutes in 1 until 120
         TWO_TO_3H -> minutes != null && minutes in 120..180
         OVER_3H -> minutes != null && minutes > 180
+    }
+}
+
+/**
+ * A show's episode length (0.94.18, the owner's ask: shows come in about two lengths). Fits by `Title.runtime`, the
+ * average episode (TVmaze): under 40 minutes is about half an hour, 40 and over about an hour. A show without a
+ * runtime drops out once you pick, as a film does.
+ */
+enum class EpisodeFit(val label: String) {
+    ANY("Any length"), HALF("About 30m episodes"), HOUR("About 1h episodes");
+
+    fun fits(minutes: Int?): Boolean = when (this) {
+        ANY -> true
+        HALF -> minutes != null && minutes in 1 until 40
+        HOUR -> minutes != null && minutes >= 40
     }
 }
 
@@ -146,13 +161,20 @@ object ExplorePrefs {
     var query by mutableStateOf("")
     /** Not remembered: Tonight opens on Unseen every time, because finding something new is still the main job. */
     var pool by mutableStateOf(Pool.UNSEEN)
-    /** Films or shows (0.76: no "both"; Tonight is one sitting, so films each time it opens). */
+    /**
+     * Films or shows (0.76: no "both"). 0.94.18, the owner's call: Tonight opens on the list you came from, the
+     * Watchlist's Films or Shows ([opened]); Reset goes back to it.
+     */
     var kind by mutableStateOf(Kind.MOVIE)
+    /** The kind Tonight opened on: Reset's films-or-shows. */
+    var openedKind by mutableStateOf(Kind.MOVIE)
     var genres by mutableStateOf<Set<String>>(emptySet())
     var time by mutableStateOf(TimeFit.ANY)
-    fun reset() { query = ""; kind = Kind.MOVIE; genres = emptySet(); time = TimeFit.ANY; pool = Pool.UNSEEN }
-    /** Tonight opening: unseen films, every time. */
-    fun opened() { pool = Pool.UNSEEN; kind = Kind.MOVIE }
+    /** Episode length, for shows (0.94.18). */
+    var episode by mutableStateOf(EpisodeFit.ANY)
+    fun reset() { query = ""; kind = openedKind; genres = emptySet(); time = TimeFit.ANY; episode = EpisodeFit.ANY; pool = Pool.UNSEEN }
+    /** Tonight opening: unseen, on the Watchlist's list (Films or Shows). */
+    fun opened(from: Kind = Kind.MOVIE) { pool = Pool.UNSEEN; kind = from; openedKind = from }
 }
 
 /**
@@ -218,6 +240,7 @@ internal fun explore(
     time: TimeFit = TimeFit.ANY,
     query: String = "",
     kind: Kind? = null,
+    episode: EpisodeFit = EpisodeFit.ANY,
     today: java.time.LocalDate = java.time.LocalDate.now(),
 ): List<Found> {
     val q = Query(query)
@@ -227,6 +250,7 @@ internal fun explore(
             (f.seen || f.next != null || t.isOut(today)) &&
             (genres.isEmpty() || Genres.of(t).any { it in genres }) &&
             (t.kind == Kind.TV || time.fits(t.runtime)) &&
+            (t.kind != Kind.TV || episode.fits(t.runtime)) &&
             (q.blank || q.hits(haystack(titleText(t))))
     }
     return if (kind == Kind.TV) out.filter { it.next != null } + out.filter { it.next == null } else out
@@ -333,12 +357,13 @@ fun ExploreScreen() {
     val lib = remember(Store.titles, diary, headline) { library(Store.titles.values, diary, headline) }
     val all = remember(lib, p.pool) { pooled(lib, p.pool) }
     val time = if (p.kind == Kind.TV) TimeFit.ANY else p.time
+    val episode = if (p.kind == Kind.TV) p.episode else EpisodeFit.ANY
     // The tiles follow films-or-shows and the time, so they never promise what can't show.
-    val side = remember(all, p.kind, time) { explore(all, emptySet(), time, kind = p.kind) }
+    val side = remember(all, p.kind, time, episode) { explore(all, emptySet(), time, kind = p.kind, episode = episode) }
     val moodList = remember(side) { moods(side) }
     // Everything the choices leave. No search here since 0.51: Tonight is for choosing by mood, time and seen or
     // unseen; finding a title by name is the Watchlist's job.
-    val shown = remember(all, p.kind, p.genres, time) { explore(all, p.genres, time, "", p.kind) }
+    val shown = remember(all, p.kind, p.genres, time, episode) { explore(all, p.genres, time, "", p.kind, episode = episode) }
 
     // A page of its own since 0.42, opened from the Watchlist's Tonight button (a mode of the tab in 0.38–0.41).
     var stagePager by remember { mutableStateOf<androidx.compose.foundation.pager.PagerState?>(null) }
@@ -409,6 +434,14 @@ private fun Choices() {
                 TimeFit.entries.map { t -> t.label to { p.time = t } },
                 p.time.ordinal,
             )
+        } else {
+            // Shows: the episode's length (0.94.18).
+            MenuChip(
+                if (p.episode == EpisodeFit.ANY) "Time" else p.episode.label,
+                p.episode != EpisodeFit.ANY,
+                EpisodeFit.entries.map { t -> t.label to { p.episode = t } },
+                p.episode.ordinal,
+            )
         }
         // Films | Shows (0.76): films each time Tonight opens; shows bring what you're watching first.
         val kinds = listOf(Kind.MOVIE, Kind.TV)
@@ -418,7 +451,7 @@ private fun Choices() {
             kinds.map { k -> (if (k == Kind.TV) "Shows" else "Films") to { p.kind = k } },
             kinds.indexOf(p.kind),
         )
-        val narrowing = p.kind != Kind.MOVIE || p.genres.isNotEmpty() || p.time != TimeFit.ANY || p.query.isNotBlank() || p.pool != Pool.UNSEEN
+        val narrowing = p.kind != p.openedKind || p.genres.isNotEmpty() || p.time != TimeFit.ANY || p.episode != EpisodeFit.ANY || p.query.isNotBlank() || p.pool != Pool.UNSEEN
         AnimatedVisibility(narrowing, enter = fadeIn() + scaleIn(), exit = fadeOut() + scaleOut()) {
             TextButton(onClick = { p.reset() }) { Text("Reset") }
         }

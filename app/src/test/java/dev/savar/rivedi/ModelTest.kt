@@ -729,6 +729,24 @@ class ModelTest {
         assertEquals(listOf("a", "c"), explore(lib, emptySet(), TimeFit.TWO_TO_3H).map { it.title.id })
         assertEquals(listOf("c"), explore(lib, emptySet(), TimeFit.OVER_3H).map { it.title.id })
         assertFalse(TimeFit.UNDER_2H.fits(null)); assertTrue(TimeFit.ANY.fits(null))
+        // 0.94.18: shows by episode length, about 30m (under 40) or about 1h (40 and up); films untouched by it.
+        assertTrue(EpisodeFit.HALF.fits(22)); assertTrue(EpisodeFit.HALF.fits(39)); assertFalse(EpisodeFit.HALF.fits(40))
+        assertTrue(EpisodeFit.HOUR.fits(40)); assertTrue(EpisodeFit.HOUR.fits(58)); assertFalse(EpisodeFit.HOUR.fits(null))
+        assertTrue(EpisodeFit.ANY.fits(null))
+        run {
+            val d = java.time.LocalDate.of(2020, 1, 1)
+            val sit = Found(Title(id = "s1", kind = Kind.TV, name = "Sitcom", runtime = 22, released = d.toString()), false, null, null)
+            val drama = Found(Title(id = "s2", kind = Kind.TV, name = "Drama", runtime = 55, released = d.toString()), false, null, null)
+            val film = Found(Title(id = "f", kind = Kind.MOVIE, name = "Film", runtime = 150, released = d.toString()), false, null, null)
+            val shows = listOf(sit, drama, film)
+            assertEquals(listOf("s1"), explore(shows, emptySet(), kind = Kind.TV, episode = EpisodeFit.HALF).map { it.title.id })
+            assertEquals(listOf("s2"), explore(shows, emptySet(), kind = Kind.TV, episode = EpisodeFit.HOUR).map { it.title.id })
+            assertEquals(listOf("f"), explore(shows, emptySet(), kind = Kind.MOVIE, episode = EpisodeFit.HOUR).map { it.title.id })
+        }
+        // Tonight opens on the Watchlist's list, and Reset goes back to it.
+        ExplorePrefs.opened(Kind.TV); assertEquals(Kind.TV, ExplorePrefs.kind)
+        ExplorePrefs.kind = Kind.MOVIE; ExplorePrefs.reset(); assertEquals(Kind.TV, ExplorePrefs.kind)
+        ExplorePrefs.opened(Kind.MOVIE); assertEquals(Kind.MOVIE, ExplorePrefs.kind)
         assertEquals(listOf("c"), explore(lib, emptySet(), query = "wire").map { it.title.id })
         assertEquals(listOf("b", "a"), explore(lib, emptySet(), kind = Kind.MOVIE).map { it.title.id })
         assertEquals(listOf("c"), explore(lib, emptySet(), kind = Kind.TV).map { it.title.id })
