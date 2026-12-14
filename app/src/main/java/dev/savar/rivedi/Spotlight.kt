@@ -408,7 +408,7 @@ fun YearPage(start: Int) {
         if (head == null) emptyList() else ofYear.filter { !it.watching && head in it.scores }
             .sortedWith(compareByDescending<Watch> { it.scores[head] }.thenByDescending { it.day }).take(5)
     }
-    val great = remember(ofYear, head) { ofYear.count { !it.watching && Band.of(head?.let { h -> it.scores[h] }) == Band.TOP } }
+    val great = remember(ofYear, head) { ofYear.count { !it.watching && Band.of(head?.let { h -> it.scores[h] }) == Band.GOAT } }
     Page(year.toString(), onBack = { nav.back() }, serif = true, actions = {
         // The year as a story card (0.46).
         if (ofYear.any { !it.watching }) {
@@ -447,7 +447,7 @@ fun YearPage(start: Int) {
                 }
             }
             val facts = listOfNotNull(
-                great.takeIf { it > 0 }?.let { "Rated 8.5 or more" to it.toString() },
+                great.takeIf { it > 0 }?.let { "Goated, 9 or more" to it.toString() },
                 n.topGenres.takeIf { it.isNotEmpty() }?.let { "Most watched" to it.joinToString(", ") },
                 n.busiest?.let { (m, c) -> "Busiest month" to "${m.month.getDisplayName(java.time.format.TextStyle.FULL, Locale.getDefault())} · $c" },
                 n.rewatches.takeIf { it > 0 }?.let { "Rewatches" to it.toString() },

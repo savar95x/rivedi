@@ -23,7 +23,7 @@ Sibling projects with the same conventions: `savar95x/regista` (template for thi
    removed it in 0.10.0 so there is one sign-in and nothing to host: don't bring it back.)
 5. **The headline score is the rating; verdict tiers were deleted (0.40, the owner's call; hidden since 0.22).** The
    *first* score in Settings → Scores is the **headline** (Overall since 0.15, rated by hand). It's what the Diary
-   sorts and filters by, in `Band`s (8.5+, 7.5–8.4, 6.5–7.4, below 6.5, unrated). Scores are 0.0–10.0, shown
+   sorts and filters by, in `Band`s (0.94.15, the owner's: 9+ Goated, 8–8.9 Great, 7–7.9 Good, 6–6.9 Decent, below 6 Not my type, unrated). Scores are 0.0–10.0, shown
    with one decimal ("7.0", "8.5"), except a perfect score, which reads "10": **the owner's choice (0.79), not a bug,
    don't "fix" it to "10.0"**. Every score on screen and on the cards goes through `Scores.text` (Int tenths, or a
    Double for averages; `Insights.f1` delegates to it), never a format string of its own; the slider snaps to halves, − / + move a tenth. Keep it small beside the title: the owner
@@ -101,7 +101,7 @@ names) and `stoppedAt` (Stop watching: off the shelf, nothing lost); `scores` ax
 | Launcher icon | One icon, the ticket (`ic_launcher_ticket`), on MainActivity itself. The owner removed the icon picker in 0.10.2: don't add switchable icons back. **Rivedi's own mark since 0.53, not the family palette:** a solid cream ticket with small notches and a three-dash perforation, tilted −12°, on a tonal gradient tile, coral-red `#FF6A55` → `#E23E4A` (0.66, the owner's pick t2; 0.55's coral → magenta felt cheap, its deep notches read as a camera); see **App icon** in `DESIGN.md`. The tile is a gradient vector background layer (`ic_bg_ticket`), not a colour. The bolder colours are for the icon only: in-app coral stays `Brand.Coral`. Drawables from `docs/icon/make.py --write` (`SHAPE_PICK` + `TILE_PICK` = the chosen mark and tile; ~80 px on OxygenOS + 10%, optically centred, safe-zone checked); never hand-edit them. `docs/icon/rivedi-512.png` is the 512 px Play Store/README icon. |
 | `Theme.kt`, `Fonts.kt`, `Components.kt`, `Updater.kt`, `Posters.kt`, `Fmt.kt`, `Http.kt` | Shared with the siblings: theme, the fixed DM Sans (`Fonts.kt`), Group/NavRow/Page, GitHub Releases updater; poster cache (+ `PosterBackdrop` and `Blur`: pre-blurred, cached poster backdrops). |
 
-## Screens today (0.94.14)
+## Screens today (0.94.15)
 Owner's direction (Dec 2026): **minimal, only what makes the app useful**; he dictates changes and tests each
 release on his phone. History of what he tried and rejected is in `CHANGELOG.md`; the "don't" notes below are the
 ones that matter.
@@ -295,11 +295,11 @@ grid, three across, `GALLERY_GAP` 2 dp, 4 dp corners (`GalleryTile` in Browse.kt
 (the scrollbar bubble still names the month or band). **0.93.1:** the wall starts right under the search bar (no
 year line or card slot in Gallery: they belong to reading the diary, in List), 16 dp below the search
 bar (0.93.2, as the Watchlist's wall sits under its pill); **long-press opens the anchored window** (0.93.11, the owner's design, "mockup v2", replacing 0.93.2–0.93.10's
-peek; see **Long-press** above). Sorts: **Date watched** (months) and **Rating** (`Band`s named Great/Good/Decent/Weak/Unrated). Search covers your notes too (index built off the main thread).
+peek; see **Long-press** above). Sorts: **Date watched** (months) and **Rating** (`Band`s named Goated/Great/Good/Decent/Not my type/Unrated). Search covers your notes too (index built off the main thread).
 
 **Year page** (`YearPage` in `Spotlight.kt`): year chips, the numbers card (0.76: films and hours of film, then
 seasons and hours of shows, the latter only where TVmaze counted the episodes), facts
-(rated 8.5+, most watched genres, busiest month, rewatches), your best five. **Share your year** (top bar, 0.46) →
+(Goated, 9 or more, most watched genres, busiest month, rewatches), your best five. **Share your year** (top bar, 0.46) →
 `Route.YearCard` (`YearCardPage` in StorySheet.kt, a page, not a sheet): `Insights.recap` (tested; same thresholds as
 the insights) → `Story.yearCard`, a 1080×1920 placard-style card in bundled Newsreader (`R.font.quote_*`): counts,
 hours, top rated with poster, hot take, grew on me, most-used word. No review text.
@@ -313,7 +313,7 @@ white hairline 16 dp in, 40 dp (`TABS_HEIGHT`; 0.94.11: labels 16 dp under the f
 `beyondViewportPageCount = 1`) holds a `WatchlistList` per kind, each in its own `rememberSaveableStateHolder` slot with
 its own kept scroll position; tap a tab to animate there, swipe to switch (0.94.14: as a swipe starts with the search bar slid away, the other page, if nearer its top than the hidden height, scrolls to sit under the pinned tabs, so nothing jumps when it settles). The search bar is still the
 `QuickReturnBar` (one `QuickBarState` connection for both pages), "Search watchlist"; the tabs ride under it at
-`fab.height + fab.offset` (≥ 0) and so pin at the top once it has gone. Pages pad their tops by `WatchlistTop` (search room +
+`fab.height + fab.offset` (≥ 0) and so pin (0.94.15: their fill counts every page on screen during a swipe) at the top once it has gone. Pages pad their tops by `WatchlistTop` (search room +
 tabs). The settled page is remembered in the 0.80 `segment` pref (`WatchlistPrefs.choose`). The search applies to
 both pages; no auto-switch to the page with matches. Films and Shows share one sort and one view (0.91, prefs
 `sort`/`layout`):** changing either applies to both, and both lists go to the top (the off-screen one via
@@ -324,7 +324,7 @@ the watchlist as one poster grid, no headings or captions, a hair under the tabs
 **Sorts (0.93, the owner's call: two pills; 0.93.1 labels):** **Added** (the default; tapping it again flips to
 oldest first, `ADDED_OLD`; the label never changes, a 16 dp `ArrowDownward` beside it turns 180°, so the pill doesn't
 shift; `nextListSort`) and **Rating** (IMDb, in the Diary's `Band`s on IMDb's score:
-Great, Good, Decent, Weak, then "No IMDb rating"; Metascore and Tomatoes fill in late and sort badly). **The Pinned
+Goated, Great, Good, Decent, "Below 6" (never "Not my type": it's IMDb's score), then "No IMDb rating"; Metascore and Tomatoes fill in late and sort badly). **The Pinned
 section shows only on Recently added** (newest first); oldest first and by IMDb, pinned titles sit in their place.
 Month headings are the Diary's (`Fmt.month`: "December", "October 2025"; "This month"/"Last month" went in 0.93).
 Release year (Newest/Oldest first) was removed in 0.91: don't bring it back. Removed enum names (`YEAR_NEW`,

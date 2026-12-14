@@ -226,7 +226,10 @@ private fun grouped(titles: List<Title>, sort: ListSort, today: LocalDate): List
     val key: ((Title) -> String)? = when (sort) {
         ListSort.ADDED_NEW, ListSort.ADDED_OLD -> { t -> monthHeading(t.watchlistAt, today) }
         // The Diary's bands on IMDb's score (0.93: one unheaded group read as "Everything else").
-        ListSort.IMDB -> { t -> Band.of(Critics.imdb(t)?.let { (it * 10).roundToInt() }).let { if (it == Band.NONE) "No IMDb rating" else it.label } }
+        ListSort.IMDB -> { t -> Band.of(Critics.imdb(t)?.let { (it * 10).roundToInt() }).let {
+            // IMDb's score, not yours: "Not my type" would be wrong here (0.94.15).
+            when (it) { Band.NONE -> "No IMDb rating"; Band.LOW -> "Below 6"; else -> it.label }
+        } }
     }
     if (key == null) return listOf(null to list)
     val out = mutableListOf<Pair<String?, MutableList<Title>>>()
@@ -343,14 +346,19 @@ fun WatchlistScreen(onAdd: () -> Unit, onPast: () -> Unit) {
                         // Clear like the page while nothing of the list is under them (0.94.11); the bar's colour as soon as
                         // anything is (0.94.12: mid-list, the search bar coming back pushes them down over the posters).
                         // Over the empty padding the fill matches the page, so the switch never shows.
+                        // 0.94.15: every page on screen counts, so a swipe never slides the other page's posters under clear tabs.
                         fill = { density ->
-                            val l = lists[kinds[pager.currentPage]]
-                            if (l == null) 0f
-                            else if (l.firstVisibleItemIndex > 0) 1f
-                            else {
-                                val contentTop = WatchlistTop.value * density - l.firstVisibleItemScrollOffset
-                                if (contentTop < tabsTop() + TABS_HEIGHT.value * density - 0.5f) 1f else 0f
+                            val f = pager.currentPageOffsetFraction
+                            val on = if (f == 0f) listOf(pager.currentPage) else listOf(pager.currentPage, pager.currentPage + if (f > 0f) 1 else -1)
+                            val under = on.any { i ->
+                                val l = kinds.getOrNull(i)?.let { lists[it] }
+                                when {
+                                    l == null -> false
+                                    l.firstVisibleItemIndex > 0 -> true
+                                    else -> WatchlistTop.value * density - l.firstVisibleItemScrollOffset < tabsTop() + TABS_HEIGHT.value * density - 0.5f
+                                }
                             }
+                            if (under) 1f else 0f
                         },
                     ) { i -> scope.launch { pager.animateScrollToPage(i) } }
                 }

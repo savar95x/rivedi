@@ -251,19 +251,21 @@ object Genres {
 }
 
 /**
- * Score bands for sorting and filtering by your headline score (they replaced the verdict tiers in 0.22): 8.5 and
- * up, 7.5 – 8.4, 6.5 – 7.4, below 6.5, unrated. Names are filter keys: keep them stable.
+ * Score bands for sorting and filtering by your headline score (they replaced the verdict tiers in 0.22). 0.94.15, the
+ * owner's bands: 9 and up Goated, 8 – 8.9 Great, 7 – 7.9 Good, 6 – 6.9 Decent, below 6 Not my type, unrated. Names
+ * are filter keys: keep them stable (GOAT is new; the others kept their names).
  */
 enum class Band(val label: String) {
     // Words, not ranges (0.28, the owner's ask): the score itself is on every row.
-    TOP("Great"), HIGH("Good"), MID("Decent"), LOW("Weak"), NONE("Unrated");
+    GOAT("Goated"), TOP("Great"), HIGH("Good"), MID("Decent"), LOW("Not my type"), NONE("Unrated");
 
     companion object {
         fun of(tenths: Int?): Band = when {
             tenths == null -> NONE
-            tenths >= 85 -> TOP
-            tenths >= 75 -> HIGH
-            tenths >= 65 -> MID
+            tenths >= 90 -> GOAT
+            tenths >= 80 -> TOP
+            tenths >= 70 -> HIGH
+            tenths >= 60 -> MID
             else -> LOW
         }
     }

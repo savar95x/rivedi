@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.94.15] - 2026-12-14
+- New rating bands: Goated (9 and up), Great (8 – 8.9), Good (7 – 7.9), Decent (6 – 6.9), Not my type (below 6). They name the Diary's headings when sorted by rating.
+- The year page counts your Goated films (9 or more).
+- Watchlist sorted by IMDb uses the same bands, with "Below 6" in place of "Not my type".
+- Watchlist: swiping between Films and Shows no longer shows a sliver of the other tab's posters through the tabs.
+
 ## [0.94.14] - 2026-12-14
 - Watchlist: switching between Films and Shows after scrolling no longer drops the search bar back in or jumps the tabs; the other tab lines up under the pinned tabs.
 

@@ -524,7 +524,7 @@ internal fun galleryCellWidth(): Dp =
     ((androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp.dp - 32.dp - GALLERY_GAP * 2) / 3f)
 
 /**
- * The diary as a ranking by your headline score, in bands (8.5 and up, 7.5 – 8.4, 6.5 – 7.4, below 6.5, unrated),
+ * The diary as a ranking by your headline score, in bands (9+, 8 – 8.9, 7 – 7.9, 6 – 6.9, below 6, unrated; 0.94.15),
  * highest first within each, then most recent.
  */
 internal fun groupByRating(list: List<Watch>, headline: String?): List<Pair<String, List<Watch>>> {

@@ -856,9 +856,13 @@ class ModelTest {
             Watch(id = "e", titleId = "e", day = d, scores = mapOf("overall" to 64)),
         )
         val g = groupByRating(ws, "overall")
-        assertEquals(listOf("Great", "Decent", "Weak", "Unrated"), g.map { it.first })
-        assertEquals(listOf("c", "b"), g[0].second.map { it.id }) // only the score ranks
-        assertEquals(Band.HIGH, Band.of(75)); assertEquals(Band.MID, Band.of(74)); assertEquals(Band.NONE, Band.of(null))
+        assertEquals(listOf("Goated", "Great", "Good", "Decent", "Unrated"), g.map { it.first })
+        assertEquals(listOf("c"), g[0].second.map { it.id })
+        // The owner's bands (0.94.15): 9+, 8 – 8.9, 7 – 7.9, 6 – 6.9, below 6.
+        assertEquals(Band.GOAT, Band.of(100)); assertEquals(Band.GOAT, Band.of(90)); assertEquals(Band.TOP, Band.of(89))
+        assertEquals(Band.TOP, Band.of(80)); assertEquals(Band.HIGH, Band.of(79)); assertEquals(Band.HIGH, Band.of(70))
+        assertEquals(Band.MID, Band.of(69)); assertEquals(Band.MID, Band.of(60)); assertEquals(Band.LOW, Band.of(59))
+        assertEquals("Not my type", Band.of(10).label); assertEquals(Band.NONE, Band.of(null))
     }
 
     @Test fun compactFacts() {
