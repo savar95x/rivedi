@@ -1,5 +1,8 @@
 # Changelog
 
+## [0.94.6] - 2026-12-14
+- The sort and view button at the end of the search bar is now an icon instead of the "Date ⌄" label.
+
 ## [0.94.5] - 2026-12-14
 - The tab bar always stays in front: a poster or row pressed while partly under it now slides out from behind it,
   never drawn over it, even for a moment.

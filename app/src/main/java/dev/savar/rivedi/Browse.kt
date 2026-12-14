@@ -331,17 +331,14 @@ internal fun SearchField(
             if (options != null) {
                 var open by remember { mutableStateOf(false) }
                 Box {
-                    Surface(
-                        onClick = { focus.clearFocus(); open = true },
-                        shape = CircleShape,
-                        color = scheme.surfaceContainerHighest,
-                        modifier = Modifier.height(32.dp),
-                    ) {
-                        Row(Modifier.padding(start = 14.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text(optionsLabel, style = MaterialTheme.typography.labelLarge, color = scheme.onSurface, maxLines = 1)
-                            Spacer(Modifier.width(2.dp))
-                            Icon(Icons.Rounded.ExpandMore, "Sort and view", tint = scheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
-                        }
+                    // An icon, not a labelled capsule (0.94.6, the owner's ask); the current sort is read out, not shown.
+                    IconButton(onClick = { focus.clearFocus(); open = true }, modifier = Modifier.padding(end = 2.dp)) {
+                        Icon(
+                            Icons.Rounded.Tune,
+                            if (optionsLabel.isBlank()) "Sort and view" else "Sort and view, $optionsLabel",
+                            tint = scheme.onSurfaceVariant,
+                            modifier = Modifier.size(20.dp),
+                        )
                     }
                     DropdownMenu(
                         open, onDismissRequest = { open = false },
