@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.94.16] - 2026-12-14
+- Watchlist: no grey box left behind a tab after you tap it (it kept a focus highlight, easiest to see in Pure black).
+- Tabs are quieter: labels 14 sp, counts 12.5 sp, the row 44 dp.
+
 ## [0.94.15] - 2026-12-14
 - New rating bands: Goated (9 and up), Great (8 – 8.9), Good (7 – 7.9), Decent (6 – 6.9), Not my type (below 6). They name the Diary's headings when sorted by rating.
 - The year page counts your Goated films (9 or more).

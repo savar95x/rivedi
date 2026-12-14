@@ -377,11 +377,11 @@ fun WatchlistScreen(onAdd: () -> Unit, onPast: () -> Unit) {
 }
 
 /**
- * The Films | Shows tabs row (0.94.9; 0.94.11): 40 dp, under the search bar's 8 dp margin with the labels 8 dp into it
+ * The Films | Shows tabs row (0.94.9; 0.94.11; 0.94.16: 44 dp, labels 14 sp, counts 12.5 sp): 44 dp, under the search bar's 8 dp margin with the labels 8 dp into it
  * (16 dp below the field), the coral line at its bottom. Clear while the search bar is above it; filled with the
  * bar's colour once it pins under the top bar.
  */
-internal val TABS_HEIGHT = 40.dp
+internal val TABS_HEIGHT = 44.dp
 
 /** Room between the tabs' coral line and the first row (0.94.11). */
 internal val TABS_GAP = 12.dp
@@ -430,21 +430,24 @@ private fun WatchlistTabs(
                 val away = (pager.currentPage + pager.currentPageOffsetFraction - i).let { kotlin.math.abs(it) }.coerceIn(0f, 1f)
                 val label = androidx.compose.ui.graphics.lerp(scheme.onSurface, scheme.onSurfaceVariant, away)
                 Box(
-                    Modifier.weight(1f).fillMaxSize().clickable(onClickLabel = if (k == Kind.TV) "Shows" else "Films") { onTap(i) }
+                    // Never focusable (0.94.16): a tapped tab kept focus and its grey focus layer stayed behind it, as
+                    // poster tiles did before 0.86. Nothing is ever drawn behind a tab but the press ripple.
+                    Modifier.weight(1f).fillMaxSize().focusProperties { canFocus = false }
+                        .clickable(onClickLabel = if (k == Kind.TV) "Shows" else "Films") { onTap(i) }
                         .padding(top = 8.dp),
                     contentAlignment = Alignment.TopCenter,
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
                             if (k == Kind.TV) "Shows" else "Films",
-                            style = MaterialTheme.typography.titleSmall.copy(fontSize = 15.sp, fontWeight = FontWeight.Medium),
+                            style = MaterialTheme.typography.titleSmall.copy(fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.Medium),
                             color = label,
                             maxLines = 1,
                         )
                         Spacer(Modifier.width(6.dp))
                         Text(
                             (counts[k] ?: 0).toString(),
-                            style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.5.sp, fontWeight = FontWeight.Normal, fontFeatureSettings = "tnum"),
+                            style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp, fontWeight = FontWeight.Normal, fontFeatureSettings = "tnum"),
                             color = scheme.onSurfaceVariant.copy(alpha = 0.75f),
                             maxLines = 1,
                         )
