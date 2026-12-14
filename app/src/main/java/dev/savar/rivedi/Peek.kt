@@ -283,11 +283,11 @@ private class Placement {
 }
 
 /** The action pill (0.94.1, list rows): fully round, 6 dp inside, 44 dp buttons, so 56 dp tall. */
-private val PILL_HEIGHT = 56.dp
-private val PILL_GAP = 10.dp
+private val ACTION_PILL_HEIGHT = 56.dp
+private val ACTION_PILL_GAP = 10.dp
 /** The tabs' bar at the bottom (56 dp and its hairline), and a collapsed top bar: what a lifted row must clear. */
-private val TAB_BAR = 57.dp
-private val TOP_BAR = 64.dp
+private val PEEK_TAB_BAR = 57.dp
+private val PEEK_TOP_BAR = 64.dp
 
 @Composable
 internal fun PeekLayer(nav: Nav) {
@@ -369,10 +369,10 @@ internal fun PeekLayer(nav: Nav) {
         val plan = remember(spec, constraints.maxHeight) {
             if (!pill) null else with(density) {
                 val e = a0.height * (spec.scale - 1f) / 2f
-                val ph = PILL_HEIGHT.toPx()
-                val g = PILL_GAP.toPx()
-                val topLimit = safe.getTop(density) + TOP_BAR.toPx() + 8.dp.toPx()
-                val bottomLimit = constraints.maxHeight - safe.getBottom(density) - TAB_BAR.toPx() - 8.dp.toPx()
+                val ph = ACTION_PILL_HEIGHT.toPx()
+                val g = ACTION_PILL_GAP.toPx()
+                val topLimit = safe.getTop(density) + PEEK_TOP_BAR.toPx() + 8.dp.toPx()
+                val bottomLimit = constraints.maxHeight - safe.getBottom(density) - PEEK_TAB_BAR.toPx() - 8.dp.toPx()
                 val h = a0.height
                 fun clamp(lo: Float, hi: Float) = if (hi >= lo) a0.top.coerceIn(lo, hi) else null
                 val above = clamp(topLimit + ph + g + e, bottomLimit - h - e)
@@ -414,7 +414,7 @@ internal fun PeekLayer(nav: Nav) {
         ) {
             spec.lifted(spec.shared) { open() }
         }
-        val gapPx = with(density) { (if (pill) PILL_GAP else WINDOW_GAP).toPx() }
+        val gapPx = with(density) { (if (pill) ACTION_PILL_GAP else WINDOW_GAP).toPx() }
         val top = safe.getTop(density) + with(density) { 8.dp.toPx() }
         val bottom = constraints.maxHeight - safe.getBottom(density) - with(density) { 8.dp.toPx() }
         // Above or below, decided once (0.94.1): it never follows the finger or flips while open.

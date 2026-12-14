@@ -420,12 +420,12 @@ private fun ListRow(t: Title, w: Watch, byDate: Boolean, shape: androidx.compose
     val lifted = nav.isLifted(key)
     val corners = rememberCorners(shape)
     // 0.94.1: the action pill instead of the window, the row lifted on a lighter surface; the press drags onto it.
-    ListRowContent(t, w, byDate, shape, if (lifted) null else key, onClick, Modifier.liftAnchor(anchor, lifted).liftDrag(nav, key, anchor)) {
+    ListRowContent(t, w, byDate, shape, if (lifted) null else key, onClick, Modifier.liftAnchor(anchor, lifted).liftDrag(nav, key, anchor), onLongClick = {
         nav.lift(haptics, PeekSpec(key, key, t, anchor.rect, LiftShape(corners, ROW_LIFT_CORNERS), 1.03f, diaryPeek(nav, t, w), onClick, PeekAnchor.PILL) { sh, open ->
             // Square: the layer clips the copy to the animated corners.
             ListRowContent(t, w, byDate, androidx.compose.ui.graphics.RectangleShape, sh, open, Modifier, null, color = LIFTED_ROW)
         })
-    }
+    })
 }
 
 @androidx.compose.runtime.Composable
