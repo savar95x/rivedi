@@ -386,6 +386,8 @@ class Screenshots {
         compose.onNode(androidx.compose.ui.test.hasText("Shows")).performTouchInput { click() }
         compose.mainClock.advanceTimeBy(1_500)
         org.junit.Assert.assertEquals(Kind.TV, WatchlistPrefs.segment)
+        // 0.94.14: Shows lines up under the pinned tabs; the search bar stays away.
+        capture("watchlist_tabs_to_shows_dark")
         compose.onNode(androidx.compose.ui.test.hasText("Films")).performTouchInput { click() }
         compose.mainClock.advanceTimeBy(1_500)
         org.junit.Assert.assertEquals(Kind.MOVIE, WatchlistPrefs.segment)

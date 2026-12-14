@@ -282,6 +282,22 @@ fun WatchlistScreen(onAdd: () -> Unit, onPast: () -> Unit) {
     // The search bar moves with the list and the button folds to its icon while it's gone, as in Gmail (0.73). One
     // connection for both pages, so either one drives the same header.
     val fab = rememberQuickBarState()
+    // 0.94.14, as Instagram does: when a swipe or tap to the other tab starts with the search bar slid away, the other
+    // page, if it's nearer its top than the bar's hidden height, scrolls just enough to sit under the pinned tabs. No
+    // empty band during the swipe and no bar dropping back in when it settles. A page too short to scroll that far
+    // still brings the bar back, as before.
+    LaunchedEffect(pager) {
+        snapshotFlow { pager.isScrollInProgress }.collect { moving ->
+            if (!moving) return@collect
+            val hidden = (-fab.offset).roundToInt()
+            if (hidden <= 0) return@collect
+            kinds.forEachIndexed { i, k ->
+                if (i == pager.currentPage) return@forEachIndexed
+                val l = lists[k] ?: return@forEachIndexed
+                if (l.firstVisibleItemIndex == 0 && l.firstVisibleItemScrollOffset < hidden) l.scrollToItem(0, hidden)
+            }
+        }
+    }
     Box(Modifier.fillMaxSize().nestedScroll(fab.connection)) {
         val nav = LocalNav.current
         // Tonight opens as its own page (0.42: the List | Tonight switch is gone); back returns here.

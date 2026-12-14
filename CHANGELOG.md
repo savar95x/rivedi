@@ -1,5 +1,8 @@
 # Changelog
 
+## [0.94.14] - 2026-12-14
+- Watchlist: switching between Films and Shows after scrolling no longer drops the search bar back in or jumps the tabs; the other tab lines up under the pinned tabs.
+
 ## [0.94.13] - 2026-12-14
 - Diary long-press: the row's lighter colour and warm glow now fade back smoothly when you let go, instead of snapping off at the end.
 
