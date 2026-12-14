@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -285,10 +286,10 @@ fun WatchlistScreen(onAdd: () -> Unit, onPast: () -> Unit) {
     // The search bar moves with the list and the button folds to its icon while it's gone, as in Gmail (0.73). One
     // connection for both pages, so either one drives the same header.
     val fab = rememberQuickBarState()
-    // 0.94.14, as Instagram does: when a swipe or tap to the other tab starts with the search bar slid away, the other
-    // page, if it's nearer its top than the bar's hidden height, scrolls just enough to sit under the pinned tabs. No
-    // empty band during the swipe and no bar dropping back in when it settles. A page too short to scroll that far
-    // still brings the bar back, as before.
+    // 0.94.14: when a swipe or tap to the other list starts with the header slid away, the other page, if it's nearer
+    // its top than the header's hidden height, scrolls just enough to line up under the top bar. No empty band during
+    // the swipe and no header dropping back in when it settles. A page too short to scroll that far still brings it
+    // back.
     LaunchedEffect(pager) {
         snapshotFlow { pager.isScrollInProgress }.collect { moving ->
             if (!moving) return@collect
@@ -304,7 +305,7 @@ fun WatchlistScreen(onAdd: () -> Unit, onPast: () -> Unit) {
     Box(Modifier.fillMaxSize().nestedScroll(fab.connection)) {
         val nav = LocalNav.current
         // Tonight opens as its own page (0.42: the List | Tonight switch is gone); back returns here.
-        Page("Watchlist", serif = true, flat = true, actions = {
+        Page("Watchlist", serif = true, collapsedTitle = if (any) kindName(kinds[pager.currentPage]) else null, actions = {
             if (any) {
                 FilledTonalButton(onClick = { ExplorePrefs.opened(); nav.open(Route.Tonight) }, contentPadding = PaddingValues(start = 12.dp, end = 16.dp), modifier = Modifier.height(36.dp)) {
                     Icon(Icons.Rounded.Theaters, null, Modifier.size(18.dp))
@@ -327,40 +328,20 @@ fun WatchlistScreen(onAdd: () -> Unit, onPast: () -> Unit) {
                     ) { i ->
                         holder.SaveableStateProvider(kinds[i].name) { WatchlistList(kinds[i], any, shelf, onAdd, lists) }
                     }
-                    // The search bar rides over the pages, moving with the list 1:1 (0.73); the tabs ride under it and
-                    // pin at the top once it has gone (0.94.9): never half under the top bar.
+                    // The search bar and the Films / Shows line ride over the pages together, moving with the list 1:1
+                    // (0.73) and scrolling away with the header (0.94.17: not pinned).
                     val atTop by remember { derivedStateOf { lists[kinds[pager.currentPage]]?.canScrollBackward != true } }
-                    QuickReturnBar(fab, pinned = atTop || searching) {
-                        SearchField(
-                            WatchlistPrefs.query, { WatchlistPrefs.query = it }, "Search watchlist",
-                            options = { close -> WatchlistOptions(close) },
-                            optionsLabel = WatchlistPrefs.sort.short,
-                        )
-                    }
                     val scope = rememberCoroutineScope()
-                    // Under the bar's 8 dp margin (labels 16 dp below the field), pinned at 0 once the bar has gone.
-                    val tabsTop = { (fab.height + fab.offset).coerceAtLeast(0f) }
-                    WatchlistTabs(
-                        pager, kinds, counts,
-                        Modifier.align(Alignment.TopCenter).offset { IntOffset(0, tabsTop().roundToInt()) },
-                        // Clear like the page while nothing of the list is under them (0.94.11); the bar's colour as soon as
-                        // anything is (0.94.12: mid-list, the search bar coming back pushes them down over the posters).
-                        // Over the empty padding the fill matches the page, so the switch never shows.
-                        // 0.94.15: every page on screen counts, so a swipe never slides the other page's posters under clear tabs.
-                        fill = { density ->
-                            val f = pager.currentPageOffsetFraction
-                            val on = if (f == 0f) listOf(pager.currentPage) else listOf(pager.currentPage, pager.currentPage + if (f > 0f) 1 else -1)
-                            val under = on.any { i ->
-                                val l = kinds.getOrNull(i)?.let { lists[it] }
-                                when {
-                                    l == null -> false
-                                    l.firstVisibleItemIndex > 0 -> true
-                                    else -> WatchlistTop.value * density - l.firstVisibleItemScrollOffset < tabsTop() + TABS_HEIGHT.value * density - 0.5f
-                                }
-                            }
-                            if (under) 1f else 0f
-                        },
-                    ) { i -> scope.launch { pager.animateScrollToPage(i) } }
+                    QuickReturnBar(fab, pinned = atTop || searching) {
+                        androidx.compose.foundation.layout.Column {
+                            SearchField(
+                                WatchlistPrefs.query, { WatchlistPrefs.query = it }, "Search watchlist",
+                                options = { close -> WatchlistOptions(close) },
+                                optionsLabel = WatchlistPrefs.sort.short,
+                            )
+                            KindSwitch(pager, kinds, counts) { i -> scope.launch { pager.animateScrollToPage(i) } }
+                        }
+                    }
                 }
             }
         }
@@ -376,89 +357,66 @@ fun WatchlistScreen(onAdd: () -> Unit, onPast: () -> Unit) {
     }
 }
 
+/** The Films / Shows line under the search field (0.94.17): 4 dp below the field, a 36 dp row. */
+internal val SWITCH_HEIGHT = 40.dp
+
+/** What the pages pad their tops by: the search bar and the Films / Shows line under it. */
+internal val WatchlistTop = QuickBarSpace + SWITCH_HEIGHT
+
+/** The Gallery's room under the header (0.94.17). */
+internal val GALLERY_TOP = 4.dp
+
+/** "Films" or "Shows": the line's words, and the collapsed top bar's title. */
+internal fun kindName(k: Kind) = if (k == Kind.TV) "Shows" else "Films"
+
 /**
- * The Films | Shows tabs row (0.94.9; 0.94.11; 0.94.16: 44 dp, labels 14 sp, counts 12.5 sp): 44 dp, under the search bar's 8 dp margin with the labels 8 dp into it
- * (16 dp below the field), the coral line at its bottom. Clear while the search bar is above it; filled with the
- * bar's colour once it pins under the top bar.
- */
-internal val TABS_HEIGHT = 44.dp
-
-/** Room between the tabs' coral line and the first row (0.94.11). */
-internal val TABS_GAP = 12.dp
-
-/** What the pages pad their tops by: the search bar's room, then the tabs. */
-internal val WatchlistTop = QuickBarSpace + TABS_HEIGHT
-
-/**
- * Films | Shows (0.94.9, the owner's spec): two equal tabs, "Films 71", the label 15 sp Medium (cream when active,
- * muted when not, crossing as you swipe), the count 13.5 sp, dimmer; a 28 × 3 dp coral pill under the active one that
- * follows the pager's swipe continuously; a 6 % white hairline along the bottom, 16 dp in. No pill and no filled
- * segment. Tap a tab to go to it.
+ * Films / Shows as a quiet line of text (0.94.17, the owner's spec; it replaced 0.94.9–0.94.16's underlined tabs):
+ * "Films 79   Shows 15", left-aligned with the list headings ([CONTENT_INSET]). The active word is cream, the other
+ * muted, the counts dimmer still; while the pages are swiped the two words cross-fade with the finger, so the text
+ * itself says where you are. No underline, pill, indicator or background, no ripple and never focusable: nothing is
+ * ever drawn behind a word. Tap a word to go to its page.
  */
 @Composable
-private fun WatchlistTabs(
+private fun KindSwitch(
     pager: androidx.compose.foundation.pager.PagerState,
     kinds: List<Kind>,
     counts: Map<Kind, Int>,
-    modifier: Modifier,
-    /** How filled the row is (0 clear, 1 the bar's colour), given the density; read while drawing. */
-    fill: (Float) -> Float,
     onTap: (Int) -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
-    val coral = Accent.fill
-    val hair = Color.White.copy(alpha = 0.06f)
-    Box(
-        modifier.fillMaxWidth().height(TABS_HEIGHT)
-            .drawBehind {
-                val a = fill(density)
-                if (a > 0f) drawRect(scheme.surface.copy(alpha = scheme.surface.alpha * a))
-                val inset = 16.dp.toPx()
-                drawRect(hair, topLeft = Offset(inset, size.height - 1.dp.toPx()), size = Size(size.width - inset * 2, 1.dp.toPx()))
-                // The indicator, where the swipe is: between the two tabs' centres as the pager moves.
-                val pos = (pager.currentPage + pager.currentPageOffsetFraction).coerceIn(0f, (kinds.size - 1).toFloat())
-                val tab = size.width / kinds.size
-                val w = 28.dp.toPx()
-                val h = 3.dp.toPx()
-                val cx = tab * (pos + 0.5f)
-                drawRoundRect(coral, topLeft = Offset(cx - w / 2, size.height - h), size = Size(w, h), cornerRadius = CornerRadius(h / 2, h / 2))
-            },
+    Row(
+        Modifier.padding(top = 4.dp, start = CONTENT_INSET - 8.dp).height(SWITCH_HEIGHT - 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(Modifier.fillMaxSize()) {
-            kinds.forEachIndexed { i, k ->
-                // How far this tab is from the swipe: 0 = active, 1 = the other one.
-                val away = (pager.currentPage + pager.currentPageOffsetFraction - i).let { kotlin.math.abs(it) }.coerceIn(0f, 1f)
-                val label = androidx.compose.ui.graphics.lerp(scheme.onSurface, scheme.onSurfaceVariant, away)
-                Box(
-                    // Nothing is ever drawn behind a tab (0.94.16, the owner's call): no ripple, no focus layer. A tapped
-                    // tab's ripple could stay on as a grey box (seen in Pure black); the coral line and the label's
-                    // colour already answer the tap, as on Instagram's tabs.
-                    Modifier.weight(1f).fillMaxSize().focusProperties { canFocus = false }
-                        .clickable(
-                            interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
-                            indication = null,
-                            onClickLabel = if (k == Kind.TV) "Shows" else "Films",
-                        ) { onTap(i) }
-                        .padding(top = 8.dp),
-                    contentAlignment = Alignment.TopCenter,
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            if (k == Kind.TV) "Shows" else "Films",
-                            style = MaterialTheme.typography.titleSmall.copy(fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.Medium),
-                            color = label,
-                            maxLines = 1,
-                        )
-                        Spacer(Modifier.width(6.dp))
-                        Text(
-                            (counts[k] ?: 0).toString(),
-                            style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp, fontWeight = FontWeight.Normal, fontFeatureSettings = "tnum"),
-                            color = scheme.onSurfaceVariant.copy(alpha = 0.75f),
-                            maxLines = 1,
-                        )
-                    }
-                }
+        kinds.forEachIndexed { i, k ->
+            // How far this word is from the swipe: 0 = active, 1 = the other one.
+            val away = { kotlin.math.abs(pager.currentPage + pager.currentPageOffsetFraction - i).coerceIn(0f, 1f) }
+            Row(
+                Modifier.fillMaxHeight().focusProperties { canFocus = false }
+                    .clickable(
+                        interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+                        indication = null,
+                        onClickLabel = kindName(k),
+                    ) { onTap(i) }
+                    // 8 dp either side widens the tap target; the first word's text still starts at CONTENT_INSET.
+                    .padding(horizontal = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    kindName(k),
+                    style = MaterialTheme.typography.titleSmall.copy(fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.Medium),
+                    color = androidx.compose.ui.graphics.lerp(scheme.onSurface, scheme.onSurfaceVariant, away()),
+                    maxLines = 1,
+                )
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    (counts[k] ?: 0).toString(),
+                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp, fontWeight = FontWeight.Normal, fontFeatureSettings = "tnum"),
+                    color = scheme.onSurfaceVariant.copy(alpha = 0.75f - 0.2f * away()),
+                    maxLines = 1,
+                )
             }
+            if (i < kinds.size - 1) Spacer(Modifier.width(12.dp))
         }
     }
 }
@@ -546,7 +504,7 @@ private fun BoxScope.WatchlistList(
             groups.forEach { (label, ts) -> ts.forEach { markOf[it.id] = label ?: "" } }
             fun key(c: Pair<Title, Watch?>) = c.second?.let { "w:" + it.id } ?: c.first.id
             // The wall starts right under the tabs, a hair apart (0.94.9), as a profile grid does.
-            ix.item("galleryTop") { Spacer(Modifier.height(TABS_GAP)) }
+            ix.item("galleryTop") { Spacer(Modifier.height(GALLERY_TOP)) }
             ix.grid(cells, 3, { "g:" + key(it) }, gap = GALLERY_GAP, mark = { markOf[key(it)]?.ifBlank { null } }) { (t, w), m ->
                 if (w != null) {
                     val nav = LocalNav.current

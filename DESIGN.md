@@ -94,15 +94,12 @@ fixed. Check every change against them. If a change needs to break one, ask the 
   title. Neutral: no coral, no glow.
 - **Show entries (0.80):** the show, not seasons: "Arcane" + the TV mark; "· S3" (or "S3–4") muted after the title
   only when an entry covers part of a show. Never "Season 2" or "Seasons 1–2" on a row.
-- **Watchlist Films | Shows tabs (0.94.9, the owner's spec; replaced 0.78's pill):** two equal-width tabs in a 44 dp (0.94.16)
-  row under the search bar (0.94.11: labels 16 dp below the field, top-aligned; 12 dp from the coral line to the first
-  row; clear like the page while nothing of the list is under it, filled with the bar colour as soon as anything is
-  (0.94.12); the Watchlist's top bar is `flat`, so the pinned tabs never show a seam), "Films 71": label 14 sp Medium (0.94.16) (cream active, `onSurfaceVariant` inactive,
-  crossing with the swipe), count 12.5 sp regular at 75 % of muted; a coral (`Accent`) 28 × 3 dp round-ended
-  indicator on the row's bottom edge under the active tab (nothing behind a tab, 0.94.16: no ripple, never focusable; a
-  ripple on a tapped tab stayed on as a grey box), following the pager's swipe continuously; a 1 dp white 6 %
-  hairline along the bottom, 16 dp in. No pill, no filled segment. The pages swipe (a `HorizontalPager`); the row
-  rides under the search bar and pins under the top bar once the bar has scrolled away.
+- **Watchlist Films / Shows line (0.94.17, the owner's spec; replaced 0.94.9–0.94.16's underlined tabs):** a quiet
+  line of text inside the search bar's header, under the field (4 dp, a 36 dp row), scrolling away with it, never
+  pinned: "Films 79   Shows 15", left-aligned at `CONTENT_INSET`, words 15 sp Medium (cream active, `onSurfaceVariant`
+  inactive, cross-fading with the swipe), counts 13 sp regular at 75 % of muted (55 % on the inactive word), 12 dp
+  between the two. No underline, pill, indicator or background, no ripple, never focusable: coral stays on the bottom
+  nav. Collapsed, the top bar's small title reads "Films" or "Shows" (cross-fade, 180 ms).
 - **Labels on cards are muted (0.81):** "This week, 2 years ago", "A line you kept" in `onSurfaceVariant`, never
   coral. Rewind's on-this-day rows carry the same poster glow as the Diary's card slot
   (`Pill(glow = …)`: blurred poster under the surface at 84 %), with no "2 years ago" caption under them.

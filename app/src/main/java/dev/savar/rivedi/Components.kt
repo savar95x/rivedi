@@ -402,6 +402,11 @@ internal fun Page(
     backdrop: (@Composable () -> Unit)? = null,
     /** A small, fixed bar instead of the large collapsing title (0.64): task screens (Log, Edit) start right below it. */
     small: Boolean = false,
+    /**
+     * The small title once the large one has scrolled away (0.94.17: the Watchlist's "Films" / "Shows"), cross-faded when
+     * it changes; the large title stays [title].
+     */
+    collapsedTitle: String? = null,
     content: @Composable (PaddingValues) -> Unit,
 ) {
     val scroll = if (small) TopAppBarDefaults.pinnedScrollBehavior() else TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
@@ -464,7 +469,16 @@ internal fun Page(
                 )
             } else {
                 LargeTopAppBar(
-                    title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    title = {
+                        // The bar draws this twice: large (headlineMedium) and collapsed (titleLarge). Only the collapsed
+                        // one takes [collapsedTitle].
+                        val collapsed = collapsedTitle != null && androidx.compose.material3.LocalTextStyle.current.fontSize == MaterialTheme.typography.titleLarge.fontSize
+                        if (collapsed) {
+                            androidx.compose.animation.Crossfade(collapsedTitle, animationSpec = tween(180), label = "collapsedTitle") {
+                                Text(it ?: title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                        } else Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    },
                     navigationIcon = nav,
                     actions = actions,
                     scrollBehavior = scroll,

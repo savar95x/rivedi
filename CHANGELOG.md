@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.94.17] - 2026-12-14
+- Watchlist: Films and Shows are now a quiet line of text under the search bar, "Films 79   Shows 15", instead of underlined tabs.
+  - The active word is bright, the other dimmed; they cross-fade as you swipe. Tap a word or swipe the grid.
+  - The line scrolls away with the header; once it has, the top bar says "Films" or "Shows".
+
 ## [0.94.16] - 2026-12-14
 - Watchlist: no grey box left behind a tab after you tap it; the tabs have no tap highlight at all now, the coral line answers the tap.
 - Tabs are quieter: labels 14 sp, counts 12.5 sp, the row 44 dp.
