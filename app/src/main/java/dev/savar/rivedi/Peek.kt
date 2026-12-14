@@ -252,14 +252,15 @@ internal object PeekTouch {
 internal fun Modifier.liftDrag(nav: Nav, key: String, anchor: LiftAnchor): Modifier = pointerInput(key) {
     val slop = viewConfiguration.touchSlop
     awaitEachGesture {
-        awaitFirstDown(requireUnconsumed = false)
+        // Where the press began: a drag is measured from there, not from the first event after the lift (0.94.9).
+        val down = anchor.rect.topLeft + awaitFirstDown(requireUnconsumed = false).position
         var held = false
         while (true) {
             val c = awaitPointerEvent().changes.firstOrNull() ?: break
             val root = anchor.rect.topLeft + c.position
             if (!held && nav.peek?.key == key) {
                 held = true
-                PeekTouch.start = root
+                PeekTouch.start = down
                 PeekTouch.moved = false
             }
             if (held) {

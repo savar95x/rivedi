@@ -891,7 +891,6 @@ class Screenshots {
         compose.mainClock.advanceTimeBy(100)
         compose.onRoot().performTouchInput { moveTo(pin.center) }
         compose.mainClock.advanceTimeBy(100)
-        System.err.println("DBG finger=" + PeekTouch.finger + " moved=" + PeekTouch.moved + " pin=" + pin + " wall=" + wall + " peek=" + nav().peek?.key)
         compose.onRoot().captureToImage().asAndroidBitmap().let { b -> File(out, "gallery_press_drag_dark.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) } }
         compose.onRoot().performTouchInput { up() }
         compose.mainClock.advanceTimeBy(1_000)
