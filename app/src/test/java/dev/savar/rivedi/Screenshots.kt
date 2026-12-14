@@ -25,6 +25,9 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.swipeRight
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
@@ -371,10 +374,10 @@ class Screenshots {
         // Films scrolled down; Shows by a tap; back to Films by a tap: Films is where it was.
         compose.onRoot().performTouchInput { swipeUp(startY = 800f * d, endY = 400f * d, durationMillis = 500) }
         compose.mainClock.advanceTimeBy(1_500)
-        compose.onNode(androidx.compose.ui.test.hasClickLabel("Shows")).performClick()
+        compose.onNode(androidx.compose.ui.test.hasText("Shows")).performTouchInput { click() }
         compose.mainClock.advanceTimeBy(1_500)
         org.junit.Assert.assertEquals(Kind.TV, WatchlistPrefs.segment)
-        compose.onNode(androidx.compose.ui.test.hasClickLabel("Films")).performClick()
+        compose.onNode(androidx.compose.ui.test.hasText("Films")).performTouchInput { click() }
         compose.mainClock.advanceTimeBy(1_500)
         org.junit.Assert.assertEquals(Kind.MOVIE, WatchlistPrefs.segment)
         capture("watchlist_tabs_back_dark")
