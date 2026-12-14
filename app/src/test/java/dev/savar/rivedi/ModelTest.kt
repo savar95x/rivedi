@@ -920,9 +920,9 @@ class ModelTest {
         assertEquals(ListSort.IMDB, nextListSort(ListSort.ADDED_OLD, 1))
         assertEquals(1, listSortPill(ListSort.IMDB)); assertEquals(0, listSortPill(ListSort.ADDED_OLD))
         assertEquals(null, ListSort.entries.firstOrNull { it.name == "YEAR_NEW" })
-        // IMDb bands, as the Diary's.
+        // IMDb bands, as the Diary's (0.94.15: 8.6 Great, 7.0 Good).
         Imdb.seed(mapOf("tt1" to "8.6", "tt2" to "7.0"))
-        assertEquals(listOf("Great", "Decent", "No IMDb rating"), sections(listOf(c, ib.copy(imdb = "tt2"), a.copy(imdb = "tt1")), ListSort.IMDB).map { it.first })
+        assertEquals(listOf("Great", "Good", "No IMDb rating"), sections(listOf(c, ib.copy(imdb = "tt2"), a.copy(imdb = "tt1")), ListSort.IMDB).map { it.first })
         Imdb.seed(emptyMap())
     }
 
