@@ -424,9 +424,9 @@ internal fun PeekLayer(nav: Nav) {
         }
         val gapPx = with(density) { (if (pill) ACTION_PILL_GAP else WINDOW_GAP).toPx() }
         val top = safe.getTop(density) + with(density) { 8.dp.toPx() }
-        val bottom = constraints.maxHeight - safe.getBottom(density) - with(density) { 8.dp.toPx() }
+        val bottom = maxH - safe.getBottom(density) - with(density) { 8.dp.toPx() }
         // Above or below, decided once (0.94.1): it never follows the finger or flips while open.
-        val below = plan?.second ?: (a0.center.y < constraints.maxHeight / 2f)
+        val below = plan?.second ?: (a0.center.y < maxH / 2f)
         val w = ((t - 0.15f) / 0.85f).coerceIn(0f, 1f)
         // A sliding element shows its window once it has arrived; nothing shows before the plan.
         val arrived = plan?.let { pl -> if (pl.first == 0f) 1f else (slide.value / pl.first).coerceIn(0f, 1f) } ?: 0f
