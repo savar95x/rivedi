@@ -124,7 +124,7 @@ fixed. Check every change against them. If a change needs to break one, ask the 
   `23 May 1980 · 2h 24m` (0.94.1's style: 13.5 sp tabular, `#8F8A83`, a 3 dp `#6A665F` dot with 10 dp either side, no
   rules; 0.94.2: the full date is back; shows "2010 – 2017 · 4 seasons · 1h 28m episodes" (`Fmt.years`), the episode
   length on a second centred line if it won't fit; only what's known). The glow is drawn past the hero's
-  bottom so it fades to nothing by the ratings, never a hard band. 26 dp, the ratings strip (Tomatoes · Metacritic · IMDb,
+  bottom so it fades to nothing by the ratings, never a hard band. 26 dp, the ratings strip (Tomatoes · IMDb · Metacritic (IMDb in the middle, 0.94.8),
   only those there are, equal columns, white 7 % hairlines around and between, value 17 sp Medium over its label
   11.5 sp muted; tap = Google). 24 dp, **Log it / Log again** (54 dp, fully round, cream), a show's tonal Start /
   "Watching · S2 · E3" under it, the waiting line. Sections 34 dp apart, labels in small spaced caps 14 dp above:

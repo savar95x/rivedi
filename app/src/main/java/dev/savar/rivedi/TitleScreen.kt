@@ -367,11 +367,14 @@ object TitlePage {
         listOfNotNull(date(t), Fmt.runtime(t.runtime))
     }
 
-    /** Tomatoes, Metacritic, IMDb, in that order, only the ones there are: (label, value, the source's full name). */
+    /**
+     * Tomatoes, IMDb, Metacritic: IMDb in the middle (0.94.8, the owner's ask), only the ones there are: (label, value,
+     * the source's full name).
+     */
     fun ratings(t: Title, imdb: String?): List<Triple<String, String, String>> = listOfNotNull(
         t.scores.firstOrNull { it.source == "Rotten Tomatoes" && it.value.isNotBlank() }?.let { Triple("Tomatoes", it.value, "Rotten Tomatoes") },
-        t.scores.firstOrNull { it.source == "Metacritic" && it.value.isNotBlank() }?.let { Triple("Metacritic", it.value, "Metacritic") },
         imdb?.takeIf { it.isNotBlank() }?.let { Triple("IMDb", it, "IMDb") },
+        t.scores.firstOrNull { it.source == "Metacritic" && it.value.isNotBlank() }?.let { Triple("Metacritic", it.value, "Metacritic") },
     )
 
     /** "Source Code 2011", "Dark 2017 TV series": the page's own search. */

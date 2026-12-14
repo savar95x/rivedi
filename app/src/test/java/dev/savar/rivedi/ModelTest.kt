@@ -461,9 +461,9 @@ class ModelTest {
         assertEquals(listOf("2022${Fmt.RANGE}Present", "2 seasons", "45m episodes"), TitlePage.dateLine(Title("o", Kind.TV, "Andor", 2022, seasons = 2, ongoing = true, runtime = 45)))
         assertEquals("Dark 2017 TV series", TitlePage.searchQuery(s))
         assertEquals("Source Code 2011", TitlePage.searchQuery(f))
-        // Only the ratings there are, in order: Tomatoes, Metacritic, IMDb.
+        // Only the ratings there are, in order: Tomatoes, IMDb, Metacritic (IMDb in the middle, 0.94.8).
         val r = f.copy(scores = listOf(Score("Metacritic", "74"), Score("Rotten Tomatoes", "92%")))
-        assertEquals(listOf("Tomatoes", "Metacritic", "IMDb"), TitlePage.ratings(r, "7.5").map { it.first })
+        assertEquals(listOf("Tomatoes", "IMDb", "Metacritic"), TitlePage.ratings(r, "7.5").map { it.first })
         assertEquals(listOf("IMDb"), TitlePage.ratings(f, "7.5").map { it.first })
         assertEquals(emptyList<String>(), TitlePage.ratings(f, null).map { it.first })
         assertEquals("Too loud", TitlePage.firstLine(Watch(titleId = "x", why = "\nToo loud\nand more")))

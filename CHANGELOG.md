@@ -1,5 +1,8 @@
 # Changelog
 
+## [0.94.8] - 2026-12-14
+- Title page ratings: IMDb in the middle, Tomatoes on the left, Metacritic on the right.
+
 ## [0.94.7] - 2026-12-14
 - The sort and view button is a plainer sort icon, placed to mirror the search glass at the other end of the bar.
 - Choosing a sort or a view closes the menu.

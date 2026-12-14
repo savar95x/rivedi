@@ -101,7 +101,7 @@ names) and `stoppedAt` (Stop watching: off the shelf, nothing lost); `scores` ax
 | Launcher icon | One icon, the ticket (`ic_launcher_ticket`), on MainActivity itself. The owner removed the icon picker in 0.10.2: don't add switchable icons back. **Rivedi's own mark since 0.53, not the family palette:** a solid cream ticket with small notches and a three-dash perforation, tilted −12°, on a tonal gradient tile, coral-red `#FF6A55` → `#E23E4A` (0.66, the owner's pick t2; 0.55's coral → magenta felt cheap, its deep notches read as a camera); see **App icon** in `DESIGN.md`. The tile is a gradient vector background layer (`ic_bg_ticket`), not a colour. The bolder colours are for the icon only: in-app coral stays `Brand.Coral`. Drawables from `docs/icon/make.py --write` (`SHAPE_PICK` + `TILE_PICK` = the chosen mark and tile; ~80 px on OxygenOS + 10%, optically centred, safe-zone checked); never hand-edit them. `docs/icon/rivedi-512.png` is the 512 px Play Store/README icon. |
 | `Theme.kt`, `Fonts.kt`, `Components.kt`, `Updater.kt`, `Posters.kt`, `Fmt.kt`, `Http.kt` | Shared with the siblings: theme, the fixed DM Sans (`Fonts.kt`), Group/NavRow/Page, GitHub Releases updater; poster cache (+ `PosterBackdrop` and `Blur`: pre-blurred, cached poster backdrops). |
 
-## Screens today (0.94.7)
+## Screens today (0.94.8)
 Owner's direction (Dec 2026): **minimal, only what makes the app useful**; he dictates changes and tests each
 release on his phone. History of what he tried and rejected is in `CHANGELOG.md`; the "don't" notes below are the
 ones that matter.
@@ -375,7 +375,7 @@ unwatched screen and full-width blurred header are gone): `StageHero` (poster 14
 `posterShared` from the tapped poster, tap → `PosterViewer`, a radial glow behind it, drawn past the hero so it fades
 out with no band (0.94.1); genres; the serif name with balanced breaks; `TitlePage.dateLine`, 0.94.2: a film's full date
 and runtime, "23 May 1980 · 2h 24m" with a dot; a show's run (`Fmt.years`), seasons and "1h 28m episodes", the last
-on a second line if it won't fit), `RatingsStrip` (`TitlePage.ratings`: Tomatoes, Metacritic, IMDb, only what
+on a second line if it won't fit), `RatingsStrip` (`TitlePage.ratings`: Tomatoes, IMDb, Metacritic, IMDb in the middle since 0.94.8, only what
 exists, tap → Google), `PrimaryAction` (Log it / Log again; a show's Start / "Watching · S2 · E3"; `Fmt.waiting`),
 **Your entries** (`LatestEntry` card with a round Share → story card; older `EntryRow`s, long-press shares; three,
 then "Show all n" in place; tap → `Route.Entry` → `EntryPage`, the full `WatchCard` with Edit / Share / Delete in its
