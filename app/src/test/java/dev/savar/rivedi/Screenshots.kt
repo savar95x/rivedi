@@ -353,6 +353,15 @@ class Screenshots {
         compose.mainClock.advanceTimeBy(2_000)
         compose.onNode(androidx.compose.ui.test.hasText("Shows")).assertExists()
         capture("watchlist_tabs_collapsed_dark")
+        // 0.94.12: mid-list, a quick scroll back up brings the search bar back and pushes the tabs down over the
+        // posters: they must stay solid, nothing showing through.
+        WatchlistPrefs.set(ctx, ListSort.ADDED_NEW, ListView.GALLERY)
+        compose.mainClock.advanceTimeBy(1_000)
+        compose.onRoot().performTouchInput { swipeUp(startY = 800f * d, endY = 150f * d, durationMillis = 400) }
+        compose.mainClock.advanceTimeBy(2_000)
+        compose.onRoot().performTouchInput { swipeDown(startY = 300f * d, endY = 420f * d, durationMillis = 80) }
+        compose.mainClock.advanceTimeBy(2_000)
+        capture("watchlist_tabs_midlist_dark")
         done()
     }
 

@@ -1,5 +1,8 @@
 # Changelog
 
+## [0.94.12] - 2026-12-14
+- Watchlist: scrolling back up mid-list no longer shows posters through the Films / Shows tabs; they stay solid whenever the list is under them.
+
 ## [0.94.11] - 2026-12-14
 - Watchlist tabs: no background of their own until they pin under the top bar, so they no longer read as a block stuck to the search bar.
 - The tabs sit 16 dp below the search bar, and the first row starts 12 dp below the coral line.

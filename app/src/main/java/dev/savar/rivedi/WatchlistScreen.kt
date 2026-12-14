@@ -324,9 +324,18 @@ fun WatchlistScreen(onAdd: () -> Unit, onPast: () -> Unit) {
                     WatchlistTabs(
                         pager, kinds, counts,
                         Modifier.align(Alignment.TopCenter).offset { IntOffset(0, tabsTop().roundToInt()) },
-                        // Clear like the page while the search bar is above them; the bar's colour once they pin (0.94.11),
-                        // faded in over the last 16 dp so it never snaps.
-                        fill = { px16 -> (1f - tabsTop() / px16).coerceIn(0f, 1f) },
+                        // Clear like the page while nothing of the list is under them (0.94.11); the bar's colour as soon as
+                        // anything is (0.94.12: mid-list, the search bar coming back pushes them down over the posters).
+                        // Over the empty padding the fill matches the page, so the switch never shows.
+                        fill = { density ->
+                            val l = lists[kinds[pager.currentPage]]
+                            if (l == null) 0f
+                            else if (l.firstVisibleItemIndex > 0) 1f
+                            else {
+                                val contentTop = WatchlistTop.value * density - l.firstVisibleItemScrollOffset
+                                if (contentTop < tabsTop() + TABS_HEIGHT.value * density - 0.5f) 1f else 0f
+                            }
+                        },
                     ) { i -> scope.launch { pager.animateScrollToPage(i) } }
                 }
             }
@@ -368,7 +377,7 @@ private fun WatchlistTabs(
     kinds: List<Kind>,
     counts: Map<Kind, Int>,
     modifier: Modifier,
-    /** How filled the row is (0 clear, 1 the bar's colour), given 16 dp in px; read while drawing. */
+    /** How filled the row is (0 clear, 1 the bar's colour), given the density; read while drawing. */
     fill: (Float) -> Float,
     onTap: (Int) -> Unit,
 ) {
@@ -378,7 +387,7 @@ private fun WatchlistTabs(
     Box(
         modifier.fillMaxWidth().height(TABS_HEIGHT)
             .drawBehind {
-                val a = fill(16.dp.toPx())
+                val a = fill(density)
                 if (a > 0f) drawRect(scheme.surface.copy(alpha = scheme.surface.alpha * a))
                 val inset = 16.dp.toPx()
                 drawRect(hair, topLeft = Offset(inset, size.height - 1.dp.toPx()), size = Size(size.width - inset * 2, 1.dp.toPx()))

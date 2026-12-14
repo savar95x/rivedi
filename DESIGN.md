@@ -96,8 +96,8 @@ fixed. Check every change against them. If a change needs to break one, ask the 
   only when an entry covers part of a show. Never "Season 2" or "Seasons 1–2" on a row.
 - **Watchlist Films | Shows tabs (0.94.9, the owner's spec; replaced 0.78's pill):** two equal-width tabs in a 40 dp
   row under the search bar (0.94.11: labels 16 dp below the field, top-aligned; 12 dp from the coral line to the first
-  row; clear like the page while the search bar is above it, filled with the bar colour once pinned, faded in over the
-  last 16 dp; the Watchlist's top bar is `flat`, so the pinned tabs never show a seam), "Films 71": label 15 sp Medium (cream active, `onSurfaceVariant` inactive,
+  row; clear like the page while nothing of the list is under it, filled with the bar colour as soon as anything is
+  (0.94.12); the Watchlist's top bar is `flat`, so the pinned tabs never show a seam), "Films 71": label 15 sp Medium (cream active, `onSurfaceVariant` inactive,
   crossing with the swipe), count 13.5 sp regular at 75 % of muted; a coral (`Accent`) 28 × 3 dp round-ended
   indicator on the row's bottom edge under the active tab, following the pager's swipe continuously; a 1 dp white 6 %
   hairline along the bottom, 16 dp in. No pill, no filled segment. The pages swipe (a `HorizontalPager`); the row

@@ -101,7 +101,7 @@ names) and `stoppedAt` (Stop watching: off the shelf, nothing lost); `scores` ax
 | Launcher icon | One icon, the ticket (`ic_launcher_ticket`), on MainActivity itself. The owner removed the icon picker in 0.10.2: don't add switchable icons back. **Rivedi's own mark since 0.53, not the family palette:** a solid cream ticket with small notches and a three-dash perforation, tilted −12°, on a tonal gradient tile, coral-red `#FF6A55` → `#E23E4A` (0.66, the owner's pick t2; 0.55's coral → magenta felt cheap, its deep notches read as a camera); see **App icon** in `DESIGN.md`. The tile is a gradient vector background layer (`ic_bg_ticket`), not a colour. The bolder colours are for the icon only: in-app coral stays `Brand.Coral`. Drawables from `docs/icon/make.py --write` (`SHAPE_PICK` + `TILE_PICK` = the chosen mark and tile; ~80 px on OxygenOS + 10%, optically centred, safe-zone checked); never hand-edit them. `docs/icon/rivedi-512.png` is the 512 px Play Store/README icon. |
 | `Theme.kt`, `Fonts.kt`, `Components.kt`, `Updater.kt`, `Posters.kt`, `Fmt.kt`, `Http.kt` | Shared with the siblings: theme, the fixed DM Sans (`Fonts.kt`), Group/NavRow/Page, GitHub Releases updater; poster cache (+ `PosterBackdrop` and `Blur`: pre-blurred, cached poster backdrops). |
 
-## Screens today (0.94.11)
+## Screens today (0.94.12)
 Owner's direction (Dec 2026): **minimal, only what makes the app useful**; he dictates changes and tests each
 release on his phone. History of what he tried and rejected is in `CHANGELOG.md`; the "don't" notes below are the
 ones that matter.
@@ -309,7 +309,7 @@ hours, top rated with poster, hot take, grew on me, most-used word. No review te
 `SlidePill` riding in the lists, which slid half-clipped under the top bar).** `WatchlistTabs`: two equal tabs, "Films
 71" (label 15 sp Medium, cream active / muted inactive, crossing with the swipe; count 13.5 sp, dimmer; while searching,
 the matching counts), a 28 × 3 dp coral indicator that follows `pager.currentPage + currentPageOffsetFraction`, a 6 %
-white hairline 16 dp in, 40 dp (`TABS_HEIGHT`; 0.94.11: labels 16 dp under the field, `TABS_GAP` 12 dp to the first row; the row is clear like the page until it pins, then takes the bar colour, and the bar is `Page(flat = true)` so they match). A `HorizontalPager` (both pages composed,
+white hairline 16 dp in, 40 dp (`TABS_HEIGHT`; 0.94.11: labels 16 dp under the field, `TABS_GAP` 12 dp to the first row; the row is clear like the page while nothing of the list is under it and takes the bar colour as soon as anything is (0.94.12: mid-list the returning search bar pushes it down over the posters), and the bar is `Page(flat = true)` so they match). A `HorizontalPager` (both pages composed,
 `beyondViewportPageCount = 1`) holds a `WatchlistList` per kind, each in its own `rememberSaveableStateHolder` slot with
 its own kept scroll position; tap a tab to animate there, swipe to switch. The search bar is still the
 `QuickReturnBar` (one `QuickBarState` connection for both pages), "Search watchlist"; the tabs ride under it at
