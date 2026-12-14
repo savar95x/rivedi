@@ -430,10 +430,15 @@ private fun WatchlistTabs(
                 val away = (pager.currentPage + pager.currentPageOffsetFraction - i).let { kotlin.math.abs(it) }.coerceIn(0f, 1f)
                 val label = androidx.compose.ui.graphics.lerp(scheme.onSurface, scheme.onSurfaceVariant, away)
                 Box(
-                    // Never focusable (0.94.16): a tapped tab kept focus and its grey focus layer stayed behind it, as
-                    // poster tiles did before 0.86. Nothing is ever drawn behind a tab but the press ripple.
+                    // Nothing is ever drawn behind a tab (0.94.16, the owner's call): no ripple, no focus layer. A tapped
+                    // tab's ripple could stay on as a grey box (seen in Pure black); the coral line and the label's
+                    // colour already answer the tap, as on Instagram's tabs.
                     Modifier.weight(1f).fillMaxSize().focusProperties { canFocus = false }
-                        .clickable(onClickLabel = if (k == Kind.TV) "Shows" else "Films") { onTap(i) }
+                        .clickable(
+                            interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+                            indication = null,
+                            onClickLabel = if (k == Kind.TV) "Shows" else "Films",
+                        ) { onTap(i) }
                         .padding(top = 8.dp),
                     contentAlignment = Alignment.TopCenter,
                 ) {

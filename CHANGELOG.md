@@ -1,7 +1,7 @@
 # Changelog
 
 ## [0.94.16] - 2026-12-14
-- Watchlist: no grey box left behind a tab after you tap it (it kept a focus highlight, easiest to see in Pure black).
+- Watchlist: no grey box left behind a tab after you tap it; the tabs have no tap highlight at all now, the coral line answers the tap.
 - Tabs are quieter: labels 14 sp, counts 12.5 sp, the row 44 dp.
 
 ## [0.94.15] - 2026-12-14

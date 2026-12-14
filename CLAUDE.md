@@ -307,7 +307,7 @@ hours, top rated with poster, hot take, grew on me, most-used word. No review te
 **Watchlist** (`WatchlistScreen.kt`) = a herd that only grows. Pinned titles first (long-press: the window's Pin / Log / Remove).
 **Films | Shows as pinned tabs over a pager (0.94.9, the owner's spec, Instagram's profile grid; 0.76–0.94.8 had a
 `SlidePill` riding in the lists, which slid half-clipped under the top bar).** `WatchlistTabs`: two equal tabs, "Films
-71" (0.94.16: label 14 sp Medium, cream active / muted inactive, crossing with the swipe; count 12.5 sp, dimmer; tabs never focusable, so no grey focus layer stays behind a tapped one; while searching,
+71" (0.94.16: label 14 sp Medium, cream active / muted inactive, crossing with the swipe; count 12.5 sp, dimmer; tabs draw nothing behind themselves, no ripple and never focusable (a ripple on a tapped tab stayed on as a grey box); while searching,
 the matching counts), a 28 × 3 dp coral indicator that follows `pager.currentPage + currentPageOffsetFraction`, a 6 %
 white hairline 16 dp in, 44 dp (`TABS_HEIGHT`, 0.94.16; 0.94.11: labels 16 dp under the field, `TABS_GAP` 12 dp to the first row; the row is clear like the page while nothing of the list is under it and takes the bar colour as soon as anything is (0.94.12: mid-list the returning search bar pushes it down over the posters), and the bar is `Page(flat = true)` so they match). A `HorizontalPager` (both pages composed,
 `beyondViewportPageCount = 1`) holds a `WatchlistList` per kind, each in its own `rememberSaveableStateHolder` slot with
