@@ -101,7 +101,7 @@ names) and `stoppedAt` (Stop watching: off the shelf, nothing lost); `scores` ax
 | Launcher icon | One icon, the ticket (`ic_launcher_ticket`), on MainActivity itself. The owner removed the icon picker in 0.10.2: don't add switchable icons back. **Rivedi's own mark since 0.53, not the family palette:** a solid cream ticket with small notches and a three-dash perforation, tilted −12°, on a tonal gradient tile, coral-red `#FF6A55` → `#E23E4A` (0.66, the owner's pick t2; 0.55's coral → magenta felt cheap, its deep notches read as a camera); see **App icon** in `DESIGN.md`. The tile is a gradient vector background layer (`ic_bg_ticket`), not a colour. The bolder colours are for the icon only: in-app coral stays `Brand.Coral`. Drawables from `docs/icon/make.py --write` (`SHAPE_PICK` + `TILE_PICK` = the chosen mark and tile; ~80 px on OxygenOS + 10%, optically centred, safe-zone checked); never hand-edit them. `docs/icon/rivedi-512.png` is the 512 px Play Store/README icon. |
 | `Theme.kt`, `Fonts.kt`, `Components.kt`, `Updater.kt`, `Posters.kt`, `Fmt.kt`, `Http.kt` | Shared with the siblings: theme, the fixed DM Sans (`Fonts.kt`), Group/NavRow/Page, GitHub Releases updater; poster cache (+ `PosterBackdrop` and `Blur`: pre-blurred, cached poster backdrops). |
 
-## Screens today (0.94.18)
+## Screens today (0.94.19)
 Owner's direction (Dec 2026): **minimal, only what makes the app useful**; he dictates changes and tests each
 release on his phone. History of what he tried and rejected is in `CHANGELOG.md`; the "don't" notes below are the
 ones that matter.
@@ -306,8 +306,9 @@ hours, top rated with poster, hot take, grew on me, most-used word. No review te
 
 **Watchlist** (`WatchlistScreen.kt`) = a herd that only grows. Pinned titles first (long-press: the window's Pin / Log / Remove).
 **Films / Shows as a quiet line of text (0.94.17, the owner's spec; 0.94.9–0.94.16 had underlined pinned tabs,
-0.76–0.94.8 a `SlidePill`).** `KindSwitch`, inside the `QuickReturnBar` under the search field, so it scrolls away with
-the header and comes back with it (not pinned): "Films 79   Shows 15", left-aligned at `CONTENT_INSET`, the active word
+0.76–0.94.8 a `SlidePill`).** `KindSwitch` (0.94.19, the owner's call: secondary subtext, words 13 sp, counts 11.5 sp, a 32 dp row) under the search
+bar's resting place; it scrolls with the page (its place follows the list in view, blended mid-swipe) and never comes
+back with the search bar, which alone returns on a scroll up, as in the Diary: "Films 79   Shows 15", left-aligned at `CONTENT_INSET`, the active word
 cream, the other muted, counts dimmer still (while searching, the matching counts); the words cross-fade with the
 pager's swipe (`currentPage + currentPageOffsetFraction`). No underline, pill, indicator or background, no ripple, never
 focusable (0.94.16's grey box behind a tapped tab). Tap a word or swipe the pages. **The collapsed top bar names the

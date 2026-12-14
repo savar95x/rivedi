@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.94.19] - 2026-12-14
+- Watchlist: the Films / Shows line stays at the top of the page and scrolls away with it; scrolling up brings back only the search bar, as in the Diary.
+- The line is smaller, as secondary text.
+
 ## [0.94.18] - 2026-12-14
 - Tonight opens on Films or Shows, whichever list you came from in the Watchlist. Reset goes back to it.
 - Shows get a Time choice too, by episode length: About 30m or About 1h.

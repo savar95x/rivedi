@@ -95,9 +95,9 @@ fixed. Check every change against them. If a change needs to break one, ask the 
 - **Show entries (0.80):** the show, not seasons: "Arcane" + the TV mark; "· S3" (or "S3–4") muted after the title
   only when an entry covers part of a show. Never "Season 2" or "Seasons 1–2" on a row.
 - **Watchlist Films / Shows line (0.94.17, the owner's spec; replaced 0.94.9–0.94.16's underlined tabs):** a quiet
-  line of text inside the search bar's header, under the field (4 dp, a 36 dp row), scrolling away with it, never
-  pinned: "Films 79   Shows 15", left-aligned at `CONTENT_INSET`, words 15 sp Medium (cream active, `onSurfaceVariant`
-  inactive, cross-fading with the swipe), counts 13 sp regular at 75 % of muted (55 % on the inactive word), 12 dp
+  line of text under the search bar's resting place (0.94.19: a 32 dp row that scrolls with the page and never returns
+  with the search bar): "Films 79   Shows 15", left-aligned at `CONTENT_INSET`, words 13 sp Medium (secondary subtext;
+  cream active, `onSurfaceVariant` inactive, cross-fading with the swipe), counts 11.5 sp regular at 75 % of muted (55 % on the inactive word), 12 dp
   between the two. No underline, pill, indicator or background, no ripple, never focusable: coral stays on the bottom
   nav. Collapsed, the top bar's small title reads "Films" or "Shows" (cross-fade, 180 ms).
 - **Labels on cards are muted (0.81):** "This week, 2 years ago", "A line you kept" in `onSurfaceVariant`, never

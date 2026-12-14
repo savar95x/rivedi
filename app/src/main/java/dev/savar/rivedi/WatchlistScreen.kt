@@ -328,19 +328,38 @@ fun WatchlistScreen(onAdd: () -> Unit, onPast: () -> Unit) {
                     ) { i ->
                         holder.SaveableStateProvider(kinds[i].name) { WatchlistList(kinds[i], any, shelf, onAdd, lists) }
                     }
-                    // The search bar and the Films / Shows line ride over the pages together, moving with the list 1:1
-                    // (0.73) and scrolling away with the header (0.94.17: not pinned).
                     val atTop by remember { derivedStateOf { lists[kinds[pager.currentPage]]?.canScrollBackward != true } }
                     val scope = rememberCoroutineScope()
-                    QuickReturnBar(fab, pinned = atTop || searching) {
-                        androidx.compose.foundation.layout.Column {
-                            SearchField(
-                                WatchlistPrefs.query, { WatchlistPrefs.query = it }, "Search watchlist",
-                                options = { close -> WatchlistOptions(close) },
-                                optionsLabel = WatchlistPrefs.sort.short,
-                            )
-                            KindSwitch(pager, kinds, counts) { i -> scope.launch { pager.animateScrollToPage(i) } }
+                    // The Films / Shows line belongs to the top of the page (0.94.19, the owner's call): it sits under the
+                    // search bar's resting place and scrolls with the list, never coming back with the search bar. Its
+                    // place follows the page in view, blended between the two pages mid-swipe.
+                    val scrolled = { k: Kind ->
+                        val l = lists[k]
+                        when {
+                            l == null -> 0f
+                            l.firstVisibleItemIndex > 0 -> Float.MAX_VALUE
+                            else -> l.firstVisibleItemScrollOffset.toFloat()
                         }
+                    }
+                    KindSwitch(
+                        pager, kinds, counts,
+                        Modifier.align(Alignment.TopStart).padding(top = QuickBarSpace, start = 16.dp)
+                            .graphicsLayer {
+                                val f = pager.currentPageOffsetFraction
+                                val here = scrolled(kinds[pager.currentPage])
+                                val other = kinds.getOrNull(pager.currentPage + if (f > 0f) 1 else -1)?.let(scrolled) ?: here
+                                val y = (here + (other - here) * kotlin.math.abs(f)).coerceAtMost(size.height + 1f)
+                                translationY = -y
+                                alpha = if (y >= size.height) 0f else 1f
+                            },
+                    ) { i -> scope.launch { pager.animateScrollToPage(i) } }
+                    // The search bar alone rides over the pages, moving with the list 1:1 (0.73), as in the Diary.
+                    QuickReturnBar(fab, pinned = atTop || searching) {
+                        SearchField(
+                            WatchlistPrefs.query, { WatchlistPrefs.query = it }, "Search watchlist",
+                            options = { close -> WatchlistOptions(close) },
+                            optionsLabel = WatchlistPrefs.sort.short,
+                        )
                     }
                 }
             }
@@ -357,8 +376,8 @@ fun WatchlistScreen(onAdd: () -> Unit, onPast: () -> Unit) {
     }
 }
 
-/** The Films / Shows line under the search field (0.94.17): 4 dp below the field, a 36 dp row. */
-internal val SWITCH_HEIGHT = 40.dp
+/** The Films / Shows line under the search bar (0.94.19: smaller, a 32 dp row right under the bar's room). */
+internal val SWITCH_HEIGHT = 32.dp
 
 /** What the pages pad their tops by: the search bar and the Films / Shows line under it. */
 internal val WatchlistTop = QuickBarSpace + SWITCH_HEIGHT
@@ -370,7 +389,8 @@ internal val GALLERY_TOP = 4.dp
 internal fun kindName(k: Kind) = if (k == Kind.TV) "Shows" else "Films"
 
 /**
- * Films / Shows as a quiet line of text (0.94.17, the owner's spec; it replaced 0.94.9–0.94.16's underlined tabs):
+ * Films / Shows as a quiet line of text (0.94.17, the owner's spec; it replaced 0.94.9–0.94.16's underlined tabs;
+ * 0.94.19: secondary subtext, 13 sp, and it scrolls with the page instead of returning with the search bar):
  * "Films 79   Shows 15", left-aligned with the list headings ([CONTENT_INSET]). The active word is cream, the other
  * muted, the counts dimmer still; while the pages are swiped the two words cross-fade with the finger, so the text
  * itself says where you are. No underline, pill, indicator or background, no ripple and never focusable: nothing is
@@ -381,11 +401,12 @@ private fun KindSwitch(
     pager: androidx.compose.foundation.pager.PagerState,
     kinds: List<Kind>,
     counts: Map<Kind, Int>,
+    modifier: Modifier,
     onTap: (Int) -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
     Row(
-        Modifier.padding(top = 4.dp, start = CONTENT_INSET - 8.dp).height(SWITCH_HEIGHT - 4.dp),
+        modifier.padding(start = CONTENT_INSET - 8.dp).height(SWITCH_HEIGHT),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         kinds.forEachIndexed { i, k ->
@@ -404,14 +425,14 @@ private fun KindSwitch(
             ) {
                 Text(
                     kindName(k),
-                    style = MaterialTheme.typography.titleSmall.copy(fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.Medium),
+                    style = MaterialTheme.typography.titleSmall.copy(fontSize = 13.sp, lineHeight = 18.sp, fontWeight = FontWeight.Medium),
                     color = androidx.compose.ui.graphics.lerp(scheme.onSurface, scheme.onSurfaceVariant, away()),
                     maxLines = 1,
                 )
-                Spacer(Modifier.width(6.dp))
+                Spacer(Modifier.width(5.dp))
                 Text(
                     (counts[k] ?: 0).toString(),
-                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp, fontWeight = FontWeight.Normal, fontFeatureSettings = "tnum"),
+                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.5.sp, fontWeight = FontWeight.Normal, fontFeatureSettings = "tnum"),
                     color = scheme.onSurfaceVariant.copy(alpha = 0.75f - 0.2f * away()),
                     maxLines = 1,
                 )
