@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.94.9] - 2026-12-14
+- Watchlist: Films and Shows are now swipeable tabs that stay pinned while you scroll; sort moved into the search bar.
+  - Tabs with counts ("Films 71"), a coral line under the active one that follows your swipe, a hairline under the row.
+  - While searching, the counts show the matches in each tab; the search covers both.
+  - Each tab keeps its own place; the last tab you were on is remembered.
+
 ## [0.94.8] - 2026-12-14
 - Title page ratings: IMDb in the middle, Tomatoes on the left, Metacritic on the right.
 

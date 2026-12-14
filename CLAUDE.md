@@ -101,7 +101,7 @@ names) and `stoppedAt` (Stop watching: off the shelf, nothing lost); `scores` ax
 | Launcher icon | One icon, the ticket (`ic_launcher_ticket`), on MainActivity itself. The owner removed the icon picker in 0.10.2: don't add switchable icons back. **Rivedi's own mark since 0.53, not the family palette:** a solid cream ticket with small notches and a three-dash perforation, tilted −12°, on a tonal gradient tile, coral-red `#FF6A55` → `#E23E4A` (0.66, the owner's pick t2; 0.55's coral → magenta felt cheap, its deep notches read as a camera); see **App icon** in `DESIGN.md`. The tile is a gradient vector background layer (`ic_bg_ticket`), not a colour. The bolder colours are for the icon only: in-app coral stays `Brand.Coral`. Drawables from `docs/icon/make.py --write` (`SHAPE_PICK` + `TILE_PICK` = the chosen mark and tile; ~80 px on OxygenOS + 10%, optically centred, safe-zone checked); never hand-edit them. `docs/icon/rivedi-512.png` is the 512 px Play Store/README icon. |
 | `Theme.kt`, `Fonts.kt`, `Components.kt`, `Updater.kt`, `Posters.kt`, `Fmt.kt`, `Http.kt` | Shared with the siblings: theme, the fixed DM Sans (`Fonts.kt`), Group/NavRow/Page, GitHub Releases updater; poster cache (+ `PosterBackdrop` and `Blur`: pre-blurred, cached poster backdrops). |
 
-## Screens today (0.94.8)
+## Screens today (0.94.9)
 Owner's direction (Dec 2026): **minimal, only what makes the app useful**; he dictates changes and tests each
 release on his phone. History of what he tried and rejected is in `CHANGELOG.md`; the "don't" notes below are the
 ones that matter.
@@ -305,21 +305,22 @@ the insights) → `Story.yearCard`, a 1080×1920 placard-style card in bundled N
 hours, top rated with poster, hot take, grew on me, most-used word. No review text.
 
 **Watchlist** (`WatchlistScreen.kt`) = a herd that only grows. Pinned titles first (long-press: the window's Pin / Log / Remove).
-**Films | Shows** (0.76): a compact `SlidePill` (0.78, Components.kt: as wide as its labels, flush left since 0.93.5,
-sliding thumb on the spatial spring, `SlidePillState` hoisted, label colours crossing with the thumb, a segment tick,
-muted counts). **0.80, no flicker:** the lists crossfade 150 ms (`WatchlistList` per segment), but the pill and the
-search bar are drawn once, over them: each list keeps an empty `"segments"` item (`PILL_HEIGHT` + `PILL_PAD`) and the
-pill follows that item's offset in the list on screen (`lists` map; the outgoing list while the new one lays out).
-The segment is remembered (`WatchlistPrefs.choose`, pref `segment`) across tabs and launches. **Films and Shows share
-one sort and one view (0.91, prefs `sort`/`layout`; 0.76–0.90 had a pair per segment, `sort_tv`/`layout_tv` are
-deleted on load):** changing either in one segment applies to both, and both lists go to the top (the off-screen one
-via `WatchlistPrefs.stale` → `rememberKeptListState(top = true)`, so its kept position isn't put back over the jump).
-Each segment still keeps its own scroll position otherwise (`rememberSaveableStateHolder`, inside the tab's saved state); the placeholder ("Search 9 shows") and the search
-follow the selected segment. Not a third view or a sort.
+**Films | Shows as pinned tabs over a pager (0.94.9, the owner's spec, Instagram's profile grid; 0.76–0.94.8 had a
+`SlidePill` riding in the lists, which slid half-clipped under the top bar).** `WatchlistTabs`: two equal tabs, "Films
+71" (label 15 sp Medium, cream active / muted inactive, crossing with the swipe; count 13.5 sp, dimmer; while searching,
+the matching counts), a 28 × 3 dp coral indicator that follows `pager.currentPage + currentPageOffsetFraction`, a 6 %
+white hairline 16 dp in, 48 dp (`TABS_HEIGHT`), opaque. A `HorizontalPager` (both pages composed,
+`beyondViewportPageCount = 1`) holds a `WatchlistList` per kind, each in its own `rememberSaveableStateHolder` slot with
+its own kept scroll position; tap a tab to animate there, swipe to switch. The search bar is still the
+`QuickReturnBar` (one `QuickBarState` connection for both pages), "Search watchlist"; the tabs ride under it at
+`fab.height + fab.offset` and so pin at the top once it has gone. Pages pad their tops by `WatchlistTop` (search room +
+tabs). The settled page is remembered in the 0.80 `segment` pref (`WatchlistPrefs.choose`). The search applies to
+both pages; no auto-switch to the page with matches. Films and Shows share one sort and one view (0.91, prefs
+`sort`/`layout`):** changing either applies to both, and both lists go to the top (the off-screen one via
+`WatchlistPrefs.stale` → `rememberKeptListState(top = true)`). Not a third view or a sort.
 Views: **List** (default: notification-style row with a small poster, title, `YearLine`) and **Gallery** (0.93;
 it replaced Posters in 0.93.5, a saved `LARGE` reads as Gallery: Watching then
-the watchlist as one poster grid, no headings or captions, 16 dp under the pill; long-press opens the window, as everywhere). **The pill sits 8 dp under the search bar, 4 dp above the list (0.93.2): the two read as one set of
-controls; flush with the search bar's left edge (0.93.5, the owner's ask; it was indented by `CONTENT_INSET`).**
+the watchlist as one poster grid, no headings or captions, a hair under the tabs (0.94.9); long-press opens the window, as everywhere).
 **Sorts (0.93, the owner's call: two pills; 0.93.1 labels):** **Added** (the default; tapping it again flips to
 oldest first, `ADDED_OLD`; the label never changes, a 16 dp `ArrowDownward` beside it turns 180°, so the pill doesn't
 shift; `nextListSort`) and **Rating** (IMDb, in the Diary's `Band`s on IMDb's score:

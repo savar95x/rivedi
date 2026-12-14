@@ -2,6 +2,17 @@
 
 package dev.savar.rivedi
 
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.launch
 import androidx.compose.material.icons.rounded.Theaters
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.material3.HorizontalDivider
@@ -245,22 +256,31 @@ fun WatchlistScreen(onAdd: () -> Unit, onPast: () -> Unit) {
     val watchlist = Store.watchlist()
     // Shows you're watching live here, in Shows (0.80), so the tab is useful even with an empty watchlist.
     val any = watchlist.isNotEmpty() || shelf.isNotEmpty()
-    // Each list's count for the pill: shows count what you're watching too.
-    val counts = remember(watchlist, shelf) {
+    // Each tab's count: shows count what you're watching too. While searching, the matching titles (0.94.9).
+    val counts = remember(watchlist, shelf, query) {
+        val q = Query(query)
+        fun hit(t: Title) = q.blank || q.hits(haystack(titleText(t)))
+        val watchingTitles = shelf.mapNotNull { Store.title(it.titleId) }
         val watchingIds = shelf.map { it.titleId }.toSet()
         mapOf(
-            Kind.MOVIE to watchlist.count { it.kind == Kind.MOVIE },
-            Kind.TV to watchlist.count { it.kind == Kind.TV && it.id !in watchingIds } + watchingIds.size,
+            Kind.MOVIE to watchlist.count { it.kind == Kind.MOVIE && hit(it) },
+            Kind.TV to watchlist.count { it.kind == Kind.TV && it.id !in watchingIds && hit(it) } + watchingTitles.count { hit(it) },
         )
     }
-    // The pill's thumb lives out here, above both segments' lists, so it slides across instead of jumping (0.79).
-    val pill = rememberSlidePillState()
-    // Each segment keeps its own scroll position (and its list manners) while you flip between them, and across tabs.
+    // Each tab keeps its own scroll position (and its list manners) while you swipe between them, and across tabs.
     val holder = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
-    // The segments' lists while they're on screen (two during the crossfade), for the one pill and the one search bar.
+    // The pages' lists, for the search bar's "at the top" (the page on screen).
     val lists = remember { androidx.compose.runtime.mutableStateMapOf<Kind, androidx.compose.foundation.lazy.LazyListState>() }
     val searching = query.isNotBlank()
-    // The search bar moves with the list and the button folds to its icon while it's gone, as in Gmail (0.73).
+    // Films | Shows as pinned tabs over a pager (0.94.9, the owner's spec, Instagram's profile grid): swipe or tap.
+    val kinds = remember { listOf(Kind.MOVIE, Kind.TV) }
+    val pager = androidx.compose.foundation.pager.rememberPagerState(initialPage = kinds.indexOf(segment).coerceAtLeast(0)) { kinds.size }
+    // The settled page is the remembered tab (same pref as the 0.80 segment, so saved state still loads).
+    LaunchedEffect(pager) {
+        snapshotFlow { pager.settledPage }.collect { i -> if (WatchlistPrefs.segment != kinds[i]) WatchlistPrefs.choose(ctx, kinds[i]) }
+    }
+    // The search bar moves with the list and the button folds to its icon while it's gone, as in Gmail (0.73). One
+    // connection for both pages, so either one drives the same header.
     val fab = rememberQuickBarState()
     Box(Modifier.fillMaxSize().nestedScroll(fab.connection)) {
         val nav = LocalNav.current
@@ -275,42 +295,34 @@ fun WatchlistScreen(onAdd: () -> Unit, onPast: () -> Unit) {
             }
             TabMenu(onPast)
         }) { pad ->
-            val density = androidx.compose.ui.platform.LocalDensity.current
             Box(Modifier.fillMaxSize().padding(pad).clipToBounds()) {
-                // Switching Films | Shows crossfades the lists (0.79, 150 ms). The pill and the search bar aren't part
-                // of either list (0.80): two half-faded copies of them read as a flicker.
-                androidx.compose.animation.Crossfade(segment, animationSpec = androidx.compose.animation.core.tween(150), label = "segment") { seg ->
-                    holder.SaveableStateProvider(seg.name) {
-                        WatchlistList(seg, any, shelf, onAdd, lists)
+                if (!any) {
+                    holder.SaveableStateProvider(Kind.MOVIE.name) { WatchlistList(Kind.MOVIE, any, shelf, onAdd, lists) }
+                } else {
+                    androidx.compose.foundation.pager.HorizontalPager(
+                        pager,
+                        Modifier.fillMaxSize(),
+                        // Both pages stay composed, so each keeps its place and the swipe never waits on a layout.
+                        beyondViewportPageCount = 1,
+                        key = { kinds[it].name },
+                    ) { i ->
+                        holder.SaveableStateProvider(kinds[i].name) { WatchlistList(kinds[i], any, shelf, onAdd, lists) }
                     }
-                }
-                if (any) {
-                    // The pill rides where the list keeps room for it (the "segments" item), in the list on screen;
-                    // while the lists crossfade it stays put on the outgoing one until the new one has laid out.
-                    val pillTop = remember {
-                        derivedStateOf {
-                            fun top(k: Kind) = lists[k]?.layoutInfo?.let { info -> info.visibleItemsInfo.firstOrNull { it.key == "segments" }?.let { it.offset + info.beforeContentPadding } }
-                            top(WatchlistPrefs.segment) ?: Kind.entries.firstNotNullOfOrNull { k -> if (k != WatchlistPrefs.segment) top(k) else null }
-                        }
-                    }
-                    SlidePill(
-                        pill, listOf(Kind.MOVIE, Kind.TV), segment,
-                        { (if (it == Kind.TV) "Shows" else "Films") to (counts[it] ?: 0).toString() },
-                        Modifier
-                            .offset { IntOffset(0, pillTop.value ?: -100_000) }
-                            // Flush with the search bar's left edge (0.93.5, the owner's ask; was CONTENT_INSET in).
-                            .padding(start = 16.dp),
-                    ) { WatchlistPrefs.choose(ctx, it) }
-                    // The search bar rides over the list, moving with it 1:1 (0.73; 0.42 slid it in and out on a trigger).
-                    val atTop by remember { derivedStateOf { lists[WatchlistPrefs.segment]?.canScrollBackward != true } }
-                    val n = counts[segment] ?: 0
+                    // The search bar rides over the pages, moving with the list 1:1 (0.73); the tabs ride under it and
+                    // pin at the top once it has gone (0.94.9): never half under the top bar.
+                    val atTop by remember { derivedStateOf { lists[kinds[pager.currentPage]]?.canScrollBackward != true } }
                     QuickReturnBar(fab, pinned = atTop || searching) {
                         SearchField(
-                            WatchlistPrefs.query, { WatchlistPrefs.query = it }, "Search $n " + if (segment == Kind.TV) (if (n == 1) "show" else "shows") else (if (n == 1) "film" else "films"),
+                            WatchlistPrefs.query, { WatchlistPrefs.query = it }, "Search watchlist",
                             options = { close -> WatchlistOptions(close) },
                             optionsLabel = WatchlistPrefs.sort.short,
                         )
                     }
+                    val scope = rememberCoroutineScope()
+                    WatchlistTabs(
+                        pager, kinds, counts,
+                        Modifier.align(Alignment.TopCenter).offset { IntOffset(0, (fab.height + fab.offset).roundToInt()) },
+                    ) { i -> scope.launch { pager.animateScrollToPage(i) } }
                 }
             }
         }
@@ -326,8 +338,72 @@ fun WatchlistScreen(onAdd: () -> Unit, onPast: () -> Unit) {
     }
 }
 
-/** Space above and below the pill in its list item. */
-private val PILL_PAD = 4.dp
+/** The Films | Shows tabs row (0.94.9): 48 dp, opaque, pinned under the top bar once the search bar has gone. */
+internal val TABS_HEIGHT = 48.dp
+
+/** What the pages pad their tops by: the search bar's room, then the tabs. */
+internal val WatchlistTop = QuickBarSpace + TABS_HEIGHT
+
+/**
+ * Films | Shows (0.94.9, the owner's spec): two equal tabs, "Films 71", the label 15 sp Medium (cream when active,
+ * muted when not, crossing as you swipe), the count 13.5 sp, dimmer; a 28 × 3 dp coral pill under the active one that
+ * follows the pager's swipe continuously; a 6 % white hairline along the bottom, 16 dp in. No pill and no filled
+ * segment. Tap a tab to go to it.
+ */
+@Composable
+private fun WatchlistTabs(
+    pager: androidx.compose.foundation.pager.PagerState,
+    kinds: List<Kind>,
+    counts: Map<Kind, Int>,
+    modifier: Modifier,
+    onTap: (Int) -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val coral = Accent.fill
+    val hair = Color.White.copy(alpha = 0.06f)
+    Box(
+        modifier.fillMaxWidth().height(TABS_HEIGHT).background(scheme.surface)
+            .drawBehind {
+                val inset = 16.dp.toPx()
+                drawRect(hair, topLeft = Offset(inset, size.height - 1.dp.toPx()), size = Size(size.width - inset * 2, 1.dp.toPx()))
+                // The indicator, where the swipe is: between the two tabs' centres as the pager moves.
+                val pos = (pager.currentPage + pager.currentPageOffsetFraction).coerceIn(0f, (kinds.size - 1).toFloat())
+                val tab = size.width / kinds.size
+                val w = 28.dp.toPx()
+                val h = 3.dp.toPx()
+                val cx = tab * (pos + 0.5f)
+                drawRoundRect(coral, topLeft = Offset(cx - w / 2, size.height - h), size = Size(w, h), cornerRadius = CornerRadius(h / 2, h / 2))
+            },
+    ) {
+        Row(Modifier.fillMaxSize()) {
+            kinds.forEachIndexed { i, k ->
+                // How far this tab is from the swipe: 0 = active, 1 = the other one.
+                val away = (pager.currentPage + pager.currentPageOffsetFraction - i).let { kotlin.math.abs(it) }.coerceIn(0f, 1f)
+                val label = androidx.compose.ui.graphics.lerp(scheme.onSurface, scheme.onSurfaceVariant, away)
+                Box(
+                    Modifier.weight(1f).fillMaxSize().clickable(onClickLabel = if (k == Kind.TV) "Shows" else "Films") { onTap(i) },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            if (k == Kind.TV) "Shows" else "Films",
+                            style = MaterialTheme.typography.titleSmall.copy(fontSize = 15.sp, fontWeight = FontWeight.Medium),
+                            color = label,
+                            maxLines = 1,
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            (counts[k] ?: 0).toString(),
+                            style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.5.sp, fontWeight = FontWeight.Normal, fontFeatureSettings = "tnum"),
+                            color = scheme.onSurfaceVariant.copy(alpha = 0.75f),
+                            maxLines = 1,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
 
 /** One segment's list: the pill's place, Watching (shows), then the watchlist's groups. */
 @Composable
@@ -375,7 +451,7 @@ private fun BoxScope.WatchlistList(
         Modifier.fillMaxSize(),
         state = list,
         // The count at the end is the bottom room when it shows (0.93.2, [EndCount]).
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = if (!any || searching || (all.isEmpty() && watchingAll.isEmpty())) LIST_END else 0.dp, top = if (!any) 0.dp else QuickBarSpace),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = if (!any || searching || (all.isEmpty() && watchingAll.isEmpty())) LIST_END else 0.dp, top = if (!any) 0.dp else WatchlistTop),
     ) {
         val ix = Indexer(this)
         marks.marks = ix.marks
@@ -391,10 +467,6 @@ private fun BoxScope.WatchlistList(
             }
             return@LazyColumn
         }
-        // Films | Shows (0.76): room for the pill, which is drawn over the lists (0.80, see WatchlistScreen).
-        // 8 dp under the search bar (its own margin), 4 dp under (0.93.2: the pill and the search bar read as one set
-        // of controls; 0.80–0.93.1 had 4 dp above too).
-        ix.item("segments") { Spacer(Modifier.padding(bottom = PILL_PAD).height(PILL_HEIGHT).fillMaxWidth()) }
         if (all.isEmpty() && watchingAll.isEmpty()) {
             ix.item("none") {
                 Text(
@@ -415,8 +487,8 @@ private fun BoxScope.WatchlistList(
             watching.forEach { (w, _) -> markOf["w:" + w.id] = "Watching" }
             groups.forEach { (label, ts) -> ts.forEach { markOf[it.id] = label ?: "" } }
             fun key(c: Pair<Title, Watch?>) = c.second?.let { "w:" + it.id } ?: c.first.id
-            // 16 dp under the pill (its 4 + 12), twice the gap above it: the controls together, the wall a step apart.
-            ix.item("galleryTop") { Spacer(Modifier.height(12.dp)) }
+            // The wall starts right under the tabs, a hair apart (0.94.9), as a profile grid does.
+            ix.item("galleryTop") { Spacer(Modifier.height(GALLERY_GAP)) }
             ix.grid(cells, 3, { "g:" + key(it) }, gap = GALLERY_GAP, mark = { markOf[key(it)]?.ifBlank { null } }) { (t, w), m ->
                 if (w != null) {
                     val nav = LocalNav.current
@@ -457,7 +529,7 @@ private fun BoxScope.WatchlistList(
             EndCount(if (seg == Kind.MOVIE) n else 0, if (seg == Kind.TV) n else 0, if (view == ListView.LIST) CONTENT_INSET else GRID_INSET)
         }
     }
-    FastScroller(list, { marks.marks.at(it) }, clearTop = QuickBarSpace)
+    FastScroller(list, { marks.marks.at(it) }, clearTop = WatchlistTop)
 }
 
 /**

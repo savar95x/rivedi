@@ -79,7 +79,7 @@ fixed. Check every change against them. If a change needs to break one, ask the 
   Watchlist's Posters view use `GRID_INSET`; everything below uses `CONTENT_INSET`.
 - **`CONTENT_INSET` = 20 dp** (Components.kt), measured from the card or grid's left edge: every section heading and
   inline line in lists starts there. Diary month and rating headings (List), the year line, the Watching group
-  (List), Watchlist groups ("Pinned", "This month", decades; List), the Films | Shows pill (both views), Tonight's
+  (List), Watchlist groups ("Pinned", "This month", decades; List), the Films | Shows tabs (centred in their halves, 0.94.9), Tonight's
   "Mood", Rewind's headings, Lines, the year page, Group titles (Settings), the title page's "Your watches"
   (16 dp page margin + the inset), result lines. Content lines up with it too: the Diary's List dates and the
   Watchlist's row posters start at the inset; poster grids stay flush with the card edge. Switching tabs or views
@@ -94,13 +94,12 @@ fixed. Check every change against them. If a change needs to break one, ask the 
   title. Neutral: no coral, no glow.
 - **Show entries (0.80):** the show, not seasons: "Arcane" + the TV mark; "· S3" (or "S3–4") muted after the title
   only when an entry covers part of a show. Never "Season 2" or "Seasons 1–2" on a row.
-- **Films | Shows pill (0.78):** not a full-width segmented row. A pill as wide as its two labels, 32 dp tall (a
-  small chip), at `CONTENT_INSET` under the search bar: quiet track (`surfaceContainerHighest`), the selected label
-  on a thumb in the selected colour (cream with ink text) that slides and
-  resizes on the spatial spring (0.79); each label's colour follows how much of it the thumb covers, so they cross as
-  it moves; the other label muted; each count after its label at 60 % (`SlidePill`); a segment tick on change; the
-  list below crossfades (150 ms) to the other segment while the pill and the search bar stay solid (0.80: drawn once,
-  over both lists). No swiping between segments.
+- **Watchlist Films | Shows tabs (0.94.9, the owner's spec; replaced 0.78's pill):** two equal-width tabs in a 48 dp
+  opaque row under the search bar, "Films 71": label 15 sp Medium (cream active, `onSurfaceVariant` inactive,
+  crossing with the swipe), count 13.5 sp regular at 75 % of muted; a coral (`Accent`) 28 × 3 dp round-ended
+  indicator on the row's bottom edge under the active tab, following the pager's swipe continuously; a 1 dp white 6 %
+  hairline along the bottom, 16 dp in. No pill, no filled segment. The pages swipe (a `HorizontalPager`); the row
+  rides under the search bar and pins under the top bar once the bar has scrolled away.
 - **Labels on cards are muted (0.81):** "This week, 2 years ago", "A line you kept" in `onSurfaceVariant`, never
   coral. Rewind's on-this-day rows carry the same poster glow as the Diary's card slot
   (`Pill(glow = …)`: blurred poster under the surface at 84 %), with no "2 years ago" caption under them.

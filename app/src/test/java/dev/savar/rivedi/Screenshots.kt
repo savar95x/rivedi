@@ -327,6 +327,71 @@ class Screenshots {
         WatchlistPrefs.set(ctx, ListSort.ADDED_NEW, ListView.LIST); WatchlistPrefs.segment = Kind.MOVIE; done()
     }
 
+    // ---------- 0.94.9: Films | Shows as pinned tabs over a pager ----------
+
+    private fun watchlistRoot() {
+        ThemePrefs.force(false)
+        compose.mainClock.autoAdvance = false
+        compose.setContent { RivediTheme { RivediRoot(preview = true, startTab = Tab.WATCHLIST) } }
+        compose.mainClock.advanceTimeBy(1_000)
+    }
+
+    private fun capture(name: String) =
+        compose.onRoot().captureToImage().asAndroidBitmap().let { b -> File(out, "$name.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) } }
+
+    /** The expanded header: large title, search bar, the tabs under it. Then collapsed: the tabs pinned under the bar. */
+    @Test
+    fun watchlistTabsHeader() {
+        big(); WatchlistPrefs.set(ctx, ListSort.ADDED_NEW, ListView.LIST)
+        watchlistRoot()
+        capture("watchlist_tabs_expanded_dark")
+        val d = ctx.resources.displayMetrics.density
+        compose.onRoot().performTouchInput { swipeUp(startY = 800f * d, endY = 250f * d, durationMillis = 500) }
+        compose.mainClock.advanceTimeBy(2_000)
+        compose.onNode(androidx.compose.ui.test.hasText("Shows")).assertExists()
+        capture("watchlist_tabs_collapsed_dark")
+        done()
+    }
+
+    /** Swipe the content sideways to Shows and back (List and Gallery); tap a tab to go to it. Each page keeps its place. */
+    @Test
+    fun watchlistTabsSwipe() {
+        big(); WatchlistPrefs.set(ctx, ListSort.ADDED_NEW, ListView.GALLERY)
+        watchlistRoot()
+        val d = ctx.resources.displayMetrics.density
+        compose.onRoot().performTouchInput { swipeLeft(startX = 380f * d, endX = 40f * d, durationMillis = 300) }
+        compose.mainClock.advanceTimeBy(1_500)
+        org.junit.Assert.assertEquals(Kind.TV, WatchlistPrefs.segment)
+        capture("watchlist_tabs_shows_gallery_dark")
+        compose.onRoot().performTouchInput { swipeRight(startX = 40f * d, endX = 380f * d, durationMillis = 300) }
+        compose.mainClock.advanceTimeBy(1_500)
+        org.junit.Assert.assertEquals(Kind.MOVIE, WatchlistPrefs.segment)
+        WatchlistPrefs.set(ctx, ListSort.ADDED_NEW, ListView.LIST)
+        compose.mainClock.advanceTimeBy(500)
+        // Films scrolled down; Shows by a tap; back to Films by a tap: Films is where it was.
+        compose.onRoot().performTouchInput { swipeUp(startY = 800f * d, endY = 400f * d, durationMillis = 500) }
+        compose.mainClock.advanceTimeBy(1_500)
+        compose.onNode(androidx.compose.ui.test.hasClickLabel("Shows")).performClick()
+        compose.mainClock.advanceTimeBy(1_500)
+        org.junit.Assert.assertEquals(Kind.TV, WatchlistPrefs.segment)
+        compose.onNode(androidx.compose.ui.test.hasClickLabel("Films")).performClick()
+        compose.mainClock.advanceTimeBy(1_500)
+        org.junit.Assert.assertEquals(Kind.MOVIE, WatchlistPrefs.segment)
+        capture("watchlist_tabs_back_dark")
+        WatchlistPrefs.segment = Kind.MOVIE; done()
+    }
+
+    /** Searching on Films for something only a show matches: the counts follow, Films stays, with its no-matches line. */
+    @Test
+    fun watchlistTabsSearch() {
+        big(); WatchlistPrefs.set(ctx, ListSort.ADDED_NEW, ListView.LIST)
+        WatchlistPrefs.query = "Mourinho"
+        watchlistRoot()
+        org.junit.Assert.assertEquals(Kind.MOVIE, WatchlistPrefs.segment)
+        capture("watchlist_tabs_search_dark")
+        WatchlistPrefs.query = ""; done()
+    }
+
     /** A show in progress (0.76): +1 episode, season and episode, Finished season, Stop watching. */
     @Test fun progressPage() {
         big()
