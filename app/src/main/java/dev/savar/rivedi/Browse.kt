@@ -375,7 +375,9 @@ internal fun Pill(
     content: @Composable RowScope.() -> Unit,
 ) {
     val container = color ?: MaterialTheme.colorScheme.surfaceContainer
-    Surface(color = container, shape = shape, modifier = modifier.fillMaxWidth()) {
+    // Text always in the page's cream, whatever the surface (0.94.2: a custom colour gave Surface no content colour,
+    // so a lifted row's title came out dark grey).
+    Surface(color = container, contentColor = MaterialTheme.colorScheme.onSurface, shape = shape, modifier = modifier.fillMaxWidth()) {
         Box {
             if (glow != null && glow.poster.isNotBlank()) {
                 PosterBackdrop(glow, Modifier.matchParentSize(), blur = 24.dp, placeholder = false)

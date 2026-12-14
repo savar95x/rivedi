@@ -400,7 +400,7 @@ internal fun PeekLayer(nav: Nav) {
             }
         }
         // The lifted poster or row, where it was, a little larger: outlined in cream, or (a row with its pill) on a
-        // lighter surface with a deep shadow and no outline.
+        // lighter surface with a deep shadow; both keep the cream outline (0.94.2).
         val k = (1f + (spec.scale - 1f) * t) * (0.85f + 0.15f * stay.value)
         val shapeNow = spec.shape.at(t)
         Box(
@@ -409,7 +409,8 @@ internal fun PeekLayer(nav: Nav) {
                 .size(with(density) { a.width.toDp() }, with(density) { a.height.toDp() })
                 .graphicsLayer { scaleX = k; scaleY = k; alpha = stay.value }
                 .shadow((if (pill) 24.dp else 16.dp) * t, shapeNow, ambientColor = Color.Black, spotColor = Color.Black)
-                .then(if (pill) Modifier else Modifier.border(1.5.dp, Brand.Cream.copy(alpha = 0.85f * t), shapeNow))
+                // The cream outline, on a lifted row with its pill too (0.94.2, the owner's call).
+                .border(1.5.dp, Brand.Cream.copy(alpha = 0.85f * t), shapeNow)
                 .clip(shapeNow),
         ) {
             spec.lifted(spec.shared) { open() }

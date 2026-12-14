@@ -742,7 +742,7 @@ class Screenshots {
 
     // ---------- 0.94.1: the quieter subheading, the date in the credits, steadier long-presses ----------
 
-    /** A film with a full release date: "1980 · 2h 24m" under the name, "Released 23 May 1980" in the credits. */
+    /** A film with a full release date: "23 May 1980 · 2h 24m" under the name (0.94.2). */
     @Test
     @Config(sdk = [35], qualifiers = "w411dp-h2000dp-xxhdpi")
     fun stageFullDate() {
@@ -755,7 +755,7 @@ class Screenshots {
         stage("stage_fulldate_dark", t.id)
     }
 
-    /** A film with only a year: the year alone up top, no Released line. */
+    /** A film with only a year: the year alone up top. */
     @Test
     @Config(sdk = [35], qualifiers = "w411dp-h2000dp-xxhdpi")
     fun stageYearOnly() {
@@ -765,17 +765,39 @@ class Screenshots {
         stage("stage_yearonly_dark", t.id)
     }
 
-    /** A show that has ended: "2019 – 2024 · 5 seasons", "Premiered 26 July 2019". */
+    /** An ended show (0.94.2): "2010 – 2017 · 4 seasons · 1h 28m episodes", on two lines if it must. */
     @Test
     @Config(sdk = [35], qualifiers = "w411dp-h2000dp-xxhdpi")
     fun stageEnded() {
         Fixtures.seed()
-        Imdb.seed(mapOf("tt1190634" to "8.6"))
-        val t = Title("wd:Q4", Kind.TV, "The Boys", 2019, qid = "Q4", credit = "Eric Kripke", seasons = 5, endYear = 2024, released = "2019-07-26",
-            imdb = "tt1190634", genres = listOf("Superhero television series", "Drama"), cast = listOf("Karl Urban", "Jack Quaid", "Antony Starr"),
+        Imdb.seed(mapOf("tt1475582" to "9.1"))
+        val t = Title("wd:Q4", Kind.TV, "Sherlock", 2010, qid = "Q4", credit = "Mark Gatiss, Steven Moffat", seasons = 4, endYear = 2017, released = "2010-07-25",
+            runtime = 88, imdb = "tt1475582", genres = listOf("Crime television series", "Drama"), cast = listOf("Benedict Cumberbatch", "Martin Freeman", "Una Stubbs"),
             watchlistAt = System.currentTimeMillis() - 3L * 86_400_000, detailsAt = Long.MAX_VALUE / 2, detailsV = Wiki.DETAILS_V)
         Store.putTitle(t)
         stage("stage_ended_dark", t.id)
+    }
+
+    /** An ongoing show: "2022 – Present · 2 seasons · 45m episodes". */
+    @Test
+    @Config(sdk = [35], qualifiers = "w411dp-h2000dp-xxhdpi")
+    fun stageOngoing() {
+        Fixtures.seed()
+        val t = Title("wd:Q5", Kind.TV, "Severance", 2022, qid = "Q5", credit = "Dan Erickson", seasons = 2, ongoing = true, runtime = 50, released = "2022-02-18",
+            watchlistAt = System.currentTimeMillis(), detailsAt = Long.MAX_VALUE / 2, detailsV = Wiki.DETAILS_V)
+        Store.putTitle(t)
+        stage("stage_ongoing_dark", t.id)
+    }
+
+    /** A show without a runtime: the run and seasons only. */
+    @Test
+    @Config(sdk = [35], qualifiers = "w411dp-h2000dp-xxhdpi")
+    fun stageNoRuntime() {
+        Fixtures.seed()
+        val t = Title("wd:Q6", Kind.TV, "The Office", 2005, qid = "Q6", credit = "Greg Daniels", seasons = 9, endYear = 2013,
+            watchlistAt = System.currentTimeMillis(), detailsAt = Long.MAX_VALUE / 2, detailsV = Wiki.DETAILS_V)
+        Store.putTitle(t)
+        stage("stage_noruntime_dark", t.id)
     }
 
     /** Hold a Gallery poster, drag over Pin and let go: Pin runs, and the wall hasn't moved an inch. */

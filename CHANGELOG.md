@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.94.2] - 2026-12-14
+- Readable lifted rows on long-press, the full release date back under the title, and episode length for shows.
+  - The lifted Diary row has its cream outline back, and its title is cream again (it came out dark grey).
+  - Under a film's title: "23 May 1980 · 2h 24m". The Released / Premiered line in the credits is gone.
+  - Shows: "2010 – 2017 · 4 seasons · 1h 28m episodes"; the episode length moves to its own line if it won't fit.
+
 ## [0.94.1] - 2026-12-14
 - Quieter title subheading, release date moved to the credits, steadier long-press windows, and a new action pill on list rows.
   - Under the title: just the year and the length ("1980 · 2h 24m"; an ended show "2019 – 2024 · 5 seasons"), with a

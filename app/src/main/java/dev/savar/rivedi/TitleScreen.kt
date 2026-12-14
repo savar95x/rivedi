@@ -262,8 +262,7 @@ fun TitleScreen(id: String, from: String? = null) {
 
             // Starring: the top-billed cast, then who made it. Names open a Google search.
             val cast = t.cast.take(3)
-            val released = TitlePage.released(t)
-            if (cast.isNotEmpty() || t.credit.isNotBlank() || released != null) {
+            if (cast.isNotEmpty() || t.credit.isNotBlank()) {
                 if (cast.isNotEmpty()) {
                     item(key = "cast") { SpacedCaps("Starring", Modifier.padding(top = 34.dp)) }
                     cast.forEachIndexed { i, name ->
@@ -272,15 +271,6 @@ fun TitleScreen(id: String, from: String? = null) {
                 }
                 if (t.credit.isNotBlank()) item(key = "credit") {
                     CreditLine(t, Modifier.padding(horizontal = 24.dp).padding(top = if (cast.isEmpty()) 34.dp else 14.dp)) { openUrl(ctx, TitlePage.google(it)) }
-                }
-                // The exact date (0.94.1), in the credit's style, right under it (or in its place).
-                if (released != null) item(key = "released") {
-                    val top = when {
-                        t.credit.isNotBlank() -> 6.dp
-                        cast.isEmpty() -> 34.dp
-                        else -> 14.dp
-                    }
-                    LabelValue(released.first, released.second, Modifier.padding(horizontal = 24.dp).padding(top = top))
                 }
             }
 
@@ -356,41 +346,24 @@ object TitlePage {
         } ?: t.year?.toString()
     }
 
-    /** The second half of the date line: a film's runtime ("1h 33m"), a show's seasons ("5 seasons"); null if unknown. */
-    fun length(t: Title): String? = if (t.kind == Kind.TV) {
+    /** A show's seasons, "4 seasons" / "1 season", or null. */
+    fun seasons(t: Title): String? =
         (t.seasons ?: t.seasonEpisodes.size.takeIf { it > 0 })?.let { if (it == 1) "1 season" else "$it seasons" }
-    } else {
-        Fmt.runtime(t.runtime)
-    }
 
-    /** The year: from [Title.released], else [Title.year]; a show that has ended, its run ("2019 – 2024", [Fmt.years]). */
-    fun year(t: Title): String? {
+    /** A show's run by [Fmt.years] ("2010 – 2017", "2022 – Present", "2019"), its start from [Title.released] if known. */
+    fun run(t: Title): String? {
         val y = t.released.take(4).toIntOrNull() ?: t.year ?: return null
-        if (t.kind == Kind.TV && !t.ongoing) {
-            val end = t.endYear
-            if (end != null && end > y) return Fmt.years(t.copy(year = y))
-        }
-        return y.toString()
+        return Fmt.years(t.copy(year = y))
     }
-
-    /** The line under the name (0.94.1): the year and the length, "1980 · 2h 24m", only those known. */
-    fun dateLine(t: Title): List<String> = listOfNotNull(year(t), length(t))
-
-    private val LONG_DAY = java.time.format.DateTimeFormatter.ofPattern("d MMMM yyyy", java.util.Locale.ENGLISH)
-    private val LONG_MONTH = java.time.format.DateTimeFormatter.ofPattern("MMMM yyyy", java.util.Locale.ENGLISH)
 
     /**
-     * The exact date, for the credits (0.94.1): "Released" + "23 May 1980" (films) or "Premiered" + "26 July 2019"
-     * (shows); a year and month, "May 1980". Null for a year alone: the year is already under the name.
+     * The line under the name (0.94.2), only what's known, a dot between: a film's full date and runtime, "23 May 1980 ·
+     * 2h 24m"; a show's run, seasons and episode length, "2010 – 2017 · 4 seasons · 1h 28m episodes".
      */
-    fun released(t: Title): Pair<String, String>? {
-        val r = t.released
-        val v = when (r.length) {
-            10 -> runCatching { LONG_DAY.format(java.time.LocalDate.parse(r)) }.getOrNull()
-            7 -> runCatching { LONG_MONTH.format(java.time.YearMonth.parse(r)) }.getOrNull()
-            else -> null
-        } ?: return null
-        return (if (t.kind == Kind.TV) "Premiered" else "Released") to v
+    fun dateLine(t: Title): List<String> = if (t.kind == Kind.TV) {
+        listOfNotNull(run(t), seasons(t), Fmt.runtime(t.runtime)?.let { "$it episodes" })
+    } else {
+        listOfNotNull(date(t), Fmt.runtime(t.runtime))
     }
 
     /** Tomatoes, Metacritic, IMDb, in that order, only the ones there are: (label, value, the source's full name). */
@@ -498,14 +471,34 @@ private fun StageHero(t: Title, from: String?, top: androidx.compose.ui.unit.Dp,
     }
 }
 
-/** `1980 · 2h 24m` (0.94.1): quiet, a small round dot between the two, nothing either side. */
+/**
+ * `23 May 1980 · 2h 24m` (0.94.1's quiet style): a small round dot between the parts, nothing either side. If it won't
+ * fit on one line (a show's "… · 1h 28m episodes"), the last part moves to a second centred line: never shrunk or cut.
+ */
 @Composable
 private fun DateLine(parts: List<String>) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        parts.forEachIndexed { i, p ->
-            if (i > 0) Box(Modifier.padding(horizontal = 10.dp).size(3.dp).background(Dot, CircleShape))
-            Text(p, style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.5.sp, fontFeatureSettings = "tnum"), color = Caption, maxLines = 1)
+    @Composable
+    fun Line(ps: List<String>) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            ps.forEachIndexed { i, p ->
+                if (i > 0) Box(Modifier.padding(horizontal = 10.dp).size(3.dp).background(Dot, CircleShape))
+                Text(p, style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.5.sp, fontFeatureSettings = "tnum"), color = Caption, maxLines = 1, softWrap = false)
+            }
         }
+    }
+    androidx.compose.ui.layout.Layout(
+        content = {
+            Line(parts)
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Line(parts.dropLast(1))
+                Line(parts.takeLast(1))
+            }
+        },
+        modifier = Modifier.padding(horizontal = 24.dp),
+    ) { m, c ->
+        val one = m[0].measure(c.copy(minWidth = 0, maxWidth = androidx.compose.ui.unit.Constraints.Infinity))
+        val p = if (one.width <= c.maxWidth || parts.size < 2) one else m[1].measure(c.copy(minWidth = 0))
+        layout(p.width.coerceAtMost(c.maxWidth), p.height) { p.place(0, 0) }
     }
 }
 
@@ -679,17 +672,6 @@ private fun CreditLine(t: Title, modifier: Modifier = Modifier, onName: (String)
                 ) { onName(n) },
             ) { append(n) }
         }
-    }
-    Text(text, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant, modifier = modifier)
-}
-
-/** "Released **23 May 1980**": the credit line's style, a muted label and a brighter value. */
-@Composable
-private fun LabelValue(label: String, value: String, modifier: Modifier = Modifier) {
-    val scheme = MaterialTheme.colorScheme
-    val text = androidx.compose.ui.text.buildAnnotatedString {
-        append("$label ")
-        withStyle(androidx.compose.ui.text.SpanStyle(color = scheme.onSurface, fontWeight = FontWeight.Medium)) { append(value) }
     }
     Text(text, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant, modifier = modifier)
 }

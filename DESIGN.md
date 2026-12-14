@@ -105,7 +105,7 @@ fixed. Check every change against them. If a change needs to break one, ask the 
   coral. Rewind's on-this-day rows carry the same poster glow as the Diary's card slot
   (`Pill(glow = …)`: blurred poster under the surface at 84 %), with no "2 years ago" caption under them.
 - **Diary list row long-press (0.94.1, the owner's design): an action pill, not the window.** The row lifts in place
-  (1.03) on `#232327` with a deep soft shadow and no outline; the rest blurs and dims as usual. One fully round pill
+  (1.03) on `#232327` with a deep soft shadow and the cream outline (0.94.2: back; its text at full strength); the rest blurs and dims as usual. One fully round pill
   (6 dp inside, `rgba(40,40,44,.92)`, soft shadow) 10 dp above the row, or below if there's no room: Story · Edit ·
   Log again, icon + label, 44 dp, never wrapping, no meta line. If row and pill don't fit between the top bar and the
   tab bar, the row slides (200 ms) to the nearest place where they do, then the pill shows; it slides back on close.
@@ -116,9 +116,10 @@ fixed. Check every change against them. If a change needs to break one, ask the 
   not, nothing side by side but the ratings. Top bar: back · bookmark (watchlist, with Undo) · ⋮ (Trailer is in it;
   Streaming is gone). Hero: the poster 146 dp wide, 14 dp corners, a deep soft shadow, a 1 dp hairline at white 6 %,
   no score on it; 30 dp, the genres (up to 3, UPPERCASE, 11.5 sp, 0.2 em, Medium, muted); 10 dp, the name in the
-  serif 34 / 37 sp, centred, balanced lines (`LineBreak.Heading`), never ellipsised; 14 dp, the year line
-  `1980 · 2h 24m` (0.94.1: 13.5 sp tabular, `#8F8A83`, a 3 dp `#6A665F` dot with 10 dp either side, no rules; shows
-  "2019 · 5 seasons" or, ended, "2019 – 2024 · 5 seasons"; only what's known). The glow is drawn past the hero's
+  serif 34 / 37 sp, centred, balanced lines (`LineBreak.Heading`), never ellipsised; 14 dp, the date line
+  `23 May 1980 · 2h 24m` (0.94.1's style: 13.5 sp tabular, `#8F8A83`, a 3 dp `#6A665F` dot with 10 dp either side, no
+  rules; 0.94.2: the full date is back; shows "2010 – 2017 · 4 seasons · 1h 28m episodes" (`Fmt.years`), the episode
+  length on a second centred line if it won't fit; only what's known). The glow is drawn past the hero's
   bottom so it fades to nothing by the ratings, never a hard band. 26 dp, the ratings strip (Tomatoes · Metacritic · IMDb,
   only those there are, equal columns, white 7 % hairlines around and between, value 17 sp Medium over its label
   11.5 sp muted; tap = Google). 24 dp, **Log it / Log again** (54 dp, fully round, cream), a show's tonal Start /
@@ -127,8 +128,7 @@ fixed. Check every change against them. If a change needs to break one, ask the 
   17.5 sp Medium, 5 lines; the memos. Older ones as 20 dp slim rows: pill, date over the first line, ›; long-press
   shares. Three, then "Show all n" in place. Tap opens `EntryPage`, the full watch card), Lines you kept (plain
   rows), **Starring** (top 3 names, 15.5 sp cream, 13 dp padding, white 6 % hairlines; then "Directed by **X**" /
-  "Created by", names search Google; 6 dp under it, in the same style, "Released **23 May 1980**" / "Premiered **26
-  July 2019**", full month names, "May 1980" for a year and month, none for a year alone), then an outlined 52 dp "Search on Google" pill (white 10 % border). Cards and
+  "Created by", names search Google; 0.94.1's "Released …" line under it was removed in 0.94.2), then an outlined 52 dp "Search on Google" pill (white 10 % border). Cards and
   buttons 20 dp in, text 24 dp. No other boxes, chips or dividers. The serif is for the name only on this page.
 - **Diary List row (0.89, the default view):** poster · title + the day · score, the Watchlist's `PosterRow`:
   52 dp poster with 12 dp corners at `CONTENT_INSET`, 16 dp, the title (titleMedium, one line; a show's 14 dp TV mark
