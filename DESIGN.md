@@ -98,8 +98,9 @@ fixed. Check every change against them. If a change needs to break one, ask the 
   row under the search bar (0.94.11: labels 16 dp below the field, top-aligned; 12 dp from the coral line to the first
   row; clear like the page while nothing of the list is under it, filled with the bar colour as soon as anything is
   (0.94.12); the Watchlist's top bar is `flat`, so the pinned tabs never show a seam), "Films 71": label 14 sp Medium (0.94.16) (cream active, `onSurfaceVariant` inactive,
-  crossing with the swipe), count 12.5 sp regular at 75 % of muted; a coral (`Accent`) 28 × 3 dp round-ended; the tabs are never focusable (0.94.16: a focus layer stayed behind a tapped tab)
-  indicator on the row's bottom edge under the active tab, following the pager's swipe continuously; a 1 dp white 6 %
+  crossing with the swipe), count 12.5 sp regular at 75 % of muted; a coral (`Accent`) 28 × 3 dp round-ended
+  indicator on the row's bottom edge under the active tab (the tabs are never focusable, 0.94.16: a focus layer stayed
+  behind a tapped tab), following the pager's swipe continuously; a 1 dp white 6 %
   hairline along the bottom, 16 dp in. No pill, no filled segment. The pages swipe (a `HorizontalPager`); the row
   rides under the search bar and pins under the top bar once the bar has scrolled away.
 - **Labels on cards are muted (0.81):** "This week, 2 years ago", "A line you kept" in `onSurfaceVariant`, never
