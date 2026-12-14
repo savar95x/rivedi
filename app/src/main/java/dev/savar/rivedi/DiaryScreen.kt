@@ -428,7 +428,14 @@ private fun ListRow(t: Title, w: Watch, byDate: Boolean, shape: androidx.compose
             val g = rememberGlow(t).firstOrNull()
             val page = MaterialTheme.colorScheme.surface
             val tint = androidx.compose.runtime.remember(g, page) { g?.let { it.copy(alpha = heroAlpha(it, LIFTED_ROW, page, 0.30f)) } }
-            ListRowContent(t, w, byDate, androidx.compose.ui.graphics.RectangleShape, sh, open, Modifier, null, color = LIFTED_ROW, tint = tint)
+            // From the row's own surface to the lifted one and back with the lift (0.94.13): no snap when it settles.
+            val lift = LocalLiftProgress.current
+            val rest = MaterialTheme.colorScheme.surfaceContainer
+            ListRowContent(
+                t, w, byDate, androidx.compose.ui.graphics.RectangleShape, sh, open, Modifier, null,
+                color = androidx.compose.ui.graphics.lerp(rest, LIFTED_ROW, lift),
+                tint = tint?.let { it.copy(alpha = it.alpha * lift) },
+            )
         })
     })
 }

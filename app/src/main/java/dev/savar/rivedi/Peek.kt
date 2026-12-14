@@ -138,6 +138,13 @@ enum class PeekAnchor { POSTER, ROW, PILL }
  * clipped for one half off screen, 0.93.8). [lifted] draws it again over the blur, at its size: with [shared] as its
  * poster's shared key (so tapping it flies the poster into the page), and [open] for a tap on it.
  */
+/**
+ * How far the lifted copy is lifted (0.94.13): 0 in place, 1 lifted, on the lift's own spring, out and back. A copy
+ * that looks different from the element in place (the Diary row's lighter surface and glow) blends by it, so nothing
+ * changes in a single frame when the layer goes.
+ */
+internal val LocalLiftProgress = androidx.compose.runtime.compositionLocalOf { 1f }
+
 class PeekSpec(
     val key: String,
     val shared: String?,
@@ -421,7 +428,10 @@ internal fun PeekLayer(nav: Nav) {
                 .border(1.5.dp, Brand.Cream.copy(alpha = 0.85f * t), shapeNow)
                 .clip(shapeNow),
         ) {
-            spec.lifted(spec.shared) { open() }
+            // The copy can follow the lift (0.94.13): its surface and glow blend in and out with it, never snapping.
+            androidx.compose.runtime.CompositionLocalProvider(LocalLiftProgress provides p.value.coerceIn(0f, 1f)) {
+                spec.lifted(spec.shared) { open() }
+            }
         }
         val gapPx = with(density) { (if (pill) ACTION_PILL_GAP else WINDOW_GAP).toPx() }
         val top = safe.getTop(density) + with(density) { 8.dp.toPx() }

@@ -1,5 +1,8 @@
 # Changelog
 
+## [0.94.13] - 2026-12-14
+- Diary long-press: the row's lighter colour and warm glow now fade back smoothly when you let go, instead of snapping off at the end.
+
 ## [0.94.12] - 2026-12-14
 - Watchlist: scrolling back up mid-list no longer shows posters through the Films / Shows tabs; they stay solid whenever the list is under them.
 
