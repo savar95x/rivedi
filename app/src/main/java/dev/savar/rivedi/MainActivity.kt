@@ -237,6 +237,9 @@ class Nav(
 
 val LocalNav = staticCompositionLocalOf<Nav> { error("no Nav") }
 
+/** The running root's [Nav], for tests that drive a gesture and check what it did. */
+internal var lastNav: Nav? = null
+
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
@@ -288,6 +291,7 @@ fun RivediRoot(
 
     BackHandler(enabled = stack.isEmpty() && tab != Tab.DIARY) { tab = Tab.DIARY }
 
+    lastNav = nav
     CompositionLocalProvider(LocalNav provides nav) {
         // Tabs and pages are one stack, so opening a page moves both screens together (Material's shared X axis,
         // as in Hiatus's editor): the new one slides in from the side while the old one slides away and fades.

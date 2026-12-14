@@ -370,9 +370,11 @@ internal fun Pill(
     padding: androidx.compose.foundation.layout.PaddingValues = androidx.compose.foundation.layout.PaddingValues(start = 12.dp, end = 16.dp, top = 12.dp, bottom = 12.dp),
     /** A film whose poster glows faintly behind the row, as in the Diary's card slot (0.81, Rewind's memories). */
     glow: Title? = null,
+    /** The row's surface, if not the usual (0.94.1: a lifted Diary row is a step lighter). */
+    color: androidx.compose.ui.graphics.Color? = null,
     content: @Composable RowScope.() -> Unit,
 ) {
-    val container = MaterialTheme.colorScheme.surfaceContainer
+    val container = color ?: MaterialTheme.colorScheme.surfaceContainer
     Surface(color = container, shape = shape, modifier = modifier.fillMaxWidth()) {
         Box {
             if (glow != null && glow.poster.isNotBlank()) {
@@ -619,10 +621,11 @@ internal fun PosterRow(
     titleSuffix: (@Composable () -> Unit)? = null,
     trailing: (@Composable () -> Unit)? = null,
     modifier: Modifier = Modifier,
+    color: androidx.compose.ui.graphics.Color? = null,
 ) {
     // Leaner since 0.93.11 (the owner: the List is for reading and scrolling, the Gallery shows the posters): a 44 dp
     // poster (was 52) and 10 dp above and below (was 12), 86 dp a row instead of 102.
-    Pill(onClick = onClick, modifier = modifier, shape = shape, onLongClick = onLongClick, padding = androidx.compose.foundation.layout.PaddingValues(start = CONTENT_INSET, end = 16.dp, top = ROW_PAD, bottom = ROW_PAD)) {
+    Pill(onClick = onClick, modifier = modifier, shape = shape, onLongClick = onLongClick, color = color, padding = androidx.compose.foundation.layout.PaddingValues(start = CONTENT_INSET, end = 16.dp, top = ROW_PAD, bottom = ROW_PAD)) {
         Poster(t, ROW_POSTER, corner = 10.dp, showName = false, shared = shared)
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
@@ -675,6 +678,8 @@ internal fun GalleryTile(
     BoxWithConstraints(
         modifier
             .liftAnchor(anchor, lifted)
+            // Once lifted, the rest of the press belongs to the window: no scrolling, press-drag-release (0.94.1).
+            .liftDrag(nav, key, anchor)
             .clip(RoundedCornerShape(GALLERY_CORNER)).focusProperties { canFocus = false }
             .combinedClickable(
                 onClick = onClick,

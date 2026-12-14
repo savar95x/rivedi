@@ -395,6 +395,9 @@ private fun GroupHeading(label: String, top: Dp = 20.dp, start: Dp = 16.dp) {
 @Composable
 private fun scoreLine(w: Watch): String = Store.settings.headlineOf(w)?.let(Scores::text).orEmpty()
 
+/** A lifted Diary row's surface (0.94.1): a step lighter than the row in place. */
+private val LIFTED_ROW = androidx.compose.ui.graphics.Color(0xFF232327)
+
 /** The score slot on the right of a Diary List row: fixed, so every score ends in the same place. */
 private val SCORE_SLOT = 44.dp
 
@@ -416,16 +419,17 @@ private fun ListRow(t: Title, w: Watch, byDate: Boolean, shape: androidx.compose
     val key = "d:" + w.id
     val lifted = nav.isLifted(key)
     val corners = rememberCorners(shape)
-    ListRowContent(t, w, byDate, shape, if (lifted) null else key, onClick, Modifier.liftAnchor(anchor, lifted)) {
-        nav.lift(haptics, PeekSpec(key, key, t, anchor.rect, LiftShape(corners, ROW_LIFT_CORNERS), 1.03f, diaryPeek(nav, t, w), onClick, PeekAnchor.ROW) { sh, open ->
+    // 0.94.1: the action pill instead of the window, the row lifted on a lighter surface; the press drags onto it.
+    ListRowContent(t, w, byDate, shape, if (lifted) null else key, onClick, Modifier.liftAnchor(anchor, lifted).liftDrag(nav, key, anchor)) {
+        nav.lift(haptics, PeekSpec(key, key, t, anchor.rect, LiftShape(corners, ROW_LIFT_CORNERS), 1.03f, diaryPeek(nav, t, w), onClick, PeekAnchor.PILL) { sh, open ->
             // Square: the layer clips the copy to the animated corners.
-            ListRowContent(t, w, byDate, androidx.compose.ui.graphics.RectangleShape, sh, open, Modifier, null)
+            ListRowContent(t, w, byDate, androidx.compose.ui.graphics.RectangleShape, sh, open, Modifier, null, color = LIFTED_ROW)
         })
     }
 }
 
 @androidx.compose.runtime.Composable
-private fun ListRowContent(t: Title, w: Watch, byDate: Boolean, shape: androidx.compose.ui.graphics.Shape, shared: String?, onClick: () -> Unit, modifier: Modifier, onLongClick: (() -> Unit)?) {
+private fun ListRowContent(t: Title, w: Watch, byDate: Boolean, shape: androidx.compose.ui.graphics.Shape, shared: String?, onClick: () -> Unit, modifier: Modifier, onLongClick: (() -> Unit)?, color: androidx.compose.ui.graphics.Color? = null) {
     val v = scoreLine(w)
     val part = if (t.kind == Kind.TV) Shows.part(w, t).ifBlank { null } else null
     // Poster · title + the day · score (0.89: the day back, muted; no review text): "Fri 11" under its month
@@ -435,6 +439,7 @@ private fun ListRowContent(t: Title, w: Watch, byDate: Boolean, shape: androidx.
         t, shape, onClick, onLongClick = onLongClick,
         shared = shared,
         modifier = modifier,
+        color = color,
         title = t.name + if (w.id in Store.rewatchIds()) " ↺" else "",
         titleLines = 1,
         line = day?.let { d -> { Text(d, style = rowSub(), color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis) } },

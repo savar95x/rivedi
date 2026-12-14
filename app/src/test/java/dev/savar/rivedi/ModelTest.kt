@@ -445,14 +445,21 @@ class ModelTest {
 
     @Test fun titlePageLines() {
         val f = Title("x", Kind.MOVIE, "Source Code", 2011, runtime = 93, released = "2011-04-01")
-        assertEquals(listOf("1 Apr 2011", "1h 33m"), TitlePage.dateLine(f))
-        assertEquals(listOf("Apr 2011", "45m"), TitlePage.dateLine(f.copy(released = "2011-04", runtime = 45)))
+        // 0.94.1: the year and the length under the name; the exact date moves to the credits.
+        assertEquals(listOf("2011", "1h 33m"), TitlePage.dateLine(f))
+        assertEquals(listOf("2011", "45m"), TitlePage.dateLine(f.copy(released = "2011-04", runtime = 45)))
         assertEquals(listOf("2011", "2h"), TitlePage.dateLine(f.copy(released = "2011", runtime = 120)))
         assertEquals(listOf("2011"), TitlePage.dateLine(f.copy(released = "", runtime = null)))
         assertEquals(emptyList<String>(), TitlePage.dateLine(Title("y", Kind.MOVIE, "Bare")))
+        assertEquals("Released" to "1 April 2011", TitlePage.released(f))
+        assertEquals("Released" to "April 2011", TitlePage.released(f.copy(released = "2011-04")))
+        assertEquals(null, TitlePage.released(f.copy(released = "2011")))
         val s = Title("s", Kind.TV, "Dark", 2017, seasons = 3, released = "2017-12-01")
-        assertEquals(listOf("1 Dec 2017", "3 seasons"), TitlePage.dateLine(s))
-        assertEquals(listOf("1 Dec 2017", "1 season"), TitlePage.dateLine(s.copy(seasons = 1)))
+        assertEquals(listOf("2017", "3 seasons"), TitlePage.dateLine(s))
+        assertEquals(listOf("2017", "1 season"), TitlePage.dateLine(s.copy(seasons = 1)))
+        assertEquals(listOf("2017${Fmt.RANGE}2020", "3 seasons"), TitlePage.dateLine(s.copy(endYear = 2020)))
+        assertEquals(listOf("2017", "3 seasons"), TitlePage.dateLine(s.copy(endYear = 2020, ongoing = true)))
+        assertEquals("Premiered" to "1 December 2017", TitlePage.released(s))
         assertEquals("Dark 2017 TV series", TitlePage.searchQuery(s))
         assertEquals("Source Code 2011", TitlePage.searchQuery(f))
         // Only the ratings there are, in order: Tomatoes, Metacritic, IMDb.

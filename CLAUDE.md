@@ -101,7 +101,7 @@ names) and `stoppedAt` (Stop watching: off the shelf, nothing lost); `scores` ax
 | Launcher icon | One icon, the ticket (`ic_launcher_ticket`), on MainActivity itself. The owner removed the icon picker in 0.10.2: don't add switchable icons back. **Rivedi's own mark since 0.53, not the family palette:** a solid cream ticket with small notches and a three-dash perforation, tilted −12°, on a tonal gradient tile, coral-red `#FF6A55` → `#E23E4A` (0.66, the owner's pick t2; 0.55's coral → magenta felt cheap, its deep notches read as a camera); see **App icon** in `DESIGN.md`. The tile is a gradient vector background layer (`ic_bg_ticket`), not a colour. The bolder colours are for the icon only: in-app coral stays `Brand.Coral`. Drawables from `docs/icon/make.py --write` (`SHAPE_PICK` + `TILE_PICK` = the chosen mark and tile; ~80 px on OxygenOS + 10%, optically centred, safe-zone checked); never hand-edit them. `docs/icon/rivedi-512.png` is the 512 px Play Store/README icon. |
 | `Theme.kt`, `Fonts.kt`, `Components.kt`, `Updater.kt`, `Posters.kt`, `Fmt.kt`, `Http.kt` | Shared with the siblings: theme, the fixed DM Sans (`Fonts.kt`), Group/NavRow/Page, GitHub Releases updater; poster cache (+ `PosterBackdrop` and `Blur`: pre-blurred, cached poster backdrops). |
 
-## Screens today (0.94.0)
+## Screens today (0.94.1)
 Owner's direction (Dec 2026): **minimal, only what makes the app useful**; he dictates changes and tests each
 release on his phone. History of what he tried and rejected is in `CHANGELOG.md`; the "don't" notes below are the
 ones that matter.
@@ -181,7 +181,14 @@ window: dismiss. Remove (`collapses`) dismisses, shrinks the poster away, then r
 one no-overshoot spring (~200 ms), the window fading in and sliding 8 dp out from the poster's side. **Nothing changes
 in a single frame (0.93.15):** a row's corners go from its grouped shape (24 / 6 dp, `rememberCorners`) to the lifted
 24 dp each on its own (`LiftShape.at(t)`) on that same spring, and back on dismiss; the cream outline and the shadow
-fade on it too. The copy is drawn square (`RectangleShape`) and clipped by the layer to the animated corners. Elements opt in
+fade on it too. The copy is drawn square (`RectangleShape`) and clipped by the layer to the animated corners. **0.94.1, steadier:** the window's place is decided once at press time (`Placement`, `below` remembered) and never
+follows the finger or flips; **press-drag-release** (`Modifier.liftDrag` on the element, outside its clickable: once
+lifted it consumes the rest of the gesture, so the list never scrolls, and reports the finger to `PeekTouch`; the
+button under it is lit, release on it runs it, release after a drag elsewhere closes, release without a drag leaves it
+open). On the Gallery tiles and the Diary's rows. **The Diary's List rows use the action pill instead
+(`PeekAnchor.PILL`, `ActionPill`):** the row lifted on `#232327` without the outline, a round pill of Story · Edit ·
+Log again 10 dp above (or below) it, no meta line; a row that wouldn't fit with its pill between the top bar and the tab
+bar slides there first (200 ms) and back on close. Elements opt in
 with `rememberLiftAnchor` + `Modifier.liftAnchor` + `Nav.lift(PeekSpec)` (the anchor keeps the *full* rect, never
 `boundsInRoot`, 0.93.8). The Watchlist's long-press `DropdownMenu` went with it. Don't bring back the grown card or the
 iOS-style menu (0.93.2–0.93.10).
@@ -357,13 +364,15 @@ log; also from a title's ⋮ or a film's lines page. Quotes use `QuoteFont` (New
 **Title page** (`TitleScreen.kt`, redesigned in 0.94 to the owner's spec, "the poster is on stage"; every constant is
 in `DESIGN.md` → Title page). One scrolling, centred column for every title, watched or not (0.27–0.93's fixed
 unwatched screen and full-width blurred header are gone): `StageHero` (poster 146 dp with shadow and hairline,
-`posterShared` from the tapped poster, tap → `PosterViewer`, a radial glow behind it; genres; the serif name with
-balanced breaks; `TitlePage.dateLine`), `RatingsStrip` (`TitlePage.ratings`: Tomatoes, Metacritic, IMDb, only what
+`posterShared` from the tapped poster, tap → `PosterViewer`, a radial glow behind it, drawn past the hero so it fades
+out with no band (0.94.1); genres; the serif name with balanced breaks; `TitlePage.dateLine`, 0.94.1: the year and
+length only, "1980 · 2h 24m" with a dot, an ended show's run by `Fmt.years`), `RatingsStrip` (`TitlePage.ratings`: Tomatoes, Metacritic, IMDb, only what
 exists, tap → Google), `PrimaryAction` (Log it / Log again; a show's Start / "Watching · S2 · E3"; `Fmt.waiting`),
 **Your entries** (`LatestEntry` card with a round Share → story card; older `EntryRow`s, long-press shares; three,
 then "Show all n" in place; tap → `Route.Entry` → `EntryPage`, the full `WatchCard` with Edit / Share / Delete in its
 ⋮), Lines you kept (plain rows → the film's lines), **Starring** (`Title.cast`, 3 names; `CreditLine` "Directed by" /
-"Created by"; names → Google), **Search on Google** (`TitlePage.searchQuery`, " TV series" for shows). Top bar: back,
+"Created by"; names → Google; under it `TitlePage.released`, "Released 23 May 1980" / "Premiered 26 July 2019", none
+for a year alone), **Search on Google** (`TitlePage.searchQuery`, " TV series" for shows). Top bar: back,
 bookmark (watchlist, Undo), ⋮ (Share with friends, Trailer, refresh, pin, link, Wikipedia, Add a line, remove); the
 name fades into it once the big one has scrolled under it. Removed: the action row (Story → entry cards, Watchlist →
 bookmark, Trailer → ⋮, Streaming/JustWatch gone), the overview (kept in the data, never shown), the wall of every

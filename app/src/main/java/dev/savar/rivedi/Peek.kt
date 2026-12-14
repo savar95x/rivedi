@@ -9,6 +9,11 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
@@ -121,9 +126,10 @@ class PeekContent(
  * What's lifted (0.93.14), which decides the window's header: **the window adds only what the anchor doesn't show.**
  * A [POSTER] shows nothing but artwork, so the window says the name, the meta line and your part (score and date, or
  * IMDb). A [ROW] already shows the name, date and score, so the window is compact: [PeekContent.rowLine] and the
- * buttons, and the only score on screen is the row's own.
+ * buttons, and the only score on screen is the row's own. A [PILL] (0.94.1, the Diary's rows) gets no window at all:
+ * the row lifts on a lighter surface and a pill of the actions floats over or under it ([ActionPill]).
  */
-enum class PeekAnchor { POSTER, ROW }
+enum class PeekAnchor { POSTER, ROW, PILL }
 
 /**
  * A lifted poster or row ([Nav.peek]). [from]: its full rect in root coordinates (not `boundsInRoot`, which is
@@ -224,6 +230,65 @@ internal fun Modifier.peekBackdrop(nav: Nav): Modifier = graphicsLayer {
     renderEffect = if (r >= 0.5f) BlurEffect(r, r, TileMode.Clamp) else null
 }
 
+/**
+ * The finger that opened the window, while it's still down (0.94.1): press, drag, release, as in a context menu. The
+ * pressed element's [liftDrag] reports it here in root coordinates; the layer lights the button under it and, on a
+ * release after a drag, runs that button or closes. A release without a drag leaves the window open for taps.
+ */
+internal object PeekTouch {
+    var finger by mutableStateOf<Offset?>(null)
+    var moved by mutableStateOf(false)
+    internal var start: Offset = Offset.Zero
+    internal var onRelease: ((Offset) -> Unit)? = null
+}
+
+/**
+ * For a liftable element (0.94.1): once its long-press has lifted it ([Nav.peek] is [key]), the rest of that gesture
+ * belongs to the window. Every move is consumed, so the list under it never scrolls, and the finger is reported to
+ * [PeekTouch]. Put it outside the element's clickable, so it sees the events after it and before the list.
+ */
+internal fun Modifier.liftDrag(nav: Nav, key: String, anchor: LiftAnchor): Modifier = pointerInput(key) {
+    val slop = viewConfiguration.touchSlop
+    awaitEachGesture {
+        awaitFirstDown(requireUnconsumed = false)
+        var held = false
+        while (true) {
+            val c = awaitPointerEvent().changes.firstOrNull() ?: break
+            val root = anchor.rect.topLeft + c.position
+            if (!held && nav.peek?.key == key) {
+                held = true
+                PeekTouch.start = root
+                PeekTouch.moved = false
+            }
+            if (held) {
+                c.consume()
+                if (c.pressed) {
+                    PeekTouch.finger = root
+                    if (!PeekTouch.moved && (root - PeekTouch.start).getDistance() > slop) PeekTouch.moved = true
+                } else {
+                    PeekTouch.finger = null
+                    PeekTouch.onRelease?.invoke(root)
+                    PeekTouch.moved = false
+                    break
+                }
+            } else if (!c.pressed) break
+        }
+    }
+}
+
+/** Where the window goes, decided once when it opens (0.94.1): its near edge, and the lifted row's slide. */
+private class Placement {
+    /** The window's top (below) or bottom (above) edge in px, fixed at the first measure. */
+    var edge: Float? = null
+}
+
+/** The action pill (0.94.1, list rows): fully round, 6 dp inside, 44 dp buttons, so 56 dp tall. */
+private val PILL_HEIGHT = 56.dp
+private val PILL_GAP = 10.dp
+/** The tabs' bar at the bottom (56 dp and its hairline), and a collapsed top bar: what a lifted row must clear. */
+private val TAB_BAR = 57.dp
+private val TOP_BAR = 64.dp
+
 @Composable
 internal fun PeekLayer(nav: Nav) {
     val spec = nav.peek ?: return
@@ -231,6 +296,8 @@ internal fun PeekLayer(nav: Nav) {
     val p = remember(spec) { Animatable(0f) }
     // The lifted poster leaving the wall (Remove): 1 → 0.
     val stay = remember(spec) { Animatable(1f) }
+    // A row near an edge slides to where it and its pill fit (0.94.1), and back on close.
+    val slide = remember(spec) { Animatable(0f) }
     var closing by remember(spec) { mutableStateOf(false) }
     // No overshoot, about 200 ms each way.
     val motion = spring<Float>(dampingRatio = 1f, stiffness = Spring.StiffnessMedium)
@@ -242,6 +309,7 @@ internal fun PeekLayer(nav: Nav) {
         if (closing) return
         closing = true
         scope.launch {
+            launch { slide.animateTo(0f, tween(200)) }
             if (collapse) {
                 launch { p.animateTo(0f, motion) }
                 stay.animateTo(0f, tween(200))
@@ -262,19 +330,60 @@ internal fun PeekLayer(nav: Nav) {
             if (nav.peek === spec) nav.peek = null
         }
     }
+    // Buttons, by index, where they are on screen; the one under a held finger is lit.
+    val rects = remember(spec) { mutableMapOf<Int, Rect>() }
+    val hot by remember(spec) {
+        androidx.compose.runtime.derivedStateOf {
+            val f = PeekTouch.finger ?: return@derivedStateOf null
+            if (!PeekTouch.moved) null else rects.entries.firstOrNull { it.value.contains(f) }?.key
+        }
+    }
+    fun act(a: PeekAction) = close(then = a.onClick, collapse = a.collapses)
+    DisposableEffect(spec) {
+        PeekTouch.onRelease = { at ->
+            // Released after a drag: on a button runs it, anywhere else closes. Without a drag, it stays open.
+            if (PeekTouch.moved && !closing) {
+                val i = rects.entries.firstOrNull { it.value.contains(at) }?.key
+                val a = i?.let { spec.content.actions.getOrNull(it) }
+                if (a != null) act(a) else close()
+            }
+        }
+        onDispose { PeekTouch.onRelease = null; PeekTouch.finger = null }
+    }
     BackHandler(enabled = !closing) { close() }
     var origin by remember { mutableStateOf(Offset.Zero) }
     val density = LocalDensity.current
-    val scheme = MaterialTheme.colorScheme
     val glow = rememberGlow(spec.title).firstOrNull()
     val safe = WindowInsets.safeDrawing
+    val place = remember(spec) { Placement() }
     BoxWithConstraints(
         Modifier.fillMaxSize()
             .onGloballyPositioned { origin = it.positionInRoot() }
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { close() },
     ) {
         val t = p.value.coerceIn(0f, 1f)
-        val a = spec.from.translate(-origin.x, -origin.y)
+        val a0 = spec.from.translate(-origin.x, -origin.y)
+        val pill = spec.anchor == PeekAnchor.PILL
+        // A row's pill: above the row if it fits, else below; if neither fits where the row is, the row slides (once,
+        // decided now) to the nearest place where row and pill both sit between the top bar and the tab bar.
+        val plan = remember(spec, constraints.maxHeight) {
+            if (!pill) null else with(density) {
+                val e = a0.height * (spec.scale - 1f) / 2f
+                val ph = PILL_HEIGHT.toPx()
+                val g = PILL_GAP.toPx()
+                val topLimit = safe.getTop(density) + TOP_BAR.toPx() + 8.dp.toPx()
+                val bottomLimit = constraints.maxHeight - safe.getBottom(density) - TAB_BAR.toPx() - 8.dp.toPx()
+                val h = a0.height
+                fun clamp(lo: Float, hi: Float) = if (hi >= lo) a0.top.coerceIn(lo, hi) else null
+                val above = clamp(topLimit + ph + g + e, bottomLimit - h - e)
+                val below = clamp(topLimit + e, bottomLimit - h - e - g - ph)
+                val choice = listOfNotNull(above?.let { it to false }, below?.let { it to true }).minByOrNull { abs(it.first - a0.top) }
+                    ?: ((a0.top) to (a0.center.y < constraints.maxHeight / 2f))
+                choice.first - a0.top to choice.second
+            }
+        }
+        LaunchedEffect(plan) { plan?.let { if (it.first != 0f) slide.animateTo(it.first, tween(200)) } }
+        val a = a0.translate(0f, slide.value)
         // The dim, and the halo in the poster's colour behind the lifted poster.
         Canvas(Modifier.fillMaxSize()) {
             drawRect(Color.Black.copy(alpha = DIM * t))
@@ -290,7 +399,8 @@ internal fun PeekLayer(nav: Nav) {
                 )
             }
         }
-        // The lifted poster or row, where it was, a little larger, outlined in cream.
+        // The lifted poster or row, where it was, a little larger: outlined in cream, or (a row with its pill) on a
+        // lighter surface with a deep shadow and no outline.
         val k = (1f + (spec.scale - 1f) * t) * (0.85f + 0.15f * stay.value)
         val shapeNow = spec.shape.at(t)
         Box(
@@ -298,29 +408,33 @@ internal fun PeekLayer(nav: Nav) {
                 .offset { IntOffset(a.left.roundToInt(), a.top.roundToInt()) }
                 .size(with(density) { a.width.toDp() }, with(density) { a.height.toDp() })
                 .graphicsLayer { scaleX = k; scaleY = k; alpha = stay.value }
-                .shadow(16.dp * t, shapeNow, ambientColor = Color.Black, spotColor = Color.Black)
-                // The outline fades in and out with the lift, on the same curve.
-                .border(1.5.dp, Brand.Cream.copy(alpha = 0.85f * t), shapeNow)
+                .shadow((if (pill) 24.dp else 16.dp) * t, shapeNow, ambientColor = Color.Black, spotColor = Color.Black)
+                .then(if (pill) Modifier else Modifier.border(1.5.dp, Brand.Cream.copy(alpha = 0.85f * t), shapeNow))
                 .clip(shapeNow),
         ) {
             spec.lifted(spec.shared) { open() }
         }
-        // The window: above or below the pressed row, whichever side has room, clamped inside the safe area.
-        val below = a.center.y < constraints.maxHeight / 2f
-        val gapPx = with(density) { WINDOW_GAP.toPx() }
+        val gapPx = with(density) { (if (pill) PILL_GAP else WINDOW_GAP).toPx() }
         val top = safe.getTop(density) + with(density) { 8.dp.toPx() }
         val bottom = constraints.maxHeight - safe.getBottom(density) - with(density) { 8.dp.toPx() }
-        val w = t.let { ((t - 0.15f) / 0.85f).coerceIn(0f, 1f) }
+        // Above or below, decided once (0.94.1): it never follows the finger or flips while open.
+        val below = remember(spec) { plan?.second ?: (a0.center.y < constraints.maxHeight / 2f) }
+        val w = ((t - 0.15f) / 0.85f).coerceIn(0f, 1f)
+        // A sliding row shows its pill once it has arrived.
+        val arrived = plan?.first?.takeIf { it != 0f }?.let { (slide.value / it).coerceIn(0f, 1f) } ?: 1f
+        val shown = if (closing) w else minOf(w, arrived * arrived)
         Layout(
             content = {
-                Window(spec.content, spec.anchor, glow, below, closing) { action ->
-                    close(then = action.onClick, collapse = action.collapses)
+                if (pill) {
+                    ActionPill(spec.content.actions, hot, closing, onRect = { i, r -> rects[i] = r }, act = ::act)
+                } else {
+                    Window(spec.content, spec.anchor, glow, below, closing, hot, onRect = { i, r -> rects[i] = r }, act = ::act)
                 }
             },
             modifier = Modifier
                 .graphicsLayer {
-                    alpha = w
-                    translationY = (1f - w) * SLIDE.toPx() * (if (below) -1f else 1f) + drag
+                    alpha = shown
+                    translationY = (1f - shown) * SLIDE.toPx() * (if (below) -1f else 1f) + drag
                 }
                 .draggable(
                     rememberDraggableState { drag += it },
@@ -333,17 +447,64 @@ internal fun PeekLayer(nav: Nav) {
         ) { m, c ->
             val margin = with(density) { WINDOW_MARGIN.roundToPx() }
             val width = c.maxWidth - margin * 2
-            val placeable = m.first().measure(Constraints.fixedWidth(width))
-            val want = if (below) a.bottom + gapPx else a.top - gapPx - placeable.height
-            val y = want.coerceIn(top, (bottom - placeable.height).coerceAtLeast(top)).roundToInt()
-            layout(c.maxWidth, c.maxHeight) { placeable.place(margin, y) }
+            val placeable = m.first().measure(if (pill) Constraints(maxWidth = width) else Constraints.fixedWidth(width))
+            // The row's final place (after its slide), not where it is mid-slide.
+            val final = a0.translate(0f, plan?.first ?: 0f)
+            val edge = place.edge ?: run {
+                val want = if (below) final.bottom + gapPx else final.top - gapPx - placeable.height
+                val y = want.coerceIn(top, (bottom - placeable.height).coerceAtLeast(top))
+                (if (below) y else y + placeable.height).also { place.edge = it }
+            }
+            val y = (if (below) edge else edge - placeable.height).roundToInt()
+            val x = if (pill) (final.center.x - placeable.width / 2f).roundToInt().coerceIn(margin, (c.maxWidth - margin - placeable.width).coerceAtLeast(margin)) else margin
+            layout(c.maxWidth, c.maxHeight) { placeable.place(x, y) }
+        }
+    }
+}
+
+/** The action pill over a lifted list row (0.94.1): one rounded pill of icon-and-label buttons, nothing else. */
+@Composable
+private fun ActionPill(actions: List<PeekAction>, hot: Int?, closing: Boolean, onRect: (Int, Rect) -> Unit, act: (PeekAction) -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    CompositionLocalProvider(LocalContentColor provides scheme.onSurface) {
+        Row(
+            Modifier
+                .shadow(20.dp, CircleShape, ambientColor = Color.Black, spotColor = Color.Black)
+                .clip(CircleShape)
+                .background(Color(0xEB28282C))
+                // A tap on the pill itself doesn't dismiss it.
+                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
+                .padding(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            actions.forEachIndexed { i, a ->
+                val ink = when (a.style) {
+                    PeekStyle.DESTRUCTIVE -> scheme.error
+                    else -> scheme.onSurface
+                }
+                Surface(
+                    onClick = { act(a) },
+                    enabled = !closing,
+                    shape = CircleShape,
+                    color = if (hot == i) Color.White.copy(alpha = 0.12f) else Color.Transparent,
+                    contentColor = ink,
+                    modifier = Modifier.height(44.dp).onGloballyPositioned { onRect(i, it.boundsInRoot()) },
+                ) {
+                    Row(Modifier.padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(a.icon, null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text(a.label, style = MaterialTheme.typography.labelLarge, maxLines = 1, softWrap = false)
+                    }
+                }
+            }
         }
     }
 }
 
 /** The floating window itself: tinted on the edge facing the poster, then name, meta, your part and three buttons. */
 @Composable
-private fun Window(content: PeekContent, anchor: PeekAnchor, glow: Color?, below: Boolean, closing: Boolean, act: (PeekAction) -> Unit) {
+private fun Window(content: PeekContent, anchor: PeekAnchor, glow: Color?, below: Boolean, closing: Boolean, hot: Int?, onRect: (Int, Rect) -> Unit, act: (PeekAction) -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(WINDOW_CORNER)
     val surface = scheme.surfaceContainerHigh
@@ -396,7 +557,9 @@ private fun Window(content: PeekContent, anchor: PeekAnchor, glow: Color?, below
             if (content.actions.isNotEmpty()) {
                 val gap = if (anchor == PeekAnchor.ROW && content.rowLine.isNullOrBlank()) 0.dp else if (anchor == PeekAnchor.ROW) 16.dp else 20.dp
                 Row(Modifier.fillMaxWidth().padding(top = gap), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    content.actions.forEach { a -> WindowButton(a, enabled = !closing, modifier = Modifier.weight(1f)) { act(a) } }
+                    content.actions.forEachIndexed { i, a ->
+                        WindowButton(a, enabled = !closing, hot = hot == i, modifier = Modifier.weight(1f).onGloballyPositioned { onRect(i, it.boundsInRoot()) }) { act(a) }
+                    }
                 }
             }
         }
@@ -405,12 +568,13 @@ private fun Window(content: PeekContent, anchor: PeekAnchor, glow: Color?, below
 
 /** A window button: icon over label, 54 dp tall, 16 dp corners. */
 @Composable
-private fun WindowButton(a: PeekAction, enabled: Boolean, modifier: Modifier, onClick: () -> Unit) {
+private fun WindowButton(a: PeekAction, enabled: Boolean, hot: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
-    val plain = Color.White.copy(alpha = 0.07f)
+    // Lit while a held finger is over it (0.94.1).
+    val plain = Color.White.copy(alpha = if (hot) 0.16f else 0.07f)
     val (fill, ink) = when (a.style) {
         // Filled cream, ink on it.
-        PeekStyle.PRIMARY -> scheme.primary to scheme.onPrimary
+        PeekStyle.PRIMARY -> (if (hot) scheme.primary.copy(alpha = 0.82f) else scheme.primary) to scheme.onPrimary
         PeekStyle.DESTRUCTIVE -> plain to scheme.error
         PeekStyle.PLAIN -> plain to scheme.onSurface
     }

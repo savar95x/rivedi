@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.94.1] - 2026-12-14
+- Quieter title subheading, release date moved to the credits, steadier long-press windows, and a new action pill on list rows.
+  - Under the title: just the year and the length ("1980 · 2h 24m"; an ended show "2019 – 2024 · 5 seasons"), with a
+    small dot between. The poster's glow now fades out smoothly instead of stopping in a dark band.
+  - The exact date sits under "Directed by": "Released 23 May 1980", or "Premiered 26 July 2019" for a show.
+  - Gallery long-press: the window stays where it opened. Keep holding and drag onto Pin, Log or Remove, then let go
+    to run it; let go anywhere else to close. The wall underneath no longer scrolls.
+  - Diary list rows: long-press lifts the row on a lighter surface and floats a pill with Story · Edit · Log again.
+    A row by the tab bar or the top slides into view first.
+
 ## [0.94.0] - 2026-12-13
 - New title page: centred poster, cleaner header, entries with their own scores and share, top-billed cast, Google search.
   - The poster sits centred with its colour glowing softly behind it, then the genres, the name (balanced over lines,

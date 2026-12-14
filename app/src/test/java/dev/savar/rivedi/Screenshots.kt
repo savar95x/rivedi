@@ -183,6 +183,7 @@ class Screenshots {
         ctx.getSharedPreferences("folds", Context.MODE_PRIVATE).edit().clear().commit()
     }
     private fun done() { Images.fake = null; DiaryPrefs.reset() }
+    private fun nav() = lastNav!!
 
     @Test fun bigDiary() { big(); shot("big_diary_dark") { RivediRoot(preview = true) }; done() }
 
@@ -737,6 +738,119 @@ class Screenshots {
         val t = Title("custom:bare", Kind.MOVIE, "Grandpa's wedding tape")
         Store.putTitle(t)
         stage("stage_bare_dark", t.id)
+    }
+
+    // ---------- 0.94.1: the quieter subheading, the date in the credits, steadier long-presses ----------
+
+    /** A film with a full release date: "1980 · 2h 24m" under the name, "Released 23 May 1980" in the credits. */
+    @Test
+    @Config(sdk = [35], qualifiers = "w411dp-h2000dp-xxhdpi")
+    fun stageFullDate() {
+        Fixtures.seed()
+        val t = Title("wd:Q2", Kind.MOVIE, "The Shining", 1980, qid = "Q2", credit = "Stanley Kubrick", runtime = 144, released = "1980-05-23",
+            genres = listOf("Horror film", "Drama"), cast = listOf("Jack Nicholson", "Shelley Duvall", "Danny Lloyd"), glow = listOf(0xFF8A3B2E.toInt(), 0xFF3B4A6A.toInt()),
+            scores = listOf(Score("Rotten Tomatoes", "83%"), Score("Metacritic", "68")), watchlistAt = System.currentTimeMillis() - 20L * 86_400_000,
+            detailsAt = Long.MAX_VALUE / 2, detailsV = Wiki.DETAILS_V)
+        Store.putTitle(t)
+        stage("stage_fulldate_dark", t.id)
+    }
+
+    /** A film with only a year: the year alone up top, no Released line. */
+    @Test
+    @Config(sdk = [35], qualifiers = "w411dp-h2000dp-xxhdpi")
+    fun stageYearOnly() {
+        Fixtures.seed()
+        val t = Title("wd:Q3", Kind.MOVIE, "Stalker", 1979, qid = "Q3", credit = "Andrei Tarkovsky", released = "1979", detailsAt = Long.MAX_VALUE / 2, detailsV = Wiki.DETAILS_V)
+        Store.putTitle(t)
+        stage("stage_yearonly_dark", t.id)
+    }
+
+    /** A show that has ended: "2019 – 2024 · 5 seasons", "Premiered 26 July 2019". */
+    @Test
+    @Config(sdk = [35], qualifiers = "w411dp-h2000dp-xxhdpi")
+    fun stageEnded() {
+        Fixtures.seed()
+        Imdb.seed(mapOf("tt1190634" to "8.6"))
+        val t = Title("wd:Q4", Kind.TV, "The Boys", 2019, qid = "Q4", credit = "Eric Kripke", seasons = 5, endYear = 2024, released = "2019-07-26",
+            imdb = "tt1190634", genres = listOf("Superhero television series", "Drama"), cast = listOf("Karl Urban", "Jack Quaid", "Antony Starr"),
+            watchlistAt = System.currentTimeMillis() - 3L * 86_400_000, detailsAt = Long.MAX_VALUE / 2, detailsV = Wiki.DETAILS_V)
+        Store.putTitle(t)
+        stage("stage_ended_dark", t.id)
+    }
+
+    /** Hold a Gallery poster, drag over Pin and let go: Pin runs, and the wall hasn't moved an inch. */
+    @Test
+    fun galleryPressDragRelease() {
+        big(); WatchlistPrefs.set(ctx, ListSort.ADDED_NEW, ListView.GALLERY)
+        ThemePrefs.force(false)
+        compose.mainClock.autoAdvance = false
+        compose.setContent { RivediTheme { RivediRoot(preview = true, startTab = Tab.WATCHLIST) } }
+        compose.mainClock.advanceTimeBy(1_000)
+        val d = ctx.resources.displayMetrics.density
+        val before = nav().peek
+        compose.onRoot().performTouchInput { down(androidx.compose.ui.geometry.Offset(80f * d, 350f * d)) }
+        compose.mainClock.advanceTimeBy(800)
+        val spec = nav().peek!!
+        val id = spec.title.id
+        val pinned = Store.title(id)!!.pinnedAt != null
+        val wall = spec.from
+        compose.mainClock.advanceTimeBy(600)
+        // Find Pin / Unpin and drag onto it, passing over the wall below first (it must not scroll).
+        val pin = compose.onNode(androidx.compose.ui.test.hasText(if (pinned) "Unpin" else "Pin")).fetchSemanticsNode().boundsInRoot
+        compose.onRoot().performTouchInput { moveTo(androidx.compose.ui.geometry.Offset(80f * d, 600f * d)) }
+        compose.mainClock.advanceTimeBy(100)
+        compose.onRoot().performTouchInput { moveTo(pin.center) }
+        compose.mainClock.advanceTimeBy(100)
+        compose.onRoot().captureToImage().asAndroidBitmap().let { b -> File(out, "gallery_press_drag_dark.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) } }
+        compose.onRoot().performTouchInput { up() }
+        compose.mainClock.advanceTimeBy(1_000)
+        org.junit.Assert.assertNull(before)
+        org.junit.Assert.assertEquals(!pinned, Store.title(id)!!.pinnedAt != null)
+        org.junit.Assert.assertNull(nav().peek)
+        // The same poster is still exactly where it was.
+        compose.onRoot().performTouchInput { down(wall.center) }
+        compose.mainClock.advanceTimeBy(800)
+        org.junit.Assert.assertEquals(wall, nav().peek!!.from)
+        compose.onRoot().performTouchInput { up() }
+        compose.mainClock.advanceTimeBy(600)
+        // Released without a drag: the window stays open for taps.
+        org.junit.Assert.assertNotNull(nav().peek)
+        WatchlistPrefs.set(ctx, ListSort.ADDED_NEW, ListView.LIST); done()
+    }
+
+    /** The Diary row's action pill on the bottom-most row: the row slides up clear of the tab bar, the pill above it. */
+    @Test
+    fun diaryPillBottom() {
+        big(); DiaryPrefs.set(ctx, DiarySort.RATING, DiaryView.LIST)
+        ThemePrefs.force(false)
+        compose.mainClock.autoAdvance = false
+        compose.setContent { RivediTheme { RivediRoot(preview = true) } }
+        compose.mainClock.advanceTimeBy(1_000)
+        val d = ctx.resources.displayMetrics.density
+        // Just above the tab bar: the row there is partly under it.
+        compose.onRoot().performTouchInput { longClick(androidx.compose.ui.geometry.Offset(200f * d, 845f * d)) }
+        compose.mainClock.advanceTimeBy(1_000)
+        compose.onNode(androidx.compose.ui.test.hasText("Log again")).assertExists()
+        compose.onRoot().captureToImage().asAndroidBitmap().let { b -> File(out, "diary_pill_bottom_dark.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) } }
+        DiaryPrefs.set(ctx, DiarySort.DATE, DiaryView.LIST); done()
+    }
+
+    /** The top-most visible Diary row, scrolled under the bar: the pill goes below it, or the row slides down. */
+    @Test
+    fun diaryPillTop() {
+        big(); DiaryPrefs.set(ctx, DiarySort.RATING, DiaryView.LIST)
+        ThemePrefs.force(false)
+        compose.mainClock.autoAdvance = false
+        compose.setContent { RivediTheme { RivediRoot(preview = true) } }
+        compose.mainClock.advanceTimeBy(1_000)
+        val d = ctx.resources.displayMetrics.density
+        compose.onRoot().performTouchInput { swipeUp(startY = 700f * d, endY = 300f * d, durationMillis = 600) }
+        compose.mainClock.advanceTimeBy(2_000)
+        compose.onRoot().performTouchInput { longClick(androidx.compose.ui.geometry.Offset(200f * d, 150f * d)) }
+        compose.mainClock.advanceTimeBy(1_000)
+        compose.onNode(androidx.compose.ui.test.hasText("Story")).assertExists()
+        compose.onRoot().captureToImage().asAndroidBitmap().let { b -> File(out, "diary_pill_top_dark.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) } }
+        DiaryPrefs.set(ctx, DiarySort.DATE, DiaryView.LIST); done()
     }
 
     @Test fun pastSheet() {
