@@ -94,8 +94,10 @@ fixed. Check every change against them. If a change needs to break one, ask the 
   title. Neutral: no coral, no glow.
 - **Show entries (0.80):** the show, not seasons: "Arcane" + the TV mark; "· S3" (or "S3–4") muted after the title
   only when an entry covers part of a show. Never "Season 2" or "Seasons 1–2" on a row.
-- **Watchlist Films | Shows tabs (0.94.9, the owner's spec; replaced 0.78's pill):** two equal-width tabs in a 48 dp
-  opaque row under the search bar, "Films 71": label 15 sp Medium (cream active, `onSurfaceVariant` inactive,
+- **Watchlist Films | Shows tabs (0.94.9, the owner's spec; replaced 0.78's pill):** two equal-width tabs in a 40 dp
+  opaque row right under the search field (0.94.10: labels 8 dp below the field, top-aligned; 8 dp from the coral line
+  to the first row; the Watchlist's top bar is `flat`, the page's colour when scrolled, so pinned tabs never show a
+  seam), "Films 71": label 15 sp Medium (cream active, `onSurfaceVariant` inactive,
   crossing with the swipe), count 13.5 sp regular at 75 % of muted; a coral (`Accent`) 28 × 3 dp round-ended
   indicator on the row's bottom edge under the active tab, following the pager's swipe continuously; a 1 dp white 6 %
   hairline along the bottom, 16 dp in. No pill, no filled segment. The pages swipe (a `HorizontalPager`); the row

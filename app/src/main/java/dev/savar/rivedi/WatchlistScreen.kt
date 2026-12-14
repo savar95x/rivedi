@@ -285,7 +285,7 @@ fun WatchlistScreen(onAdd: () -> Unit, onPast: () -> Unit) {
     Box(Modifier.fillMaxSize().nestedScroll(fab.connection)) {
         val nav = LocalNav.current
         // Tonight opens as its own page (0.42: the List | Tonight switch is gone); back returns here.
-        Page("Watchlist", serif = true, actions = {
+        Page("Watchlist", serif = true, flat = true, actions = {
             if (any) {
                 FilledTonalButton(onClick = { ExplorePrefs.opened(); nav.open(Route.Tonight) }, contentPadding = PaddingValues(start = 12.dp, end = 16.dp), modifier = Modifier.height(36.dp)) {
                     Icon(Icons.Rounded.Theaters, null, Modifier.size(18.dp))
@@ -321,7 +321,10 @@ fun WatchlistScreen(onAdd: () -> Unit, onPast: () -> Unit) {
                     val scope = rememberCoroutineScope()
                     WatchlistTabs(
                         pager, kinds, counts,
-                        Modifier.align(Alignment.TopCenter).offset { IntOffset(0, (fab.height + fab.offset).roundToInt()) },
+                        Modifier.align(Alignment.TopCenter).offset {
+                            // Right under the field (its 8 dp bottom margin dropped), pinned at 0 once the bar has gone.
+                            IntOffset(0, (fab.height + fab.offset - QUICK_BAR_MARGIN.toPx()).coerceAtLeast(0f).roundToInt())
+                        },
                     ) { i -> scope.launch { pager.animateScrollToPage(i) } }
                 }
             }
@@ -338,11 +341,21 @@ fun WatchlistScreen(onAdd: () -> Unit, onPast: () -> Unit) {
     }
 }
 
-/** The Films | Shows tabs row (0.94.9): 48 dp, opaque, pinned under the top bar once the search bar has gone. */
-internal val TABS_HEIGHT = 48.dp
+/**
+ * The Films | Shows tabs row (0.94.9; 0.94.10 tightened): 40 dp, opaque, starting right under the search field, the
+ * labels 8 dp below it (one control group), the coral line at its bottom; pinned under the top bar once the search
+ * bar has gone.
+ */
+internal val TABS_HEIGHT = 40.dp
 
-/** What the pages pad their tops by: the search bar's room, then the tabs. */
-internal val WatchlistTop = QuickBarSpace + TABS_HEIGHT
+/** The quick-return bar's margin under its field: the tabs sit in it. */
+internal val QUICK_BAR_MARGIN = 8.dp
+
+/** Room between the tabs' coral line and the first row (0.94.10). */
+internal val TABS_GAP = 8.dp
+
+/** What the pages pad their tops by: the search field, then the tabs. */
+internal val WatchlistTop = QuickBarSpace - QUICK_BAR_MARGIN + TABS_HEIGHT
 
 /**
  * Films | Shows (0.94.9, the owner's spec): two equal tabs, "Films 71", the label 15 sp Medium (cream when active,
@@ -381,8 +394,9 @@ private fun WatchlistTabs(
                 val away = (pager.currentPage + pager.currentPageOffsetFraction - i).let { kotlin.math.abs(it) }.coerceIn(0f, 1f)
                 val label = androidx.compose.ui.graphics.lerp(scheme.onSurface, scheme.onSurfaceVariant, away)
                 Box(
-                    Modifier.weight(1f).fillMaxSize().clickable(onClickLabel = if (k == Kind.TV) "Shows" else "Films") { onTap(i) },
-                    contentAlignment = Alignment.Center,
+                    Modifier.weight(1f).fillMaxSize().clickable(onClickLabel = if (k == Kind.TV) "Shows" else "Films") { onTap(i) }
+                        .padding(top = 8.dp),
+                    contentAlignment = Alignment.TopCenter,
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
@@ -488,7 +502,7 @@ private fun BoxScope.WatchlistList(
             groups.forEach { (label, ts) -> ts.forEach { markOf[it.id] = label ?: "" } }
             fun key(c: Pair<Title, Watch?>) = c.second?.let { "w:" + it.id } ?: c.first.id
             // The wall starts right under the tabs, a hair apart (0.94.9), as a profile grid does.
-            ix.item("galleryTop") { Spacer(Modifier.height(GALLERY_GAP)) }
+            ix.item("galleryTop") { Spacer(Modifier.height(TABS_GAP)) }
             ix.grid(cells, 3, { "g:" + key(it) }, gap = GALLERY_GAP, mark = { markOf[key(it)]?.ifBlank { null } }) { (t, w), m ->
                 if (w != null) {
                     val nav = LocalNav.current

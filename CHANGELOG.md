@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.94.10] - 2026-12-14
+- Watchlist: the search bar and the Films / Shows tabs sit together (8 dp apart instead of about 40).
+- A little room between the tabs' coral line and the first row of posters.
+- The top bar stays the page's colour when you scroll, so the pinned tabs no longer show a seam under it.
+
 ## [0.94.9] - 2026-12-14
 - Watchlist: Films and Shows are now swipeable tabs that stay pinned while you scroll; sort moved into the search bar.
   - Tabs with counts ("Films 71"), a coral line under the active one that follows your swipe, a hairline under the row.
