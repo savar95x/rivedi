@@ -101,7 +101,7 @@ names) and `stoppedAt` (Stop watching: off the shelf, nothing lost); `scores` ax
 | Launcher icon | One icon, the ticket (`ic_launcher_ticket`), on MainActivity itself. The owner removed the icon picker in 0.10.2: don't add switchable icons back. **Rivedi's own mark since 0.53, not the family palette:** a solid cream ticket with small notches and a three-dash perforation, tilted −12°, on a tonal gradient tile, coral-red `#FF6A55` → `#E23E4A` (0.66, the owner's pick t2; 0.55's coral → magenta felt cheap, its deep notches read as a camera); see **App icon** in `DESIGN.md`. The tile is a gradient vector background layer (`ic_bg_ticket`), not a colour. The bolder colours are for the icon only: in-app coral stays `Brand.Coral`. Drawables from `docs/icon/make.py --write` (`SHAPE_PICK` + `TILE_PICK` = the chosen mark and tile; ~80 px on OxygenOS + 10%, optically centred, safe-zone checked); never hand-edit them. `docs/icon/rivedi-512.png` is the 512 px Play Store/README icon. |
 | `Theme.kt`, `Fonts.kt`, `Components.kt`, `Updater.kt`, `Posters.kt`, `Fmt.kt`, `Http.kt` | Shared with the siblings: theme, the fixed DM Sans (`Fonts.kt`), Group/NavRow/Page, GitHub Releases updater; poster cache (+ `PosterBackdrop` and `Blur`: pre-blurred, cached poster backdrops). |
 
-## Screens today (0.94.2)
+## Screens today (0.94.3)
 Owner's direction (Dec 2026): **minimal, only what makes the app useful**; he dictates changes and tests each
 release on his phone. History of what he tried and rejected is in `CHANGELOG.md`; the "don't" notes below are the
 ones that matter.
@@ -187,8 +187,9 @@ lifted it consumes the rest of the gesture, so the list never scrolls, and repor
 button under it is lit, release on it runs it, release after a drag elsewhere closes, release without a drag leaves it
 open). On the Gallery tiles and the Diary's rows. **The Diary's List rows use the action pill instead
 (`PeekAnchor.PILL`, `ActionPill`):** the row lifted on `#232327` with the cream outline (0.94.2; `Pill` sets its
-content colour to cream, so the copy's text is never dark), a round pill of Story · Edit ·
-Log again 10 dp above (or below) it, no meta line; a row that wouldn't fit with its pill between the top bar and the tab
+content colour to cream, so the copy's text is never dark), lit from the poster's side in its glow colour (0.94.3,
+`Pill(tint = …)`), a round pill of Story · Edit · Log again 10 dp above (or below) it, styled like the Gallery's
+window (0.94.3: its surface tinted by the glow on the edge facing the row, the white 7 % hairline), no meta line; a row that wouldn't fit with its pill between the top bar and the tab
 bar slides there first (200 ms) and back on close. Elements opt in
 with `rememberLiftAnchor` + `Modifier.liftAnchor` + `Nav.lift(PeekSpec)` (the anchor keeps the *full* rect, never
 `boundsInRoot`, 0.93.8). The Watchlist's long-press `DropdownMenu` went with it. Don't bring back the grown card or the

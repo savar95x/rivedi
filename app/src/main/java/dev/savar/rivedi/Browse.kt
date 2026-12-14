@@ -372,6 +372,8 @@ internal fun Pill(
     glow: Title? = null,
     /** The row's surface, if not the usual (0.94.1: a lifted Diary row is a step lighter). */
     color: androidx.compose.ui.graphics.Color? = null,
+    /** A wash of colour from the poster's side, fading out across the row (0.94.3: a lifted Diary row). */
+    tint: androidx.compose.ui.graphics.Color? = null,
     content: @Composable RowScope.() -> Unit,
 ) {
     val container = color ?: MaterialTheme.colorScheme.surfaceContainer
@@ -379,6 +381,7 @@ internal fun Pill(
     // so a lifted row's title came out dark grey).
     Surface(color = container, contentColor = MaterialTheme.colorScheme.onSurface, shape = shape, modifier = modifier.fillMaxWidth()) {
         Box {
+            if (tint != null) Box(Modifier.matchParentSize().background(androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(tint, androidx.compose.ui.graphics.Color.Transparent))))
             if (glow != null && glow.poster.isNotBlank()) {
                 PosterBackdrop(glow, Modifier.matchParentSize(), blur = 24.dp, placeholder = false)
                 Box(Modifier.matchParentSize().background(container.copy(alpha = 0.84f)))
@@ -624,10 +627,11 @@ internal fun PosterRow(
     trailing: (@Composable () -> Unit)? = null,
     modifier: Modifier = Modifier,
     color: androidx.compose.ui.graphics.Color? = null,
+    tint: androidx.compose.ui.graphics.Color? = null,
 ) {
     // Leaner since 0.93.11 (the owner: the List is for reading and scrolling, the Gallery shows the posters): a 44 dp
     // poster (was 52) and 10 dp above and below (was 12), 86 dp a row instead of 102.
-    Pill(onClick = onClick, modifier = modifier, shape = shape, onLongClick = onLongClick, color = color, padding = androidx.compose.foundation.layout.PaddingValues(start = CONTENT_INSET, end = 16.dp, top = ROW_PAD, bottom = ROW_PAD)) {
+    Pill(onClick = onClick, modifier = modifier, shape = shape, onLongClick = onLongClick, color = color, tint = tint, padding = androidx.compose.foundation.layout.PaddingValues(start = CONTENT_INSET, end = 16.dp, top = ROW_PAD, bottom = ROW_PAD)) {
         Poster(t, ROW_POSTER, corner = 10.dp, showName = false, shared = shared)
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {

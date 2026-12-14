@@ -105,8 +105,10 @@ fixed. Check every change against them. If a change needs to break one, ask the 
   coral. Rewind's on-this-day rows carry the same poster glow as the Diary's card slot
   (`Pill(glow = …)`: blurred poster under the surface at 84 %), with no "2 years ago" caption under them.
 - **Diary list row long-press (0.94.1, the owner's design): an action pill, not the window.** The row lifts in place
-  (1.03) on `#232327` with a deep soft shadow and the cream outline (0.94.2: back; its text at full strength); the rest blurs and dims as usual. One fully round pill
-  (6 dp inside, `rgba(40,40,44,.92)`, soft shadow) 10 dp above the row, or below if there's no room: Story · Edit ·
+  (1.03) on `#232327` with a deep soft shadow and the cream outline (0.94.2: back; its text at full strength), lit
+  from the poster's side by its glow colour (0.94.3, ~30 %, `heroAlpha`-capped, fading across the row); the rest
+  blurs and dims as usual. One fully round pill (6 dp inside, 0.94.3: the Gallery window's look, `surfaceContainerHigh`
+  tinted with the glow on the edge facing the row, a white 7 % hairline, soft shadow) 10 dp above the row, or below if there's no room: Story · Edit ·
   Log again, icon + label, 44 dp, never wrapping, no meta line. If row and pill don't fit between the top bar and the
   tab bar, the row slides (200 ms) to the nearest place where they do, then the pill shows; it slides back on close.
 - **Every long-press (0.94.1):** the window's place is decided once, at press time, and never follows the finger or

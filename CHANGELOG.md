@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.94.3] - 2026-12-14
+- Diary list long-press, polished like the Gallery's window: the action pill takes the window's surface, tinted with
+  the poster's colour on the side facing the row, with the same hairline; the lifted row is lit in that colour from
+  the poster's side.
+
 ## [0.94.2] - 2026-12-14
 - Readable lifted rows on long-press, the full release date back under the title, and episode length for shows.
   - The lifted Diary row has its cream outline back, and its title is cream again (it came out dark grey).

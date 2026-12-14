@@ -423,13 +423,17 @@ private fun ListRow(t: Title, w: Watch, byDate: Boolean, shape: androidx.compose
     ListRowContent(t, w, byDate, shape, if (lifted) null else key, onClick, Modifier.liftAnchor(anchor, lifted).liftDrag(nav, key, anchor), onLongClick = {
         nav.lift(haptics, PeekSpec(key, key, t, anchor.rect, LiftShape(corners, ROW_LIFT_CORNERS), 1.03f, diaryPeek(nav, t, w), onClick, PeekAnchor.PILL) { sh, open ->
             // Square: the layer clips the copy to the animated corners.
-            ListRowContent(t, w, byDate, androidx.compose.ui.graphics.RectangleShape, sh, open, Modifier, null, color = LIFTED_ROW)
+            // Lit from the poster's side in its colour, as the Gallery's window is (0.94.3); text and score untouched.
+            val g = rememberGlow(t).firstOrNull()
+            val page = MaterialTheme.colorScheme.surface
+            val tint = androidx.compose.runtime.remember(g, page) { g?.let { it.copy(alpha = heroAlpha(it, LIFTED_ROW, page, 0.30f)) } }
+            ListRowContent(t, w, byDate, androidx.compose.ui.graphics.RectangleShape, sh, open, Modifier, null, color = LIFTED_ROW, tint = tint)
         })
     })
 }
 
 @androidx.compose.runtime.Composable
-private fun ListRowContent(t: Title, w: Watch, byDate: Boolean, shape: androidx.compose.ui.graphics.Shape, shared: String?, onClick: () -> Unit, modifier: Modifier, onLongClick: (() -> Unit)?, color: androidx.compose.ui.graphics.Color? = null) {
+private fun ListRowContent(t: Title, w: Watch, byDate: Boolean, shape: androidx.compose.ui.graphics.Shape, shared: String?, onClick: () -> Unit, modifier: Modifier, onLongClick: (() -> Unit)?, color: androidx.compose.ui.graphics.Color? = null, tint: androidx.compose.ui.graphics.Color? = null) {
     val v = scoreLine(w)
     val part = if (t.kind == Kind.TV) Shows.part(w, t).ifBlank { null } else null
     // Poster · title + the day · score (0.89: the day back, muted; no review text): "Fri 11" under its month
@@ -440,6 +444,7 @@ private fun ListRowContent(t: Title, w: Watch, byDate: Boolean, shape: androidx.
         shared = shared,
         modifier = modifier,
         color = color,
+        tint = tint,
         title = t.name + if (w.id in Store.rewatchIds()) " ↺" else "",
         titleLines = 1,
         line = day?.let { d -> { Text(d, style = rowSub(), color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis) } },

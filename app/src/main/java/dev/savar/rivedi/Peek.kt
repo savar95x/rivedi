@@ -427,7 +427,7 @@ internal fun PeekLayer(nav: Nav) {
         Layout(
             content = {
                 if (pill) {
-                    ActionPill(spec.content.actions, hot, closing, onRect = { i, r -> rects[i] = r }, act = ::act)
+                    ActionPill(spec.content.actions, glow, below, hot, closing, onRect = { i, r -> rects[i] = r }, act = ::act)
                 } else {
                     Window(spec.content, spec.anchor, glow, below, closing, hot, onRect = { i, r -> rects[i] = r }, act = ::act)
                 }
@@ -465,14 +465,23 @@ internal fun PeekLayer(nav: Nav) {
 
 /** The action pill over a lifted list row (0.94.1): one rounded pill of icon-and-label buttons, nothing else. */
 @Composable
-private fun ActionPill(actions: List<PeekAction>, hot: Int?, closing: Boolean, onRect: (Int, Rect) -> Unit, act: (PeekAction) -> Unit) {
+private fun ActionPill(actions: List<PeekAction>, glow: Color?, below: Boolean, hot: Int?, closing: Boolean, onRect: (Int, Rect) -> Unit, act: (PeekAction) -> Unit) {
     val scheme = MaterialTheme.colorScheme
+    // 0.94.3, the owner: as polished as the Gallery's window. The same surface, tinted with the poster's colour on the
+    // edge facing the row (~30 %, never darker than the page) and plain by the far edge, with the window's hairline.
+    val surface = scheme.surfaceContainerHigh
+    val tint = remember(glow, surface) { glow?.let { g -> g.copy(alpha = heroAlpha(g, surface, scheme.surface, 0.30f)) } }
     CompositionLocalProvider(LocalContentColor provides scheme.onSurface) {
         Row(
             Modifier
                 .shadow(20.dp, CircleShape, ambientColor = Color.Black, spotColor = Color.Black)
                 .clip(CircleShape)
-                .background(Color(0xEB28282C))
+                .background(surface)
+                .then(
+                    if (tint == null) Modifier
+                    else Modifier.background(Brush.verticalGradient(if (below) listOf(tint, Color.Transparent) else listOf(Color.Transparent, tint))),
+                )
+                .border(1.dp, Color.White.copy(alpha = 0.07f), CircleShape)
                 // A tap on the pill itself doesn't dismiss it.
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
                 .padding(6.dp),
