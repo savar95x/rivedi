@@ -941,6 +941,22 @@ class Screenshots {
         WatchlistPrefs.set(ctx, ListSort.ADDED_NEW, ListView.LIST); done()
     }
 
+    /** 0.94.27: the top-centre poster of an unscrolled Watchlist stays put, its window below it. */
+    @Test
+    fun galleryPeekTopUnscrolled() {
+        big(); WatchlistPrefs.set(ctx, ListSort.ADDED_NEW, ListView.GALLERY)
+        ThemePrefs.force(false)
+        compose.mainClock.autoAdvance = false
+        compose.setContent { RivediTheme { RivediRoot(preview = true, startTab = Tab.WATCHLIST) } }
+        compose.mainClock.advanceTimeBy(1_000)
+        val d = ctx.resources.displayMetrics.density
+        compose.onRoot().performTouchInput { longClick(androidx.compose.ui.geometry.Offset(205f * d, 300f * d)) }
+        compose.mainClock.advanceTimeBy(1_200)
+        compose.onNode(androidx.compose.ui.test.hasText("Remove")).assertExists()
+        compose.onRoot().captureToImage().asAndroidBitmap().let { b -> File(out, "gallery_peek_top_dark.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) } }
+        WatchlistPrefs.set(ctx, ListSort.ADDED_NEW, ListView.LIST); done()
+    }
+
     /** 0.94.24: a Gallery poster behind the floating button moves up clear of it, its window right above it. */
     @Test
     fun galleryPeekUnderFab() {

@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.94.27] - 2026-12-15
+- Long-press, steadier:
+  - A poster at the top of an unscrolled list no longer slides down: the window may now sit over the header and the floating button, so the poster only moves when it's behind something. The window also lands right beside the poster again.
+  - When nothing has to move, the window opens on the natural side (below a poster in the top half).
+  - The poster itself still never comes in front of the header, the floating button or the tab bar.
+  - Tap the window (anywhere but its buttons) to open the title's page.
+  - The window barely moves under your finger now; a firm swipe still closes it.
+  - Letting go no longer sometimes closes a window that just opened: only a deliberate drag counts as press-drag-release.
+  - Gallery posters lift a little more (1.14).
+- Tonight's icon is a small coral ticket instead of the moon.
+
 ## [0.94.26] - 2026-12-15
 - The line under the search bar now looks the same on both tabs: the Diary's year line and the Watchlist's Films / Shows share one size (13.5 sp, between the Diary's old 14 and the Watchlist's old 13), and the Watchlist's counts are a touch bigger.
 - Same spacing on both tabs: 20 dp from the search bar to the line, and 20 dp from the line to what comes next. On the Watchlist the line used to sit closer to the posters than to the search bar.

@@ -519,10 +519,10 @@ internal fun GalleryTile(
 
 private val GALLERY_CORNER = 4.dp
 /**
- * A lifted Gallery poster (0.94.25, the owner: a little bigger, rounder): 1.10, still short of where a Wikipedia
- * poster's low resolution shows (0.93.11–0.94.24: 1.06), its corners easing from the tile's 4 dp to 12 dp.
+ * A lifted Gallery poster (0.94.25–26, the owner: bigger, rounder): 1.14, still short of where a Wikipedia
+ * poster's low resolution shows (0.93.11–0.94.24: 1.06; 0.94.25: 1.10), its corners easing from the tile's 4 dp to 12 dp.
  */
-private const val GALLERY_LIFT_SCALE = 1.10f
+private const val GALLERY_LIFT_SCALE = 1.14f
 private val GALLERY_LIFT_CORNER = 12.dp
 
 /** Room at the end of the Diary and Watchlist for the floating button: 16 dp margin, the 56 dp button, 40 dp of air. */

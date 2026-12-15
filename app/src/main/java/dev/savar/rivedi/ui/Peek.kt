@@ -285,7 +285,9 @@ internal object PeekTouch {
  * [PeekTouch]. Put it outside the element's clickable, so it sees the events after it and before the list.
  */
 internal fun Modifier.liftDrag(nav: Nav, key: String, anchor: LiftAnchor): Modifier = pointerInput(key) {
-    val slop = viewConfiguration.touchSlop
+    // A drag means a deliberate move (0.94.27): the finger rolling a little while it's held, or as it lifts off, used
+    // to count as one, and letting go then closed the window it had just opened.
+    val slop = maxOf(viewConfiguration.touchSlop * 2.5f, 24.dp.toPx())
     awaitEachGesture {
         // Where the press began: a drag is measured from there, not from the first event after the lift (0.94.9).
         val down = anchor.rect.topLeft + awaitFirstDown(requireUnconsumed = false).position
@@ -416,19 +418,25 @@ internal fun PeekLayer(nav: Nav) {
         }
         val fab = remember(spec) { PeekClear.fabRect()?.translate(-origin.x, -origin.y) }
         val air = with(density) { 8.dp.toPx() }
+        // The element stays clear of the header, the tab bar and (in its column) the button. The window may sit over
+        // the header and the button (0.94.27, the owner's call), only not under the status bar or the tab bar, so the
+        // element moves only when it has to (0.94.24 kept the window above the button too, so a poster at the top of an
+        // unscrolled list slid far down for no visible reason).
         val topLimit = headerBottom + air
         val tabLimit = tabTop - air
-        // The window spans the screen, so it always keeps above the button; the element only if it's in the button's
-        // column (0.94.24: a poster half behind the button moves up clear of it, as one half under the tab bar does).
-        val winBottom = if (fab != null) minOf(tabLimit, fab.top - air) else tabLimit
-        val elemBottom = if (fab != null && a0.right + air > fab.left && a0.left - air < fab.right) winBottom else tabLimit
+        val winTop = safe.getTop(density) + air
+        val winBottom = tabLimit
+        val elemBottom = if (fab != null && a0.right + air > fab.left && a0.left - air < fab.right) minOf(tabLimit, fab.top - air) else tabLimit
         fun planFor(wh: Float, g: Float): Pair<Float, Boolean> {
             val e = a0.height * (spec.scale - 1f) / 2f
             val h = a0.height
             fun clamp(lo: Float, hi: Float) = if (hi >= lo) a0.top.coerceIn(lo, hi) else null
-            val above = clamp(topLimit + wh + g + e, elemBottom - h - e)
+            val above = clamp(maxOf(topLimit + e, winTop + wh + g + e), elemBottom - h - e)
             val below = clamp(topLimit + e, minOf(elemBottom - h - e, winBottom - h - e - g - wh))
-            val choice = listOfNotNull(above?.let { it to false }, below?.let { it to true }).minByOrNull { abs(it.first - a0.top) }
+            // Least movement first; on a tie, the natural side: below for an element in the upper half, else above.
+            val natural = a0.center.y < maxH / 2f
+            val choice = listOfNotNull(above?.let { it to false }, below?.let { it to true })
+                .minWithOrNull(compareBy<Pair<Float, Boolean>>({ (abs(it.first - a0.top) / 2f).roundToInt() }, { it.second != natural }))
                 // Too tall for either side: at least the element itself comes fully into view.
                 ?: ((if (elemBottom - h - e >= topLimit + e) a0.top.coerceIn(topLimit + e, elemBottom - h - e) else a0.top) to (a0.center.y < maxH / 2f))
             return choice.first - a0.top to choice.second
@@ -437,6 +445,9 @@ internal fun PeekLayer(nav: Nav) {
         // under one slides out from behind it, never over it.
         val fabPath = remember(fab) {
             fab?.let { r -> androidx.compose.ui.graphics.Path().apply { addRoundRect(androidx.compose.ui.geometry.RoundRect(r, androidx.compose.ui.geometry.CornerRadius(with(density) { FAB_CORNER.toPx() }))) } }
+        }
+        fun androidx.compose.ui.graphics.drawscope.DrawScope.aboveTabs(draw: androidx.compose.ui.graphics.drawscope.DrawScope.() -> Unit) {
+            clipRect(bottom = tabTop) { draw() }
         }
         fun androidx.compose.ui.graphics.drawscope.DrawScope.behindBars(draw: androidx.compose.ui.graphics.drawscope.DrawScope.() -> Unit) {
             clipRect(top = headerBottom, bottom = tabTop) {
@@ -460,12 +471,14 @@ internal fun PeekLayer(nav: Nav) {
                 )
             }
         }
-        // The tab bar always stays in front (0.94.5), and since 0.94.24 the header and the floating button too.
-        Box(Modifier.fillMaxSize().drawWithContent { behindBars { this@drawWithContent.drawContent() } }) {
+        // The tab bar always stays in front (0.94.5). The lifted element also stays behind the header and the floating
+        // button (0.94.24); its window is free over them (0.94.27).
+        Box(Modifier.fillMaxSize().drawWithContent { aboveTabs { this@drawWithContent.drawContent() } }) {
         // The lifted poster or row, where it was, a little larger: outlined in cream, or (a row with its pill) on a
         // lighter surface with a deep shadow; both keep the cream outline (0.94.2).
         val k = (1f + (spec.scale - 1f) * t) * (0.85f + 0.15f * stay.value)
         val shapeNow = spec.shape.at(t)
+        Box(Modifier.fillMaxSize().drawWithContent { behindBars { this@drawWithContent.drawContent() } }) {
         Box(
             Modifier
                 .offset { IntOffset(a.left.roundToInt(), a.top.roundToInt()) }
@@ -481,8 +494,9 @@ internal fun PeekLayer(nav: Nav) {
                 spec.lifted(spec.shared) { open() }
             }
         }
+        }
         val gapPx = with(density) { (if (pill) ACTION_PILL_GAP else WINDOW_GAP).toPx() }
-        val top = topLimit
+        val top = winTop
         val bottom = winBottom
         // Above or below, decided once (0.94.1): it never follows the finger or flips while open.
         val below = plan?.second ?: (a0.center.y < maxH / 2f)
@@ -495,13 +509,16 @@ internal fun PeekLayer(nav: Nav) {
                 if (pill) {
                     ActionPill(spec.content.actions, glow, below, hot, closing, onRect = { i, r -> rects[i] = r }, act = ::act)
                 } else {
-                    Window(spec.content, spec.anchor, glow, below, closing, hot, onRect = { i, r -> rects[i] = r }, act = ::act)
+                    Window(spec.content, spec.anchor, glow, below, closing, hot, onRect = { i, r -> rects[i] = r }, act = ::act, onOpen = { open() })
                 }
             },
             modifier = Modifier
                 .graphicsLayer {
                     alpha = shown
-                    translationY = (1f - shown) * SLIDE.toPx() * (if (below) -1f else 1f) + drag
+                    // 0.94.27, the owner: the window shouldn't wander. It gives a little under the finger (a third of the
+                    // drag, at most 16 dp) and a firm swipe still dismisses it.
+                    val give = 16.dp.toPx()
+                    translationY = (1f - shown) * SLIDE.toPx() * (if (below) -1f else 1f) + (drag / 3f).coerceIn(-give, give)
                 }
                 .draggable(
                     rememberDraggableState { drag += it },
@@ -585,7 +602,7 @@ private fun ActionPill(actions: List<PeekAction>, glow: Color?, below: Boolean, 
 
 /** The floating window itself: tinted on the edge facing the poster, then name, meta, your part and three buttons. */
 @Composable
-private fun Window(content: PeekContent, anchor: PeekAnchor, glow: Color?, below: Boolean, closing: Boolean, hot: Int?, onRect: (Int, Rect) -> Unit, act: (PeekAction) -> Unit) {
+private fun Window(content: PeekContent, anchor: PeekAnchor, glow: Color?, below: Boolean, closing: Boolean, hot: Int?, onRect: (Int, Rect) -> Unit, act: (PeekAction) -> Unit, onOpen: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(WINDOW_CORNER)
     val surface = scheme.surfaceContainerHigh
@@ -605,8 +622,8 @@ private fun Window(content: PeekContent, anchor: PeekAnchor, glow: Color?, below
                     else Brush.verticalGradient(if (below) listOf(tint, Color.Transparent) else listOf(Color.Transparent, tint)),
                 )
                 .border(1.dp, hairline, shape)
-                // A tap on the window itself doesn't dismiss it.
-                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
+                // A tap on the window (not a button) opens the title's page (0.94.27, the owner's ask).
+                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, enabled = !closing) { onOpen() }
                 .padding(WINDOW_PAD),
         ) {
           if (anchor == PeekAnchor.ROW) {

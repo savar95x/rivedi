@@ -167,9 +167,9 @@ the right dismisses one (`SwipeAway`). Toasts with Undo where an action leaves n
 `Store.restoreWatchlist`), Add to watchlist on the title page, hiding the Diary's card (`SpotPrefs.undismiss`).
 **Long-press (0.93.11, `Peek.kt`, the owner's design): an anchored floating window, the same everywhere**: Diary and
 Watchlist, Gallery tiles and List rows, Watching too. The pressed poster/row stays exactly where it is and lifts (scale
-1.10 for a poster since 0.94.25 (was 1.06), its corners easing 4 → 12 dp, 1.03 for a row; a 1.5 dp `Brand.Cream` outline at 85 %; a soft shadow; a faint halo in the poster's
+1.14 for a poster since 0.94.27 (1.06 until 0.94.24, 1.10 in 0.94.25), its corners easing 4 → 12 dp, 1.03 for a row; a 1.5 dp `Brand.Cream` outline at 85 %; a soft shadow; a faint halo in the poster's
 glow colour) and is drawn again over the rest, which blurs 10 dp (`peekBackdrop`, a live blur: the owner's call for
-this moment only) and darkens 58 %. **Posters are low resolution: never scale one past 1.10 (the owner's limit, 0.94.25).** The floating button's shadow fades out with the lift (`FoldingFab` reads `Nav.peekAmount`): blurred, it read as a dark ring. One window, screen width
+this moment only) and darkens 58 %. **Posters are low resolution: never scale one past 1.14 (the owner's ask, 0.94.27).** The floating button's shadow fades out with the lift (`FoldingFab` reads `Nav.peekAmount`): blurred, it read as a dark ring. One window, screen width
 less 16 dp a side, 28 dp corners, 1 dp hairline (white 7 %), shadow; above the row if it's in the lower half, else
 below, 14 dp away, inside the safe area; tinted with the poster's glow (~30 %, `heroAlpha`-capped) on the edge facing
 the poster. Content: the name in the serif (26 sp, 2 lines), `peekMeta` (year · director · runtime; shows: run ·
@@ -203,8 +203,12 @@ element, its window and its halo only above the tab bar (`clipRect` at its top),
 slides out from behind it. **0.94.24, the header and the floating button too:** `PeekClear` holds the live
 coordinates of the `QuickReturnBar` and the `FoldingFab` (each registers itself); the layer reads them at the lift,
 clips everything below the header's bottom (the search bar's while it shows, else the top bar's) and cuts out the
-button's rect, and the plan keeps the element below the header and, in the button's column, above the button (the
-full-width window always above it). Elements opt in
+button's rect, and the plan keeps the element below the header and, in the button's column, above the button.
+**0.94.27 (the owner):** only the element is kept behind them; the window may sit over the header and the button (only
+the status bar and the tab bar limit it), so nothing slides unless it must; on a tie the window takes the natural side
+(below in the upper half). A tap on the window opens the page; the window gives only a third of a drag (≤ 16 dp); and
+press-drag-release counts a drag only past max(2.5 × touch slop, 24 dp), since a finger rolling as it lifted closed
+the window it had just opened. Elements opt in
 with `rememberLiftAnchor` + `Modifier.liftAnchor` + `Nav.lift(PeekSpec)` (the anchor keeps the *full* rect, never
 `boundsInRoot`, 0.93.8). The Watchlist's long-press `DropdownMenu` went with it. Don't bring back the grown card or the
 iOS-style menu (0.93.2–0.93.10).
@@ -341,7 +345,7 @@ Goated, Great, Good, Decent, "Below 6" (never "Not my type": it's IMDb's score),
 section shows only on Recently added** (newest first); oldest first and by IMDb, pinned titles sit in their place.
 Month headings are the Diary's (`Fmt.month`: "December", "October 2025"; "This month"/"Last month" went in 0.93).
 Release year (Newest/Oldest first) was removed in 0.91: don't bring it back. Removed enum names (`YEAR_NEW`,
-`YEAR_OLD`) read as Recently added. A **Tonight** button in the top bar opens Tonight (0.94.25: a 32 dp hairline capsule, no fill, a small coral `Bedtime` moon + "Tonight"; 0.94.24 tried bare text, before that a tonal button the owner found heavy).
+`YEAR_OLD`) read as Recently added. A **Tonight** button in the top bar opens Tonight (0.94.25: a 32 dp hairline capsule, no fill, a small coral `LocalActivity` ticket + "Tonight" (0.94.25's moon read as sleep); 0.94.24 tried bare text, before that a tonal button the owner found heavy).
 
 **Tonight** (`ExploreScreen.kt`, `Route.Tonight`, a page since 0.42): a **pool** chip (0.47, `Pool`: Unseen ·
 Seen · Both, `pooled()`, tested) reset to Unseen every time Tonight opens (by the Watchlist's Tonight button; never
