@@ -87,8 +87,9 @@ object Story {
     private class Fonts3(val regular: Typeface, val medium: Typeface, val bold: Typeface, val serif: Typeface, val serifItalic: Typeface)
 
     suspend fun render(ctx: Context, title: Title, watch: Watch, opt: StoryOptions): Bitmap = withContext(Dispatchers.IO) {
-        // Wikipedia posters are small (about 250 px wide): decode at full size and draw them a little larger.
-        val poster = Images.load(ctx, title.poster, 2000)
+        // Wikipedia posters are small (about 250 px wide): decode at full size and draw them a little larger. Fetched
+        // into memory only (0.94.48): the disk keeps the 600 px copy, the card gets the original.
+        val poster = Images.load(ctx, title.poster, 2000, persist = false)
         val f = Fonts3(
             Fonts.typeface(ctx, 400) ?: Typeface.create(Typeface.DEFAULT, 400, false),
             Fonts.typeface(ctx, 500) ?: Typeface.create(Typeface.DEFAULT, 500, false),
@@ -384,7 +385,7 @@ object Story {
      * that whole in a chat, where taller images get cut until tapped.
      */
     suspend fun invite(ctx: Context, title: Title): Bitmap = withContext(Dispatchers.IO) {
-        val poster = Images.load(ctx, title.poster, 2000)
+        val poster = Images.load(ctx, title.poster, 2000, persist = false)
         val bold = Fonts.typeface(ctx, 700) ?: Typeface.create(Typeface.DEFAULT, 700, false)
         val medium = Fonts.typeface(ctx, 500) ?: Typeface.create(Typeface.DEFAULT, 500, false)
         val regular = Fonts.typeface(ctx, 400) ?: Typeface.create(Typeface.DEFAULT, 400, false)
@@ -526,7 +527,7 @@ object Story {
      * hot take, what grew on you, your most-used word. Never review text.
      */
     suspend fun yearCard(ctx: Context, r: Insights.YearRecap): Bitmap = withContext(Dispatchers.IO) {
-        val poster = r.top?.first?.poster?.takeIf { it.isNotBlank() }?.let { Images.load(ctx, it, 2000) }
+        val poster = r.top?.first?.poster?.takeIf { it.isNotBlank() }?.let { Images.load(ctx, it, 2000, persist = false) }
         val bold = Fonts.typeface(ctx, 700) ?: Typeface.create(Typeface.DEFAULT, 700, false)
         val medium = Fonts.typeface(ctx, 500) ?: Typeface.create(Typeface.DEFAULT, 500, false)
         val serif = runCatching { androidx.core.content.res.ResourcesCompat.getFont(ctx, R.font.quote_regular) }.getOrNull() ?: Typeface.SERIF

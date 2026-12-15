@@ -1,5 +1,8 @@
 # Changelog
 
+## [0.94.48] - 2026-12-15
+- Posters take far less space; the cache never grows past 100 MB.
+
 ## [0.94.47] - 2026-12-15
 - Keep a line: a new page for saving a line you liked, with the film at the top, the words big, who said it (names you've used and the cast, one tap), the moment, and which watch it goes with. Hold the mic to say the line instead of typing it.
 - While the film is playing: long-press Rivedi's icon → Keep a line. Rivedi guesses the film (the show you're watching, the title you just opened, or what you just logged), so it's a few seconds and back to the film. Tap the film to change it.

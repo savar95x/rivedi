@@ -55,6 +55,17 @@ object Http {
         }
     }
 
+    /** A small download kept in memory (0.94.48: posters that never go to disk). */
+    fun bytes(url: String): ByteArray {
+        val c = open(url, emptyMap())
+        try {
+            if (c.responseCode != 200) throw HttpStatusException(c.responseCode)
+            return c.inputStream.use { it.readBytes() }
+        } finally {
+            c.disconnect()
+        }
+    }
+
     fun download(url: String, dest: File) {
         val c = open(url, emptyMap())
         try {

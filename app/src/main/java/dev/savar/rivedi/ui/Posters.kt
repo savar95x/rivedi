@@ -42,12 +42,20 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.launch
 import java.io.File
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicLong
 
-/** Poster cache: downloaded once to disk, decoded at the size shown, kept in memory. */
+/**
+ * Poster cache: a small copy kept on disk (0.94.48: the download shrunk to [STORED_PX] wide WebP, at most
+ * [PosterDisk.CAP] in all), decoded at the size shown, kept in memory. `persist = false` (search results, story cards)
+ * keeps the download in memory only, so the disk holds nothing but the shrunk copies.
+ */
 object Images {
     // An eighth of the app's memory (0.81; 24 MB before), so a screen or two of grid posters stay decoded.
     private val mem = object : LruCache<String, Bitmap>((Runtime.getRuntime().maxMemory() / 8).coerceIn(24L shl 20, 128L shl 20).toInt()) {
@@ -57,7 +65,14 @@ object Images {
     private val failed = HashMap<String, Long>()
     private const val RETRY_MS = 10 * 60_000L
 
-    private fun file(ctx: Context, url: String) = File(File(ctx.cacheDir, "images").apply { mkdirs() }, "${url.hashCode().toUInt()}.img")
+    /** The width a poster is kept at on disk (0.94.48), never upscaled. */
+    const val STORED_PX = 600
+    private const val WEBP_QUALITY = 80
+
+    @Suppress("DEPRECATION")
+    private val WEBP = if (android.os.Build.VERSION.SDK_INT >= 30) Bitmap.CompressFormat.WEBP_LOSSY else Bitmap.CompressFormat.WEBP
+
+    private fun file(ctx: Context, url: String) = File(PosterDisk.dir(ctx), PosterDisk.name(url))
 
     /** Screenshot tests: no network. */
     @Volatile var offline = false
@@ -71,24 +86,78 @@ object Images {
 
     fun cached(url: String, px: Int): Bitmap? = fake?.let { f -> if (url.isBlank()) null else f(url) } ?: mem.get("$url@$px")
 
-    suspend fun load(ctx: Context, url: String, px: Int): Bitmap? = withContext(Dispatchers.IO) {
+    /**
+     * The poster at [px] wide. [persist] (the default): from the disk copy, else downloaded, shrunk and stored.
+     * `false`: downloaded into memory only and decoded from the original (search results, story cards at 2000 px),
+     * nothing written to disk.
+     */
+    suspend fun load(ctx: Context, url: String, px: Int, persist: Boolean = true): Bitmap? = withContext(Dispatchers.IO) {
         fake?.let { return@withContext it(url) }
         if (url.isBlank() || offline) return@withContext null
         val key = "$url@$px"
         mem.get(key)?.let { return@withContext it }
         val failedAt = synchronized(failed) { failed[url] }
         if (failedAt != null && System.currentTimeMillis() - failedAt < RETRY_MS) return@withContext null
+        PosterDisk.ready(ctx)
         val f = file(ctx, url)
-        var bmp = if (f.exists() && f.length() > 0) runCatching { decode(f, px) }.getOrNull() else null
-        if (bmp == null) {
-            f.delete()
-            gate.withPermit { runCatching { Http.download(url, f) } }
-            bmp = runCatching { decode(f, px) }.getOrNull()
-            if (bmp == null) f.delete()
-        }
+        val bmp = if (persist) stored(ctx, f, url, px) else fresh(f, url, px)
         synchronized(failed) { if (bmp == null) failed[url] = System.currentTimeMillis() else failed.remove(url) }
         if (bmp != null) mem.put(key, bmp)
         bmp
+    }
+
+    // One write per file at a time: a second load of the same poster waits, then reads what the first stored.
+    private val writing = java.util.concurrent.ConcurrentHashMap<String, kotlinx.coroutines.sync.Mutex>()
+
+    private suspend fun stored(ctx: Context, f: File, url: String, px: Int): Bitmap? =
+        writing.getOrPut(f.name) { kotlinx.coroutines.sync.Mutex() }.withLock { storedLocked(ctx, f, url, px) }
+
+    private suspend fun storedLocked(ctx: Context, f: File, url: String, px: Int): Bitmap? {
+        if (f.exists() && f.length() > 0) {
+            val hit = runCatching { decode(f, px) }.getOrNull()
+            if (hit != null) {
+                f.setLastModified(System.currentTimeMillis()) // recently used, for the LRU trim
+                return hit
+            }
+        }
+        PosterDisk.remove(f)
+        val raw = File(f.parentFile, f.name + ".raw")
+        gate.withPermit { runCatching { Http.download(url, raw) } }
+        val ok = raw.exists() && runCatching { shrink(raw, f) }.getOrDefault(false)
+        raw.delete()
+        if (!ok) {
+            f.delete()
+            return null
+        }
+        PosterDisk.added(ctx, f)
+        return runCatching { decode(f, px) }.getOrNull()
+    }
+
+    private suspend fun fresh(f: File, url: String, px: Int): Bitmap? {
+        val bytes = gate.withPermit { runCatching { Http.bytes(url) }.getOrNull() }
+        if (bytes != null) runCatching { decode(bytes, px) }.getOrNull()?.let { return it }
+        // Offline or a hiccup: the stored copy, if there is one, beats no poster. Read only, nothing written.
+        return if (f.exists() && f.length() > 0) runCatching { decode(f, px) }.getOrNull() else null
+    }
+
+    /** The raw download → [STORED_PX] wide (never upscaled) WebP at [dest]. */
+    private fun shrink(raw: File, dest: File): Boolean {
+        val b = decodeWith(STORED_PX, slack = 1f) { o -> BitmapFactory.decodeFile(raw.absolutePath, o) } ?: return false
+        val tmp = File(dest.parentFile, dest.name + ".tmp")
+        val written = try {
+            tmp.outputStream().use { out -> b.compress(WEBP, WEBP_QUALITY, out) }
+        } finally {
+            b.recycle()
+        }
+        if (!written || tmp.length() <= 0) {
+            tmp.delete()
+            return false
+        }
+        if (!tmp.renameTo(dest)) {
+            tmp.copyTo(dest, overwrite = true)
+            tmp.delete()
+        }
+        return dest.length() > 0
     }
 
     private val blurs = object : LruCache<String, Bitmap>(6 * 1024 * 1024) {
@@ -123,20 +192,105 @@ object Images {
         return withContext(Dispatchers.Default) { Blur.of(src, w, r) }.also { blurs.put("$url@$w#$r", it) }
     }
 
+    private fun decode(f: File, px: Int): Bitmap? = decodeWith(px) { o -> BitmapFactory.decodeFile(f.absolutePath, o) }
+
+    private fun decode(bytes: ByteArray, px: Int): Bitmap? = decodeWith(px) { o -> BitmapFactory.decodeByteArray(bytes, 0, bytes.size, o) }
+
     /** Decodes with the largest power-of-two subsampling that keeps the width at least [px]. */
-    private fun decode(f: File, px: Int): Bitmap? {
+    private inline fun decodeWith(px: Int, slack: Float = 1.05f, read: (BitmapFactory.Options) -> Bitmap?): Bitmap? {
         val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        BitmapFactory.decodeFile(f.absolutePath, o)
+        read(o)
         if (o.outWidth <= 0) return null
         var sample = 1
         while (o.outWidth / (sample * 2) >= px) sample *= 2
-        val b = BitmapFactory.decodeFile(f.absolutePath, BitmapFactory.Options().apply { inSampleSize = sample }) ?: return null
+        val b = read(BitmapFactory.Options().apply { inSampleSize = sample }) ?: return null
         // Then to the tile's own width (0.90), filtered once from under twice the size, so the tile draws it about
         // 1:1 instead of the GPU squeezing a bigger copy each frame. No sharpening. Smaller ones stay as they are.
-        if (px <= 0 || b.width <= px * 1.05f) return b
+        if (px <= 0 || b.width <= px * slack) return b
         val s = Bitmap.createScaledBitmap(b, px, (b.height * px.toFloat() / b.width).roundToInt().coerceAtLeast(1), true)
         if (s !== b) b.recycle()
         return s
+    }
+}
+
+/**
+ * The poster files on disk, `cache/images/` (0.94.48): never more than [CAP]. After a write that passes it, the least
+ * recently used files go until the folder is under [TARGET]: first those of no title in the journal (search leftovers,
+ * old posters), then journal posters, oldest first. A running total (listed once per run) saves listing the folder on
+ * every write; each trim lists it again, so the total can't drift far.
+ */
+internal object PosterDisk {
+    const val CAP = 100_000_000L
+    const val TARGET = 90_000_000L
+    private const val PREFS = "posters"
+    private const val MIGRATED = "webp_cache" // 0.94.48: the old raw downloads wiped once
+
+    private val total = AtomicLong(-1) // -1: not listed yet this run
+    private val trimming = AtomicBoolean(false)
+    private val lock = Any()
+
+    fun dir(ctx: Context) = File(ctx.cacheDir, "images").apply { mkdirs() }
+
+    /** A poster URL's file, the name the cache has always used. */
+    fun name(url: String) = "${url.hashCode().toUInt()}.img"
+
+    /** Once a run, before the first read (on the IO thread): the one-time wipe, then the size of what's there. */
+    fun ready(ctx: Context) {
+        if (total.get() >= 0) return
+        synchronized(lock) {
+            if (total.get() >= 0) return
+            val dir = dir(ctx)
+            val prefs = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            if (!prefs.getBoolean(MIGRATED, false)) {
+                dir.listFiles()?.forEach { it.delete() }
+                prefs.edit().putBoolean(MIGRATED, true).commit()
+            }
+            total.set(sizeOf(dir))
+        }
+    }
+
+    fun added(ctx: Context, f: File) {
+        if (total.addAndGet(f.length()) <= CAP || !trimming.compareAndSet(false, true)) return
+        val app = ctx.applicationContext
+        Bg.scope.launch(Dispatchers.IO) {
+            try { trim(app) } finally { trimming.set(false) }
+        }
+    }
+
+    fun remove(f: File) {
+        if (!f.exists()) return
+        val n = f.length()
+        if (f.delete()) total.addAndGet(-n)
+    }
+
+    private fun trim(ctx: Context) {
+        val dir = dir(ctx)
+        val files = posters(dir).map { Entry(it.name, it.length(), it.lastModified()) }
+        val journal = Store.titles.values.asSequence().filter { !it.deleted && it.poster.isNotBlank() }.map { name(it.poster) }.toSet()
+        plan(files, journal, TARGET).forEach { File(dir, it).delete() }
+        total.set(sizeOf(dir))
+    }
+
+    private fun posters(dir: File): List<File> = dir.listFiles { f -> f.isFile && f.name.endsWith(".img") }?.toList().orEmpty()
+
+    private fun sizeOf(dir: File) = posters(dir).sumOf { it.length() }
+
+    data class Entry(val name: String, val size: Long, val used: Long)
+
+    /**
+     * Pure (tested): the files to delete, in order, to bring the total down to [target] or less. Files not in
+     * [journal] go first, then journal posters, each least recently [Entry.used] first. Nothing when already under.
+     */
+    fun plan(files: List<Entry>, journal: Set<String>, target: Long): List<String> {
+        var left = files.sumOf { it.size }
+        if (left <= target) return emptyList()
+        val out = ArrayList<String>()
+        for (e in files.sortedWith(compareBy<Entry>({ it.name in journal }, { it.used }))) {
+            if (left <= target) break
+            out += e.name
+            left -= e.size
+        }
+        return out
     }
 }
 
@@ -197,14 +351,14 @@ private fun rememberBlurred(url: String, width: Int, radius: Int): ImageBitmap? 
 }
 
 @Composable
-private fun rememberImage(url: String, px: Int): ImageBitmap? {
+private fun rememberImage(url: String, px: Int, persist: Boolean = true): ImageBitmap? {
     val ctx = LocalContext.current
     val inPreview = LocalInspectionMode.current
     // A cached poster must reach the tile as the SAME ImageBitmap it started with (0.94.23): a fresh wrapper of the
     // same bitmap is a new state to Crossfade, which then fades the poster out and back in over itself, and the
     // tile's dark background shows through mid-fade (the long-press flicker: the lifted copy is a new Poster).
-    val image by produceState(Images.cached(url, px)?.asImageBitmap(), url, px) {
-        val hit = Images.cached(url, px) ?: if (!inPreview && url.isNotBlank()) Images.load(ctx, url, px) else null
+    val image by produceState(Images.cached(url, px)?.asImageBitmap(), url, px, persist) {
+        val hit = Images.cached(url, px) ?: if (!inPreview && url.isNotBlank()) Images.load(ctx, url, px, persist) else null
         if (value?.asAndroidBitmap() !== hit) value = hit?.asImageBitmap()
     }
     return image
@@ -215,14 +369,17 @@ private fun rememberImage(url: String, px: Int): ImageBitmap? {
  * picture fades in; a tile with the title's name only when there's no poster to wait for.
  */
 @Composable
-/** [shared]: a key for the poster-to-page transition (see Shared.kt); null when this poster doesn't open a page. */
-fun Poster(title: Title?, width: Dp, modifier: Modifier = Modifier, corner: Dp = 10.dp, showName: Boolean = true, shared: String? = null) {
+/**
+ * [shared]: a key for the poster-to-page transition (see Shared.kt); null when this poster doesn't open a page.
+ * [persist] = false: kept in memory only, never on disk (search results, 0.94.48).
+ */
+fun Poster(title: Title?, width: Dp, modifier: Modifier = Modifier, corner: Dp = 10.dp, showName: Boolean = true, shared: String? = null, persist: Boolean = true) {
     val height = width * 1.5f
     val density = androidx.compose.ui.platform.LocalDensity.current
     val px = with(density) { width.roundToPx() }
     val url = title?.poster.orEmpty()
     key(url) {
-        val img = rememberImage(url, px)
+        val img = rememberImage(url, px, persist)
         Box(
             modifier.posterShared(shared).size(width, height).clip(RoundedCornerShape(corner)).background(MaterialTheme.colorScheme.surfaceContainerHighest),
             contentAlignment = Alignment.Center,
