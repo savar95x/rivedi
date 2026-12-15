@@ -278,7 +278,7 @@ object Drive {
     internal fun titleFile(id: String) = "title-$id.json"
     internal fun watchFile(id: String) = "watch-$id.json"
     private fun isItem(name: String) = name.endsWith(".json") && (name.startsWith("title-") || name.startsWith("watch-"))
-    private fun isAudio(name: String) = name.endsWith(".ogg") || name.endsWith(".m4a")
+    private fun isAudio(name: String) = name.endsWith(".opus") || name.endsWith(".ogg") || name.endsWith(".m4a")
 
     private fun indexFile(ctx: Context) = File(ctx.filesDir, "drive-index.json")
 
@@ -357,11 +357,11 @@ object Drive {
         referenced.filter { it !in ix.files }.forEach { name ->
             val f = File(dir, name)
             if (f.isFile && f.length() > 0) {
-                ix.files[name] = upload(token, name, f.readBytes(), if (f.extension == "ogg") "audio/ogg" else "audio/mp4", null, -1)
+                ix.files[name] = upload(token, name, f.readBytes(), if (f.extension == "m4a") "audio/mp4" else "audio/ogg", null, -1)
             }
         }
-        // An old .m4a moved to .ogg on this phone (OldMemos): gone from Drive as soon as its twin is there (0.94.52).
-        ix.files.values.filter { it.name.endsWith(".m4a") && it.name !in referenced && OldMemos.twin(it.name).let { t -> t in referenced && t in ix.files } }.toList().forEach {
+        // An old memo moved to its twin on this phone (OldMemos): gone from Drive as soon as its twin is there (0.94.52).
+        ix.files.values.filter { OldMemos.old(it.name) && it.name !in referenced && OldMemos.newer(it.name).any { t -> t in referenced && t in ix.files } }.toList().forEach {
             delete(token, it.id)
             ix.files.remove(it.name)
         }

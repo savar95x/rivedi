@@ -49,7 +49,7 @@ fun MigrationBanner() {
                 shadowElevation = 8.dp,
             ) {
                 Column(Modifier.padding(start = 20.dp, end = 12.dp, top = 18.dp, bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Force migration v1", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, color = Brand.Coral)
+                    Text("Force migration v2", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, color = Brand.Coral)
                     if (phase == OldMemos.Phase.RUNNING) {
                         Text(OldMemos.step, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
                         val total = OldMemos.total.coerceAtLeast(1)
@@ -60,7 +60,7 @@ fun MigrationBanner() {
                             trackColor = Brand.Coral.copy(alpha = 0.18f),
                         )
                         Text(
-                            "Converting your old voice memos to the new format. Keep Rivedi open until it finishes.",
+                            "Packing your voice memos so they take less space. They sound exactly the same. Keep Rivedi open until it finishes.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )

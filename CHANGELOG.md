@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.94.64] - 2026-12-15
+- Voice memos take about 40% less space, on your phone and in Google Drive, and sound exactly the same. Android's recorder had saved every 20 ms of audio with its own small header; new memos are now saved with about a second of audio per header.
+- Force migration v2: each time Rivedi opens, the banner packs every older memo the same way (downloading the ones only in Google Drive first), checks that each one still plays to its full length, then uploads the new files and deletes the old ones from Google Drive.
+
 ## [0.94.63] - 2026-12-15
 - Lines is now a feed: every line you kept under the month you kept it, newest first, in the serif italic, with a small poster, who said it, the film and the day. Tap a line to open it.
 - Two views under the search: All, and By film, the poster grid you had before. The search now finds lines, films and the people who said them.

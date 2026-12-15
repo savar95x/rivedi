@@ -42,18 +42,19 @@ import kotlin.math.sqrt
 const val SAMPLE_RATE = 16_000
 
 /**
- * Records the mic once and uses it twice: every chunk of 16 kHz mono PCM is encoded (Opus in .ogg at 16 kbps,
- * about 0.12 MB a minute; AAC .m4a at 32 kbps where the phone has no Opus encoder) and, at the same time, handed
+ * Records the mic once and uses it twice: every chunk of 16 kHz mono PCM is encoded (Opus at 16 kbps in an .opus
+ * Ogg file, packed by [OggPack] after recording, about 0.12 MB a minute; AAC .m4a at 32 kbps where the phone has no
+ * Opus encoder) and, at the same time, handed
  * to [onPcm] for live transcription.
  */
 class Recorder {
     companion object {
-        /** The memo format this phone records: "ogg" (Opus, Android 10+ normally has it) or "m4a" (AAC). */
+        /** The memo format this phone records: "opus" (Opus in Ogg, Android 10+ normally has it) or "m4a" (AAC). */
         val extension: String by lazy {
             val opus = MediaFormat.createAudioFormat(MediaFormat.MIMETYPE_AUDIO_OPUS, SAMPLE_RATE, 1).apply {
                 setInteger(MediaFormat.KEY_BIT_RATE, 16_000)
             }
-            if (runCatching { MediaCodecList(MediaCodecList.REGULAR_CODECS).findEncoderForFormat(opus) }.getOrNull() != null) "ogg" else "m4a"
+            if (runCatching { MediaCodecList(MediaCodecList.REGULAR_CODECS).findEncoderForFormat(opus) }.getOrNull() != null) "opus" else "m4a"
         }
     }
 
@@ -119,10 +120,13 @@ class Recorder {
     private fun loop(record: AudioRecord, file: File, onPcm: (ByteArray, Int) -> Unit) {
         var codec: MediaCodec? = null
         var muxer: MediaMuxer? = null
+        // Opus goes through Android's Ogg writer into this file first, then [OggPack] packs it into [file] (0.94.64).
+        val raw = File(file.path + ".mux")
+        var packs = false
         try {
             // Opus in Ogg when the file asks for it; if that encoder or muxer won't start, AAC in MP4 into the same
             // file (players read the contents, not the name), so a memo is never lost to a codec quirk.
-            val opus = file.extension == "ogg" && runCatching {
+            val opus = file.extension == "opus" && runCatching {
                 codec = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_AUDIO_OPUS).apply {
                     configure(
                         MediaFormat.createAudioFormat(MediaFormat.MIMETYPE_AUDIO_OPUS, SAMPLE_RATE, 1).apply {
@@ -133,12 +137,15 @@ class Recorder {
                     )
                     start()
                 }
-                muxer = MediaMuxer(file.absolutePath, MediaMuxer.OutputFormat.MUXER_OUTPUT_OGG)
+                muxer = MediaMuxer(raw.absolutePath, MediaMuxer.OutputFormat.MUXER_OUTPUT_OGG)
+                packs = true
             }.onFailure {
                 runCatching { codec?.release() }
                 codec = null
                 runCatching { muxer?.release() }
                 muxer = null
+                packs = false
+                raw.delete()
             }.isSuccess
             if (!opus) {
                 val fmt = MediaFormat.createAudioFormat(MediaFormat.MIMETYPE_AUDIO_AAC, SAMPLE_RATE, 1).apply {
@@ -211,6 +218,11 @@ class Recorder {
             runCatching { codec?.stop() }
             runCatching { codec?.release() }
             runCatching { muxer?.release() }
+            if (packs) {
+                // Packed when it can be; otherwise Android's file as it is (bigger, same sound), never lost.
+                if (error != null || !OggPack.repackFile(raw, file)) { file.delete(); raw.renameTo(file) }
+                raw.delete()
+            }
         }
     }
 

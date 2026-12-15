@@ -13,31 +13,43 @@ import kotlinx.coroutines.withContext
 import java.io.File
 
 /**
- * Old memos moved to today's format (0.94.50, the owner's ask): memos recorded before 0.8 are AAC in .m4a, about
- * twice the size of today's 16 kbps Opus .ogg. Once per start (force migration v1, 0.94.56: also the ones only in
- * Google Drive, downloaded first, with [MigrationBanner] showing progress), each such memo is decoded and encoded
- * again as Opus into its twin `<same name>.ogg`; the new file is decoded back and must last as long as the old one
+ * Old memos moved to today's format. Force migration v1 (0.94.50–0.94.59, the owner's ask): AAC .m4a memos from
+ * before 0.8 re-encoded as 16 kbps Opus. Force migration v2 (0.94.64): Opus .ogg memos repacked by [OggPack] into
+ * `<same name>.opus`, about 40 % smaller with the same sound (Android's writer had put every 20 ms in its own page).
+ * Every time Rivedi comes to the front, each old memo, on this phone or only in Google Drive (downloaded first, with
+ * [MigrationBanner] showing progress), goes to its twin; the twin is decoded back and must last as long as the memo
  * before it is kept. The watch then points at the twin (no other field changes: wave, transcript, length and date
- * stay), and only then is the .m4a deleted here. Drive uploads the twin at the next sync and deletes the .m4a in the
- * same sync once the twin is there (Drive.kt, 0.94.52), never before. A memo that fails stays as it was and is tried again next time.
+ * stay), and only then is the old file deleted here. Drive uploads the twin at the next sync and deletes the old file
+ * in the same sync once the twin is there (Drive.kt), never before. A memo that fails stays as it was and is tried
+ * again next time.
  *
- * The rule "an .m4a whose .ogg twin exists is the twin" ([upgrade], [tidy]) is applied wherever memos come in
- * (load, save, merge), so a log opened before a memo was moved, or a copy from another phone, never brings the .m4a
- * back. Remove this file once the owner's memos are all .ogg (he asked to drop it in a later version).
+ * The rule "an old file whose newer twin exists is the twin" ([upgrade], [tidy]) is applied wherever memos come in
+ * (load, save, merge), so a log opened before a memo was moved, or a copy from another phone, never brings the old
+ * file back. Remove this file once the owner's memos are all .opus (he asked to drop it in a later version).
  */
 object OldMemos {
-    internal fun twin(name: String) = name.substringBeforeLast('.') + ".ogg"
-    private fun old(name: String) = name.endsWith(".m4a")
+    // How current a memo file is: .m4a (AAC, before 0.8) < .ogg (Opus, one packet a page, 0.8–0.94.63) < .opus
+    // (Opus packed about a second a page, 0.94.64). Anything else counts as current.
+    private fun rank(name: String) = when (name.substringAfterLast('.', "")) { "m4a" -> 0; "ogg" -> 1; else -> 2 }
+    private fun base(name: String) = name.substringBeforeLast('.')
+    internal fun old(name: String) = rank(name) < 2
 
-    /** [m] with its file moved to its twin when the twin exists ([has]). */
+    /** Where an old memo goes: the same name as .opus. */
+    internal fun twin(name: String) = base(name) + ".opus"
+
+    /** The newer files an old memo may have moved to, newest first. */
+    internal fun newer(name: String): List<String> =
+        if (rank(name) == 0) listOf(base(name) + ".opus", base(name) + ".ogg") else if (rank(name) == 1) listOf(base(name) + ".opus") else emptyList()
+
+    /** [m] with its file moved to its newest twin that exists ([has]). */
     internal fun upgrade(m: Memo, has: (String) -> Boolean): Memo =
-        if (old(m.file) && has(twin(m.file))) m.copy(file = twin(m.file)) else m
+        newer(m.file).firstOrNull(has)?.let { m.copy(file = it) } ?: m
 
-    /** [memos] with moved files followed, and no .m4a kept beside its own twin (two copies of one memo). */
+    /** [memos] with moved files followed, and no old file kept beside a newer copy of itself (two copies of one memo). */
     internal fun tidy(memos: List<Memo>, has: (String) -> Boolean): List<Memo> {
         val up = memos.map { upgrade(it, has) }
         val names = up.map { it.file }.toSet()
-        return up.filterNot { old(it.file) && twin(it.file) in names }.distinctBy { it.file }
+        return up.filterNot { m -> newer(m.file).any { it in names } }.distinctBy { it.file }
     }
 
     /** True when a twin is on this phone. */
@@ -103,7 +115,7 @@ object OldMemos {
             val now = Store.watches.flatMap { it.memos }.distinctBy { it.file }
             return r.copy(memos = now.size, stillOld = now.count { old(it.file) })
         }
-        if (Recorder.extension != "ogg") return count(Report(0, 0, all.count { old(it.file) }, 0)) // no Opus encoder here
+        val encoder = Recorder.extension == "opus" // an .m4a needs the Opus encoder; an .ogg is only repacked
         val olds = all.filter { old(it.file) }
         val todo = olds.filter { !File(dir, twin(it.file)).let { t -> t.isFile && t.length() > 0 } }
         val twins = olds.size > todo.size
@@ -126,9 +138,18 @@ object OldMemos {
                     return@forEachIndexed
                 }
             }
-            withContext(Dispatchers.Main) { step = "Converting $n" }
+            withContext(Dispatchers.Main) { step = "Packing $n" }
             val before = src.length()
-            if (convert(src, dest)) {
+            val ok = when {
+                src.extension == "ogg" -> pack(src, dest)
+                !encoder -> false
+                else -> {
+                    // AAC: encoded as Opus first (checked by length), then packed.
+                    val mid = File(dir, src.nameWithoutExtension + ".mid.ogg")
+                    (convert(src, mid) && pack(mid, dest)).also { mid.delete() }
+                }
+            }
+            if (ok) {
                 moved++
                 saved += before - dest.length()
                 newFiles += dest.name
@@ -139,9 +160,9 @@ object OldMemos {
         }
         if (moved > 0 || twins) {
             withContext(Dispatchers.Main) { Store.followTwins(ctx) }
-            // The journal now names the twins: the .m4a files are no longer used by any watch.
+            // The journal now names the twins: the old files are no longer used by any watch.
             val used = withContext(Dispatchers.Main) { Store.watches.flatMap { it.memos }.map { it.file }.toSet() }
-            dir.listFiles()?.filter { it.isFile && old(it.name) && it.name !in used && File(dir, twin(it.name)).let { t -> t.isFile && t.length() > 0 } }
+            dir.listFiles()?.filter { it.isFile && old(it.name) && it.name !in used && newer(it.name).any { t -> File(dir, t).let { f -> f.isFile && f.length() > 0 } } }
                 ?.forEach { it.delete() }
         }
         val drive = if (!Drive.on || moved == 0) InDrive.OFF else upload(ctx, newFiles)
@@ -165,9 +186,9 @@ object OldMemos {
     internal fun message(r: Report): String {
         fun memos(n: Int) = if (n == 1) "1 old memo" else "$n old memos"
         val parts = buildList {
-            if (r.moved > 0) add("Converted ${memos(r.moved)} to the new format, saved ${mb(r.saved)}")
-            if (r.failed > 0) add(if (r.failed == 1) "1 old memo couldn't be converted and stays as it was" else "${r.failed} old memos couldn't be converted and stay as they were")
-            if (r.elsewhere > 0) add(if (r.elsewhere == 1) "1 old memo isn't on this phone or in Google Drive, so it wasn't converted" else "${r.elsewhere} old memos aren't on this phone or in Google Drive, so they weren't converted")
+            if (r.moved > 0) add("Packed ${memos(r.moved)} into the new format, saved ${mb(r.saved)}")
+            if (r.failed > 0) add(if (r.failed == 1) "1 old memo couldn't be packed and stays as it was" else "${r.failed} old memos couldn't be packed and stay as they were")
+            if (r.elsewhere > 0) add(if (r.elsewhere == 1) "1 old memo isn't on this phone or in Google Drive, so it wasn't packed" else "${r.elsewhere} old memos aren't on this phone or in Google Drive, so they weren't packed")
             when (r.drive) {
                 InDrive.UPLOADED -> add("Google Drive has the new files")
                 InDrive.LATER -> add("Google Drive will get the new files at its next sync")
@@ -181,7 +202,7 @@ object OldMemos {
                 },
             )
         }
-        val head = if (r.moved == 0 && r.failed == 0 && r.elsewhere == 0) "No old memos to convert. " else ""
+        val head = if (r.moved == 0 && r.failed == 0 && r.elsewhere == 0) "No old memos to pack. " else ""
         return head + parts.joinToString(". ") + "."
     }
 
@@ -206,6 +227,29 @@ object OldMemos {
             val inMs = inBytes * 1000 / 2 / SAMPLE_RATE
             val outMs = outBytes * 1000 / 2 / SAMPLE_RATE
             inMs > 0 && sameLength(inMs, outMs) && tmp.length() in 1 until src.length()
+        }.getOrDefault(false)
+        if (!ok || !tmp.renameTo(dest)) {
+            tmp.delete()
+            return false
+        }
+        return true
+    }
+
+    /**
+     * [src] (Opus in Ogg) packed into [dest] ([OggPack.repack]: the same packets, byte for byte). Kept only if the
+     * phone decodes the new file to the memo's own length and it is no bigger; false leaves nothing behind.
+     */
+    private fun pack(src: File, dest: File): Boolean {
+        val tmp = File(dest.parentFile, dest.name + ".part")
+        tmp.delete()
+        val ok = runCatching {
+            val b = src.readBytes()
+            val want = OggPack.read(b)?.let { OggPack.durationMs(it) } ?: return@runCatching false
+            val out = OggPack.repack(b) ?: return@runCatching false
+            tmp.writeBytes(out)
+            var outBytes = 0L
+            Pcm.decode(tmp) { _, n -> outBytes += n }
+            want > 0 && sameLength(want, outBytes * 1000 / 2 / SAMPLE_RATE) && tmp.length() <= src.length()
         }.getOrDefault(false)
         if (!ok || !tmp.renameTo(dest)) {
             tmp.delete()

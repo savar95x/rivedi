@@ -411,7 +411,7 @@ data class Title(
 /** How well the date of a watch is known. Past watches are often "sometime in 2019" or not at all. */
 enum class Precision { DAY, YEAR, UNKNOWN }
 
-/** A voice memo: the audio is files/memos/[file] (.ogg Opus, or .m4a before 0.8), and in Drive when that is on; this metadata syncs with the text. */
+/** A voice memo: the audio is files/memos/[file] (.opus: Opus in Ogg, packed; .ogg before 0.94.64, .m4a before 0.8), and in Drive when that is on; this metadata syncs with the text. */
 /**
  * A voice memo. Since 0.44 it keeps its own [wave] (bar heights 0–100, ~48 bars, from the mic while recording) and
  * [transcript] (what was transcribed while recording it, or by transcribing it later). Older memos have neither: the

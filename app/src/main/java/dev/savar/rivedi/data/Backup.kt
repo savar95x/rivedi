@@ -25,7 +25,7 @@ object Backup {
                     zip.putNextEntry(ZipEntry("journal.json"))
                     zip.write(Store.json().toByteArray())
                     zip.closeEntry()
-                    Store.memoDir(ctx).listFiles()?.filter { it.isFile && it.extension in setOf("m4a", "ogg") }?.forEach { f ->
+                    Store.memoDir(ctx).listFiles()?.filter { it.isFile && it.extension in setOf("m4a", "ogg", "opus") }?.forEach { f ->
                         zip.putNextEntry(ZipEntry("memos/" + f.name))
                         f.inputStream().use { it.copyTo(zip) }
                         zip.closeEntry()
@@ -49,7 +49,7 @@ object Backup {
                         val e = zip.nextEntry ?: break
                         when {
                             e.name == "journal.json" -> json = zip.readBytes().toString(Charsets.UTF_8)
-                            e.name.startsWith("memos/") && (e.name.endsWith(".m4a") || e.name.endsWith(".ogg")) && !e.name.contains("..") -> {
+                            e.name.startsWith("memos/") && (e.name.endsWith(".m4a") || e.name.endsWith(".ogg") || e.name.endsWith(".opus")) && !e.name.contains("..") -> {
                                 val f = File(dir, File(e.name).name) // flatten: no paths from the archive
                                 if (!f.exists()) { f.outputStream().use { zip.copyTo(it) }; memos++ }
                             }

@@ -55,8 +55,8 @@ object Store {
     fun memoDir(ctx: Context) = File(ctx.filesDir, "memos").apply { mkdirs() }
     fun memoFile(ctx: Context, m: Memo): File {
         val f = File(memoDir(ctx), m.file)
-        // An old .m4a moved to .ogg while a log that names it was open (OldMemos, 0.94.50).
-        if (!f.exists() && m.file.endsWith(".m4a")) File(memoDir(ctx), OldMemos.twin(m.file)).takeIf { it.isFile }?.let { return it }
+        // An old memo moved to its newer twin while a log that names it was open (OldMemos).
+        if (!f.exists()) OldMemos.newer(m.file).map { File(memoDir(ctx), it) }.firstOrNull { it.isFile }?.let { return it }
         return f
     }
 
@@ -343,7 +343,7 @@ object Store {
         titles.values.filter { !it.gone }.flatMap { t -> t.lines.map { t to it } }.sortedByDescending { it.second.createdAt }
 
     fun saveWatch(given: Watch) {
-        // A log opened before its old memo moved to .ogg still names the .m4a: follow it (OldMemos, 0.94.50).
+        // A log opened before its old memo moved to its twin still names the old file: follow it (OldMemos).
         val w = app?.let { given.copy(memos = OldMemos.tidy(given.memos, OldMemos.onPhone(it))) } ?: given
         val now = System.currentTimeMillis()
         // How long it waited (0.45): if it's on the watchlist as you log it, keep when it went on.
@@ -367,7 +367,7 @@ object Store {
             t?.let { k to it }
         }.toMap()
 
-    /** Old memos moved to .ogg ([OldMemos]): each watch names the twins; a watch that changes syncs. */
+    /** Old memos moved to their twins ([OldMemos]): each watch names the twins; a watch that changes syncs. */
     fun followTwins(ctx: Context) {
         val has = OldMemos.onPhone(ctx)
         val now = System.currentTimeMillis()
