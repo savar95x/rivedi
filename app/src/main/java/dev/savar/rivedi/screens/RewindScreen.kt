@@ -1,6 +1,10 @@
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+
 package dev.savar.rivedi
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,6 +27,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material3.HorizontalDivider
@@ -32,10 +38,18 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontStyle
@@ -222,6 +236,20 @@ fun RewindScreen(onPast: () -> Unit) {
             }
 
             data?.setups?.let { s -> item("setups") { Box(Modifier.padding(top = 8.dp)) { SetupsCard(s) } } }
+
+            // Phase 2 (0.94.55): when you watch, the watchlist, and your voice.
+            data?.rhythm?.let { r ->
+                item("rhythm:head") { Heading("Your rhythm", aside = r.range) }
+                item("rhythm") { RhythmCard(r) }
+                if (r.sentence != null) item("weekdays") { Box(Modifier.padding(top = 8.dp)) { WeekdaysCard(r) } }
+            }
+            data?.watchlist?.let { w ->
+                item("watchlist") { Box(Modifier.padding(top = 16.dp)) { WatchlistCard(w) { id -> nav.open(Route.TitlePage(id)) } } }
+            }
+            data?.voice?.let { v ->
+                item("voice:head") { Heading("Your voice") }
+                item("voice") { VoiceCard(v) }
+            }
         }
     }
 }
@@ -459,6 +487,198 @@ private fun SetupsCard(s: RewindStats.Setups) {
                     }
                 }
             }
+        }
+    }
+}
+
+/** 6. Your rhythm: a square for each day, weeks as columns, in neutral steps; today in coral; the longest run under it. */
+@Composable
+private fun RhythmCard(r: RewindStats.Rhythm) {
+    val scheme = MaterialTheme.colorScheme
+    val empty = scheme.surfaceContainerHighest
+    val steps = listOf(scheme.onSurface.copy(alpha = 0.3f), scheme.onSurface.copy(alpha = 0.58f), scheme.onSurface.copy(alpha = 0.9f))
+    val coral = Accent.fill
+    Surface(shape = CARD, color = scheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(start = 24.dp, end = 24.dp, top = 24.dp, bottom = 20.dp)) {
+            // Seven rows, Monday at the top; the cell's side follows the card's width so 26 or 52 weeks both fit.
+            Canvas(Modifier.fillMaxWidth().height(if (r.weeks > 30) 64.dp else 112.dp)) {
+                val gapK = 0.28f
+                val cell = minOf(size.width / (r.weeks + (r.weeks - 1) * gapK), size.height / (7 + 6 * gapK))
+                val gap = cell * gapK
+                val start = r.start.toEpochDay()
+                val today = r.today.toEpochDay()
+                for (col in 0 until r.weeks) for (row in 0 until 7) {
+                    val d = start + col * 7 + row
+                    if (d > today || d < r.from) continue
+                    val n = r.counts[d] ?: 0
+                    val c = when {
+                        d == today -> coral
+                        n == 0 -> empty
+                        else -> steps[(n - 1).coerceAtMost(2)]
+                    }
+                    drawRoundRect(c, Offset(col * (cell + gap), row * (cell + gap)), Size(cell, cell), CornerRadius(cell * 0.22f))
+                }
+            }
+            if (r.run != null) {
+                Spacer(Modifier.height(16.dp))
+                Text(
+                    buildAnnotatedString {
+                        append("Longest run")
+                        withStyle(SpanStyle(color = scheme.onSurfaceVariant)) { append(" \u00b7 " + r.run) }
+                    },
+                    style = MaterialTheme.typography.bodyLarge,
+                )
+            }
+        }
+    }
+}
+
+/** The busiest weekday in the serif, and the seven days as columns, the busiest in coral. */
+@Composable
+private fun WeekdaysCard(r: RewindStats.Rhythm) {
+    val scheme = MaterialTheme.colorScheme
+    val names = remember { java.time.DayOfWeek.entries.map { it.getDisplayName(java.time.format.TextStyle.NARROW, Locale.getDefault()) } }
+    Surface(shape = CARD, color = scheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(start = 24.dp, end = 24.dp, top = 22.dp, bottom = 18.dp)) {
+            PhraseText(RewindStats.Phrase(r.sentence.orEmpty()))
+            Spacer(Modifier.height(18.dp))
+            val max = (r.weekdays.maxOrNull() ?: 0).coerceAtLeast(1)
+            Row(Modifier.fillMaxWidth().height(72.dp), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                r.weekdays.forEachIndexed { k, n ->
+                    Box(
+                        Modifier.weight(1f).height(14.dp + 58.dp * (n.toFloat() / max)).clip(RoundedCornerShape(8.dp))
+                            .background(if (k == r.top) Accent.fill else scheme.surfaceContainerHighest),
+                    )
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                names.forEachIndexed { k, l ->
+                    Text(
+                        l, style = MaterialTheme.typography.labelMedium,
+                        color = if (k == r.top) scheme.onSurface else scheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center, modifier = Modifier.weight(1f),
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** 7. Watchlist: added, watched from it, the median wait; then the title that has waited longest. Neutral, no coral. */
+@Composable
+private fun WatchlistCard(w: RewindStats.WatchStats, onOpen: (String) -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    Surface(shape = CARD, color = scheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(start = 24.dp, end = 20.dp, top = 22.dp, bottom = 20.dp)) {
+            Topic("Watchlist")
+            Spacer(Modifier.height(12.dp))
+            Row {
+                Stat(w.added.toString(), "added", Modifier.weight(1f))
+                Stat(w.watched.toString(), "watched from it", Modifier.weight(1.4f))
+                if (w.medianDays != null) Stat("${w.medianDays}d", "add \u2192 watch", Modifier.weight(1.2f)) else Spacer(Modifier.weight(1.2f))
+            }
+            w.waiting?.let { t ->
+                Spacer(Modifier.height(18.dp))
+                Surface(onClick = { onOpen(t.id) }, shape = RoundedCornerShape(20.dp), color = scheme.surfaceContainerHigh, modifier = Modifier.fillMaxWidth()) {
+                    Row(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Poster(t, 32.dp, corner = 6.dp, showName = false)
+                        Spacer(Modifier.width(14.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(t.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(
+                                "Waiting the longest \u00b7 " + if (w.waitingDays == 1L) "1 day" else "${w.waitingDays} days",
+                                style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant, maxLines = 1,
+                            )
+                        }
+                        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = scheme.onSurfaceVariant)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Stat(value: String, label: String, modifier: Modifier) {
+    Column(modifier) {
+        Text(value, style = MaterialTheme.typography.headlineLarge, maxLines = 1)
+        Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+    }
+}
+
+/**
+ * 8. Your voice: how long you've talked, in the serif with the time in coral (voice is coral's); the longest memo,
+ * playable here; the words you keep coming back to, the top three larger and cream. Worked out on the phone, off the
+ * main thread, from what's already on it; nothing is sent anywhere.
+ */
+@Composable
+private fun VoiceCard(v: RewindStats.Voice) {
+    val scheme = MaterialTheme.colorScheme
+    Surface(shape = CARD, color = scheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
+        Column {
+            Column(Modifier.padding(start = 24.dp, end = 24.dp, top = 22.dp, bottom = 20.dp)) {
+                v.phrase?.let { PhraseText(it) }
+                v.longest?.let { (w, m) ->
+                    val t = Store.titles[w.titleId]
+                    if (t != null) {
+                        if (v.phrase != null) Spacer(Modifier.height(18.dp))
+                        LongestMemo(t, m)
+                    }
+                }
+            }
+            if (v.words.isNotEmpty()) {
+                if (v.phrase != null || v.longest != null) HorizontalDivider(thickness = 1.dp, color = scheme.surface)
+                Column(Modifier.padding(start = 24.dp, end = 24.dp, top = 18.dp, bottom = 22.dp)) {
+                    Topic("Words you keep coming back to")
+                    Spacer(Modifier.height(12.dp))
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp), itemVerticalAlignment = Alignment.CenterVertically) {
+                        v.words.forEachIndexed { k, (word, _) ->
+                            Text(
+                                word,
+                                style = if (k < 3) MaterialTheme.typography.headlineSmall.copy(fontFamily = QuoteFont) else MaterialTheme.typography.titleMedium.copy(fontFamily = QuoteFont),
+                                color = if (k < 3) Brand.Cream else scheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** The longest memo as a row: a cream play button, the film and length, its waveform (played part coral). */
+@Composable
+private fun LongestMemo(t: Title, m: Memo) {
+    val ctx = LocalContext.current
+    val nav = LocalNav.current
+    val scope = rememberCoroutineScope()
+    val scheme = MaterialTheme.colorScheme
+    var here by remember(m.file) { mutableStateOf(Store.memoFile(ctx, m).exists()) }
+    val loaded = Player.playing == m.file
+    val playing = loaded && !Player.paused
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Surface(
+            onClick = { play(ctx, nav, scope, m, here) { here = true } },
+            enabled = here || Drive.on,
+            shape = CircleShape, color = Brand.Cream, contentColor = Brand.Ink,
+            modifier = Modifier.size(52.dp),
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, if (playing) "Pause memo" else "Play memo", Modifier.size(26.dp))
+            }
+        }
+        Spacer(Modifier.width(16.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                buildAnnotatedString {
+                    append("Longest \u00b7 " + t.name + " ")
+                    withStyle(SpanStyle(color = scheme.onSurfaceVariant)) { append(Fmt.duration(m.durationMs)) }
+                },
+                style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
+            Spacer(Modifier.height(6.dp))
+            WaveBars(rememberWave(m), Modifier.fillMaxWidth().height(26.dp), progress = if (loaded) Player.progress else null, rest = scheme.onSurfaceVariant.copy(alpha = 0.45f), played = if (loaded) Brand.Coral else scheme.onSurfaceVariant)
         }
     }
 }

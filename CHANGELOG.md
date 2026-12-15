@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.94.55] - 2026-12-15
+- Rewind adds your rhythm: a square for each day you watched over the last six months (the last year for All time), today in coral, your longest run of days in a row, and the weekday you watch most.
+- Watchlist on Rewind: how many you added, how many you watched from it, how long a film usually waits before you watch it, and the title that has waited longest (tap it to open it).
+- Your voice: how long you've talked about films, your longest memo to play right there, and the words you keep coming back to. Worked out on your phone; nothing is sent anywhere.
+
 ## [0.94.54] - 2026-12-15
 - When a poster grows into its page or shrinks back, it passes behind the top bars, the search bar, the tab bar and the floating button instead of over them.
 

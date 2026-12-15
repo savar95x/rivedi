@@ -487,9 +487,9 @@ class Screenshots {
         done()
     }
 
-    /** The whole of Rewind in one tall shot: the taste card, its tiles and how you watch. */
+    /** The whole of Rewind in one tall shot: the taste card, its tiles, how you watch, your rhythm, watchlist and voice. */
     @Test
-    @Config(sdk = [35], qualifiers = "w411dp-h3200dp-xxhdpi")
+    @Config(sdk = [35], qualifiers = "w411dp-h4400dp-xxhdpi")
     fun bigRewindWhole() {
         rewindSeed()
         shot("big_rewind_whole_dark") { RivediRoot(preview = true, startTab = Tab.REWIND) }
@@ -498,7 +498,7 @@ class Screenshots {
 
     /** All time: the years as bars, every section counting everything. */
     @Test
-    @Config(sdk = [35], qualifiers = "w411dp-h3200dp-xxhdpi")
+    @Config(sdk = [35], qualifiers = "w411dp-h4400dp-xxhdpi")
     fun bigRewindAllTime() {
         rewindSeed(); InsightPrefs.span = Span.ALL
         shot("big_rewind_alltime_dark") { RivediRoot(preview = true, startTab = Tab.REWIND) }
@@ -509,6 +509,28 @@ class Screenshots {
         big(); keepLines(); InsightPrefs.span = Span.YEAR
         Store.saveWatch(Watch(id = "twoyears", titleId = Fixtures.bigSeen[3].id, day = java.time.LocalDate.now().minusYears(2).toEpochDay(), scores = mapOf("overall" to 81),
             memos = listOf(Memo("x.m4a", 372_000, 0))))
+        // Phase 2 (0.94.55): real watchlist dates, memos and words on this year's watches, and when they were listed.
+        val zone = java.time.ZoneId.systemDefault()
+        fun ms(daysAgo: Long) = java.time.LocalDate.now().minusDays(daysAgo).atTime(12, 0).atZone(zone).toInstant().toEpochMilli()
+        var n = 0
+        Store.seed(Store.titles.values.map { t -> if (t.watchlistAt != null) t.copy(watchlistAt = ms(214L - 37L * n++)) else t }, Store.watches, Store.settings)
+        val year = java.time.LocalDate.now().year
+        val mine = Store.diary().filter { !it.watching && it.year == year }.take(5)
+        val words = listOf(
+            "A haunting score, and such a slow burn. The quiet ending stays with you.",
+            "The slow burn of it, the haunting light. Gorgeous.",
+            "A haunting ending after a slow burn. The score again.",
+            "Gorgeous light, quiet ending.",
+            "The score, again, and the light.",
+        )
+        val lengths = listOf(664_000L, 300_000, 190_000, 95_000, 60_000)
+        mine.forEachIndexed { k, w ->
+            Store.saveWatch(w.copy(
+                thoughts = words[k],
+                memos = w.memos + Memo("v$k.ogg", lengths[k], 0, wave = List(48) { 18 + (it * 37 + k * 11) % 82 }),
+                listedAt = java.time.LocalDate.ofEpochDay(w.day).minusDays(9L + k * 14).atTime(12, 0).atZone(zone).toInstant().toEpochMilli(),
+            ))
+        }
     }
 
     /** All lines, from Rewind's "All n": the poster grid by film, with search. */

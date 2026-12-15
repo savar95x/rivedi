@@ -406,7 +406,14 @@ the day kept; Shuffle deals another via `LinesPrefs.seed`/`nextDeal`, Share → 
 of counts; then up to four tiles: most watched genre, your director (2+ films), sweet spot (the runtime bucket with the
 highest share of Great or better), decade; a tile hides below its bar, fewer than two show as plain rows) and **5. How
 you watch** (`SetupsCard`: per Setup, "8 of 9" Great or better as a share bar, the lead coral; only once two setups
-hold 3+ rated titles). The numbers are `RewindStats` (logic/RewindStats.kt, pure, tested): counts only, **no averaged
+hold 3+ rated titles), then (0.94.55) **6. Your rhythm** (`RhythmCard`: a square a day, weeks as columns, Monday on
+top, neutral steps, today coral; the last 26 weeks this year (never before 1 January), the last 52 for All time;
+"Longest run · 6 days, 3–8 Dec"; `WeekdaysCard` a card of its own, so each keeps one coral: "Saturdays are for
+films." and seven columns, the busiest coral), **7. Watchlist** (added, watched from it, the median days from adding
+to watching via `Watch.listedAt`, the title waiting longest → its title page) and **8. Your voice** (`VoiceCard`: "You've
+talked about films for 4h 12m this year." with the time coral, the longest memo playable with its `WaveBars`, and up
+to seven words or two-word phrases from thoughts and transcripts, `RewindStats.keyWords` with `Insights.STOP`, the top
+three cream; on the phone, never sent). The numbers are `RewindStats` (logic/RewindStats.kt, pure, tested): counts only, **no averaged
 score anywhere** (rule 5). `RewindData` is worked out off the main thread and cached per span (`rememberRewind`,
 `RewindCache` in InsightsUi.kt). The 0.45 insight cards, `InsightPage` and `Route.InsightDetail` are gone (0.94.51);
 `Insights.kt` keeps what the year card (`recap`) and the coming sections use: hot takes, changed your mind, words,

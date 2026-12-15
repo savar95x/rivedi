@@ -1323,6 +1323,102 @@ class ModelTest {
         assertTrue(deal(three, nextDeal(three, 5)).first() != deal(three, 5).first())
     }
 
+    // ---------- 0.94.55: rhythm, watchlist, voice ----------
+
+    @Test fun rewindRunsAndMedians() {
+        assertEquals(5L to 8L, RewindStats.longestRun(listOf(1L, 2, 3, 5, 6, 7, 8, 10)))
+        assertEquals(4L to 5L, RewindStats.longestRun(listOf(1L, 2, 4, 5))) // a tie: the latest
+        assertEquals(null, RewindStats.longestRun(listOf(1L, 3, 5)))
+        val today = java.time.LocalDate.of(2026, 12, 11)
+        fun d(m: Int, day: Int, y: Int = 2026) = java.time.LocalDate.of(y, m, day)
+        assertEquals("6 days, 3\u20138 Dec", RewindStats.runText(d(12, 3), d(12, 8), today))
+        assertEquals("4 days, 29 Nov \u2013 2 Dec", RewindStats.runText(d(11, 29), d(12, 2), today))
+        assertEquals("2 days, 3\u20134 Jan 2025", RewindStats.runText(d(1, 3, 2025), d(1, 4, 2025), today))
+        assertEquals(3L, RewindStats.median(listOf(5L, 1, 3)))
+        assertEquals(3L, RewindStats.median(listOf(1L, 2, 3, 10))) // 2.5, rounded
+        assertEquals(null, RewindStats.median(emptyList()))
+    }
+
+    @Test fun rewindRhythm() {
+        val ts = (1..12).map { film("h$it") }
+        // Six Saturdays, three days in a row (Tue to Thu this week), three more spread out. 11 Dec 2026 is a Friday.
+        val ago = listOf(6L, 13, 20, 27, 34, 41, 1, 2, 3, 50, 60, 70)
+        val ws = ts.mapIndexed { k, t -> seen(t, 80, daysAgo = ago[k]) }
+        val r = RewindStats.rhythm(ins(ts, ws, span = Span.YEAR))!!
+        assertEquals(26, r.weeks)
+        assertEquals(java.time.LocalDate.of(2026, 6, 15), r.start) // a Monday, 25 weeks before this one
+        assertEquals("Jun \u2013 Dec", r.range)
+        assertEquals("3 days, 8\u201310 Dec", r.run)
+        assertEquals(6, r.weekdays[5]); assertEquals(5, r.top)
+        assertEquals("Saturdays are for films.", r.sentence)
+        assertEquals(1, r.counts[java.time.LocalDate.of(2026, 12, 5).toEpochDay()])
+        assertEquals(52, RewindStats.rhythm(ins(ts, ws, span = Span.ALL))!!.weeks)
+        // Under ten dated watches: the heatmap, but no weekday sentence. Under five: nothing.
+        val few = RewindStats.rhythm(ins(ts, ws.take(6), span = Span.YEAR))!!
+        assertEquals(null, few.sentence); assertTrue(few.weekdays.isEmpty())
+        assertEquals(null, RewindStats.rhythm(ins(ts, ws.take(4))))
+        // Early in the year the heatmap starts at 1 January, not in last year.
+        val jan = (1..5).map { Watch(id = "j$it", titleId = ts[it].id, day = java.time.LocalDate.of(2026, 1, it + 5).toEpochDay()) }
+        val early = RewindStats.rhythm(ins(ts, jan, span = Span.YEAR, today = java.time.LocalDate.of(2026, 2, 3)))!!
+        assertEquals(java.time.LocalDate.of(2025, 12, 29), early.start)
+        assertEquals(java.time.LocalDate.of(2026, 1, 1).toEpochDay(), early.from)
+        assertEquals(6, early.weeks)
+    }
+
+    @Test fun rewindWatchlist() {
+        fun ms(d: java.time.LocalDate) = d.atTime(12, 0).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+        fun d(y: Int, m: Int, day: Int) = java.time.LocalDate.of(y, m, day)
+        val a = film("wa").copy(watchlistAt = ms(d(2026, 3, 1)))
+        val b = film("wb").copy(watchlistAt = ms(d(2025, 6, 1)))
+        val c = film("wc"); val e = film("we"); val f = film("wf")
+        val ws = listOf( // all watched 1 Dec 2026
+            seen(c, 80).copy(listedAt = ms(d(2026, 11, 1))),
+            seen(e, 80).copy(listedAt = ms(d(2026, 11, 21))),
+            seen(f, 80).copy(listedAt = ms(d(2026, 9, 12))),
+        )
+        val w = RewindStats.watchlist(ins(listOf(a, b, c, e, f), ws, watchlist = listOf(a, b), span = Span.YEAR))!!
+        assertEquals(4, w.added) // b was added last year
+        assertEquals(3, w.watched)
+        assertEquals(30L, w.medianDays) // 10, 30 and 80 days
+        assertEquals("wb", w.waiting?.id)
+        assertEquals(java.time.temporal.ChronoUnit.DAYS.between(d(2025, 6, 1), d(2026, 12, 11)), w.waitingDays)
+        val two = RewindStats.watchlist(ins(listOf(a, c, e), ws.take(2), watchlist = listOf(a), span = Span.YEAR))!!
+        assertEquals(null, two.medianDays) // a median wants three
+        assertEquals(null, RewindStats.watchlist(ins(listOf(c), ws.take(1), span = Span.YEAR)))
+    }
+
+    @Test fun rewindKeyWords() {
+        val none = emptySet<String>()
+        val texts = listOf(
+            "A slow burn that pays off." to none,
+            "Another slow burn, gorgeous score." to none,
+            "Gorgeous score and gorgeous light." to none,
+            "Score again." to none,
+        )
+        // Phrases that come up in two watches count as one; their words then count only where they stood alone.
+        assertEquals(listOf("gorgeous score" to 2, "slow burn" to 2), RewindStats.keyWords(texts))
+        // A title's own words never count.
+        assertEquals(emptyList<Pair<String, Int>>(), RewindStats.keyWords(listOf("Arrival arrival" to setOf("arrival"))))
+    }
+
+    @Test fun rewindVoice() {
+        val ts = (1..4).map { film("v$it") }
+        val ws = listOf(
+            seen(ts[0], 80, thoughts = "haunting score, haunting light").copy(memos = listOf(Memo("a.ogg", 240_000, 0))),
+            seen(ts[1], 80, thoughts = "a haunting ending").copy(memos = listOf(Memo("b.ogg", 120_000, 0), Memo("c.ogg", 30_000, 0))),
+            seen(ts[2], 80, thoughts = "the light, the score"),
+            seen(ts[3], 80, thoughts = "score"),
+        )
+        val v = RewindStats.voice(ins(ts, ws, span = Span.YEAR))!!
+        assertEquals(390_000L, v.totalMs)
+        assertEquals("You've talked about films for 7 min this year.", v.phrase!!.text)
+        assertEquals("7 min", v.phrase!!.word)
+        assertEquals("a.ogg", v.longest!!.second.file)
+        assertEquals(listOf("haunting", "score", "light"), v.words.map { it.first })
+        assertEquals(", all told.", RewindStats.voice(ins(ts, ws))!!.phrase!!.after)
+        assertEquals(null, RewindStats.voice(ins(ts, ws.drop(2))))
+    }
+
     @Test fun loggingKeepsWhenItWasListed() {
         val t = film("x").copy(watchlistAt = 1_700_000_000_000)
         Store.seed(listOf(t), emptyList())

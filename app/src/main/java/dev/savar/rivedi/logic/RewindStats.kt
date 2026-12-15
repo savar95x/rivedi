@@ -1,7 +1,14 @@
 package dev.savar.rivedi
 
+import java.time.DayOfWeek
+import java.time.Instant
+import java.time.LocalDate
 import java.time.Month
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
+import java.time.temporal.ChronoUnit
+import java.time.temporal.TemporalAdjusters
 import java.util.Locale
 
 /**
@@ -219,6 +226,176 @@ object RewindStats {
     // ---------- 3. A line you kept ----------
 
     /** The lines the card deals from: those kept in the span, or every line when the span has none. */
+    // ---------- 6. Your rhythm (0.94.55) ----------
+
+    data class Rhythm(
+        /** The first day of the heatmap, a Monday; [weeks] columns of seven days from it, the last ending this week. */
+        val start: LocalDate,
+        val weeks: Int,
+        /** Finished watches per day (epoch day → count), only for days inside the span. */
+        val counts: Map<Long, Int>,
+        val today: LocalDate,
+        /** Days before this one (epoch day) are outside the span and draw as nothing: the year began. */
+        val from: Long,
+        /** "Jul – Dec", "Dec 2025 – Dec 2026". */
+        val range: String,
+        /** "6 days, 3–8 Dec"; null under two days in a row. */
+        val run: String?,
+        /** Dated watches per weekday, Monday first; empty until there are enough to say something. */
+        val weekdays: List<Int>,
+        /** The busiest weekday (0 = Monday), or null when the week is even. */
+        val top: Int?,
+        val sentence: String?,
+    )
+
+    private fun weeks(start: LocalDate, end: LocalDate) = (ChronoUnit.DAYS.between(start, end) / 7 + 1).toInt()
+
+    /**
+     * The heatmap of when you watch, the longest run of days in a row, and the busiest weekday. This year: the last
+     * 26 weeks, never before 1 January. All time: the last 52 weeks; the run and the weekdays count every year.
+     */
+    fun rhythm(src: InsightInput): Rhythm? {
+        val i = View(src)
+        val dated = i.done.filter { it.dated }
+        if (dated.size < Insights.MIN_FILMS) return null
+        val today = i.today
+        val monday = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+        val jan1 = today.withDayOfYear(1)
+        val back = if (i.span == Span.YEAR) 25L else 51L
+        var start = monday.minusWeeks(back)
+        val from = if (i.span == Span.YEAR) maxOf(start, jan1) else start
+        if (i.span == Span.YEAR && start < jan1) start = jan1.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+        val counts = dated.groupingBy { it.day }.eachCount().filterKeys { it >= from.toEpochDay() && it <= today.toEpochDay() }
+        val mon = DateTimeFormatter.ofPattern("MMM", Locale.getDefault())
+        val monYear = DateTimeFormatter.ofPattern("MMM yyyy", Locale.getDefault())
+        val range = if (from.year == today.year) "${mon.format(from)} \u2013 ${mon.format(today)}" else "${monYear.format(from)} \u2013 ${monYear.format(today)}"
+        val days = dated.map { it.day }.distinct().sorted()
+        val run = longestRun(days)?.let { (a, b) -> runText(LocalDate.ofEpochDay(a), LocalDate.ofEpochDay(b), today) }
+        val enough = dated.size >= 10
+        val week = if (enough) DayOfWeek.entries.map { d -> dated.count { it.date.dayOfWeek == d } } else emptyList()
+        val top = week.indices.maxWithOrNull(compareBy<Int> { week[it] }.thenBy { -it })?.takeIf { week[it] >= 1.4 * dated.size / 7.0 }
+        val sentence = when {
+            !enough -> null
+            top == null -> "Any night is film night."
+            else -> DayOfWeek.entries[top].getDisplayName(TextStyle.FULL, Locale.getDefault()) + "s are for films."
+        }
+        return Rhythm(start, weeks(start, monday), counts, today, from.toEpochDay(), range, run, week, top, sentence)
+    }
+
+    /** The longest run of consecutive days in sorted, distinct epoch days, the latest on a tie; null under two days. */
+    internal fun longestRun(days: List<Long>): Pair<Long, Long>? {
+        if (days.isEmpty()) return null
+        var best = 1; var bestEnd = days.first(); var run = 1
+        for (k in 1 until days.size) {
+            run = if (days[k] - days[k - 1] == 1L) run + 1 else 1
+            if (run >= best) { best = run; bestEnd = days[k] }
+        }
+        return if (best >= 2) (bestEnd - best + 1) to bestEnd else null
+    }
+
+    /** "6 days, 3–8 Dec"; "4 days, 29 Nov – 2 Dec"; a year after it when it isn't this year's. */
+    internal fun runText(a: LocalDate, b: LocalDate, today: LocalDate): String {
+        val n = ChronoUnit.DAYS.between(a, b) + 1
+        val mon = DateTimeFormatter.ofPattern("MMM", Locale.getDefault())
+        val span = if (a.month == b.month && a.year == b.year) "${a.dayOfMonth}\u2013${b.dayOfMonth} ${mon.format(b)}"
+        else "${a.dayOfMonth} ${mon.format(a)} \u2013 ${b.dayOfMonth} ${mon.format(b)}"
+        return "$n days, $span" + if (b.year != today.year) " ${b.year}" else ""
+    }
+
+    // ---------- 7. Watchlist (0.94.55) ----------
+
+    data class WatchStats(
+        val added: Int,
+        /** Titles finished in the span that came off the watchlist. */
+        val watched: Int,
+        /** The median days from adding to watching, once three titles show it. */
+        val medianDays: Long?,
+        /** Still on the list, added longest ago, and how many days it has waited. */
+        val waiting: Title?,
+        val waitingDays: Long,
+    )
+
+    /** The middle value, or the mean of the two middle ones, rounded: half of them waited less, half longer. */
+    internal fun median(xs: List<Long>): Long? {
+        if (xs.isEmpty()) return null
+        val s = xs.sorted()
+        val m = s.size / 2
+        return if (s.size % 2 == 1) s[m] else Math.round((s[m - 1] + s[m]) / 2.0)
+    }
+
+    fun watchlist(src: InsightInput): WatchStats? {
+        val i = View(src)
+        val zone = ZoneId.systemDefault()
+        fun date(ms: Long) = Instant.ofEpochMilli(ms).atZone(zone).toLocalDate()
+        fun inSpan(ms: Long) = i.span == Span.ALL || date(ms).year == i.today.year
+        val added = src.watchlist.count { it.watchlistAt != null && inSpan(it.watchlistAt) } +
+            src.diary.filter { it.listedAt != null && inSpan(it.listedAt) }.distinctBy { it.titleId }.size
+        val fromList = i.done.filter { it.listedAt != null && it.dated }.groupBy { it.titleId }.map { (_, ws) -> ws.minBy { it.day } }
+        if (added + fromList.size < Insights.MIN_GROUP) return null
+        val waits = fromList.map { ChronoUnit.DAYS.between(date(it.listedAt!!), it.date).coerceAtLeast(0) }
+        val oldest = src.watchlist.filter { it.watchlistAt != null && it.watchlistAt > 978_307_200_000L }.minByOrNull { it.watchlistAt!! }
+        return WatchStats(
+            added, fromList.size,
+            median(waits).takeIf { waits.size >= Insights.MIN_GROUP },
+            oldest, oldest?.let { ChronoUnit.DAYS.between(date(it.watchlistAt!!), i.today).coerceAtLeast(0) } ?: 0,
+        )
+    }
+
+    // ---------- 8. Your voice (0.94.55) ----------
+
+    data class Voice(
+        val totalMs: Long,
+        /** "You've talked about films for " + "4h 12m" + " this year."; null with no memos. */
+        val phrase: Phrase?,
+        /** The longest single memo, and its watch. */
+        val longest: Pair<Watch, Memo>?,
+        /** Up to seven words or two-word phrases you keep coming back to, most said first. */
+        val words: List<Pair<String, Int>>,
+    )
+
+    private val WORD = Regex("[a-z][a-z']+")
+    private val CLAUSE = Regex("[.,;:!?()\"\\n\u2014\u2013-]+")
+
+    /**
+     * Words and two-word phrases you keep coming back to across what you wrote and said (thoughts, which hold your
+     * transcripts, and why this score). Insights' stop-words and the title's own words are left out. A phrase counts
+     * once it comes up twice, in two different watches; its words then count only where they stood alone.
+     */
+    internal fun keyWords(texts: List<Pair<String, Set<String>>>, take: Int = 7): List<Pair<String, Int>> {
+        fun ok(w: String, own: Set<String>) = w.length >= 3 && w !in Insights.STOP && w !in own
+        val uni = HashMap<String, Int>()
+        val bi = HashMap<String, Int>()
+        val biIn = HashMap<String, MutableSet<Int>>()
+        texts.forEachIndexed { k, (text, own) ->
+            // A phrase never runs across a comma or a full stop.
+            for (clause in text.lowercase().split(CLAUSE)) {
+                val ws = WORD.findAll(clause).map { it.value.trim('\'') }.toList()
+                ws.filter { ok(it, own) }.forEach { uni[it] = (uni[it] ?: 0) + 1 }
+                val ps = ws.zipWithNext().filter { (a, b) -> ok(a, own) && ok(b, own) && a != b }
+                ps.forEach { (a, b) -> val p = "$a $b"; bi[p] = (bi[p] ?: 0) + 1; biIn.getOrPut(p) { HashSet() } += k }
+            }
+        }
+        val phrases = bi.filter { (p, n) -> n >= 2 && biIn.getValue(p).size >= 2 }
+        phrases.forEach { (p, n) -> p.split(" ").forEach { w -> uni[w] = (uni[w] ?: 0) - n } }
+        return (uni.filter { it.value >= 2 } + phrases).entries
+            .sortedWith(compareByDescending<Map.Entry<String, Int>> { it.value }.thenBy { it.key })
+            .take(take).map { it.key to it.value }
+    }
+
+    fun voice(src: InsightInput): Voice? {
+        val i = View(src)
+        val memos = i.done.flatMap { w -> w.memos.map { w to it } }
+        val total = memos.sumOf { it.second.durationMs }
+        val texts = i.done.map { w ->
+            val own = i.titles[w.titleId]?.name?.lowercase()?.let { n -> WORD.findAll(n).map { it.value }.toSet() }.orEmpty()
+            (w.thoughts + " " + w.why) to own
+        }.filter { it.first.isNotBlank() }
+        val words = if (texts.size >= Insights.MIN_GROUP) keyWords(texts).takeIf { it.size >= 3 }.orEmpty() else emptyList()
+        if (total < 60_000 && words.isEmpty()) return null
+        val phrase = if (total >= 60_000) Phrase("You've talked about films for ", Fmt.talk(total), if (i.span == Span.YEAR) " this year." else ", all told.") else null
+        return Voice(total, phrase, memos.maxByOrNull { it.second.durationMs }, words)
+    }
+
     fun linePool(all: List<Pair<Title, Line>>, span: Span, year: Int): List<Pair<Title, Line>> {
         if (span == Span.ALL) return all
         val zone = java.time.ZoneId.systemDefault()
@@ -232,8 +409,14 @@ data class RewindData(
     val taste: RewindStats.Taste?,
     val tiles: List<RewindStats.Tile>,
     val setups: RewindStats.Setups?,
+    val rhythm: RewindStats.Rhythm? = null,
+    val watchlist: RewindStats.WatchStats? = null,
+    val voice: RewindStats.Voice? = null,
 ) {
     companion object {
-        fun of(i: InsightInput) = RewindData(RewindStats.glance(i), RewindStats.taste(i), RewindStats.tiles(i), RewindStats.setups(i))
+        fun of(i: InsightInput) = RewindData(
+            RewindStats.glance(i), RewindStats.taste(i), RewindStats.tiles(i), RewindStats.setups(i),
+            RewindStats.rhythm(i), RewindStats.watchlist(i), RewindStats.voice(i),
+        )
     }
 }
