@@ -405,15 +405,15 @@ years, falling back to ±3 days: "This week, years ago"; `MemoryHero(talked = tr
 the day kept; Shuffle (see-through round buttons since 0.94.75) deals another via `LinesPrefs.seed`/`nextDeal`, Share → `Route.LineCard` → `LineCardPage` →
 `Story.lineCard`, Placard style; "All n" → `Route.AllLines`; lines kept in the period, or all of them when none),
 **4. Your taste** (`TasteCard`: a serif sentence with the band word coral, a strip split by `Band` (since 0.94.75 each band a subtle tint, `BAND_TINTS`), and since
-0.94.70 a one-line legend of band words and counts, no ranges (those are on the Score bands page); then up to four tiles: most watched genre, your director (2+ films), sweet spot (the runtime bucket with the
-highest share at 8+), decade; a tile hides below its bar, fewer than two show as plain rows; plain since 0.94.75, no poster tint), then (0.94.75) **You and the crowd** (`CrowdCard` in
+0.94.70 a one-line legend of band words and counts, no ranges (those are on the Score bands page); then up to four stats: most watched genre, your director (2+ films), sweet spot (the runtime bucket with the
+highest share at 8+), decade; a stat hides below its bar; since 0.94.77 one grouped list (`TasteRow`: up to three of its best
+posters fanned, the topic small over the answer, the counts, a chevron), not 0.94.70's 2 by 2 tiles; director and sweet spot stay films only), then (0.94.75) **You and the crowd** (`CrowdCard` in
 RewindDetailScreen.kt: the sentence and a small `Scatter`; was a quiet row until 0.94.74) and **5. How
 you watch** (`SetupsCard`: per Setup, "8 of 9 at 8+" as a share bar, the lead coral, the top two only since 0.94.70; only once
 two setups hold 3+ rated titles), then (0.94.55) **6. Your rhythm** (`RhythmCard`: a square a day, weeks as columns, Monday on
-top; since 0.94.75 days watched in three coral steps, empty days grey, today ringed in cream; the last 26 weeks this year (never before 1 January), the last 52 for All time;
+top; since 0.94.77 the weeks wrap into blocks of 13 (26 for All time), each under its month names, so the year's grid draws twice the size; since 0.94.75 days watched in three coral steps, empty days grey, today ringed in cream; the last 26 weeks this year (never before 1 January), the last 52 for All time;
 "Longest run · 6 days, 3–8 Dec"; since 0.94.70 the weekday sentence, "Saturdays are for films.", leads the card,
-and the seven weekday columns moved to the rhythm page, where they're rows), **7. Watchlist** (added, watched from it, the median days from adding
-to watching via `Watch.listedAt`, the title waiting longest as a plain row with a 44 dp poster → its title page; no tint since 0.94.75) and **8. Your voice** (`VoiceCard`: "You've
+and the seven weekday columns moved to the rhythm page, where they're rows), **7. Watchlist** (its own heading since 0.94.77; a serif sentence, "You've watched 5 of the 12 titles you added." with the figures coral, a neutral share bar, "Usually 37 days from adding a title to watching it." from `Watch.listedAt`; the title waiting longest in an inset row with a 48 dp poster → its title page; no tint since 0.94.75) and **8. Your voice** (`VoiceCard`: "You've
 talked about films for 4h 12m this year." with the time coral, the longest memo playable with its `WaveBars`, and the
 top five (of up to seven) words or two-word phrases from thoughts and transcripts, `RewindStats.keyWords` with `Insights.STOP`, the top
 three cream; no divider or tint since 0.94.75; on the phone, never sent). The numbers are `RewindStats` (logic/RewindStats.kt, pure, tested): counts only, **no averaged
@@ -429,14 +429,13 @@ genre, director, runtime, decade, setups, rhythm, watchlist, voice, crowd. Each 
 line, the section's sentence in a card (since 0.94.70 with `RewindDetails.chart`: one bar per group when every group
 is titles, up to six), then groups, each showing five rows and a "Show all n" row (`RewindDetails.shown`; six show
 whole) (`GroupHeading` with a count aside such as "6 films · 4 at 8+")
-of rows: a title as a `PosterRow` with a muted line and its own `ScorePill`, or a plain label with a count on the right. The crowd page's `Scatter` (0.94.75): guides at 7, 8 and 9, the area above the diagonal washed and labelled
-"You liked it more", below "The crowd liked it more"; tap a dot for the film and both scores under the chart, tap that
-line for its title page.
+of rows: a title as a `PosterRow` with a muted line and its own `ScorePill`, or a plain label with a count on the right. The crowd page's `Scatter` (0.94.75, redrawn 0.94.77): guides at 7, 8 and 9, a wash above the diagonal; tap a dot for the film and both scores under the chart, tap that line for its title page.
 Share in the top bar → `Route.DetailCard(id)` → `Story.detailCard`, Placard cream, no review text. **You and the crowd**
-(`RewindDetails.crowd`, 5+ rated films with IMDb ratings): "You rate above IMDb on 29 of 46 films. Your hottest take:
+(`RewindDetails.crowd`, 5+ rated films or shows with IMDb ratings; shows count since 0.94.77, the series' IMDb, "titles" once both are in): "You rate above IMDb on 29 of 46 films. Your hottest take:
 Sinners." (the film's name in italic, not coral, because the scatter's one coral dot is the hottest take), a scatter
 of your score against IMDb with a dashed diagonal, then "Higher than the crowd" and "Lower than the crowd" rows ("IMDb
-7.6", "+1.5", the pill); no averages. It is reached by a quiet "You and the crowd ›" row after Your taste's tiles.
+7.6", "+1.5", the pill); no averages. Since 0.94.75 it has its own card on Rewind after Your taste. Since 0.94.77 the
+scatter has no words inside the plot: a rounded plot, dotted guides with their numbers outside, dots ringed in the card's colour, the hot take coral with a halo; under it a one-line key and the film (the hot take, or a tapped dot).
 The pages are pure in `logic/RewindDetails.kt` (tested); `RewindData.crowd` says whether the row shows. Empty pages show
 one muted line, and the Glance card still opens `YearPage`, the line card the film's lines.
 
@@ -460,7 +459,7 @@ lines, films, people", `LinesFeed.matching`: words, who, note, film) and two vie
 film 11", `LinesPrefs.view`). **All** (`LinesFeed.sections`, pure, tested): starred lines (`Line.starredAt`, written
 only when set, in Export) pinned in a headless group at the top, most recently starred first, then every other line
 under the month it was kept ("December", "November 2025"), newest first; Material list groups (`groupShape`,
-`ListGap`). `FeedRow`: the line in the serif's italic, then an 18 dp poster, who · film, the star (`Store.starLine`;
+`ListGap`). `FeedRow`: the line in the serif (starred lines large and italic, the rest upright a size down, since 0.94.77), then an 18 dp poster, who · film, the star (`Store.starLine`;
 coral `Accent.fill` when starred, the row's one coral) and the day; no glow; tap → `Route.KeepLine(titleId, lineId)`,
 hold for Edit / Delete. **By film**: the poster grid → `FilmLinesPage`. The FAB "Keep a line" → `Route.KeepLine()`.
 Starred lines come up first: Rewind's line card deals from the starred ones until Shuffle is pressed

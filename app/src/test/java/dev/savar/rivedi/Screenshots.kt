@@ -574,6 +574,12 @@ class Screenshots {
                     Imdb.ratings[id] = crowd[m++ % crowd.size]
                     t.copy(imdb = id)
                 }
+                // Shows have IMDb ratings too (0.94.77: You and the crowd counts them).
+                t.kind == Kind.TV -> {
+                    val id = t.imdb.ifBlank { "tt8${(1000 + m).toString().padStart(6, '0')}" }
+                    Imdb.ratings[id] = listOf("9.0", "8.6", "8.2")[m++ % 3]
+                    t.copy(imdb = id)
+                }
                 else -> t
             }
         }, Store.watches, Store.settings)

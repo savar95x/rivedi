@@ -267,12 +267,13 @@ object RewindDetails {
     }
 
     /**
-     * You and the crowd: each rated film beside its IMDb rating. "You rate above IMDb on 29 of 46 films. Your hottest
+     * You and the crowd: each rated film or show beside its IMDb rating. "You rate above IMDb on 29 of 46 films. Your hottest
      * take: Sinners." The hottest take is the widest gap either way; the groups list every film higher, then lower.
      */
     fun crowd(src: InsightInput): Detail? {
         val i = RewindStats.View(src)
-        val pairs = i.rated.filter { it.first.kind == Kind.MOVIE }.mapNotNull { r -> src.imdb(r.first)?.let { Triple(r.first, r.third, it) } }
+        // Films and shows both (0.94.77, the owner's ask: Arcane, his top-rated, was missing); a show's IMDb is the series'.
+        val pairs = i.rated.mapNotNull { r -> src.imdb(r.first)?.let { Triple(r.first, r.third, it) } }
         if (pairs.size < Insights.MIN_FILMS) return null
         fun gap(p: Triple<Title, Int, Double>) = p.second / 10.0 - p.third
         val above = pairs.count { gap(it) > 0.05 }
@@ -280,7 +281,7 @@ object RewindDetails {
         fun row(p: Triple<Title, Int, Double>) = Row(p.first.name, "IMDb " + Scores.text(p.third), titleId = p.first.id, score = p.second, delta = signed(gap(p)))
         val higher = pairs.filter { gap(it) > 0.05 }.sortedByDescending { gap(it) }.map(::row)
         val lower = pairs.filter { gap(it) < -0.05 }.sortedBy { gap(it) }.map(::row)
-        val noun = if (pairs.size == 1) "film" else "films"
+        val noun = RewindStats.noun(pairs.map { it.first })
         val phrase = RewindStats.Phrase(
             "You rate above IMDb on $above of ${pairs.size} $noun." + if (hot != null) " Your hottest take: " else "",
             hot?.first?.name.orEmpty(),

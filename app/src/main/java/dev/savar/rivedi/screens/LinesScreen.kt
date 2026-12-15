@@ -52,6 +52,7 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import kotlin.random.Random
 
 /** The lines page's search and view, kept while the app is open, and the deck's shuffle for this session. */
@@ -163,11 +164,12 @@ fun LinesScreen() {
                     SearchField(
                         LinesPrefs.query, { LinesPrefs.query = it },
                         "Search ${all.size} " + (if (all.size == 1) "line" else "lines") + ", films, people",
-                        Modifier.padding(top = 4.dp, bottom = 4.dp),
+                        Modifier.padding(top = 4.dp, bottom = 10.dp),
                     )
                 }
                 item("views") {
-                    QuietSwitch(listOf("All ${shown.size}", "By film ${films.size}"), LinesPrefs.view, Modifier.padding(bottom = 4.dp)) { LinesPrefs.view = it }
+                    // 0.94.77 (the owner: the padding under the search read off): room above and below the view line.
+                    QuietSwitch(listOf("All ${shown.size}", "By film ${films.size}"), LinesPrefs.view, Modifier.padding(bottom = 8.dp)) { LinesPrefs.view = it }
                 }
                 if (searching && shown.isEmpty()) {
                     item("result") { ResultLine(0, all.size, if (all.size == 1) "line" else "lines") }
@@ -219,7 +221,7 @@ fun LinesScreen() {
 }
 
 /**
- * A line in the feed (0.94.63): the words in the serif's italic, then a tiny poster, who said it and the film, the
+ * A line in the feed (0.94.63): the words in the serif (starred lines large and italic since 0.94.77, the rest upright), then a tiny poster, who said it and the film, the
  * star (coral when starred, the card's one coral) and the day it was kept. Tap opens it in Keep a line; hold to delete.
  */
 @OptIn(ExperimentalFoundationApi::class)
@@ -238,11 +240,14 @@ private fun FeedRow(
     Box {
         Surface(color = scheme.surfaceContainer, shape = shape, modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.combinedClickable(onClick = onClick, onLongClick = { menu = true }).padding(start = 20.dp, end = 8.dp, top = 18.dp, bottom = 8.dp)) {
+                // 0.94.77 (the owner: every line in the serif's italic, so none stood out): starred lines keep the large
+                // italic; the rest are the serif upright, a size down.
+                val starred = l.starredAt != null
                 Text(
                     "\u201C" + l.text + "\u201D",
-                    style = MaterialTheme.typography.titleLarge,
+                    style = if (starred) MaterialTheme.typography.titleLarge else MaterialTheme.typography.bodyLarge.copy(fontSize = 18.sp, lineHeight = 26.sp),
                     fontFamily = QuoteFont,
-                    fontStyle = FontStyle.Italic,
+                    fontStyle = if (starred) FontStyle.Italic else FontStyle.Normal,
                     maxLines = 4,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(end = 12.dp),

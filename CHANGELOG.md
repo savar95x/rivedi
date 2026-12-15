@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.94.77] - 2026-12-15
+- Rewind: You and the crowd now counts shows as well as films, so a top-rated show like Arcane appears there.
+- Rewind: the crowd graph is calmer. It has no words inside the plot, softer dotted guides with their numbers outside, ringed dots, and a coral hot take with a halo. On its page, the film sits under the chart with both scores.
+- Rewind: the taste stats are one tidy list with each stat's posters, in place of the 2 by 2 tiles.
+- Rewind: the rhythm grid wraps into two rows of weeks with month names, so its squares are twice as big.
+- Rewind: the Watchlist card has its own heading, a sentence with a share bar, the usual wait in words, and the longest-waiting title in its own row.
+- Lines: starred lines keep the large italic, and other lines are upright and a size smaller. There's more room around the view line under the search.
+
 ## [0.94.76] - 2026-12-15
 - Tap the Google Drive row in Settings to sync now; the space it takes is measured again once the sync is done. The switch, after a thin line, still turns Google Drive on or off.
 

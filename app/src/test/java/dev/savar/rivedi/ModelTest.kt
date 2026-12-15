@@ -1482,6 +1482,12 @@ class ModelTest {
         assertEquals("\u22120.9", d.groups[1].rows[0].delta)
         assertEquals(6, d.points.size)
         assertEquals(null, RewindDetails.crowd(ins(ts, ws.take(4), imdb)))
+        // 0.94.77: shows count too, and the sentence says "titles" once both are in.
+        val arcane = Title(id = "arc", kind = Kind.TV, name = "Arcane")
+        val mixed = RewindDetails.crowd(ins(ts + arcane, ws + seen(arcane, 100), imdb + ("arc" to 9.0)))!!
+        assertEquals(7, mixed.points.size)
+        assertTrue(mixed.phrase!!.text.startsWith("You rate above IMDb on 4 of 7 titles."))
+        assertEquals("Arcane", mixed.groups[0].rows.first { it.titleId == "arc" }.label)
         assertEquals("+2.0", RewindDetails.signed(2.0))
         assertEquals("+0.0", RewindDetails.signed(0.01))
     }

@@ -1,6 +1,7 @@
 package dev.savar.rivedi
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.size
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
@@ -190,86 +191,110 @@ private fun ShowAll(n: Int, shape: androidx.compose.ui.graphics.Shape, onClick: 
 
 /**
  * Your score up, IMDb's across, one scale for both so the dashed diagonal is "the same"; the hottest take coral.
- * 0.94.75 (the owner loved this one and asked for more from it): faint guides at 7, 8 and 9, the bands' lines, on both
- * axes; above the diagonal a faint wash, "You liked it more", below it "The crowd liked it more". [interactive] (the
- * page): tap a dot to name it with both scores under the chart, and tap that line to open the film.
+ * 0.94.75 added guides at 7, 8 and 9 and a wash above the diagonal. 0.94.77 (the owner: "very functional, make it look
+ * more aesthetic"; the hot take's name sat on top of other dots): no words inside the plot at all. A soft rounded plot,
+ * dotted guides with their numbers outside it, dots ringed in the card's colour so a cluster stays readable, the hot
+ * take coral with a faint halo. [interactive] (the page): the film under the chart (the hot take, or the dot you
+ * tapped, ringed in cream) with both scores, tap to open it; a one-line key says what above and below the line mean.
  */
 @Composable
 internal fun Scatter(points: List<RewindDetails.Point>, hot: String?, height: androidx.compose.ui.unit.Dp = 240.dp, interactive: Boolean = false) {
     val nav = LocalNav.current
     val scheme = MaterialTheme.colorScheme
-    val dot = scheme.onSurface.copy(alpha = 0.5f)
-    val line = scheme.onSurfaceVariant.copy(alpha = 0.6f)
-    val guide = scheme.onSurface.copy(alpha = 0.10f)
-    val wash = scheme.onSurface.copy(alpha = 0.035f)
+    val dot = scheme.onSurface.copy(alpha = 0.55f)
+    val ringColor = scheme.surfaceContainer
+    val plotFill = scheme.onSurface.copy(alpha = 0.035f)
+    val wash = scheme.onSurface.copy(alpha = 0.03f)
+    val guide = scheme.onSurface.copy(alpha = 0.12f)
+    val diagonal = scheme.onSurfaceVariant.copy(alpha = 0.45f)
     val coral = Accent.fill
     val cream = Brand.Cream
     val measurer = rememberTextMeasurer()
-    val label = MaterialTheme.typography.bodyMedium.copy(color = scheme.onSurface)
-    val axis = TextStyle(fontSize = 12.sp, color = scheme.onSurfaceVariant)
-    val region = TextStyle(fontSize = 11.sp, color = scheme.onSurfaceVariant.copy(alpha = 0.8f))
-    val lo = remember(points) { (points.minOf { minOf(it.you, it.imdb) } - 0.4).coerceAtLeast(0.0) }
-    val hi = remember(points) { (points.maxOf { maxOf(it.you, it.imdb) } + 0.3).coerceAtMost(10.0) }
+    val tick = TextStyle(fontSize = 11.sp, color = scheme.onSurfaceVariant.copy(alpha = 0.8f))
+    val axis = TextStyle(fontSize = 11.sp, letterSpacing = 1.2.sp, color = scheme.onSurfaceVariant)
+    val lo = remember(points) { kotlin.math.floor((points.minOf { minOf(it.you, it.imdb) } - 0.3).coerceAtLeast(0.0) * 2) / 2 }
+    val hi = remember(points) { kotlin.math.ceil((points.maxOf { maxOf(it.you, it.imdb) } + 0.3).coerceAtMost(10.0) * 2) / 2 }
     var picked by remember(points) { mutableStateOf<String?>(null) }
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val left = with(density) { 22.dp.toPx() }
+    val bottom = with(density) { 20.dp.toPx() }
+    // The plot's frame inside the canvas: room on the left and below for the guide numbers.
+    fun frame(w: Float, h: Float): Pair<(Double) -> Float, (Double) -> Float> {
+        val span = (hi - lo).coerceAtLeast(0.5)
+        val pw = w - left
+        val ph = h - bottom
+        return { v: Double -> left + ((v - lo) / span).toFloat() * pw } to { v: Double -> ph - ((v - lo) / span).toFloat() * ph }
+    }
     val tap = if (!interactive) Modifier else Modifier.pointerInput(points, lo, hi) {
         detectTapGestures { o ->
-            val span = (hi - lo).coerceAtLeast(0.5).toFloat()
-            fun x(v: Double) = ((v - lo) / span).toFloat() * size.width
-            fun y(v: Double) = size.height - ((v - lo) / span).toFloat() * size.height
+            val (x, y) = frame(size.width.toFloat(), size.height.toFloat())
             val near = points.minByOrNull { (Offset(x(it.imdb), y(it.you)) - o).getDistance() }
             picked = near?.takeIf { (Offset(x(it.imdb), y(it.you)) - o).getDistance() <= 28.dp.toPx() }?.titleId
         }
     }
     Column {
-        Text("You ↑", style = axis)
-        Canvas(Modifier.fillMaxWidth().height(height).padding(vertical = 8.dp).then(tap)) {
-            val span = (hi - lo).coerceAtLeast(0.5).toFloat()
-            fun x(v: Double) = ((v - lo) / span).toFloat() * size.width
-            fun y(v: Double) = size.height - ((v - lo) / span).toFloat() * size.height
-            // Above the diagonal: where you rated higher than the crowd.
-            drawPath(androidx.compose.ui.graphics.Path().apply {
-                moveTo(x(lo), y(lo)); lineTo(x(lo), y(hi)); lineTo(x(hi), y(hi)); close()
-            }, wash)
+        Text("YOU", style = axis, modifier = Modifier.padding(start = 22.dp, bottom = 6.dp))
+        Canvas(Modifier.fillMaxWidth().height(height).then(tap)) {
+            val (x, y) = frame(size.width, size.height)
+            val pw = size.width - left
+            val ph = size.height - bottom
+            val corner = androidx.compose.ui.geometry.CornerRadius(16.dp.toPx())
+            drawRoundRect(plotFill, Offset(left, 0f), androidx.compose.ui.geometry.Size(pw, ph), corner)
+            // Above the diagonal, where you rated higher than the crowd, a touch lighter.
+            val clip = androidx.compose.ui.graphics.Path().apply {
+                addRoundRect(androidx.compose.ui.geometry.RoundRect(left, 0f, size.width, ph, corner))
+            }
+            androidx.compose.ui.graphics.drawscope.clipPath(clip) {
+                drawPath(androidx.compose.ui.graphics.Path().apply {
+                    moveTo(x(lo), y(lo)); lineTo(x(lo), y(hi)); lineTo(x(hi), y(hi)); close()
+                }, wash)
+                val dots = PathEffect.dashPathEffect(floatArrayOf(2f, 8f))
+                listOf(7.0, 8.0, 9.0).filter { it > lo && it < hi }.forEach { v ->
+                    drawLine(guide, Offset(x(v), 0f), Offset(x(v), ph), strokeWidth = 1.5f, pathEffect = dots, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+                    drawLine(guide, Offset(left, y(v)), Offset(size.width, y(v)), strokeWidth = 1.5f, pathEffect = dots, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+                }
+                drawLine(diagonal, Offset(x(lo), y(lo)), Offset(x(hi), y(hi)), strokeWidth = 1.5f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 10f)))
+            }
             listOf(7.0, 8.0, 9.0).filter { it > lo && it < hi }.forEach { v ->
-                drawLine(guide, Offset(x(v), 0f), Offset(x(v), size.height), strokeWidth = 1f)
-                drawLine(guide, Offset(0f, y(v)), Offset(size.width, y(v)), strokeWidth = 1f)
-                val m = measurer.measure(v.toInt().toString(), axis)
-                drawText(m, topLeft = Offset(x(v) + 4f, size.height - m.size.height))
-                drawText(m, topLeft = Offset(2f, y(v) - m.size.height - 2f))
+                val m = measurer.measure(v.toInt().toString(), tick)
+                drawText(m, topLeft = Offset(x(v) - m.size.width / 2f, ph + 4.dp.toPx()))
+                drawText(m, topLeft = Offset(left - m.size.width - 8.dp.toPx(), y(v) - m.size.height / 2f))
             }
-            if (interactive) {
-                val up = measurer.measure("You liked it more", region)
-                drawText(up, topLeft = Offset(size.width * 0.06f, size.height * 0.04f))
-                val down = measurer.measure("The crowd liked it more", region)
-                drawText(down, topLeft = Offset(size.width - down.size.width - size.width * 0.03f, size.height * 0.86f - down.size.height))
-            }
-            drawLine(line, Offset(x(lo), y(lo)), Offset(x(hi), y(hi)), strokeWidth = 1.5f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 10f)))
             val r = 4.5.dp.toPx()
-            points.filter { it.titleId != hot }.forEach { drawCircle(dot, r, Offset(x(it.imdb), y(it.you))) }
+            val ring = 1.5.dp.toPx()
+            points.filter { it.titleId != hot }.forEach {
+                val c = Offset(x(it.imdb), y(it.you))
+                drawCircle(ringColor, r + ring, c)
+                drawCircle(dot, r, c)
+            }
             points.firstOrNull { it.titleId == hot }?.let { p ->
                 val c = Offset(x(p.imdb), y(p.you))
-                drawCircle(coral, r * 1.6f, c)
-                if (picked == null || picked == hot) {
-                    val m = measurer.measure(p.name, label, maxLines = 1)
-                    val left = c.x + r * 2.6f + m.size.width <= size.width
-                    val tx = if (left) c.x + r * 2.6f else (c.x - r * 2.6f - m.size.width).coerceAtLeast(0f)
-                    drawText(m, topLeft = Offset(tx, (c.y - m.size.height / 2f).coerceIn(0f, size.height - m.size.height)))
-                }
+                drawCircle(coral.copy(alpha = 0.18f), r * 3.2f, c)
+                drawCircle(ringColor, r * 1.5f + ring, c)
+                drawCircle(coral, r * 1.5f, c)
             }
-            points.firstOrNull { it.titleId == picked }?.let { p ->
-                drawCircle(cream, r * 2.2f, Offset(x(p.imdb), y(p.you)), style = androidx.compose.ui.graphics.drawscope.Stroke(1.5.dp.toPx()))
+            points.firstOrNull { it.titleId == picked && it.titleId != hot }?.let { p ->
+                drawCircle(cream, r * 2.3f, Offset(x(p.imdb), y(p.you)), style = androidx.compose.ui.graphics.drawscope.Stroke(1.5.dp.toPx()))
             }
         }
-        Text("IMDb →", style = axis)
+        Text("IMDB", style = axis, modifier = Modifier.fillMaxWidth().padding(top = 2.dp), textAlign = androidx.compose.ui.text.style.TextAlign.End)
         if (interactive) {
-            val p = points.firstOrNull { it.titleId == picked }
+            Text(
+                "Above the line you liked it more; below it, the crowd did.",
+                style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant, modifier = Modifier.padding(top = 10.dp),
+            )
+            val p = points.firstOrNull { it.titleId == (picked ?: hot) }
             if (p == null) {
                 Text("Tap a dot to see the film.", style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant, modifier = Modifier.padding(top = 14.dp))
             } else {
                 Row(
-                    Modifier.fillMaxWidth().padding(top = 10.dp).clip(RoundedCornerShape(16.dp)).clickable { nav.open(Route.TitlePage(p.titleId)) }.padding(vertical = 6.dp),
+                    Modifier.fillMaxWidth().padding(top = 12.dp).clip(RoundedCornerShape(16.dp))
+                        .background(scheme.onSurface.copy(alpha = 0.05f))
+                        .clickable { nav.open(Route.TitlePage(p.titleId)) }.padding(start = 14.dp, end = 8.dp, top = 10.dp, bottom = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
+                    Box(Modifier.size(10.dp).clip(androidx.compose.foundation.shape.CircleShape).background(if (p.titleId == hot) coral else cream))
+                    Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
                         Text(p.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(

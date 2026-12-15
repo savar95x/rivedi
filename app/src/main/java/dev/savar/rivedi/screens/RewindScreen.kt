@@ -59,6 +59,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.drawText
 import java.time.Instant
 import java.time.LocalDate
 import java.time.YearMonth
@@ -216,21 +219,9 @@ fun RewindScreen(onPast: () -> Unit) {
             if (taste != null || tiles.isNotEmpty()) {
                 item("taste:head") { Heading("Your taste", aside = if (span == Span.YEAR) today.year.toString() else "All time") }
                 taste?.let { item("taste") { TasteCard(it) { detail("bands") } } }
-                if (tiles.size >= 2) {
-                    tiles.chunked(2).forEachIndexed { k, pair ->
-                        item("tiles:$k") {
-                            Row(
-                                Modifier.fillMaxWidth().height(IntrinsicSize.Min).padding(top = 8.dp),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                pair.forEach { tile -> TasteTile(tile, Modifier.weight(1f).fillMaxHeight()) { detail(tile.id) } }
-                                if (pair.size == 1) Spacer(Modifier.weight(1f))
-                            }
-                        }
-                    }
-                } else if (tiles.isNotEmpty()) {
-                    // Fewer than two clear their bar: plain rows instead of a grid of one.
-                    item("tiles:rows") {
+                // 0.94.77 (the owner: the 2 by 2 tiles read cluttered): one grouped list, a row per stat.
+                if (tiles.isNotEmpty()) {
+                    item("tiles") {
                         Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(ListGap)) {
                             tiles.forEachIndexed { k, tile -> TasteRow(tile, groupShape(k, tiles.size)) { detail(tile.id) } }
                         }
@@ -252,7 +243,8 @@ fun RewindScreen(onPast: () -> Unit) {
                 item("rhythm") { RhythmCard(r) { detail("rhythm") } }
             }
             data?.watchlist?.let { w ->
-                item("watchlist") { Box(Modifier.padding(top = 16.dp)) { WatchlistCard(w, onOpen = { detail("watchlist") }) { id -> nav.open(Route.TitlePage(id)) } } }
+                item("watchlist:head") { Heading("Watchlist") }
+                item("watchlist") { Box { WatchlistCard(w, onOpen = { detail("watchlist") }) { id -> nav.open(Route.TitlePage(id)) } } }
             }
             data?.voice?.let { v ->
                 item("voice:head") { Heading("Your voice") }
@@ -448,43 +440,30 @@ private fun TasteCard(taste: RewindStats.Taste, onOpen: () -> Unit) {
     }
 }
 
-/** A taste tile: its topic, the answer, the counts; the director's tile shows a few of their posters. Plain (0.94.75). */
-@Composable
-private fun TasteTile(tile: RewindStats.Tile, modifier: Modifier, onOpen: () -> Unit) {
-    val scheme = MaterialTheme.colorScheme
-    Surface(onClick = onOpen, shape = RoundedCornerShape(24.dp), color = scheme.surfaceContainer, modifier = modifier.heightIn(min = 132.dp)) {
-        Column(Modifier.padding(start = 18.dp, end = 16.dp, top = 18.dp, bottom = 18.dp)) {
-            Topic(tile.label)
-            Spacer(Modifier.height(12.dp))
-            if (tile.id == "director") {
-                val ts = tile.titles.mapNotNull { Store.title(it) }.take(3)
-                if (ts.isNotEmpty()) {
-                    Box(Modifier.height(42.dp).width(28.dp + 18.dp * (ts.size - 1))) {
-                        ts.forEachIndexed { k, t -> Poster(t, 28.dp, Modifier.offset(x = 18.dp * k), corner = 6.dp, showName = false) }
-                    }
-                    Spacer(Modifier.height(10.dp))
-                }
-            }
-            Text(tile.value, style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Spacer(Modifier.height(2.dp))
-            Text(tile.sub, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
-        }
-    }
-}
-
-/** A taste tile as a plain row, when it's the only one that clears its bar. */
+/**
+ * A taste stat as a row of one grouped list (0.94.77, replacing 0.94.70's 2 by 2 tiles): up to three of its best
+ * posters fanned on the left, the topic small above the answer, the counts under it, a chevron to its page.
+ */
 @Composable
 private fun TasteRow(tile: RewindStats.Tile, shape: androidx.compose.ui.graphics.Shape, onOpen: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     Surface(onClick = onOpen, shape = shape, color = scheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
-        Row(Modifier.padding(horizontal = 20.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.padding(start = 20.dp, end = 12.dp, top = 14.dp, bottom = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+            val ts = tile.titles.mapNotNull { Store.title(it) }.take(3)
+            Box(Modifier.width(36.dp + 12.dp * 2).height(54.dp), contentAlignment = Alignment.CenterStart) {
+                ts.reversed().forEachIndexed { k, t ->
+                    val at = ts.size - 1 - k
+                    Poster(t, 36.dp, Modifier.offset(x = 12.dp * at), corner = 6.dp, showName = false)
+                }
+            }
+            Spacer(Modifier.width(16.dp))
             Column(Modifier.weight(1f)) {
                 Topic(tile.label)
                 Spacer(Modifier.height(4.dp))
                 Text(tile.value, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(tile.sub, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            Spacer(Modifier.width(12.dp))
-            Text(tile.sub, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant, maxLines = 2, textAlign = TextAlign.End, modifier = Modifier.weight(1f))
+            Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = scheme.onSurfaceVariant)
         }
     }
 }
@@ -532,23 +511,44 @@ private fun RhythmCard(r: RewindStats.Rhythm, onOpen: () -> Unit) {
     Surface(onClick = onOpen, shape = CARD, color = scheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(start = 24.dp, end = 24.dp, top = 24.dp, bottom = 20.dp)) {
             r.sentence?.let { PhraseText(RewindStats.Phrase(it)); Spacer(Modifier.height(18.dp)) }
-            // Seven rows, Monday at the top; the cell's side follows the card's width so 26 or 52 weeks both fit.
+            // Seven rows, Monday at the top. 0.94.77 (the owner: the grid read very small): the weeks wrap into blocks of
+            // 13 (26 for All time), so the year's 26 weeks draw as two rows of 13 at twice the size, each block under
+            // its month names.
+            val per = if (r.weeks <= 26) minOf(13, r.weeks) else 26
+            val blocks = (r.weeks + per - 1) / per
             val gapK = 0.28f
-            Canvas(Modifier.fillMaxWidth().aspectRatio((r.weeks + (r.weeks - 1) * gapK) / (7 + 6 * gapK))) {
-                val cell = minOf(size.width / (r.weeks + (r.weeks - 1) * gapK), size.height / (7 + 6 * gapK))
+            val labelK = 1.6f
+            val blockGapK = 1.0f
+            val unitsW = per + (per - 1) * gapK
+            val unitsH = blocks * (labelK + 7 + 6 * gapK) + (blocks - 1) * blockGapK
+            val measurer = rememberTextMeasurer()
+            val monthStyle = TextStyle(fontSize = 11.sp, color = scheme.onSurfaceVariant)
+            Canvas(Modifier.fillMaxWidth().aspectRatio(unitsW / unitsH)) {
+                val cell = minOf(size.width / unitsW, size.height / unitsH)
                 val gap = cell * gapK
                 val start = r.start.toEpochDay()
                 val today = r.today.toEpochDay()
-                for (col in 0 until r.weeks) for (row in 0 until 7) {
-                    val d = start + col * 7 + row
-                    if (d > today || d < r.from) continue
-                    val n = r.counts[d] ?: 0
-                    val c = if (n == 0) empty else steps[(n - 1).coerceAtMost(2)]
-                    val at = Offset(col * (cell + gap), row * (cell + gap))
-                    drawRoundRect(c, at, Size(cell, cell), CornerRadius(cell * 0.22f))
-                    if (d == today) {
-                        val w = (cell * 0.16f).coerceAtLeast(1.5f)
-                        drawRoundRect(ring, at + Offset(w / 2, w / 2), Size(cell - w, cell - w), CornerRadius(cell * 0.2f), style = androidx.compose.ui.graphics.drawscope.Stroke(w))
+                for (col in 0 until r.weeks) {
+                    val block = col / per
+                    val bx = (col % per) * (cell + gap)
+                    val top = block * (labelK + 7 + 6 * gapK + blockGapK) * cell
+                    val weekStart = r.start.plusWeeks(col.toLong())
+                    val first = col % per == 0
+                    if (first || weekStart.month != weekStart.minusWeeks(1).month) {
+                        val name = weekStart.month.getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.getDefault())
+                        drawText(measurer.measure(name, monthStyle), topLeft = Offset(bx, top))
+                    }
+                    for (row in 0 until 7) {
+                        val d = start + col * 7 + row
+                        if (d > today || d < r.from) continue
+                        val n = r.counts[d] ?: 0
+                        val c = if (n == 0) empty else steps[(n - 1).coerceAtMost(2)]
+                        val at = Offset(bx, top + labelK * cell + row * (cell + gap))
+                        drawRoundRect(c, at, Size(cell, cell), CornerRadius(cell * 0.22f))
+                        if (d == today) {
+                            val w = (cell * 0.14f).coerceAtLeast(1.5f)
+                            drawRoundRect(ring, at + Offset(w / 2, w / 2), Size(cell - w, cell - w), CornerRadius(cell * 0.2f), style = androidx.compose.ui.graphics.drawscope.Stroke(w))
+                        }
                     }
                 }
             }
@@ -566,30 +566,47 @@ private fun RhythmCard(r: RewindStats.Rhythm, onOpen: () -> Unit) {
     }
 }
 
-/** 7. Watchlist: added, watched from it, the median wait; then the title that has waited longest. Neutral, no coral. */
+/**
+ * 7. Watchlist (0.94.77, the owner asked for it reworked): a serif sentence, how many you've watched of those you
+ * added (the figures coral, the card's one), then a neutral bar for that share and the usual wait in words; then the title waiting
+ * longest as an inset row with a bigger poster.
+ */
 @Composable
 private fun WatchlistCard(w: RewindStats.WatchStats, onOpen: () -> Unit, onTitle: (String) -> Unit) {
     val scheme = MaterialTheme.colorScheme
     Surface(onClick = onOpen, shape = CARD, color = scheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(start = 24.dp, end = 20.dp, top = 22.dp, bottom = 16.dp)) {
-            Topic("Watchlist")
-            Spacer(Modifier.height(12.dp))
-            Row {
-                Stat(w.added.toString(), "added", Modifier.weight(1f))
-                Stat(w.watched.toString(), "watched from it", Modifier.weight(1.4f))
-                if (w.medianDays != null) Stat("${w.medianDays}d", "add \u2192 watch", Modifier.weight(1.2f)) else Spacer(Modifier.weight(1.2f))
+        Column(Modifier.padding(start = 24.dp, end = 24.dp, top = 24.dp, bottom = 20.dp)) {
+            val share = w.added > 0 && w.watched <= w.added
+            val noun = if (w.added == 1) "title" else "titles"
+            PhraseText(
+                if (share) RewindStats.Phrase("You've watched ", "${w.watched} of the ${w.added}", " $noun you added.")
+                else RewindStats.Phrase("You added ", "${w.added}", " $noun and watched ${w.watched} from your list.")
+            )
+            if (share) {
+                Spacer(Modifier.height(18.dp))
+                Box(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)).background(scheme.surfaceContainerHighest)) {
+                    Box(Modifier.fillMaxWidth(w.watched.toFloat() / w.added).fillMaxHeight().clip(RoundedCornerShape(4.dp)).background(scheme.onSurface.copy(alpha = 0.7f)))
+                }
+            }
+            w.medianDays?.let { d ->
+                Spacer(Modifier.height(12.dp))
+                Text(
+                    "Usually " + (if (d == 1L) "1 day" else "$d days") + " from adding a title to watching it.",
+                    style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant,
+                )
             }
             w.waiting?.let { t ->
-                Spacer(Modifier.height(14.dp))
-                // 0.94.75: a plain row, no box or tint, so nothing sits on the card in a clashing colour.
-                Surface(onClick = { onTitle(t.id) }, shape = RoundedCornerShape(16.dp), color = androidx.compose.ui.graphics.Color.Transparent, modifier = Modifier.fillMaxWidth()) {
-                    Row(Modifier.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Poster(t, 44.dp, corner = 8.dp, showName = false)
+                Spacer(Modifier.height(18.dp))
+                Surface(onClick = { onTitle(t.id) }, shape = RoundedCornerShape(20.dp), color = scheme.surfaceContainerHigh, modifier = Modifier.fillMaxWidth()) {
+                    Row(Modifier.padding(start = 12.dp, end = 8.dp, top = 12.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Poster(t, 48.dp, corner = 8.dp, showName = false)
                         Spacer(Modifier.width(14.dp))
                         Column(Modifier.weight(1f)) {
-                            Text(t.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Topic("Waiting the longest")
+                            Spacer(Modifier.height(4.dp))
+                            Text(t.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text(
-                                "Waiting the longest \u00b7 " + if (w.waitingDays == 1L) "1 day" else "${w.waitingDays} days",
+                                (if (w.waitingDays == 1L) "1 day" else "${w.waitingDays} days") + " on your list",
                                 style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant, maxLines = 1,
                             )
                         }
