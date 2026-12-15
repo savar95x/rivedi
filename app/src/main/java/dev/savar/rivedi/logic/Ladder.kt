@@ -43,11 +43,11 @@ class Ladder(entries: List<Rung>) {
         fun of(axis: String, watches: List<Watch>, titles: Map<String, Title>, except: String?): Ladder =
             Ladder(
                 watches.asSequence()
-                    .filter { !it.deleted && it.id != except && axis in it.scores }
+                    .filter { !it.gone && it.id != except && axis in it.scores }
                     .groupBy { it.titleId }
                     .mapNotNull { (id, ws) ->
                         val w = ws.maxWith(compareBy<Watch> { it.day }.thenBy { it.createdAt })
-                        val t = titles[id]?.takeIf { !it.deleted } ?: return@mapNotNull null
+                        val t = titles[id]?.takeIf { !it.gone } ?: return@mapNotNull null
                         Rung(t.name, w.scores.getValue(axis), w.day)
                     },
             )

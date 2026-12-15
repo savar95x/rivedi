@@ -328,8 +328,19 @@ data class Title(
     val glowOf: String = "",
     val updatedAt: Long = System.currentTimeMillis(),
     val deleted: Boolean = false,
+    /** In the bin since (0.94.39): the title and every watch of it are hidden; restorable for [Bin.DAYS] days. */
+    val binnedAt: Long? = null,
+    /**
+     * Taken off the watchlist into the bin since (0.94.39), with when it had been added and pinned, so a restore puts
+     * it back where it was. Cleared when it's back on the watchlist or logged; null for a plain removal (logging).
+     */
+    val unlistedAt: Long? = null,
+    val unlistedWas: Long? = null,
+    val unlistedPin: Long? = null,
 ) {
     val onWatchlist get() = watchlistAt != null
+    /** Gone from every screen: deleted for good, or in the bin. */
+    val gone get() = deleted || binnedAt != null
 
     fun toJson(): JSONObject = JSONObject()
         .put("id", id).put("kind", kind.name).put("name", name).putOpt("year", year).put("qid", qid).put("wiki", wiki)
@@ -343,6 +354,7 @@ data class Title(
         .put("lines", JSONArray(lines.map { it.toJson() }))
         .apply { if (glow.isNotEmpty()) put("glow", JSONArray(glow)).put("glowOf", glowOf) }
         .put("v", FORMAT).put("updatedAt", updatedAt).put("deleted", deleted)
+        .putOpt("binnedAt", binnedAt).putOpt("unlistedAt", unlistedAt).putOpt("unlistedWas", unlistedWas).putOpt("unlistedPin", unlistedPin)
 
     companion object {
         fun fromJson(o: JSONObject) = Title(
@@ -379,6 +391,10 @@ data class Title(
             glowOf = o.optString("glowOf"),
             updatedAt = o.optLong("updatedAt"),
             deleted = o.optBoolean("deleted"),
+            binnedAt = if (o.has("binnedAt") && !o.isNull("binnedAt")) o.getLong("binnedAt") else null,
+            unlistedAt = if (o.has("unlistedAt") && !o.isNull("unlistedAt")) o.getLong("unlistedAt") else null,
+            unlistedWas = if (o.has("unlistedWas") && !o.isNull("unlistedWas")) o.getLong("unlistedWas") else null,
+            unlistedPin = if (o.has("unlistedPin") && !o.isNull("unlistedPin")) o.getLong("unlistedPin") else null,
         )
 
         fun customId() = "custom:" + UUID.randomUUID().toString()
@@ -456,7 +472,11 @@ data class Watch(
     val createdAt: Long = System.currentTimeMillis(),
     val updatedAt: Long = System.currentTimeMillis(),
     val deleted: Boolean = false,
+    /** In the bin since (0.94.39): hidden, memos kept on the phone and in Drive; restorable for [Bin.DAYS] days. */
+    val binnedAt: Long? = null,
 ) {
+    /** Gone from every screen: deleted for good, or in the bin. */
+    val gone get() = deleted || binnedAt != null
     val date: LocalDate get() = LocalDate.ofEpochDay(day)
     val dated get() = precision == Precision.DAY
     /** The year it was watched, if known. */
@@ -475,7 +495,7 @@ data class Watch(
         .put("context", JSONObject(context as Map<*, *>)).put("wanted", wanted).put("energy", energy)
         .put("effort", effort).put("bestWith", bestWith).put("mood", mood).put("thoughts", thoughts).put("why", why).put("line", line)
         .put("memos", JSONArray(memos.map { it.toJson() })).put("createdAt", createdAt).put("updatedAt", updatedAt)
-        .put("deleted", deleted)
+        .put("deleted", deleted).putOpt("binnedAt", binnedAt)
 
     companion object {
         fun fromJson(o: JSONObject) = Watch(
@@ -518,6 +538,7 @@ data class Watch(
             createdAt = o.optLong("createdAt"),
             updatedAt = o.optLong("updatedAt"),
             deleted = o.optBoolean("deleted"),
+            binnedAt = if (o.has("binnedAt") && !o.isNull("binnedAt")) o.getLong("binnedAt") else null,
         )
 
         /** Days between watching and logging past which a log counts as from memory. */

@@ -259,8 +259,14 @@ fun TitleScreen(id: String, from: String? = null) {
         AlertDialog(
             onDismissRequest = { deleteTitle = false },
             title = { Text("Remove ${t.name}?") },
-            text = { Text(if (watches.isEmpty()) "It comes off your watchlist." else "Every watch of it, with its thoughts and voice memos, will be deleted.") },
-            confirmButton = { TextButton(onClick = { deleteTitle = false; Store.deleteTitle(t.id); nav.back() }) { Text("Remove") } },
+            text = { Text((if (watches.isEmpty()) "It goes to the bin." else "It goes to the bin with every watch of it, thoughts and voice memos included.") + " You can restore it from Settings → Bin for ${Bin.DAYS} days.") },
+            confirmButton = { TextButton(onClick = {
+                deleteTitle = false
+                // Into the bin (0.94.39), not gone for good.
+                Store.binTitle(t.id)
+                nav.back()
+                nav.undo("Moved ${t.name} to the bin") { Store.restoreTitle(t.id) }
+            }) { Text("Remove") } },
             dismissButton = { TextButton(onClick = { deleteTitle = false }) { Text("Cancel") } },
         )
     }
@@ -837,8 +843,14 @@ fun EntryPage(watchId: String) {
         AlertDialog(
             onDismissRequest = { delete = false },
             title = { Text("Delete this watch?") },
-            text = { Text("Your thoughts from " + (if (w.dated) Fmt.longDay(w.date) else "this watch") + if (w.memos.isNotEmpty()) " and its voice memos will be gone." else " will be gone.") },
-            confirmButton = { TextButton(onClick = { delete = false; Store.deleteWatch(w.id); nav.back() }) { Text("Delete") } },
+            text = { Text("Your thoughts from " + (if (w.dated) Fmt.longDay(w.date) else "this watch") + (if (w.memos.isNotEmpty()) " and its voice memos go" else " go") + " to the bin. You can restore them from Settings → Bin for ${Bin.DAYS} days.") },
+            confirmButton = { TextButton(onClick = {
+                delete = false
+                // Into the bin (0.94.39), not gone for good.
+                Store.binWatches(listOf(w.id))
+                nav.back()
+                nav.undo("Moved to the bin") { Store.restoreWatch(w.id) }
+            }) { Text("Delete") } },
             dismissButton = { TextButton(onClick = { delete = false }) { Text("Cancel") } },
         )
     }

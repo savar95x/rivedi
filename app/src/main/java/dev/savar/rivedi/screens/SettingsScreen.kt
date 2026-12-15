@@ -21,6 +21,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Backup
+import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.SignalCellularAlt
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CloudSync
@@ -173,6 +174,11 @@ fun SettingsScreen(onBack: (() -> Unit)? = null) {
             }
             // For a notebook: plain JSON, documented in docs/export-schema.md. Never read back in.
             item { SettingRow(Icons.Rounded.DataObject, "Export for analysis", "Scores and notes as plain JSON · no audio") { analysis.launch(Export.fileName()) } }
+            // 0.94.39: deleting from the screens moves things here first.
+            item {
+                val n = Store.bin().size
+                SettingRow(Icons.Rounded.Delete, "Bin", (if (n == 0) "Empty" else "$n " + if (n == 1) "item" else "items") + " · deleted things stay ${Bin.DAYS} days") { nav.open(Route.BinPage) }
+            }
         }
 
         SettingsHeading("About")

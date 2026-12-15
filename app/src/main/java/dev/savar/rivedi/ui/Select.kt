@@ -64,11 +64,6 @@ object Select {
     fun start(s: String) { keys.clear(); scope = s }
     fun end() { scope = null; keys.clear() }
     fun toggle(k: String) { if (k in keys) keys.remove(k) else keys.add(k) }
-    /** Selects every key in [all], or clears them all if they're all selected already. */
-    fun all(all: List<String>) {
-        if (all.isNotEmpty() && keys.containsAll(all)) keys.removeAll(all.toSet())
-        else all.forEach { if (it !in keys) keys.add(it) }
-    }
 
     /** This element's state: null when its screen isn't selecting, else whether it's ticked. */
     fun state(s: String, k: String): Boolean? = if (scope == s) k in keys else null

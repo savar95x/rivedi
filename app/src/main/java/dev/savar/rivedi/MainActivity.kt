@@ -133,6 +133,8 @@ sealed interface Route {
     /** [from]: the key of the poster it was opened from, for the poster-to-page transition (Shared.kt). */
     data class TitlePage(val id: String, val from: String? = null) : Route
     data object LanguagePage : Route
+    /** Settings → Bin (0.94.39): what was deleted, restorable for 30 days. */
+    data object BinPage : Route
     /** [finish]: a show marked "still watching" is being finished, so it opens with today's date and watching off. */
     data class Log(val titleId: String, val watchId: String? = null, val finish: Boolean = false) : Route
     /** Settings left the tab bar in 0.25: it opens from the ⋮ at the top of each tab. */
@@ -380,6 +382,7 @@ fun RivediRoot(
                                 is Route.Progress -> ProgressPage(r.watchId)
                                 is Route.Entry -> EntryPage(r.watchId)
                                 Route.LanguagePage -> LanguagePage()
+                                Route.BinPage -> BinPage()
                             }
                         }
                     }

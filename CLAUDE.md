@@ -221,8 +221,16 @@ iOS-style menu (0.93.2–0.93.10).
 Watchlist, both views; **never from a long-press** (the owner: long-press stays the lift and its menu, unchanged, also
 while selecting). `object Select` holds the scope and keys (`d:` watch, `t:` watchlist title, `s:` a watching show's
 watch); a tap ticks (`SelectMark` on the poster, the row a step lighter), and `SelectionBar` replaces the floating button:
-All · Delete (Diary, confirm dialog, no Undo: memos go) or All · Pin/Unpin · Log (date unknown, like Add past watches) ·
-Remove · Stop (Watchlist, Undo each). ×, Back or leaving the tab ends it.
+Delete (Diary, confirm, into the bin, Undo) or Pin/Unpin · Log (date unknown, like Add past watches) · Remove (into the
+bin) · Stop (Watchlist, Undo each). **No All (0.94.39, the owner).** ×, Back or leaving the tab ends it.
+**The bin (0.94.39, the owner: deleting must never be unrecoverable at a tap):** `Watch.binnedAt`, `Title.binnedAt` and
+`Title.unlistedAt/Was/Pin` (a watchlist removal, remembering date added and pin); `gone` = deleted or binned, and every
+read hides `gone` (`Store.title/diary/watchlist/watch/lines`, Export, Ladder, Tonight's library). `Store.binWatches`,
+`binTitle` (its watches binned at the same instant, restored with it), `unlist`; `restoreWatch/Title/Unlisted`;
+`Store.bin()` lists `Bin.Item`s; `purgeBin` at load deletes for good after `Bin.DAYS` (30); memos stay on disk and in
+Drive while binned. Settings → Your data → Bin (`BinScreen.kt`): Restore, Delete for good and Empty bin (both confirm).
+Screens never call `deleteWatch` / `deleteTitle` / `setWatchlist(false)` for a user's delete or remove: those are the
+bin's own "for good" and internal undo paths only. Logging or re-adding a binned title takes it out of the bin.
 **No bottom sheets at all (0.81)** (the owner finds them jittery even at 120 Hz): "What did you watch?" is
 `SearchPage`, the story card `StoryPage`, Share with friends `InvitePage` (all full-screen layers in `RivediRoot`,
 `Nav.storyFor` / `Nav.inviteFor`), "When did you watch it?" `WhenPage` over the log; the sort/view menu is an

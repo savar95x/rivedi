@@ -33,7 +33,6 @@ import androidx.compose.material.icons.rounded.Tv
 import androidx.compose.material.icons.rounded.Replay
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Delete
-import androidx.compose.material.icons.rounded.SelectAll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
@@ -328,18 +327,19 @@ private fun DiaryBody(
                 modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
             )
         }
-        DiarySelection(selecting, shown)
+        DiarySelection(selecting)
     }
 }
 
 internal const val SELECT_DIARY = "diary"
 
 /**
- * Selecting in the Diary (0.94.37): All (what's showing, the search included; again to clear) and Delete, which asks
- * first, as deleting one watch does: the thoughts and voice memos go with them, so there's no Undo.
+ * Selecting in the Diary (0.94.37): Delete, which asks first and moves them to the bin (0.94.39), with Undo; they can
+ * be restored from Settings → Bin for 30 days.
  */
 @androidx.compose.runtime.Composable
-private fun androidx.compose.foundation.layout.BoxScope.DiarySelection(selecting: Boolean, shown: List<Watch>) {
+private fun androidx.compose.foundation.layout.BoxScope.DiarySelection(selecting: Boolean) {
+    val nav = LocalNav.current
     var confirm by remember { mutableStateOf(false) }
     // Back, or leaving the tab, ends it.
     androidx.activity.compose.BackHandler(enabled = selecting) { Select.end() }
@@ -349,7 +349,6 @@ private fun androidx.compose.foundation.layout.BoxScope.DiarySelection(selecting
         selecting,
         ids.size,
         listOfNotNull(
-            SelectAction("All", Icons.Rounded.SelectAll) { Select.all(shown.map { "d:" + it.id }) },
             SelectAction("Delete", Icons.Rounded.Delete, destructive = true) { confirm = true }.takeIf { ids.isNotEmpty() },
         ),
         onClose = { Select.end() },
@@ -359,12 +358,14 @@ private fun androidx.compose.foundation.layout.BoxScope.DiarySelection(selecting
         androidx.compose.material3.AlertDialog(
             onDismissRequest = { confirm = false },
             title = { Text(if (n == 1) "Delete this watch?" else "Delete $n watches?") },
-            text = { Text("Their scores, thoughts and voice memos go too. This can't be undone.") },
+            text = { Text("Their scores, thoughts and voice memos go to the bin. You can restore them from Settings → Bin for ${Bin.DAYS} days.") },
             confirmButton = {
                 androidx.compose.material3.TextButton(onClick = {
                     confirm = false
-                    ids.forEach { Store.deleteWatch(it) }
+                    val gone = ids.toList()
+                    Store.binWatches(gone)
                     Select.end()
+                    nav.undo(if (gone.size == 1) "Moved to the bin" else "Moved ${gone.size} watches to the bin") { gone.forEach { Store.restoreWatch(it) } }
                 }) { Text("Delete") }
             },
             dismissButton = { androidx.compose.material3.TextButton(onClick = { confirm = false }) { Text("Cancel") } },

@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.94.39] - 2026-12-15
+- A bin: nothing you delete is gone at once. Settings → Your data → Bin keeps it for 30 days, then it goes for good by itself.
+  - What goes there: Diary entries you delete (score, thoughts and voice memos), titles you remove from their page (with every watch of them), and titles taken off the watchlist (long-press Remove, the bookmark, or selecting).
+  - In the bin each row says what it is and how many days it has left. Restore puts it back where it was: the same date added and pin for watchlist titles, all of a title's watches with it. Delete for good and Empty bin ask first.
+  - Deleting a watch or a title still asks first, now saying where it goes, and the toast has Undo.
+- Selecting: no All button. Deleting several Diary entries asks first and moves them to the bin, with Undo.
+
 ## [0.94.38] - 2026-12-15
 - Entry page: an empty entry's button reads "Edit" like every other entry, instead of a cut-off "Add your thoughts".
 

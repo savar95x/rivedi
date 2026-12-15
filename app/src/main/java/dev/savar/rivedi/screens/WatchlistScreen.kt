@@ -35,7 +35,6 @@ import androidx.compose.material.icons.rounded.GridOn
 import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.SelectAll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -372,19 +371,19 @@ fun WatchlistScreen(onAdd: () -> Unit, onPast: () -> Unit) {
                 modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
             )
         }
-        WatchlistSelection(selecting, kinds[pager.currentPage])
+        WatchlistSelection(selecting)
     }
 }
 
 internal const val SELECT_WATCHLIST = "watchlist"
 
 /**
- * Selecting in the Watchlist (0.94.37): All (the list in view, Films or Shows, the search included; again to clear),
- * then for watchlist titles Pin (Unpin when they're all pinned), Log (watched, date unknown, as Add past watches does)
- * and Remove, and for shows you're watching Stop. Each has Undo, as one at a time does.
+ * Selecting in the Watchlist (0.94.37): for watchlist titles Pin (Unpin when they're all pinned), Log (watched, date
+ * unknown, as Add past watches does) and Remove (into the bin, 0.94.39), and for shows you're watching Stop. Each has
+ * Undo, as one at a time does. (0.94.39, the owner: no All.)
  */
 @Composable
-private fun BoxScope.WatchlistSelection(selecting: Boolean, kind: Kind) {
+private fun BoxScope.WatchlistSelection(selecting: Boolean) {
     val nav = LocalNav.current
     androidx.activity.compose.BackHandler(enabled = selecting) { Select.end() }
     androidx.compose.runtime.DisposableEffect(Unit) { onDispose { if (Select.on(SELECT_WATCHLIST)) Select.end() } }
@@ -393,7 +392,6 @@ private fun BoxScope.WatchlistSelection(selecting: Boolean, kind: Kind) {
     val watches = keys.filter { it.startsWith("s:") }.mapNotNull { Store.watch(it.removePrefix("s:")) }
     fun plural(n: Int, one: String) = if (n == 1) "1 $one" else "$n ${one}s"
     val actions = buildList {
-        add(SelectAction("All", Icons.Rounded.SelectAll) { Select.all(watchlistKeys(kind)) })
         if (titles.isNotEmpty()) {
             val unpin = titles.all { it.pinnedAt != null }
             add(SelectAction(if (unpin) "Unpin" else "Pin", Icons.Rounded.PushPin) {
@@ -414,7 +412,7 @@ private fun BoxScope.WatchlistSelection(selecting: Boolean, kind: Kind) {
             })
             add(SelectAction("Remove", Icons.Rounded.BookmarkRemove, destructive = true) {
                 val before = titles.toList()
-                before.forEach { Store.setWatchlist(it.id, false) }
+                Store.unlist(before.map { it.id })
                 Select.end()
                 nav.undo("Removed " + plural(before.size, "title") + " from your watchlist") { before.forEach { Store.restoreWatchlist(it) } }
             })
@@ -432,14 +430,6 @@ private fun BoxScope.WatchlistSelection(selecting: Boolean, kind: Kind) {
     SelectionBar(selecting, titles.size + watches.size, actions, onClose = { Select.end() })
 }
 
-/** Every selectable key in the list in view, through the search: watchlist titles of [kind], and (Shows) what you're watching. */
-private fun watchlistKeys(kind: Kind): List<String> {
-    val q = Query(WatchlistPrefs.query)
-    fun hit(t: Title) = q.blank || q.hits(haystack(titleText(t)))
-    val listed = Store.watchlist().filter { it.kind == kind && hit(it) }.map { "t:" + it.id }
-    val watching = if (kind != Kind.TV) emptyList() else Store.shelf().filter { w -> Store.title(w.titleId)?.let(::hit) == true }.map { "s:" + it.id }
-    return watching + listed
-}
 
 /**
  * The Films / Shows line under the search bar (0.94.28: 16 dp either side of its text, the owner found 0.94.26's 20
@@ -738,7 +728,8 @@ internal fun togglePin(nav: Nav, t: Title) {
 
 /** Off the watchlist, with Undo (0.93.1): Undo puts it back where it was, pin and date added included. */
 internal fun removeFromWatchlist(nav: Nav, t: Title) {
-    Store.setWatchlist(t.id, false)
+    // Into the bin (0.94.39): restorable from Settings → Bin for 30 days, where it was.
+    Store.unlist(listOf(t.id))
     nav.undo("Removed from your watchlist") { Store.restoreWatchlist(t) }
 }
 

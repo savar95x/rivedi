@@ -180,7 +180,7 @@ internal data class Found(
  */
 internal fun library(titles: Collection<Title>, diary: List<Watch>, headline: String?): List<Found> {
     val byTitle = diary.groupBy { it.titleId }
-    return titles.asSequence().filter { !it.deleted && (it.onWatchlist || byTitle.containsKey(it.id)) }.map { t ->
+    return titles.asSequence().filter { !it.gone && (it.onWatchlist || byTitle.containsKey(it.id)) }.map { t ->
         val ws = byTitle[t.id].orEmpty()
         val score = headline?.let { h -> ws.firstNotNullOfOrNull { it.scores[h] } } // the diary comes newest first
         // A show on the Watching shelf (0.76) is up next, not seen, even with earlier seasons finished.

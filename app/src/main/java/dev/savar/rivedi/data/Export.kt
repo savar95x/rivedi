@@ -32,9 +32,9 @@ object Export {
 
     /** The export itself. Deleted items are left out. Pure, so tests pin the shape. */
     fun json(titles: List<Title>, watches: List<Watch>, settings: Settings, now: Long, app: String): JSONObject {
-        val live = titles.filter { !it.deleted }
+        val live = titles.filter { !it.gone }
         val liveIds = live.map { it.id }.toSet()
-        val ws = watches.filter { !it.deleted && it.titleId in liveIds }
+        val ws = watches.filter { !it.gone && it.titleId in liveIds }
         // Watch order per title (1 = first time), by when it was watched, then when it was logged. Undated watches
         // sort first: "sometime before" is the usual meaning.
         val number = HashMap<String, Int>()

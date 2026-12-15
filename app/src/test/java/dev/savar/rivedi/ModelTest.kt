@@ -29,6 +29,65 @@ class ModelTest {
         assertEquals(Fixtures.watches.toSet(), w.toSet())
     }
 
+    // ---------- the bin (0.94.39) ----------
+
+    @Test fun binnedFieldsRoundTrip() {
+        val t = Fixtures.arcane.copy(binnedAt = 5, unlistedAt = 6, unlistedWas = 7, unlistedPin = 8)
+        assertEquals(t, Title.fromJson(JSONObject(t.toJson().toString())))
+        val w = Fixtures.watchInterstellar.copy(binnedAt = 9)
+        assertEquals(w, Watch.fromJson(JSONObject(w.toJson().toString())))
+    }
+
+    @Test fun binnedWatchHidesAndRestores() {
+        Fixtures.seed()
+        val w = Fixtures.watchInterstellar
+        Store.binWatches(listOf(w.id))
+        assertTrue(Store.diary().none { it.id == w.id })
+        assertTrue(Store.bin().any { it is Bin.Item.WatchItem && it.watch.id == w.id })
+        Store.restoreWatch(w.id)
+        assertTrue(Store.diary().any { it.id == w.id })
+        assertTrue(Store.bin().isEmpty())
+    }
+
+    @Test fun binnedTitleTakesItsWatchesAndBringsThemBack() {
+        Fixtures.seed()
+        val id = Fixtures.watchInterstellar.titleId
+        val n = Store.watchesOf(id).size
+        Store.binTitle(id)
+        assertEquals(null, Store.title(id))
+        assertTrue(Store.diary().none { it.titleId == id })
+        val item = Store.bin().single()
+        assertTrue(item is Bin.Item.TitleItem && item.watches == n)
+        Store.restoreTitle(id)
+        assertEquals(n, Store.watchesOf(id).size)
+    }
+
+    @Test fun unlistedRestoresWhereItWas() {
+        Fixtures.seed()
+        val t = Store.watchlist().first()
+        Store.setPinned(t.id, true)
+        val pinned = Store.title(t.id)!!
+        Store.unlist(listOf(t.id))
+        assertFalse(Store.title(t.id)!!.onWatchlist)
+        assertTrue(Store.bin().any { it is Bin.Item.Unlisted && it.title.id == t.id })
+        Store.restoreUnlisted(t.id)
+        val back = Store.title(t.id)!!
+        assertEquals(pinned.watchlistAt, back.watchlistAt)
+        assertEquals(pinned.pinnedAt, back.pinnedAt)
+        assertTrue(Store.bin().isEmpty())
+    }
+
+    @Test fun binEmptiesItselfAfterThirtyDays() {
+        Fixtures.seed()
+        val w = Fixtures.watchInterstellar
+        Store.binWatches(listOf(w.id))
+        Store.purgeBin(System.currentTimeMillis() + 29 * 86_400_000L)
+        assertTrue(Store.bin().isNotEmpty())
+        Store.purgeBin(System.currentTimeMillis() + 31 * 86_400_000L)
+        assertTrue(Store.bin().isEmpty())
+        assertTrue(Store.watches.single { it.id == w.id }.deleted)
+    }
+
     @Test fun yearNumberAndRewatch() {
         Fixtures.seed()
         val w = Fixtures.watchInterstellar

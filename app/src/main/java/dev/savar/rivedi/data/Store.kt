@@ -74,6 +74,7 @@ object Store {
             titles = t.associateBy { it.id }
             watches = w
         }
+        purgeBin()
     }
 
     internal fun read(text: String): Pair<List<Title>, List<Watch>> {
@@ -110,17 +111,17 @@ object Store {
 
     // ---------- reads ----------
 
-    fun title(id: String): Title? = titles[id]?.takeUnless { it.deleted }
+    fun title(id: String): Title? = titles[id]?.takeUnless { it.gone }
 
     /** Every live watch, newest first. */
-    fun diary(): List<Watch> = watches.filter { !it.deleted && titles[it.titleId]?.deleted == false }
+    fun diary(): List<Watch> = watches.filter { !it.gone && titles[it.titleId]?.gone == false }
         .sortedWith(compareByDescending<Watch> { it.day }.thenByDescending { it.createdAt })
 
     fun watchesOf(titleId: String): List<Watch> = diary().filter { it.titleId == titleId }
 
-    fun watchlist(): List<Title> = titles.values.filter { !it.deleted && it.onWatchlist }.sortedByDescending { it.watchlistAt }
+    fun watchlist(): List<Title> = titles.values.filter { !it.gone && it.onWatchlist }.sortedByDescending { it.watchlistAt }
 
-    fun watch(id: String): Watch? = watches.firstOrNull { it.id == id && !it.deleted }
+    fun watch(id: String): Watch? = watches.firstOrNull { it.id == id && !it.gone }
 
     /** Shows in progress, most recently started first. */
     fun watching(): List<Watch> = diary().filter { it.watching }
@@ -216,6 +217,11 @@ object Store {
             glowOf = if (t.glow.isEmpty() && old != null && old.poster == t.poster) old.glowOf else t.glowOf,
             updatedAt = System.currentTimeMillis(),
             deleted = false,
+            // A details refresh never takes a title out of the bin (0.94.39); only a restore, a re-add or a log does.
+            binnedAt = if (old != null && !old.deleted) old.binnedAt else null,
+            unlistedAt = if (old != null && !old.deleted) old.unlistedAt else null,
+            unlistedWas = if (old != null && !old.deleted) old.unlistedWas else null,
+            unlistedPin = if (old != null && !old.deleted) old.unlistedPin else null,
         )
         titles = titles + (t.id to merged)
         changed()
@@ -268,15 +274,17 @@ object Store {
 
     fun setWatchlist(id: String, on: Boolean) {
         val t = titles[id] ?: return
-        if (t.onWatchlist == on) return
-        titles = titles + (id to t.copy(watchlistAt = if (on) System.currentTimeMillis() else null, pinnedAt = null, updatedAt = System.currentTimeMillis()))
+        if (t.onWatchlist == on && !(on && t.binnedAt != null)) return
+        // Back on the watchlist: out of the bin, if it was there (0.94.39); its binned watches stay in the bin.
+        val back = if (on) t.copy(binnedAt = null, unlistedAt = null, unlistedWas = null, unlistedPin = null) else t
+        titles = titles + (id to back.copy(watchlistAt = if (on) (t.watchlistAt ?: System.currentTimeMillis()) else null, pinnedAt = if (on) t.pinnedAt else null, updatedAt = System.currentTimeMillis()))
         changed()
     }
 
     /** Undo for a watchlist change (0.93.1): puts back when it was added and its pin, as [before] had them. */
     fun restoreWatchlist(before: Title) {
         val t = titles[before.id] ?: return
-        titles = titles + (before.id to t.copy(watchlistAt = before.watchlistAt, pinnedAt = before.pinnedAt, updatedAt = System.currentTimeMillis()))
+        titles = titles + (before.id to t.copy(watchlistAt = before.watchlistAt, pinnedAt = before.pinnedAt, unlistedAt = before.unlistedAt, unlistedWas = before.unlistedWas, unlistedPin = before.unlistedPin, updatedAt = System.currentTimeMillis()))
         changed()
     }
 
@@ -306,7 +314,7 @@ object Store {
 
     /** Every line you've kept, newest first, with its title. */
     fun lines(): List<Pair<Title, Line>> =
-        titles.values.filter { !it.deleted }.flatMap { t -> t.lines.map { t to it } }.sortedByDescending { it.second.createdAt }
+        titles.values.filter { !it.gone }.flatMap { t -> t.lines.map { t to it } }.sortedByDescending { it.second.createdAt }
 
     fun saveWatch(w: Watch) {
         val now = System.currentTimeMillis()
@@ -314,9 +322,9 @@ object Store {
         val listed = w.listedAt ?: titles[w.titleId]?.takeIf { it.onWatchlist }?.watchlistAt
         val saved = w.copy(updatedAt = now, listedAt = listed, scoredAt = stamp(watches.firstOrNull { it.id == w.id }, w, now))
         watches = watches.filter { it.id != w.id } + saved
-        // Logged it: it's watched, so it leaves the watchlist.
-        titles[w.titleId]?.takeIf { it.onWatchlist }?.let {
-            titles = titles + (it.id to it.copy(watchlistAt = null, pinnedAt = null, updatedAt = now))
+        // Logged it: it's watched, so it leaves the watchlist (and the bin, if the title was there: 0.94.39).
+        titles[w.titleId]?.takeIf { it.onWatchlist || it.binnedAt != null || it.unlistedAt != null }?.let {
+            titles = titles + (it.id to it.copy(watchlistAt = null, pinnedAt = null, binnedAt = null, unlistedAt = null, unlistedWas = null, unlistedPin = null, updatedAt = now))
         }
         changed()
     }
@@ -338,6 +346,96 @@ object Store {
         Drive.forget(w.memos.map { it.file })
         watches = watches.map { if (it.id == id) it.copy(deleted = true, memos = emptyList(), updatedAt = System.currentTimeMillis()) else it }
         changed()
+    }
+
+    // ---------- the bin (0.94.39) ----------
+    // Deleting from the screens moves things here instead: a watch, a title (with every watch of it), or a title taken
+    // off the watchlist. Kept for [Bin.DAYS] days, memos and all, then deleted for good (purgeBin, at start).
+
+    /** Watches into the bin. */
+    fun binWatches(ids: Collection<String>) {
+        val now = System.currentTimeMillis()
+        val set = ids.toSet()
+        watches = watches.map { if (it.id in set && !it.gone) it.copy(binnedAt = now, updatedAt = now) else it }
+        changed()
+    }
+
+    /** A title and every watch of it into the bin, at the same moment (so restoring the title brings them all back). */
+    fun binTitle(id: String) {
+        val t = titles[id]?.takeUnless { it.gone } ?: return
+        val now = System.currentTimeMillis()
+        watches = watches.map { if (it.titleId == id && !it.gone) it.copy(binnedAt = now, updatedAt = now) else it }
+        titles = titles + (id to t.copy(binnedAt = now, updatedAt = now))
+        changed()
+    }
+
+    /** Off the watchlist, into the bin: remembers when it was added and its pin, for a restore. */
+    fun unlist(ids: Collection<String>) {
+        val now = System.currentTimeMillis()
+        ids.forEach { id ->
+            val t = titles[id]?.takeIf { it.onWatchlist && !it.gone } ?: return@forEach
+            titles = titles + (id to t.copy(watchlistAt = null, pinnedAt = null, unlistedAt = now, unlistedWas = t.watchlistAt, unlistedPin = t.pinnedAt, updatedAt = now))
+        }
+        changed()
+    }
+
+    /** Back from the bin: a watch (its title too, if that was binned). */
+    fun restoreWatch(id: String) {
+        val now = System.currentTimeMillis()
+        val w = watches.firstOrNull { it.id == id && !it.deleted && it.binnedAt != null } ?: return
+        watches = watches.map { if (it.id == id) it.copy(binnedAt = null, updatedAt = now) else it }
+        titles[w.titleId]?.takeIf { it.binnedAt != null && !it.deleted }?.let { titles = titles + (it.id to it.copy(binnedAt = null, updatedAt = now)) }
+        changed()
+    }
+
+    /** Back from the bin: a title, and the watches that went in with it. */
+    fun restoreTitle(id: String) {
+        val t = titles[id]?.takeIf { it.binnedAt != null && !it.deleted } ?: return
+        val now = System.currentTimeMillis()
+        watches = watches.map { if (it.titleId == id && !it.deleted && it.binnedAt == t.binnedAt) it.copy(binnedAt = null, updatedAt = now) else it }
+        titles = titles + (id to t.copy(binnedAt = null, updatedAt = now))
+        changed()
+    }
+
+    /** Back on the watchlist from the bin, where it was (date added and pin). */
+    fun restoreUnlisted(id: String) {
+        val t = titles[id]?.takeIf { it.unlistedAt != null && !it.gone } ?: return
+        titles = titles + (id to t.copy(watchlistAt = t.unlistedWas ?: System.currentTimeMillis(), pinnedAt = t.unlistedPin, unlistedAt = null, unlistedWas = null, unlistedPin = null, updatedAt = System.currentTimeMillis()))
+        changed()
+    }
+
+    /** "Delete forever" for a watchlist removal: it simply leaves the bin (the title had nothing else to lose). */
+    fun forgetUnlisted(id: String) {
+        val t = titles[id]?.takeIf { it.unlistedAt != null } ?: return
+        titles = titles + (id to t.copy(unlistedAt = null, unlistedWas = null, unlistedPin = null, updatedAt = System.currentTimeMillis()))
+        changed()
+    }
+
+    /** What's in the bin, newest first. */
+    fun bin(): List<Bin.Item> {
+        val out = ArrayList<Bin.Item>()
+        titles.values.forEach { t ->
+            if (t.deleted) return@forEach
+            t.binnedAt?.let { out += Bin.Item.TitleItem(t, it, watches.count { w -> w.titleId == t.id && !w.deleted && w.binnedAt == it }) }
+            if (t.binnedAt == null) t.unlistedAt?.let { out += Bin.Item.Unlisted(t, it) }
+        }
+        watches.forEach { w ->
+            val at = w.binnedAt ?: return@forEach
+            if (w.deleted) return@forEach
+            val t = titles[w.titleId]?.takeUnless { it.deleted } ?: return@forEach
+            // Watches that went in with their title are shown as the title.
+            if (t.binnedAt == at) return@forEach
+            out += Bin.Item.WatchItem(w, t, at)
+        }
+        return out.sortedByDescending { it.at }
+    }
+
+    /** Deletes for good whatever has been in the bin longer than [Bin.DAYS] days (at start). */
+    fun purgeBin(now: Long = System.currentTimeMillis()) {
+        val cutoff = now - Bin.DAYS * 86_400_000L
+        titles.values.filter { !it.deleted && (it.binnedAt ?: Long.MAX_VALUE) < cutoff }.forEach { deleteTitle(it.id) }
+        watches.filter { !it.deleted && (it.binnedAt ?: Long.MAX_VALUE) < cutoff }.forEach { deleteWatch(it.id) }
+        titles.values.filter { !it.deleted && (it.unlistedAt ?: Long.MAX_VALUE) < cutoff }.forEach { forgetUnlisted(it.id) }
     }
 
     /** Removes the title and every watch of it. */
@@ -390,6 +488,9 @@ object Store {
         return n
     }
 
+    /** Deletes for good every binned watch and title, and forgets the watchlist removals ("Empty bin"). */
+    fun emptyBin() = purgeBin(Long.MAX_VALUE / 2)
+
     /** Screenshots and tests only. */
     fun seed(t: List<Title>, w: List<Watch>, s: Settings = Settings()) {
         loaded = true
@@ -397,4 +498,23 @@ object Store {
         watches = w
         settings = s
     }
+}
+
+/** The bin (0.94.39, the owner's ask: deleting shouldn't be unrecoverable). */
+object Bin {
+    const val DAYS = 30
+
+    sealed class Item(val at: Long) {
+        abstract val title: Title
+        /** A Diary entry: its score, thoughts and memos. */
+        class WatchItem(val watch: Watch, override val title: Title, at: Long) : Item(at)
+        /** A title removed with [watches] watches of it. */
+        class TitleItem(override val title: Title, at: Long, val watches: Int) : Item(at)
+        /** Taken off the watchlist. */
+        class Unlisted(override val title: Title, at: Long) : Item(at)
+    }
+
+    /** Whole days left before it goes for good, 0 on the last day. */
+    fun daysLeft(at: Long, now: Long = System.currentTimeMillis()): Int =
+        (DAYS - ((now - at) / 86_400_000L).toInt()).coerceIn(0, DAYS)
 }
