@@ -1423,6 +1423,71 @@ class ModelTest {
         assertEquals(null, RewindStats.voice(ins(ts, ws.drop(2))))
     }
 
+    // ---------- 0.94.60: detail pages ----------
+
+    @Test fun rewindDetailBandsAndGroups() {
+        val ts = listOf(
+            film("a", "drama film", credit = "Christopher Nolan", year = 2014, runtime = 169),
+            film("b", "drama film", credit = "Christopher Nolan", year = 2010, runtime = 148),
+            film("c", "drama film", year = 2019, runtime = 132),
+            film("d", "comedy film", year = 1994, runtime = 95),
+            film("e", "drama film", year = 2017, runtime = 101),
+            film("f", "comedy film", year = 1999, runtime = 88),
+        )
+        val ws = ts.mapIndexed { k, t -> seen(t, listOf(92, 88, 81, 75, 64, 50)[k], daysAgo = 10L + k) }
+        val bands = RewindDetails.of(ins(ts, ws), "bands")!!
+        assertEquals(listOf("Goated", "Great", "Good", "Decent", "Not my type"), bands.groups.map { it.heading })
+        assertEquals("2 · 8.0\u20138.9", bands.groups[1].aside)
+        assertEquals(listOf("B", "C"), bands.groups[1].rows.map { it.label })
+        assertEquals(88, bands.groups[1].rows[0].score)
+        val genre = RewindDetails.of(ins(ts, ws), "genre")!!
+        assertEquals("Drama", genre.groups[0].heading)
+        assertEquals("4 films · 3 Great+", genre.groups[0].aside)
+        assertEquals(listOf("A", "B", "C", "E"), genre.groups[0].rows.map { it.label }) // best first
+        assertEquals(listOf("Christopher Nolan"), RewindDetails.of(ins(ts, ws), "director")!!.groups.map { it.heading })
+        val decades = RewindDetails.of(ins(ts, ws), "decade")!!
+        assertEquals(listOf("The 2010s", "The 1990s"), decades.groups.map { it.heading })
+        assertEquals(listOf("Under 1h 40m", "1h 40m to 2h", "2h to 2h 30m", "2h 30m or longer"), RewindDetails.of(ins(ts, ws), "runtime")!!.groups.map { it.heading })
+        assertEquals(null, RewindDetails.of(ins(ts, ws), "nope"))
+    }
+
+    @Test fun rewindCrowd() {
+        val ts = (1..6).map { film("c$it") }
+        val ws = ts.mapIndexed { k, t -> seen(t, listOf(91, 89, 70, 64, 80, 75)[k]) }
+        val imdb = mapOf("c1" to 7.6, "c2" to 7.8, "c3" to 7.3, "c4" to 7.3, "c5" to 8.0, "c6" to 7.0)
+        val d = RewindDetails.crowd(ins(ts, ws, imdb))!!
+        assertEquals("You rate above IMDb on 3 of 6 films. Your hottest take: C1.", d.phrase!!.text)
+        assertEquals("c1", d.hot)
+        assertEquals(listOf("C1", "C2", "C6"), d.groups[0].rows.map { it.label })
+        assertEquals("+1.5", d.groups[0].rows[0].delta)
+        assertEquals("IMDb 7.6", d.groups[0].rows[0].sub)
+        assertEquals(listOf("C4", "C3"), d.groups[1].rows.map { it.label }) // C5 is level with the crowd
+        assertEquals("\u22120.9", d.groups[1].rows[0].delta)
+        assertEquals(6, d.points.size)
+        assertEquals(null, RewindDetails.crowd(ins(ts, ws.take(4), imdb)))
+        assertEquals("+2.0", RewindDetails.signed(2.0))
+        assertEquals("+0.0", RewindDetails.signed(0.01))
+    }
+
+    @Test fun rewindDetailCounts() {
+        fun at(t: Title, sc: Int, place: String, focus: String) = seen(t, sc).copy(context = mapOf(HowWatched.SETUP to place, HowWatched.FOCUS to focus))
+        val ts = (1..4).map { film("s$it") }
+        val ws = listOf(at(ts[0], 90, "cinema", "locked_in"), at(ts[1], 70, "cinema", "half"), at(ts[2], 85, "phone", "locked_in"), at(ts[3], 60, "phone", "half"))
+        val d = RewindDetails.of(ins(ts, ws), "setups")!!
+        assertEquals(listOf("Setup", "Attention"), d.groups.map { it.heading })
+        assertEquals("1 of 2 Great+", d.groups[0].rows[0].value)
+        assertEquals(listOf("Locked in", "Half-watching"), d.groups[1].rows.map { it.label })
+        assertEquals("2 of 2 Great+", d.groups[1].rows[0].value)
+        // Rhythm: the streaks, the seven weekdays and the months that have watches.
+        val hs = (1..12).map { film("h$it") }
+        val ago = listOf(6L, 13, 20, 27, 34, 41, 1, 2, 3, 50, 60, 70)
+        val r = RewindDetails.of(ins(hs, hs.mapIndexed { k, t -> seen(t, 80, daysAgo = ago[k]) }), "rhythm")!!
+        assertEquals(listOf("Streaks", "Weekdays", "Months"), r.groups.map { it.heading })
+        assertEquals("3 days, 8\u201310 Dec", r.groups[0].rows[0].value)
+        assertEquals("6 watches", r.groups[1].rows[5].value)
+        assertEquals(listOf("December", "November", "October").sorted(), r.groups[2].rows.map { it.label }.sorted())
+    }
+
     @Test fun loggingKeepsWhenItWasListed() {
         val t = film("x").copy(watchlistAt = 1_700_000_000_000)
         Store.seed(listOf(t), emptyList())

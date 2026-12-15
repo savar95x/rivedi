@@ -155,6 +155,10 @@ sealed interface Route {
     data object Tonight : Route
     /** A line you kept as a story card (0.94.51), from Rewind's line card. */
     data class LineCard(val titleId: String, val lineId: String) : Route
+    /** A Rewind section's detail page (0.94.60): one of [RewindDetails.IDS]. */
+    data class RewindDetail(val id: String) : Route
+    /** A detail page as a story card (0.94.60). */
+    data class DetailCard(val id: String) : Route
     /** Your year in film, the shareable card (0.46). */
     data class YearCard(val year: Int) : Route
     /** A show in progress (0.76): +1 episode, set season and episode, Finished season, Stop watching. */
@@ -424,6 +428,8 @@ fun RivediRoot(
                                 is Route.YearPage -> YearPage(r.year)
                                 Route.Tonight -> ExploreScreen()
                                 is Route.LineCard -> LineCardPage(r.titleId, r.lineId)
+                                is Route.RewindDetail -> RewindDetailPage(r.id)
+                                is Route.DetailCard -> DetailCardPage(r.id)
                                 is Route.YearCard -> YearCardPage(r.year)
                                 is Route.Closing -> ClosingScreen(r.watchId)
                                 is Route.Progress -> ProgressPage(r.watchId)

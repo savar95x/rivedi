@@ -1,0 +1,212 @@
+package dev.savar.rivedi
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.time.LocalDate
+
+/** A detail page worked out off the main thread for [span]; `first` is false while it's still working. */
+@Composable
+internal fun rememberDetail(id: String, span: Span): Pair<Boolean, RewindDetails.Detail?> {
+    val state by produceState<Pair<Boolean, RewindDetails.Detail?>>(false to null, id, span, Store.watches, Store.titles, Store.settings) {
+        val input = insightInput(span)
+        value = true to withContext(Dispatchers.Default) { RewindDetails.of(input, id) }
+    }
+    return state
+}
+
+/**
+ * A Rewind section opened (0.94.60, the owner's mockup 4): the period line under the serif title, the section's
+ * sentence (with the scatter for You and the crowd), then its groups as list groups: titles as poster rows with
+ * their score pill, counts as plain rows. Share makes a story card of it, never with review text.
+ */
+@Composable
+fun RewindDetailPage(id: String) {
+    val nav = LocalNav.current
+    val today = remember { LocalDate.now() }
+    val span = InsightPrefs.span
+    val (ready, d) = rememberDetail(id, span)
+    Page(RewindDetails.title(id), onBack = { nav.back() }, serif = true, actions = {
+        if (d != null) IconButton(onClick = { nav.open(Route.DetailCard(id)) }) { Icon(Icons.Rounded.Share, "Share as a story card") }
+    }) { pad ->
+        LazyColumn(
+            Modifier.fillMaxSize().padding(pad),
+            state = rememberKeptListState("rewind:$id"),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 32.dp),
+        ) {
+            item("period") {
+                QuietSwitch(listOf(today.year.toString(), "All time"), if (span == Span.YEAR) 0 else 1, Modifier.padding(bottom = 12.dp)) { k ->
+                    InsightPrefs.span = if (k == 0) Span.YEAR else Span.ALL
+                }
+            }
+            if (d == null) {
+                if (ready) item("none") {
+                    Text(
+                        if (span == Span.YEAR) "Not enough from ${today.year} yet. All time has more." else "Nothing here yet.",
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(start = CONTENT_INSET, top = 8.dp),
+                    )
+                }
+                return@LazyColumn
+            }
+            if (d.phrase != null || d.points.isNotEmpty()) item("head") { DetailHead(d) }
+            d.groups.forEachIndexed { gi, g ->
+                item("g$gi:head") { GroupHeading(g.heading, g.aside) }
+                g.rows.forEachIndexed { k, r ->
+                    item("g$gi:$k") {
+                        Box(Modifier.padding(top = if (k == 0) 0.dp else ListGap)) { DetailRow(r, groupShape(k, g.rows.size)) }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** The sentence in the serif; one word set apart: coral, or (beside the scatter's coral dot) italic. */
+@Composable
+private fun DetailHead(d: RewindDetails.Detail) {
+    val scheme = MaterialTheme.colorScheme
+    val coral = Accent.text
+    val scatter = d.points.size >= 2
+    Surface(shape = RoundedCornerShape(28.dp), color = scheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(start = 24.dp, end = 24.dp, top = 22.dp, bottom = 22.dp)) {
+            d.phrase?.let { p ->
+                val text = remember(p, coral, scatter) {
+                    buildAnnotatedString {
+                        append(p.before)
+                        if (p.word.isNotEmpty()) withStyle(if (scatter) SpanStyle(fontStyle = FontStyle.Italic) else SpanStyle(color = coral)) { append(p.word) }
+                        append(p.after)
+                    }
+                }
+                Text(text, style = MaterialTheme.typography.headlineSmall.copy(fontFamily = QuoteFont))
+            }
+            if (scatter) {
+                Spacer(Modifier.height(20.dp))
+                Scatter(d.points, d.hot)
+            }
+        }
+    }
+}
+
+/** Your score up, IMDb's across, one scale for both so the dashed diagonal is "the same"; the hottest take coral. */
+@Composable
+private fun Scatter(points: List<RewindDetails.Point>, hot: String?) {
+    val scheme = MaterialTheme.colorScheme
+    val dot = scheme.onSurface.copy(alpha = 0.5f)
+    val line = scheme.onSurfaceVariant.copy(alpha = 0.6f)
+    val coral = Accent.fill
+    val measurer = rememberTextMeasurer()
+    val label = MaterialTheme.typography.bodyMedium.copy(color = scheme.onSurface)
+    val axis = TextStyle(fontSize = 12.sp, color = scheme.onSurfaceVariant)
+    val lo = remember(points) { (points.minOf { minOf(it.you, it.imdb) } - 0.4).coerceAtLeast(0.0) }
+    val hi = remember(points) { (points.maxOf { maxOf(it.you, it.imdb) } + 0.3).coerceAtMost(10.0) }
+    Column {
+        Text("You ↑", style = axis)
+        Canvas(Modifier.fillMaxWidth().height(240.dp).padding(vertical = 8.dp)) {
+            val span = (hi - lo).coerceAtLeast(0.5).toFloat()
+            fun x(v: Double) = ((v - lo) / span).toFloat() * size.width
+            fun y(v: Double) = size.height - ((v - lo) / span).toFloat() * size.height
+            drawLine(line, Offset(x(lo), y(lo)), Offset(x(hi), y(hi)), strokeWidth = 1.5f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 10f)))
+            val r = 4.5.dp.toPx()
+            points.filter { it.titleId != hot }.forEach { drawCircle(dot, r, Offset(x(it.imdb), y(it.you))) }
+            points.firstOrNull { it.titleId == hot }?.let { p ->
+                val c = Offset(x(p.imdb), y(p.you))
+                drawCircle(coral, r * 1.6f, c)
+                val m = measurer.measure(p.name, label, maxLines = 1)
+                val left = c.x + r * 2.6f + m.size.width <= size.width
+                val tx = if (left) c.x + r * 2.6f else (c.x - r * 2.6f - m.size.width).coerceAtLeast(0f)
+                drawText(m, topLeft = Offset(tx, (c.y - m.size.height / 2f).coerceIn(0f, size.height - m.size.height)))
+            }
+        }
+        Text("IMDb →", style = axis)
+    }
+}
+
+@Composable
+private fun GroupHeading(label: String, aside: String) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(top = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, modifier = Modifier.weight(1f).padding(start = CONTENT_INSET))
+        if (aside.isNotEmpty()) Text(aside, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(end = CONTENT_INSET))
+    }
+}
+
+@Composable
+private fun DetailRow(r: RewindDetails.Row, shape: androidx.compose.ui.graphics.Shape) {
+    val nav = LocalNav.current
+    val scheme = MaterialTheme.colorScheme
+    val t = r.titleId?.let { Store.titles[it] }
+    if (t != null) {
+        PosterRow(
+            t, shape, onClick = { nav.open(Route.TitlePage(t.id)) }, title = r.label,
+            line = if (r.sub.isEmpty()) null else ({ Text(r.sub, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis) }),
+            trailing = if (r.score == null && r.delta == null) null else ({
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    r.delta?.let { Text(it, style = MaterialTheme.typography.bodyLarge); Spacer(Modifier.width(14.dp)) }
+                    r.score?.let { ScorePill(Scores.text(it)) }
+                }
+            }),
+        )
+    } else {
+        Surface(shape = shape, color = scheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
+            Row(Modifier.padding(start = CONTENT_INSET, end = 20.dp, top = 14.dp, bottom = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(r.label, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (r.sub.isNotEmpty()) Text(r.sub, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant, maxLines = 1)
+                }
+                r.value?.let { Text(it, style = MaterialTheme.typography.bodyLarge, color = scheme.onSurfaceVariant, modifier = Modifier.padding(start = 12.dp)) }
+            }
+        }
+    }
+}
+
+/** A detail page as a story card (0.94.60): the sentence and the first rows, never review text. */
+@Composable
+fun DetailCardPage(id: String) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val span = InsightPrefs.span
+    val (_, d) = rememberDetail(id, span)
+    val period = if (span == Span.YEAR) LocalDate.now().year.toString() else "All time"
+    CardPage("Share", RewindDetails.title(id), "${RewindDetails.title(id)} $period", d) {
+        d?.let { Story.detailCard(ctx, it, period) }
+    }
+}

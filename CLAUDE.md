@@ -102,6 +102,7 @@ names) and `stoppedAt` (Stop watching: off the shelf, nothing lost); `scores` ax
 | `Shows.kt` | Series with their own rhythm (0.76): `object Shows` (pure, tested: progress, next episode, start season, season counts, minutes), `ProgressPage` (`Route.Progress`), `Title.isOut`. |
 | `Tidy.kt` | Transcripts tidied for reading (0.74): `Tidy.tidy` (display only, rules, on the phone) and `Tidy.covered` (is a memo's transcript already in Thoughts). Pure, tested. |
 | `Waves.kt` | `Brand` palette, `Waves` (bars, wave from audio, cached), `LiveWave`, `WaveBars`, `MemoPlayer(s)`, `MemoChip` (0.44). |
+| `RewindDetails.kt`, `RewindDetailScreen.kt` | Rewind's detail pages (0.94.60): one page per section or tile, You and the crowd, the share card. |
 | `Insights.kt`, `RewindStats.kt`, `InsightsUi.kt` | Rewind's numbers: the 0.45 engine (year card, words, streaks), `RewindStats` (0.94.51: the page's sections, counts only), `rememberRewind` and its cache. |
 | `Spotlight.kt` | The Diary's card slot (`Spotlight.pick`, pure and tested; `SpotlightCard`; `SpotPrefs`) and `YearPage`. See **Screens today**. |
 | `DiaryScreen.kt`, `WatchlistScreen.kt`, `ExploreScreen.kt`, `TitleScreen.kt`, `LogScreen.kt`, `LinesScreen.kt`, `Search.kt`, `SettingsScreen.kt` | Screens; see **Screens today** below. `MainActivity.kt` holds the tabs + a small route stack (`Route`, `Nav`, `LocalNav`). |
@@ -419,6 +420,19 @@ score anywhere** (rule 5). `RewindData` is worked out off the main thread and ca
 `Insights.kt` keeps what the year card (`recap`) and the coming sections use: hot takes, changed your mind, words,
 memo time, weekdays, months, streaks, watchlist (`Watch.listedAt`, stamped in `Store.saveWatch` since 0.45). No "not
 enough data" text: hidden instead.
+
+**Rewind detail pages** (0.94.60, the owner's mockup 4): every Rewind card and taste tile opens
+`Route.RewindDetail(id)` → `RewindDetailPage` (`screens/RewindDetailScreen.kt`), ids in `RewindDetails.IDS`: bands,
+genre, director, runtime, decade, setups, rhythm, watchlist, voice, crowd. Each page: the same `QuietSwitch` period
+line, the section's sentence in a card, then groups (`GroupHeading` with a count aside such as "6 films · 4 Great+")
+of rows: a title as a `PosterRow` with a muted line and its own `ScorePill`, or a plain label with a count on the right.
+Share in the top bar → `Route.DetailCard(id)` → `Story.detailCard`, Placard cream, no review text. **You and the crowd**
+(`RewindDetails.crowd`, 5+ rated films with IMDb ratings): "You rate above IMDb on 29 of 46 films. Your hottest take:
+Sinners." (the film's name in italic, not coral, because the scatter's one coral dot is the hottest take), a scatter
+of your score against IMDb with a dashed diagonal, then "Higher than the crowd" and "Lower than the crowd" rows ("IMDb
+7.6", "+1.5", the pill); no averages. It is reached by a quiet "You and the crowd ›" row after Your taste's tiles.
+The pages are pure in `logic/RewindDetails.kt` (tested); `RewindData.crowd` says whether the row shows. Empty pages show
+one muted line, and the Glance card still opens `YearPage`, the line card the film's lines.
 
 **Lines** (`Title.lines`, `Line`: text, who, note, `watchId`): typed or spoken by the owner, never fetched. **Keep a
 line (0.94.47, `KeepLineScreen.kt`, `Route.KeepLine(titleId?, watchId?, lineId?, quick)`): one page for every way

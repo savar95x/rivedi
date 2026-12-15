@@ -4,6 +4,7 @@ package dev.savar.rivedi
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.aspectRatio
@@ -145,6 +146,7 @@ fun RewindScreen(onPast: () -> Unit) {
     val pool = remember(lines, span) { RewindStats.linePool(lines, span, today.year) }
     val line = remember(pool, LinesPrefs.seed) { deal(pool, LinesPrefs.seed).firstOrNull() }
     val data = rememberRewind(span)
+    fun detail(id: String) = nav.open(Route.RewindDetail(id))
 
     Page("Rewind", serif = true, actions = { TabMenu(onPast) }) { pad ->
         LazyColumn(
@@ -213,7 +215,7 @@ fun RewindScreen(onPast: () -> Unit) {
             val tiles = data?.tiles.orEmpty()
             if (taste != null || tiles.isNotEmpty()) {
                 item("taste:head") { Heading("Your taste", aside = if (span == Span.YEAR) today.year.toString() else "All time") }
-                taste?.let { item("taste") { TasteCard(it) } }
+                taste?.let { item("taste") { TasteCard(it) { detail("bands") } } }
                 if (tiles.size >= 2) {
                     tiles.chunked(2).forEachIndexed { k, pair ->
                         item("tiles:$k") {
@@ -221,7 +223,7 @@ fun RewindScreen(onPast: () -> Unit) {
                                 Modifier.fillMaxWidth().height(IntrinsicSize.Min).padding(top = 8.dp),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
-                                pair.forEach { TasteTile(it, Modifier.weight(1f).fillMaxHeight()) }
+                                pair.forEach { tile -> TasteTile(tile, Modifier.weight(1f).fillMaxHeight()) { detail(tile.id) } }
                                 if (pair.size == 1) Spacer(Modifier.weight(1f))
                             }
                         }
@@ -230,26 +232,31 @@ fun RewindScreen(onPast: () -> Unit) {
                     // Fewer than two clear their bar: plain rows instead of a grid of one.
                     item("tiles:rows") {
                         Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(ListGap)) {
-                            tiles.forEachIndexed { k, tile -> TasteRow(tile, groupShape(k, tiles.size)) }
+                            tiles.forEachIndexed { k, tile -> TasteRow(tile, groupShape(k, tiles.size)) { detail(tile.id) } }
                         }
                     }
                 }
             }
 
-            data?.setups?.let { s -> item("setups") { Box(Modifier.padding(top = 8.dp)) { SetupsCard(s) } } }
+            if (data?.crowd == true && (taste != null || tiles.isNotEmpty())) {
+                // The way into You and the crowd: a quiet row at the end of Your taste (0.94.60).
+                item("crowd") { QuietRow("You and the crowd") { detail("crowd") } }
+            }
+
+            data?.setups?.let { s -> item("setups") { Box(Modifier.padding(top = 8.dp)) { SetupsCard(s) { detail("setups") } } } }
 
             // Phase 2 (0.94.55): when you watch, the watchlist, and your voice.
             data?.rhythm?.let { r ->
                 item("rhythm:head") { Heading("Your rhythm", aside = r.range) }
-                item("rhythm") { RhythmCard(r) }
-                if (r.sentence != null) item("weekdays") { Box(Modifier.padding(top = 8.dp)) { WeekdaysCard(r) } }
+                item("rhythm") { RhythmCard(r) { detail("rhythm") } }
+                if (r.sentence != null) item("weekdays") { Box(Modifier.padding(top = 8.dp)) { WeekdaysCard(r) { detail("rhythm") } } }
             }
             data?.watchlist?.let { w ->
-                item("watchlist") { Box(Modifier.padding(top = 16.dp)) { WatchlistCard(w) { id -> nav.open(Route.TitlePage(id)) } } }
+                item("watchlist") { Box(Modifier.padding(top = 16.dp)) { WatchlistCard(w, onOpen = { detail("watchlist") }) { id -> nav.open(Route.TitlePage(id)) } } }
             }
             data?.voice?.let { v ->
                 item("voice:head") { Heading("Your voice") }
-                item("voice") { VoiceCard(v) }
+                item("voice") { VoiceCard(v) { detail("voice") } }
             }
         }
     }
@@ -396,9 +403,9 @@ private fun bandShade(k: Int) = MaterialTheme.colorScheme.onSurface.copy(alpha =
 
 /** 4. Your taste: where your titles landed across the bands, counted, never averaged. */
 @Composable
-private fun TasteCard(taste: RewindStats.Taste) {
+private fun TasteCard(taste: RewindStats.Taste, onOpen: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
-    Surface(shape = CARD, color = scheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
+    Surface(onClick = onOpen, shape = CARD, color = scheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(start = 24.dp, end = 24.dp, top = 22.dp, bottom = 12.dp)) {
             PhraseText(taste.phrase)
             Spacer(Modifier.height(20.dp))
@@ -424,9 +431,9 @@ private fun TasteCard(taste: RewindStats.Taste) {
 
 /** A taste tile: its topic, the answer, the counts; the director's tile shows a few of their posters. */
 @Composable
-private fun TasteTile(tile: RewindStats.Tile, modifier: Modifier) {
+private fun TasteTile(tile: RewindStats.Tile, modifier: Modifier, onOpen: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
-    Surface(shape = RoundedCornerShape(24.dp), color = scheme.surfaceContainer, modifier = modifier.heightIn(min = 132.dp)) {
+    Surface(onClick = onOpen, shape = RoundedCornerShape(24.dp), color = scheme.surfaceContainer, modifier = modifier.heightIn(min = 132.dp)) {
         Column(Modifier.padding(start = 18.dp, end = 16.dp, top = 18.dp, bottom = 18.dp)) {
             Topic(tile.label)
             Spacer(Modifier.height(12.dp))
@@ -448,9 +455,9 @@ private fun TasteTile(tile: RewindStats.Tile, modifier: Modifier) {
 
 /** A taste tile as a plain row, when it's the only one that clears its bar. */
 @Composable
-private fun TasteRow(tile: RewindStats.Tile, shape: androidx.compose.ui.graphics.Shape) {
+private fun TasteRow(tile: RewindStats.Tile, shape: androidx.compose.ui.graphics.Shape, onOpen: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
-    Surface(shape = shape, color = scheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
+    Surface(onClick = onOpen, shape = shape, color = scheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
         Row(Modifier.padding(horizontal = 20.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Topic(tile.label)
@@ -465,9 +472,9 @@ private fun TasteRow(tile: RewindStats.Tile, shape: androidx.compose.ui.graphics
 
 /** 5. How you watch: per setup, how many were Great or better, as a share bar; the leading setup's bar in coral. */
 @Composable
-private fun SetupsCard(s: RewindStats.Setups) {
+private fun SetupsCard(s: RewindStats.Setups, onOpen: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
-    Surface(shape = CARD, color = scheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
+    Surface(onClick = onOpen, shape = CARD, color = scheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(start = 24.dp, end = 24.dp, top = 22.dp, bottom = 14.dp)) {
             Topic("How you watch")
             Spacer(Modifier.height(10.dp))
@@ -494,12 +501,12 @@ private fun SetupsCard(s: RewindStats.Setups) {
 
 /** 6. Your rhythm: a square for each day, weeks as columns, in neutral steps; today in coral; the longest run under it. */
 @Composable
-private fun RhythmCard(r: RewindStats.Rhythm) {
+private fun RhythmCard(r: RewindStats.Rhythm, onOpen: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val empty = scheme.surfaceContainerHighest
     val steps = listOf(scheme.onSurface.copy(alpha = 0.3f), scheme.onSurface.copy(alpha = 0.58f), scheme.onSurface.copy(alpha = 0.9f))
     val coral = Accent.fill
-    Surface(shape = CARD, color = scheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
+    Surface(onClick = onOpen, shape = CARD, color = scheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(start = 24.dp, end = 24.dp, top = 24.dp, bottom = 20.dp)) {
             // Seven rows, Monday at the top; the cell's side follows the card's width so 26 or 52 weeks both fit.
             val gapK = 0.28f
@@ -536,10 +543,10 @@ private fun RhythmCard(r: RewindStats.Rhythm) {
 
 /** The busiest weekday in the serif, and the seven days as columns, the busiest in coral. */
 @Composable
-private fun WeekdaysCard(r: RewindStats.Rhythm) {
+private fun WeekdaysCard(r: RewindStats.Rhythm, onOpen: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val names = remember { java.time.DayOfWeek.entries.map { it.getDisplayName(java.time.format.TextStyle.NARROW, Locale.getDefault()) } }
-    Surface(shape = CARD, color = scheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
+    Surface(onClick = onOpen, shape = CARD, color = scheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(start = 24.dp, end = 24.dp, top = 22.dp, bottom = 18.dp)) {
             PhraseText(RewindStats.Phrase(r.sentence.orEmpty()))
             Spacer(Modifier.height(18.dp))
@@ -568,9 +575,9 @@ private fun WeekdaysCard(r: RewindStats.Rhythm) {
 
 /** 7. Watchlist: added, watched from it, the median wait; then the title that has waited longest. Neutral, no coral. */
 @Composable
-private fun WatchlistCard(w: RewindStats.WatchStats, onOpen: (String) -> Unit) {
+private fun WatchlistCard(w: RewindStats.WatchStats, onOpen: () -> Unit, onTitle: (String) -> Unit) {
     val scheme = MaterialTheme.colorScheme
-    Surface(shape = CARD, color = scheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
+    Surface(onClick = onOpen, shape = CARD, color = scheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(start = 24.dp, end = 20.dp, top = 22.dp, bottom = 20.dp)) {
             Topic("Watchlist")
             Spacer(Modifier.height(12.dp))
@@ -581,7 +588,7 @@ private fun WatchlistCard(w: RewindStats.WatchStats, onOpen: (String) -> Unit) {
             }
             w.waiting?.let { t ->
                 Spacer(Modifier.height(18.dp))
-                Surface(onClick = { onOpen(t.id) }, shape = RoundedCornerShape(20.dp), color = scheme.surfaceContainerHigh, modifier = Modifier.fillMaxWidth()) {
+                Surface(onClick = { onTitle(t.id) }, shape = RoundedCornerShape(20.dp), color = scheme.surfaceContainerHigh, modifier = Modifier.fillMaxWidth()) {
                     Row(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                         Poster(t, 32.dp, corner = 6.dp, showName = false)
                         Spacer(Modifier.width(14.dp))
@@ -614,9 +621,9 @@ private fun Stat(value: String, label: String, modifier: Modifier) {
  * main thread, from what's already on it; nothing is sent anywhere.
  */
 @Composable
-private fun VoiceCard(v: RewindStats.Voice) {
+private fun VoiceCard(v: RewindStats.Voice, onOpen: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
-    Surface(shape = CARD, color = scheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
+    Surface(onClick = onOpen, shape = CARD, color = scheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
         Column {
             Column(Modifier.padding(start = 24.dp, end = 24.dp, top = 22.dp, bottom = 20.dp)) {
                 v.phrase?.let { PhraseText(it) }
@@ -681,6 +688,19 @@ private fun LongestMemo(t: Title, m: Memo) {
             Spacer(Modifier.height(6.dp))
             WaveBars(rememberWave(m), Modifier.fillMaxWidth().height(26.dp), progress = if (loaded) Player.progress else null, rest = scheme.onSurfaceVariant.copy(alpha = 0.45f), played = if (loaded) Brand.Coral else scheme.onSurfaceVariant)
         }
+    }
+}
+
+/** A quiet way on: words and a chevron at the list's inset, no card (0.94.60). */
+@Composable
+private fun QuietRow(label: String, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().padding(top = 4.dp).clip(RoundedCornerShape(24.dp))
+            .clickable(onClick = onClick).heightIn(min = 48.dp).padding(start = CONTENT_INSET, end = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 

@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.94.60] - 2026-12-15
+- Every Rewind section and taste tile opens a page of its own, with the year and All time switch at the top and a Share button that makes a story card. Score bands, genres, directors, runtime and decades list their films with your score; How you watch, your rhythm, your watchlist and your voice show the full counts behind each card.
+- You and the crowd: a new page that shows how your scores compare with IMDb's, as a chart and as two lists, films you rated higher than the crowd and films you rated lower, with your hottest take marked. Open it from "You and the crowd" under Your taste.
+
 ## [0.94.59] - 2026-12-15
 - Force migration v1 now runs every time you open Rivedi, and its banner shows every time, even when there's nothing left to convert. It ends with where all your memos stand, for example "No old memos to convert. All 26 voice memos are in the new format."
 - It also runs after a Google Drive sync brings old memos, for example on a fresh install, and it waits for a sync that's under way to finish before it checks.

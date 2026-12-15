@@ -23,7 +23,7 @@ object RewindStats {
     }
 
     /** The span's watches, worked out once per call. */
-    private class View(src: InsightInput) {
+    internal class View(src: InsightInput) {
         val titles = src.titles
         val today = src.today
         val span = src.span
@@ -225,7 +225,6 @@ object RewindStats {
 
     // ---------- 3. A line you kept ----------
 
-    /** The lines the card deals from: those kept in the span, or every line when the span has none. */
     // ---------- 6. Your rhythm (0.94.55) ----------
 
     data class Rhythm(
@@ -401,6 +400,7 @@ object RewindStats {
         return Voice(total, phrase, memos.maxByOrNull { it.second.durationMs }, words)
     }
 
+    /** The lines the card deals from: those kept in the span, or every line when the span has none. */
     fun linePool(all: List<Pair<Title, Line>>, span: Span, year: Int): List<Pair<Title, Line>> {
         if (span == Span.ALL) return all
         val zone = java.time.ZoneId.systemDefault()
@@ -417,11 +417,13 @@ data class RewindData(
     val rhythm: RewindStats.Rhythm? = null,
     val watchlist: RewindStats.WatchStats? = null,
     val voice: RewindStats.Voice? = null,
+    /** Whether You and the crowd has enough films beside their IMDb ratings to open (0.94.60). */
+    val crowd: Boolean = false,
 ) {
     companion object {
         fun of(i: InsightInput) = RewindData(
             RewindStats.glance(i), RewindStats.taste(i), RewindStats.tiles(i), RewindStats.setups(i),
-            RewindStats.rhythm(i), RewindStats.watchlist(i), RewindStats.voice(i),
+            RewindStats.rhythm(i), RewindStats.watchlist(i), RewindStats.voice(i), RewindDetails.crowd(i) != null,
         )
     }
 }

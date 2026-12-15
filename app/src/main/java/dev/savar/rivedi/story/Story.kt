@@ -668,6 +668,62 @@ object Story {
         bmp
     }
 
+    // ---------- A Rewind detail page (0.94.60) ----------
+
+    /**
+     * A detail page as a story card, in the Placard's look: the page's name and period in coral caps, its sentence
+     * in the serif, then its first rows (a title in italic with its score, or a count). Never review text or notes.
+     */
+    suspend fun detailCard(ctx: Context, d: RewindDetails.Detail, period: String): Bitmap = withContext(Dispatchers.IO) {
+        val bold = Fonts.typeface(ctx, 700) ?: Typeface.create(Typeface.DEFAULT, 700, false)
+        val medium = Fonts.typeface(ctx, 500) ?: Typeface.create(Typeface.DEFAULT, 500, false)
+        val serif = runCatching { androidx.core.content.res.ResourcesCompat.getFont(ctx, R.font.quote_regular) }.getOrNull() ?: Typeface.SERIF
+        val italic = runCatching { androidx.core.content.res.ResourcesCompat.getFont(ctx, R.font.quote_italic) }.getOrNull() ?: Typeface.create(Typeface.SERIF, Typeface.ITALIC)
+        val bmp = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888)
+        val c = Canvas(bmp)
+        c.drawColor(CREAM)
+        c.drawRect(0f, 0f, W.toFloat(), H.toFloat(), Paint().apply {
+            shader = RadialGradient(W / 2f, H * 0.4f, H * 0.75f, intArrayOf(0x00000000, 0x22000000), floatArrayOf(0.45f, 1f), Shader.TileMode.CLAMP)
+        })
+        grain(c, RectF(0f, 0f, W.toFloat(), H.toFloat()), d.id.hashCode(), 0x12)
+        val lx = 110f
+        val lw = W - 220
+        var y = 260f
+        c.drawText("RIVEDI  \u00b7  " + d.title.uppercase(Locale.ENGLISH) + "  \u00b7  " + period.uppercase(Locale.ENGLISH), lx, y, paint(bold, 26f, CORAL_DEEP).apply { letterSpacing = 0.28f })
+        y += 56f
+        d.phrase?.let { p ->
+            val s = SpannableStringBuilder(p.before)
+            if (p.word.isNotEmpty()) {
+                val a = s.length
+                s.append(p.word)
+                s.setSpan(TypefaceSpanCompat(italic), a, s.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            }
+            s.append(p.after)
+            y += text(c, s, serif, if (s.length > 90) 58f else 70f, INK, lx, y, lw, 6, Layout.Alignment.ALIGN_NORMAL) + 60f
+        }
+        c.drawRect(lx, y, lx + 120f, y + 3f, Paint().apply { color = withAlpha(INK, 0.85f) })
+        y += 64f
+        var left = 11
+        for (g in d.groups) {
+            if (left <= 1 || y > H - 260f) break
+            c.drawText(g.heading.uppercase(Locale.ENGLISH), lx, y + 22f, paint(medium, 22f, withAlpha(INK, 0.5f)).apply { letterSpacing = 0.22f })
+            y += 58f
+            for (r in g.rows.take(minOf(left, 5))) {
+                if (y > H - 200f) break
+                val right = listOfNotNull(r.delta, r.score?.let { Scores.text(it) }, r.value).joinToString("   ")
+                val rp = paint(medium, 34f, INK)
+                val rw = if (right.isEmpty()) 0f else rp.measureText(right)
+                val name = if (r.titleId != null) SpannableStringBuilder(r.label).apply { setSpan(TypefaceSpanCompat(italic), 0, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE) } else r.label
+                text(c, name, serif, 42f, INK, lx, y, (lw - rw - 30f).toInt(), 1, Layout.Alignment.ALIGN_NORMAL)
+                if (right.isNotEmpty()) c.drawText(right, lx + lw - rw, y + 40f, rp)
+                y += 66f
+                left--
+            }
+            y += 30f
+        }
+        bmp
+    }
+
     // ---------- shared ----------
 
     /** The poster blurred (shrunk and stretched back) to fill the card, darkened with [shade] top to bottom. */

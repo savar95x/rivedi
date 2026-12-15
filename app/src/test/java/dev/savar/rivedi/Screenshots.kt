@@ -192,7 +192,7 @@ class Screenshots {
         WatchlistPrefs.query = ""; WatchlistPrefs.picks = emptyMap(); WatchlistPrefs.segment = Kind.MOVIE
         ctx.getSharedPreferences("folds", Context.MODE_PRIVATE).edit().clear().commit()
     }
-    private fun done() { Images.fake = null; DiaryPrefs.reset() }
+    private fun done() { Images.fake = null; DiaryPrefs.reset(); Imdb.ratings.clear() }
     private fun nav() = lastNav!!
 
     @Test fun bigDiary() { big(); shot("big_diary_dark") { RivediRoot(preview = true) }; done() }
@@ -505,6 +505,56 @@ class Screenshots {
         InsightPrefs.span = Span.YEAR; done()
     }
 
+    // Rewind's detail pages (0.94.60): each section opened, with the period line and its groups.
+    @Test @Config(sdk = [35], qualifiers = "w411dp-h1800dp-xxhdpi")
+    fun rewindDetailCrowd() = detailShot("crowd")
+
+    @Test @Config(sdk = [35], qualifiers = "w411dp-h1800dp-xxhdpi")
+    fun rewindDetailBands() = detailShot("bands")
+
+    @Test @Config(sdk = [35], qualifiers = "w411dp-h1800dp-xxhdpi")
+    fun rewindDetailGenre() = detailShot("genre")
+
+    @Test @Config(sdk = [35], qualifiers = "w411dp-h1800dp-xxhdpi")
+    fun rewindDetailDirector() = detailShot("director")
+
+    @Test @Config(sdk = [35], qualifiers = "w411dp-h1800dp-xxhdpi")
+    fun rewindDetailRuntime() = detailShot("runtime")
+
+    @Test @Config(sdk = [35], qualifiers = "w411dp-h1800dp-xxhdpi")
+    fun rewindDetailDecade() = detailShot("decade")
+
+    @Test @Config(sdk = [35], qualifiers = "w411dp-h1800dp-xxhdpi")
+    fun rewindDetailSetups() = detailShot("setups")
+
+    @Test @Config(sdk = [35], qualifiers = "w411dp-h1800dp-xxhdpi")
+    fun rewindDetailRhythm() = detailShot("rhythm")
+
+    @Test @Config(sdk = [35], qualifiers = "w411dp-h1800dp-xxhdpi")
+    fun rewindDetailWatchlist() = detailShot("watchlist")
+
+    @Test @Config(sdk = [35], qualifiers = "w411dp-h1800dp-xxhdpi")
+    fun rewindDetailVoice() = detailShot("voice")
+
+    private fun detailShot(id: String) {
+        rewindSeed()
+        shot("rewind_detail_${id}_dark") { RivediRoot(preview = true, startRoute = Route.RewindDetail(id)) }
+        Imdb.ratings.clear(); done()
+    }
+
+    /** A detail page as a story card (0.94.60). */
+    @Test
+    fun detailCards() {
+        rewindSeed()
+        val input = insightInput(Span.YEAR)
+        for (id in listOf("crowd", "genre")) {
+            val d = RewindDetails.of(input, id)!!
+            val bmp = runBlocking { Story.detailCard(ctx, d, java.time.LocalDate.now().year.toString()) }
+            File(out, "detail_card_$id.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        }
+        Imdb.ratings.clear(); done()
+    }
+
     private fun rewindSeed() {
         big(); keepLines(); InsightPrefs.span = Span.YEAR
         Store.saveWatch(Watch(id = "twoyears", titleId = Fixtures.bigSeen[3].id, day = java.time.LocalDate.now().minusYears(2).toEpochDay(), scores = mapOf("overall" to 81),
@@ -513,7 +563,20 @@ class Screenshots {
         val zone = java.time.ZoneId.systemDefault()
         fun ms(daysAgo: Long) = java.time.LocalDate.now().minusDays(daysAgo).atTime(12, 0).atZone(zone).toInstant().toEpochMilli()
         var n = 0
-        Store.seed(Store.titles.values.map { t -> if (t.watchlistAt != null) t.copy(watchlistAt = ms(214L - 37L * n++)) else t }, Store.watches, Store.settings)
+        var m = 0
+        val crowd = listOf("7.6", "7.8", "8.4", "7.3", "6.9", "8.1", "7.0", "8.6", "6.5", "7.4", "7.9", "8.0", "6.8", "7.2")
+        Store.seed(Store.titles.values.map { t ->
+            when {
+                t.watchlistAt != null -> t.copy(watchlistAt = ms(214L - 37L * n++))
+                // IMDb ratings for You and the crowd (0.94.60).
+                t.kind == Kind.MOVIE -> {
+                    val id = t.imdb.ifBlank { "tt9${(1000 + m).toString().padStart(6, '0')}" }
+                    Imdb.ratings[id] = crowd[m++ % crowd.size]
+                    t.copy(imdb = id)
+                }
+                else -> t
+            }
+        }, Store.watches, Store.settings)
         val year = java.time.LocalDate.now().year
         val mine = Store.diary().filter { !it.watching && it.year == year }.take(5)
         val words = listOf(
