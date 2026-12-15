@@ -15,8 +15,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.foundation.gestures.Orientation
-import androidx.compose.foundation.gestures.draggable
-import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -344,7 +342,6 @@ internal fun PeekLayer(nav: Nav) {
     LaunchedEffect(spec) { p.animateTo(1f, motion) }
     LaunchedEffect(p) { snapshotFlow { p.value }.collect { nav.peekAmount = it.coerceIn(0f, 1f) } }
     DisposableEffect(spec) { onDispose { nav.peekAmount = 0f } }
-    var drag by remember(spec) { mutableFloatStateOf(0f) }
     fun close(then: (() -> Unit)? = null, collapse: Boolean = false) {
         if (closing) return
         closing = true
@@ -434,9 +431,14 @@ internal fun PeekLayer(nav: Nav) {
             val above = clamp(maxOf(topLimit + e, winTop + wh + g + e), elemBottom - h - e)
             val below = clamp(topLimit + e, minOf(elemBottom - h - e, winBottom - h - e - g - wh))
             // Least movement first; on a tie, the natural side: below for an element in the upper half, else above.
+            // 0.94.29, the owner: a top-row poster's window belongs below it, under the thumb, even if that means a
+            // small move; the natural side wins unless it moves the element 48 dp more than the other side would.
             val natural = a0.center.y < maxH / 2f
-            val choice = listOfNotNull(above?.let { it to false }, below?.let { it to true })
-                .minWithOrNull(compareBy<Pair<Float, Boolean>>({ (abs(it.first - a0.top) / 2f).roundToInt() }, { it.second != natural }))
+            val sides = listOfNotNull(above?.let { it to false }, below?.let { it to true })
+            val least = sides.minOfOrNull { abs(it.first - a0.top) } ?: 0f
+            val slack = with(density) { 48.dp.toPx() }
+            val choice = sides.firstOrNull { it.second == natural && abs(it.first - a0.top) <= least + slack }
+                ?: sides.minByOrNull { abs(it.first - a0.top) }
                 // Too tall for either side: at least the element itself comes fully into view.
                 ?: ((if (elemBottom - h - e >= topLimit + e) a0.top.coerceIn(topLimit + e, elemBottom - h - e) else a0.top) to (a0.center.y < maxH / 2f))
             return choice.first - a0.top to choice.second
@@ -459,7 +461,8 @@ internal fun PeekLayer(nav: Nav) {
         // The dim, and the halo in the poster's colour behind the lifted poster.
         Canvas(Modifier.fillMaxSize()) {
             drawRect(Color.Black.copy(alpha = DIM * t))
-            if (glow != null) behindBars {
+            // Behind the tab bar only: cut around the button too, the halo left a dark ring there (0.94.29).
+            if (glow != null) aboveTabs {
                 val r = maxOf(a.width, a.height) * 0.85f
                 drawRect(
                     Brush.radialGradient(
@@ -477,13 +480,20 @@ internal fun PeekLayer(nav: Nav) {
         // The lifted poster or row, where it was, a little larger: outlined in cream, or (a row with its pill) on a
         // lighter surface with a deep shadow; both keep the cream outline (0.94.2).
         val k = (1f + (spec.scale - 1f) * t) * (0.85f + 0.15f * stay.value)
+        val growX = if (spec.anchor != PeekAnchor.POSTER) 0.5f else when {
+            a0.left < constraints.maxWidth * 0.2f -> 0f
+            a0.right > constraints.maxWidth * 0.8f -> 1f
+            else -> 0.5f
+        }
         val shapeNow = spec.shape.at(t)
         Box(Modifier.fillMaxSize().drawWithContent { behindBars { this@drawWithContent.drawContent() } }) {
         Box(
             Modifier
                 .offset { IntOffset(a.left.roundToInt(), a.top.roundToInt()) }
                 .size(with(density) { a.width.toDp() }, with(density) { a.height.toDp() })
-                .graphicsLayer { scaleX = k; scaleY = k; alpha = stay.value }
+                // A poster in the first or last column grows inwards from its outer edge, so that edge stays in line
+                // with the window's (0.94.29, the owner); the middle column and rows grow from the centre.
+                .graphicsLayer { scaleX = k; scaleY = k; alpha = stay.value; transformOrigin = androidx.compose.ui.graphics.TransformOrigin(growX, 0.5f) }
                 .shadow((if (pill) 24.dp else 16.dp) * t, shapeNow, ambientColor = Color.Black, spotColor = Color.Black)
                 // The cream outline, on a lifted row with its pill too (0.94.2, the owner's call).
                 .border(1.5.dp, Brand.Cream.copy(alpha = 0.85f * t), shapeNow)
@@ -513,21 +523,12 @@ internal fun PeekLayer(nav: Nav) {
                 }
             },
             modifier = Modifier
+                // 0.94.29, the owner: the window doesn't move under the finger at all (0.94.27's damped drag felt
+                // unfinished). As in a system context menu, it closes by a tap outside it or Back.
                 .graphicsLayer {
                     alpha = shown
-                    // 0.94.27, the owner: the window shouldn't wander. It gives a little under the finger (a third of the
-                    // drag, at most 16 dp) and a firm swipe still dismisses it.
-                    val give = 16.dp.toPx()
-                    translationY = (1f - shown) * SLIDE.toPx() * (if (below) -1f else 1f) + (drag / 3f).coerceIn(-give, give)
-                }
-                .draggable(
-                    rememberDraggableState { drag += it },
-                    Orientation.Vertical,
-                    enabled = !closing,
-                    onDragStopped = { v ->
-                        if (abs(drag) > with(density) { 64.dp.toPx() } || abs(v) > 1200f) close() else drag = 0f
-                    },
-                ),
+                    translationY = (1f - shown) * SLIDE.toPx() * (if (below) -1f else 1f)
+                },
         ) { m, c ->
             val margin = with(density) { WINDOW_MARGIN.roundToPx() }
             val width = c.maxWidth - margin * 2

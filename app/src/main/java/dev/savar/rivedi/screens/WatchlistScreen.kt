@@ -6,7 +6,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.LaunchedEffect
 import kotlinx.coroutines.launch
-import androidx.compose.material.icons.rounded.LocalActivity
+import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.foundation.layout.ColumnScope
 import android.content.Context
@@ -266,7 +266,7 @@ fun WatchlistScreen(onAdd: () -> Unit, onPast: () -> Unit) {
         Page("Watchlist", serif = true, collapsedTitle = if (any) kindName(kinds[pager.currentPage]) else null, actions = {
             if (any) {
                 // 0.94.25 (the owner liked 0.94.24's leanness but found bare text flat): a hairline capsule, no fill, and
-                // a small coral ticket (0.94.27: the moon read as sleep / do not disturb), the one touch of the accent, so it reads as a way in rather than a label.
+                // a small coral clapperboard (0.94.29; 0.94.25's moon read as sleep, 0.94.27's ticket as a wedge), the one touch of the accent, so it reads as a way in rather than a label.
                 androidx.compose.material3.Surface(
                     onClick = { ExplorePrefs.opened(kinds[pager.currentPage]); nav.open(Route.Tonight) },
                     shape = androidx.compose.foundation.shape.CircleShape,
@@ -276,7 +276,7 @@ fun WatchlistScreen(onAdd: () -> Unit, onPast: () -> Unit) {
                     modifier = Modifier.padding(end = 4.dp).height(32.dp),
                 ) {
                     Row(Modifier.padding(start = 10.dp, end = 13.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Rounded.LocalActivity, null, Modifier.size(15.dp), tint = Accent.fill)
+                        Icon(Icons.Rounded.Movie, null, Modifier.size(15.dp), tint = Accent.fill)
                         Spacer(Modifier.width(6.dp))
                         Text("Tonight", style = MaterialTheme.typography.labelLarge)
                     }

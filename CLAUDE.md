@@ -206,7 +206,11 @@ clips everything below the header's bottom (the search bar's while it shows, els
 button's rect, and the plan keeps the element below the header and, in the button's column, above the button.
 **0.94.27 (the owner):** only the element is kept behind them; the window may sit over the header and the button (only
 the status bar and the tab bar limit it), so nothing slides unless it must; on a tie the window takes the natural side
-(below in the upper half). A tap on the window opens the page; the window gives only a third of a drag (≤ 16 dp); and
+(below in the upper half; 0.94.29: it wins unless it costs 48 dp more movement than the other side). A tap on the
+window opens the page; **the window doesn't drag at all (0.94.29; 0.94.27's damped drag felt unfinished)**: tap outside or
+Back closes it. **The halo is clipped only by the tab bar** (0.94.29: cutting the button out of it drew a dark ring). A
+poster in the first or last column grows from its outer edge (`TransformOrigin` x 0 / 1), so it stays in line with the
+window's edge; the middle column and rows from the centre. And
 press-drag-release counts a drag only past max(2.5 × touch slop, 24 dp), since a finger rolling as it lifted closed
 the window it had just opened. Elements opt in
 with `rememberLiftAnchor` + `Modifier.liftAnchor` + `Nav.lift(PeekSpec)` (the anchor keeps the *full* rect, never
@@ -345,7 +349,7 @@ Goated, Great, Good, Decent, "Below 6" (never "Not my type": it's IMDb's score),
 section shows on Added, newest and oldest first** (0.94.28, the owner's ask; before, newest only); by IMDb, pinned titles sit in their place.
 Month headings are the Diary's (`Fmt.month`: "December", "October 2025"; "This month"/"Last month" went in 0.93).
 Release year (Newest/Oldest first) was removed in 0.91: don't bring it back. Removed enum names (`YEAR_NEW`,
-`YEAR_OLD`) read as Recently added. A **Tonight** button in the top bar opens Tonight (0.94.25: a 32 dp hairline capsule, no fill, a small coral `LocalActivity` ticket + "Tonight" (0.94.25's moon read as sleep); 0.94.24 tried bare text, before that a tonal button the owner found heavy).
+`YEAR_OLD`) read as Recently added. A **Tonight** button in the top bar opens Tonight (0.94.25: a 32 dp hairline capsule, no fill, a small coral `Movie` clapperboard + "Tonight" (0.94.29; the moon read as sleep, the `LocalActivity` ticket as a wedge); 0.94.24 tried bare text, before that a tonal button the owner found heavy).
 
 **Tonight** (`ExploreScreen.kt`, `Route.Tonight`, a page since 0.42): a **pool** chip (0.47, `Pool`: Unseen ·
 Seen · Both, `pooled()`, tested) reset to Unseen every time Tonight opens (by the Watchlist's Tonight button; never

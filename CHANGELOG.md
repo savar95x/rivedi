@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.94.29] - 2026-12-15
+- Long-press:
+  - The window no longer moves under your finger at all. Tap outside it or press Back to close it, as with a system menu.
+  - No dark ring around the floating button: the poster's glow left a hole there (most visible in List).
+  - A poster in the top row gets its window below it, under your thumb, even if that takes a small move.
+  - Posters in the left and right columns grow inwards from their outer edge, so that edge stays in line with the window.
+- Tonight's icon is a small coral clapperboard.
+
 ## [0.94.28] - 2026-12-15
 - Watchlist: pinned titles stay pinned at the top when you sort by Added oldest first too (by IMDb they still sit in their place).
 - Tighter room around the line under the search bar, the same on both tabs: 16 dp above and below the Watchlist's Films / Shows and the Diary's year line (was 20).
