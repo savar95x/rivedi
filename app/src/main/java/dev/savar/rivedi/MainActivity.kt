@@ -96,7 +96,7 @@ enum class Tab(val label: String, val icon: ImageVector, val selectedIcon: Image
 internal fun TabBar(tab: Tab, onTab: (Tab) -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val motion = MaterialTheme.motionScheme
-    Column(Modifier.fillMaxWidth().clearOfFlyingPoster(BarEdge.Bottom).background(scheme.surface).navigationBarsPadding()) {
+    Column(Modifier.fillMaxWidth().background(scheme.surface).navigationBarsPadding()) {
         androidx.compose.material3.HorizontalDivider(thickness = 0.5.dp, color = scheme.outlineVariant.copy(alpha = 0.6f))
         androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth().height(56.dp)) {
             val cell = maxWidth / Tab.entries.size
@@ -357,7 +357,7 @@ fun RivediRoot(
                 // grows into the page (Shared.kt, entryShared) and shrinks back on Back.
                 val entry = (targetState is Route.Entry && initialState is Route.TitlePage) || (initialState is Route.Entry && targetState is Route.TitlePage)
                 if (hero || entry) {
-                    fadeIn(heroIn()).togetherWith(fadeOut(heroOut()))
+                    fadeIn(tween(Through.IN + 40, delayMillis = Through.OUT)).togetherWith(fadeOut(tween(Through.OUT)))
                 } else {
                     Through.transform
                 }

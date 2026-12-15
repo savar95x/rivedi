@@ -334,7 +334,6 @@ internal fun Page(
                     scrollBehavior = scroll,
                     windowInsets = TopAppBarDefaults.windowInsets,
                     colors = colors,
-                    modifier = Modifier.clearOfFlyingPoster(BarEdge.Top),
                 )
             } else if (subtitle != null) {
                 LargeFlexibleTopAppBar(
@@ -352,7 +351,6 @@ internal fun Page(
                     scrollBehavior = scroll,
                     windowInsets = TopAppBarDefaults.windowInsets,
                     colors = colors,
-                    modifier = Modifier.clearOfFlyingPoster(BarEdge.Top),
                 )
             } else {
                 LargeTopAppBar(
@@ -372,7 +370,6 @@ internal fun Page(
                     // The bar reaches up behind the status bar, so its colour (black, or the scrolled tint) fills it too.
                     windowInsets = TopAppBarDefaults.windowInsets,
                     colors = colors,
-                    modifier = Modifier.clearOfFlyingPoster(BarEdge.Top),
                 )
             }
         } },
@@ -421,7 +418,7 @@ internal fun FoldingFab(expanded: Boolean, icon: ImageVector, text: String, onCl
     val elevation = androidx.compose.material3.FloatingActionButtonDefaults.elevation(
         defaultElevation = 6.dp * flat, pressedElevation = 6.dp * flat, focusedElevation = 6.dp * flat, hoveredElevation = 8.dp * flat,
     )
-    androidx.compose.material3.FloatingActionButton(onClick = onClick, elevation = elevation, modifier = modifier.offset { androidx.compose.ui.unit.IntOffset(0, -lift.roundToPx()) }.clearOfFlyingPoster(BarEdge.Bottom).onGloballyPositioned { PeekClear.fab = it }, containerColor = Accent.action, contentColor = Accent.onAction) {
+    androidx.compose.material3.FloatingActionButton(onClick = onClick, elevation = elevation, modifier = modifier.offset { androidx.compose.ui.unit.IntOffset(0, -lift.roundToPx()) }.onGloballyPositioned { PeekClear.fab = it }, containerColor = Accent.action, contentColor = Accent.onAction) {
         Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(icon, if (expanded) null else text)
             androidx.compose.animation.AnimatedVisibility(
@@ -693,8 +690,6 @@ internal fun androidx.compose.foundation.layout.BoxScope.QuickReturnBar(state: Q
             .graphicsLayer { translationY = state.offset }
             // A lifted poster stays behind it (0.94.24, [PeekClear]); after the layer, so it sees the slide.
             .onGloballyPositioned { PeekClear.header = it }
-            // It slides up out of a flying poster's way (0.94.65).
-            .clearOfFlyingPoster(BarEdge.Top)
             .fillMaxWidth()
             .background(MaterialTheme.colorScheme.surface)
             .padding(horizontal = 16.dp, vertical = 8.dp),

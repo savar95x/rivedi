@@ -1,5 +1,8 @@
 # Changelog
 
+## [0.94.72] - 2026-12-15
+- The poster animation is back to how it was in 0.94.53: when a poster grows into its page or shrinks back, the top bar, search bar, tab bar and button behave as they did before 0.94.54.
+
 ## [0.94.71] - 2026-12-15
 - Settings' Google Drive row puts your account, when it last synced and the space it takes on their own lines, so "ago" no longer wraps onto a line by itself.
 
