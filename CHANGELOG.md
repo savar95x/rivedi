@@ -1,5 +1,8 @@
 # Changelog
 
+## [0.94.66] - 2026-12-15
+- The memo migration is finished, so its banner and the code behind it are gone. New memos are still saved in the smaller packed format.
+
 ## [0.94.65] - 2026-12-15
 - When a poster grows into its page or shrinks back, it now flies over everything while the top bar, search bar, tab bar and button slide off the edges of the screen. They slide back once the poster has landed.
 

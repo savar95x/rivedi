@@ -8,7 +8,8 @@ import java.io.File
  * page, and each page's 28-byte header plus its lacing byte came to about 40 % of a memo (measured on the owner's
  * memos: 26.8 kbps on disk for 15.6 kbps of voice). [repack] rewrites the same packets, byte for byte, into pages of
  * about a second each ([PER_PAGE] packets): nothing is decoded or encoded, so the memo sounds exactly the same.
- * The recorder packs every new memo this way; [OldMemos] repacks the ones recorded before. Pure, tested.
+ * The recorder packs every new memo this way (the owner's older memos were repacked by a one-off migration in
+ * 0.94.64, removed in 0.94.66). Pure, tested.
  */
 object OggPack {
     /** Packets per page: 50 × 20 ms ≈ a second, which also keeps every page well under its 255 lacing values. */

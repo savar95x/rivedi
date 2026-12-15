@@ -258,10 +258,6 @@ object Drive {
         }
     }
 
-    /** True when Drive holds every one of [names] (as this phone last saw it), for force migration v1 (OldMemos). */
-    internal fun uploaded(ctx: Context, names: Collection<String>): Boolean =
-        runCatching { loadIndex(ctx).files.keys.containsAll(names) }.getOrDefault(false)
-
     /** A memo removed on this phone: its copy in Drive goes at the next sync. */
     fun forget(names: Collection<String>) {
         val c = app ?: return
@@ -359,11 +355,6 @@ object Drive {
             if (f.isFile && f.length() > 0) {
                 ix.files[name] = upload(token, name, f.readBytes(), if (f.extension == "m4a") "audio/mp4" else "audio/ogg", null, -1)
             }
-        }
-        // An old memo moved to its twin on this phone (OldMemos): gone from Drive as soon as its twin is there (0.94.52).
-        ix.files.values.filter { OldMemos.old(it.name) && it.name !in referenced && OldMemos.newer(it.name).any { t -> t in referenced && t in ix.files } }.toList().forEach {
-            delete(token, it.id)
-            ix.files.remove(it.name)
         }
         if (full) {
             ix.files.values.filter { isAudio(it.name) && it.name !in referenced && now - it.created > ORPHAN_MS }.toList().forEach {

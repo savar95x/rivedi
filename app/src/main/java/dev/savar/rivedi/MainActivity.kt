@@ -282,17 +282,6 @@ fun RivediRoot(
     val scope = rememberCoroutineScope()
     val nav = remember { Nav(stack, snackbar, scope) }
 
-    // Force migration (temporary; v1 0.94.56, v2 0.94.64): every old voice memo (AAC .m4a, or loosely packed .ogg), on
-    // this phone or only in Drive, moves to today's packed .opus, with a big banner at the top (MigrationBanner). 0.94.59, the owner's ask: every
-    // time Rivedi comes to the front, banner and all, and after any sync that brings an old memo (a fresh install).
-    if (!preview) androidx.lifecycle.compose.LifecycleStartEffect(Unit) {
-        val job = Bg.scope.launch(kotlinx.coroutines.Dispatchers.IO) { kotlinx.coroutines.delay(1500); runCatching { OldMemos.force(ctx, banner = true) } }
-        onStopOrDispose { if (job.isActive && OldMemos.phase != OldMemos.Phase.RUNNING) job.cancel() }
-    }
-    if (!preview) LaunchedEffect(Drive.lastSync) {
-        if (OldMemos.anyOld()) Bg.scope.launch(kotlinx.coroutines.Dispatchers.IO) { runCatching { OldMemos.force(ctx, banner = false) } }
-    }
-
     if (!preview) LifecycleResumeEffect(Unit) {
         Updater.checkIfDue(ctx)
         Updater.resumeAfterPermission(ctx)
@@ -468,8 +457,6 @@ fun RivediRoot(
                 }
             }
         }
-        // Force migration v1 (0.94.56, temporary): over every screen and layer.
-        if (!preview) MigrationBanner()
     }
 }
 
