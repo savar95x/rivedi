@@ -1,5 +1,8 @@
 # Changelog
 
+## [0.95.7] - 2026-12-15
+- Rewind: opening You and the crowd, the sentence and the You and IMDb labels now move across with the graph, instead of fading out and back in.
+
 ## [0.95.6] - 2026-12-15
 - A flying poster's corners now really round off smoothly between the tile and the page. The 0.95.4 change didn't take effect; the flight is now clipped as a whole at its size as it moves.
 

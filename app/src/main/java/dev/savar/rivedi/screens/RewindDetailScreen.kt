@@ -86,10 +86,10 @@ internal fun Modifier.rewindShared(id: String, corner: androidx.compose.ui.unit.
  */
 @OptIn(androidx.compose.animation.ExperimentalSharedTransitionApi::class)
 @Composable
-private fun Modifier.graphShared(): Modifier {
+private fun Modifier.graphShared(part: String = "graph"): Modifier {
     val shared = LocalShared.current ?: return this
     val page = LocalPageScope.current ?: return this
-    return with(shared) { this@graphShared.sharedElement(rememberSharedContentState("rewind:crowd:graph"), page) }
+    return with(shared) { this@graphShared.sharedElement(rememberSharedContentState("rewind:crowd:$part"), page) }
 }
 
 /** A detail page worked out off the main thread for [span]; `first` is false while it's still working. */
@@ -191,7 +191,7 @@ private fun DetailHead(d: RewindDetails.Detail, chart: List<Pair<String, Int>>) 
                         append(p.after)
                     }
                 }
-                Text(text, style = MaterialTheme.typography.headlineSmall.copy(fontFamily = QuoteFont))
+                Text(text, style = MaterialTheme.typography.headlineSmall.copy(fontFamily = QuoteFont), modifier = if (d.id == "crowd") Modifier.graphShared("phrase") else Modifier)
             }
             if (scatter) {
                 Spacer(Modifier.height(20.dp))
@@ -288,12 +288,15 @@ internal fun Scatter(points: List<RewindDetails.Point>, hot: String?, interactiv
         }
     }
     Column {
+        // The axis names and the plot move as one (0.95.7, the owner: the words faded out and back in while the graph
+        // moved; "this line does not need to respawn, same for the You and IMDb axes").
+        Column(Modifier.graphShared()) {
         Text("YOU", style = axis, modifier = Modifier.padding(start = 22.dp, bottom = 6.dp))
         // A square plot (0.94.82, the owner: "why is the size of the graph not the same in both pages, why is the scale
         // changing, why is the scale not symmetric"): a point on IMDb's axis is as long as one on yours, the diagonal
         // runs at 45 degrees, and the card and the page draw the very same chart at the same size.
         Canvas(
-            Modifier.graphShared().fillMaxWidth().layout { m, c ->
+            Modifier.fillMaxWidth().layout { m, c ->
                 val w = c.maxWidth
                 val h = (w - left + bottom).roundToInt().coerceAtLeast(0)
                 val placeable = m.measure(androidx.compose.ui.unit.Constraints.fixed(w, h))
@@ -343,6 +346,7 @@ internal fun Scatter(points: List<RewindDetails.Point>, hot: String?, interactiv
             }
         }
         Text("IMDB", style = axis, modifier = Modifier.fillMaxWidth().padding(top = 2.dp), textAlign = androidx.compose.ui.text.style.TextAlign.End)
+        }
         if (interactive) {
             Text(
                 "Above the line you liked it more; below it, the crowd did.",
@@ -392,6 +396,7 @@ internal fun CrowdCard(d: RewindDetails.Detail, onOpen: () -> Unit) {
                         append(p.after)
                     },
                     style = MaterialTheme.typography.headlineSmall.copy(fontFamily = QuoteFont),
+                    modifier = Modifier.graphShared("phrase"),
                 )
                 Spacer(Modifier.height(20.dp))
             }
