@@ -57,7 +57,7 @@ object Export {
                     .put("credit", t.credit.ifBlank { null } ?: JSONObject.NULL)
                     .put("peopleQids", JSONArray(t.people))
                     .put("genres", JSONArray(t.genres)).put("countries", JSONArray(t.countries)).put("languages", JSONArray(t.languages))
-                    .put("lines", JSONArray(t.lines.map { JSONObject().put("text", it.text).put("who", it.who).put("note", it.note).put("savedAt", iso(it.createdAt)).put("watchId", it.watchId.ifBlank { null } ?: JSONObject.NULL) }))
+                    .put("lines", JSONArray(t.lines.map { JSONObject().put("text", it.text).put("who", it.who).put("note", it.note).put("savedAt", iso(it.createdAt)).put("watchId", it.watchId.ifBlank { null } ?: JSONObject.NULL).put("starredAt", it.starredAt?.let { s -> iso(s) } ?: JSONObject.NULL) }))
                     .put("runtimeMin", t.runtime ?: JSONObject.NULL).put("seasons", t.seasons ?: JSONObject.NULL)
                     .put("onWatchlistSince", t.watchlistAt?.let(::iso) ?: JSONObject.NULL)
                     .put("updatedAt", iso(t.updatedAt))

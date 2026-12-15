@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.94.63] - 2026-12-15
+- Lines is now a feed: every line you kept under the month you kept it, newest first, in the serif italic, with a small poster, who said it, the film and the day. Tap a line to open it.
+- Two views under the search: All, and By film, the poster grid you had before. The search now finds lines, films and the people who said them.
+- Star a line to pin it to the top of Lines. Starred lines also come up first on Rewind's line card and more often as the Diary's line of the day. Stars sync, and Export includes them.
+
 ## [0.94.62] - 2026-12-15
 - Rewind's watchlist page says "Added today" instead of "Waiting 0 days", and "Added that day" for a film you watched the day you added it.
 

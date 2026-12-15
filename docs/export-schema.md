@@ -43,7 +43,7 @@ watches["overall"] = watches["overall"] / 10   # tenths → 0.0–10.0
 | `credit` | string \| null | Director(s) for films, creator(s) for shows, as names, comma-separated |
 | `peopleQids` | string[] | The same people as Wikidata ids (stable for "by director") |
 | `genres` | string[] | Up to 3, from Wikidata P136, cleaned ("Science fiction") |
-| `lines` | object[] | Lines you kept (since app 0.38): `{text, who, note, savedAt, watchId}`; `watchId` (since 0.40) is the watch it was logged with, or null |
+| `lines` | object[] | Lines you kept (since app 0.38): `{text, who, note, savedAt, watchId, starredAt}`; `watchId` (since 0.40) is the watch it was logged with, or null; `starredAt` (since 0.94.63) is when you starred the line, or null |
 | `countries` | string[] | Country of origin, P495 |
 | `languages` | string[] | Original language, P364 |
 | `runtimeMin` | int \| null | Minutes; per episode for shows |

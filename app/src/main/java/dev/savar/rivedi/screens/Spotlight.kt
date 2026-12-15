@@ -96,9 +96,8 @@ object Spotlight {
         val otd = Rewind.onThisDay(diary, today)
         otd.watches.sortedByDescending { it.memos.isNotEmpty() }.map { Spot.Memory(it, otd.exact, day) }.firstOrNull(::ok)?.let { return it }
         if (lines.isNotEmpty()) {
-            // A line of the day: the same one all day, a different one tomorrow.
-            val stable = lines.sortedBy { it.second.id }
-            val (t, l) = stable[Math.floorMod(day, stable.size.toLong()).toInt()]
+            // A line of the day: the same one all day, a different one tomorrow; starred lines more often (0.94.63).
+            val (t, l) = LinesFeed.ofDay(lines, day)!!
             Spot.KeptLine(t, l, day).takeIf(::ok)?.let { return it }
         }
         return null

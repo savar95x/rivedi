@@ -1488,6 +1488,54 @@ class ModelTest {
         assertEquals(listOf("December", "November", "October").sorted(), r.groups[2].rows.map { it.label }.sorted())
     }
 
+    // ---------- 0.94.63: the Lines feed ----------
+
+    @Test fun lineStarRoundTrips() {
+        val l = Line(id = "s", text = "Hi", createdAt = 5L, starredAt = 1_765_000_000_000L)
+        assertEquals(l, Line.fromJson(l.toJson()))
+        val plain = Line(id = "p", text = "Hi", createdAt = 5L)
+        assertFalse(plain.toJson().has("starredAt"))
+        assertEquals(null, Line.fromJson(plain.toJson()).starredAt)
+    }
+
+    @Test fun linesFeedSections() {
+        val utc = java.time.ZoneOffset.UTC
+        fun ms(y: Int, m: Int, d: Int) = java.time.LocalDate.of(y, m, d).atStartOfDay(utc).toInstant().toEpochMilli()
+        val a = film("a"); val b = film("b")
+        val all = listOf(
+            a to Line(id = "1", text = "one", who = "Cooper", createdAt = ms(2026, 12, 15)),
+            b to Line(id = "2", text = "two", createdAt = ms(2026, 12, 2)),
+            a to Line(id = "3", text = "three", createdAt = ms(2026, 11, 20), starredAt = 10L),
+            b to Line(id = "4", text = "four", createdAt = ms(2025, 11, 3)),
+            a to Line(id = "5", text = "five", createdAt = ms(2026, 10, 1), starredAt = 20L),
+        )
+        val today = java.time.LocalDate.of(2026, 12, 15)
+        val s = LinesFeed.sections(all, today, utc)
+        assertEquals(listOf(null, "December", "November 2025"), s.map { it.heading })
+        assertEquals(listOf("5", "3"), s[0].lines.map { it.second.id }) // most recently starred first, out of their months
+        assertEquals(listOf("1", "2"), s[1].lines.map { it.second.id })
+        assertEquals("15 Dec", LinesFeed.day(all[0].second, today, utc))
+        assertEquals("3 Nov 2025", LinesFeed.day(all[3].second, today, utc))
+        assertEquals(listOf("1"), LinesFeed.matching(all, "cooper").map { it.second.id })
+        assertEquals(listOf("2", "4"), LinesFeed.matching(all, "B").map { it.second.id })
+        assertEquals(5, LinesFeed.matching(all, " ").size)
+    }
+
+    @Test fun starredLinesComeUpFirst() {
+        val a = film("a")
+        val pool = (1..6).map { a to Line(id = "l$it", text = "t$it", starredAt = if (it == 4) 1L else null) }
+        repeat(5) { seed -> assertEquals("l4", LinesFeed.first(pool, seed, shuffled = false)!!.second.id) }
+        assertEquals(deal(pool, 7).first(), LinesFeed.first(pool, 7, shuffled = true))
+        val none = pool.map { it.first to it.second.copy(starredAt = null) }
+        assertEquals(deal(none, 3).first(), LinesFeed.first(none, 3, shuffled = false))
+        assertTrue(deal(pool, nextDeal(pool, 7, "l4")).first().second.id != "l4")
+        // The Diary: two days in three a starred line, the third any line; none starred is the old line of the day.
+        val days = (0L until 9L).map { LinesFeed.ofDay(pool, it)!!.second.id }
+        assertEquals(6, days.count { it == "l4" } - days.filterIndexed { i, _ -> i % 3 == 0 }.count { it == "l4" })
+        assertEquals(none.sortedBy { it.second.id }[2], LinesFeed.ofDay(none, 2))
+        assertEquals(null, LinesFeed.ofDay(emptyList(), 1))
+    }
+
     @Test fun loggingKeepsWhenItWasListed() {
         val t = film("x").copy(watchlistAt = 1_700_000_000_000)
         Store.seed(listOf(t), emptyList())

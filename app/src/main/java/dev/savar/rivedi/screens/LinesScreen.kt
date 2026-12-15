@@ -28,6 +28,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.FormatQuote
+import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.StarBorder
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -52,11 +54,15 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlin.random.Random
 
-/** The lines tab's search, kept while the app is open, and the deck's shuffle for this session. */
+/** The lines page's search and view, kept while the app is open, and the deck's shuffle for this session. */
 object LinesPrefs {
     var query by mutableStateOf("")
+    /** 0 All, 1 By film (0.94.63). */
+    var view by mutableStateOf(0)
     /** Each launch deals the deck in a new order, so a different line comes up first. */
     var seed by mutableStateOf(Random.nextInt())
+    /** Set once Shuffle is pressed on Rewind: until then a starred line comes up first. */
+    var shuffled by mutableStateOf(false)
 }
 
 /** Films with lines, the one you added to most recently first, with how many lines each holds. */
@@ -69,20 +75,70 @@ internal fun linesByFilm(all: List<Pair<Title, Line>>): List<Pair<Title, Int>> =
 internal fun deal(all: List<Pair<Title, Line>>, seed: Int): List<Pair<Title, Line>> =
     all.sortedBy { it.second.id }.shuffled(Random(seed))
 
+/** The Lines feed (0.94.63), pure and tested in ModelTest. */
+internal object LinesFeed {
+    /** A month of lines under its heading, or the starred lines pinned at the top with no heading. */
+    data class Section(val heading: String?, val lines: List<Pair<Title, Line>>)
+
+    /** Starred lines first, most recently starred on top, then every other line by the month it was kept, newest first. */
+    fun sections(all: List<Pair<Title, Line>>, today: java.time.LocalDate, zone: java.time.ZoneId = java.time.ZoneId.systemDefault()): List<Section> {
+        val (starred, rest) = all.partition { it.second.starredAt != null }
+        val pinned = starred.sortedByDescending { it.second.starredAt }
+        val months = rest.sortedByDescending { it.second.createdAt }
+            .groupBy { java.time.YearMonth.from(java.time.Instant.ofEpochMilli(it.second.createdAt).atZone(zone)) }
+            .map { (ym, ls) -> Section(month(ym, today), ls) }
+        return listOfNotNull(pinned.takeIf { it.isNotEmpty() }?.let { Section(null, it) }) + months
+    }
+
+    /** "December", or "November 2025" outside this year. */
+    fun month(ym: java.time.YearMonth, today: java.time.LocalDate): String =
+        java.time.format.DateTimeFormatter.ofPattern(if (ym.year == today.year) "MMMM" else "MMMM yyyy", java.util.Locale.getDefault()).format(ym)
+
+    /** The day a line was kept: "15 Dec", with the year outside this one. */
+    fun day(l: Line, today: java.time.LocalDate, zone: java.time.ZoneId = java.time.ZoneId.systemDefault()): String {
+        val d = java.time.Instant.ofEpochMilli(l.createdAt).atZone(zone).toLocalDate()
+        return java.time.format.DateTimeFormatter.ofPattern(if (d.year == today.year) "d MMM" else "d MMM yyyy", java.util.Locale.getDefault()).format(d)
+    }
+
+    /** Lines that match a search, in the words, who said them, the note or the film. */
+    fun matching(all: List<Pair<Title, Line>>, query: String): List<Pair<Title, Line>> {
+        val q = Query(query)
+        return if (q.blank) all else all.filter { (t, l) -> q.hits(haystack(listOf(l.text, l.who, l.note, t.name))) }
+    }
+
+    /** Rewind's line (0.94.63): a starred line in the pool comes up first; once you shuffle, any line can. */
+    fun first(pool: List<Pair<Title, Line>>, seed: Int, shuffled: Boolean): Pair<Title, Line>? {
+        val starred = pool.filter { it.second.starredAt != null }
+        return deal(if (!shuffled && starred.isNotEmpty()) starred else pool, seed).firstOrNull()
+    }
+
+    /**
+     * The Diary's line of the day: the same one all day. With starred lines, two days in three bring a starred one
+     * and the third any line, so starred lines come up more often without the others disappearing.
+     */
+    fun ofDay(lines: List<Pair<Title, Line>>, day: Long): Pair<Title, Line>? {
+        if (lines.isEmpty()) return null
+        val all = lines.sortedBy { it.second.id }
+        val starred = all.filter { it.second.starredAt != null }
+        return if (starred.isNotEmpty() && Math.floorMod(day, 3L) != 0L) starred[Math.floorMod(day, starred.size.toLong()).toInt()]
+        else all[Math.floorMod(day, all.size.toLong()).toInt()]
+    }
+}
+
 /**
- * All your lines (0.38 as a tab; a page since 0.40, opened from Rewind, which holds the deck): the films as a
- * poster grid, each with its count, opening that film's lines under one header. Typing in the search turns the
- * page into a flat list of the lines that match.
+ * All your lines (0.38 as a tab; a page since 0.40, opened from Rewind). 0.94.63, the owner's mockup 5: a search, then
+ * two views as a quiet line. All: starred lines pinned at the top, then every line under the month it was kept, newest
+ * first; a tap opens it in Keep a line. By film: the poster grid, each film opening its own lines.
  */
 @Composable
 fun LinesScreen() {
     val nav = LocalNav.current
     val all = remember(Store.titles) { Store.lines() }
-    val q = Query(LinesPrefs.query)
-    val shown = remember(all, LinesPrefs.query) {
-        if (q.blank) all else all.filter { (t, l) -> q.hits(haystack(listOf(l.text, l.who, l.note, t.name))) }
-    }
-    val films = remember(all) { linesByFilm(all) }
+    val today = remember { java.time.LocalDate.now() }
+    val shown = remember(all, LinesPrefs.query) { LinesFeed.matching(all, LinesPrefs.query) }
+    val sections = remember(shown, today) { LinesFeed.sections(shown, today) }
+    val films = remember(shown) { linesByFilm(shown) }
+    val searching = LinesPrefs.query.isNotBlank()
     val fab = rememberFabState()
     Box(Modifier.fillMaxSize().nestedScroll(fab.connection)) {
         Page("Lines", onBack = { nav.back() }, serif = true) { pad ->
@@ -106,19 +162,17 @@ fun LinesScreen() {
                 item("search") {
                     SearchField(
                         LinesPrefs.query, { LinesPrefs.query = it },
-                        "Search ${all.size} " + if (all.size == 1) "line" else "lines",
-                        Modifier.padding(top = 4.dp, bottom = 12.dp),
+                        "Search ${all.size} " + (if (all.size == 1) "line" else "lines") + ", films, people",
+                        Modifier.padding(top = 4.dp, bottom = 4.dp),
                     )
                 }
-                if (q.blank) {
-                    item("films") {
-                        Text(
-                            if (films.size == 1) "By film" else "By film · ${films.size}",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.padding(start = CONTENT_INSET, top = 8.dp, bottom = 12.dp),
-                        )
-                    }
+                item("views") {
+                    QuietSwitch(listOf("All ${shown.size}", "By film ${films.size}"), LinesPrefs.view, Modifier.padding(bottom = 4.dp)) { LinesPrefs.view = it }
+                }
+                if (searching && shown.isEmpty()) {
+                    item("result") { ResultLine(0, all.size, if (all.size == 1) "line" else "lines") }
+                } else if (LinesPrefs.view == 1) {
+                    item("films:gap") { Spacer(Modifier.height(8.dp)) }
                     films.chunked(3).forEach { row ->
                         item(key = "row:" + row.first().first.id) {
                             Row(Modifier.fillMaxWidth().padding(bottom = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -128,16 +182,26 @@ fun LinesScreen() {
                         }
                     }
                 } else {
-                    item("result") { ResultLine(shown.size, all.size, if (all.size == 1) "line" else "lines") }
-                    shown.forEachIndexed { i, (t, l) ->
-                        item(key = l.id) {
-                            Box(Modifier.padding(bottom = if (i == shown.lastIndex) 0.dp else ListGap)) {
-                                LineRow(
-                                    l, by = attribution(t, l), shape = groupShape(i, shown.size), preview = true,
-                                    onClick = { nav.open(Route.FilmLines(t.id)) },
-                                    onEdit = { nav.open(Route.KeepLine(t.id, lineId = l.id)) },
-                                    onDelete = { Store.deleteLine(t.id, l.id) },
+                    sections.forEach { sec ->
+                        val key = sec.heading ?: "starred"
+                        item("head:$key") {
+                            if (sec.heading != null) {
+                                Text(
+                                    sec.heading, style = MaterialTheme.typography.titleSmall,
+                                    modifier = Modifier.padding(start = CONTENT_INSET, top = 20.dp, bottom = 10.dp),
                                 )
+                            } else Spacer(Modifier.height(8.dp))
+                        }
+                        sec.lines.forEachIndexed { i, (t, l) ->
+                            item(key = "$key:" + l.id) {
+                                Box(Modifier.padding(bottom = if (i == sec.lines.lastIndex) 0.dp else ListGap)) {
+                                    FeedRow(
+                                        t, l, LinesFeed.day(l, today), groupShape(i, sec.lines.size),
+                                        onClick = { nav.open(Route.KeepLine(t.id, lineId = l.id)) },
+                                        onStar = { Store.starLine(t.id, l.id, l.starredAt == null) },
+                                        onDelete = { Store.deleteLine(t.id, l.id) },
+                                    )
+                                }
                             }
                         }
                     }
@@ -151,6 +215,70 @@ fun LinesScreen() {
             onClick = { nav.open(Route.KeepLine()) },
             modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
         )
+    }
+}
+
+/**
+ * A line in the feed (0.94.63): the words in the serif's italic, then a tiny poster, who said it and the film, the
+ * star (coral when starred, the card's one coral) and the day it was kept. Tap opens it in Keep a line; hold to delete.
+ */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun FeedRow(
+    t: Title,
+    l: Line,
+    day: String,
+    shape: androidx.compose.ui.graphics.Shape,
+    onClick: () -> Unit,
+    onStar: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    var menu by remember { mutableStateOf(false) }
+    Box {
+        Surface(color = scheme.surfaceContainer, shape = shape, modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.combinedClickable(onClick = onClick, onLongClick = { menu = true }).padding(start = 20.dp, end = 8.dp, top = 18.dp, bottom = 8.dp)) {
+                Text(
+                    "\u201C" + l.text + "\u201D",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontFamily = QuoteFont,
+                    fontStyle = FontStyle.Italic,
+                    maxLines = 4,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(end = 12.dp),
+                )
+                Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Poster(t, 18.dp, corner = 3.dp, showName = false)
+                    Spacer(Modifier.width(10.dp))
+                    Text(
+                        androidx.compose.ui.text.buildAnnotatedString {
+                            if (l.who.isNotBlank()) {
+                                append(l.who)
+                                pushStyle(androidx.compose.ui.text.SpanStyle(color = scheme.onSurfaceVariant)); append(" \u00B7 "); pop()
+                            }
+                            pushStyle(androidx.compose.ui.text.SpanStyle(color = scheme.onSurfaceVariant)); append(t.name); pop()
+                        },
+                        style = MaterialTheme.typography.labelLarge,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    androidx.compose.material3.IconButton(onClick = onStar) {
+                        val on = l.starredAt != null
+                        Icon(
+                            if (on) Icons.Rounded.Star else Icons.Rounded.StarBorder,
+                            if (on) "Unstar" else "Star",
+                            tint = if (on) Accent.fill else scheme.onSurfaceVariant.copy(alpha = 0.6f),
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
+                    Text(day, style = MaterialTheme.typography.labelMedium, color = scheme.onSurfaceVariant, maxLines = 1, softWrap = false, modifier = Modifier.padding(end = 12.dp))
+                }
+            }
+        }
+        DropdownMenu(menu, onDismissRequest = { menu = false }) {
+            DropdownMenuItem(text = { Text("Edit") }, leadingIcon = { Icon(Icons.Rounded.Edit, null) }, onClick = { menu = false; onClick() })
+            DropdownMenuItem(text = { Text("Delete") }, leadingIcon = { Icon(Icons.Rounded.Delete, null) }, onClick = { menu = false; onDelete() })
+        }
     }
 }
 

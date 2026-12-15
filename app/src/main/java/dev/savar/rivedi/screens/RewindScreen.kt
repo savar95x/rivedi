@@ -144,7 +144,7 @@ fun RewindScreen(onPast: () -> Unit) {
     val lines = remember(Store.titles) { Store.lines() }
     val span = InsightPrefs.span
     val pool = remember(lines, span) { RewindStats.linePool(lines, span, today.year) }
-    val line = remember(pool, LinesPrefs.seed) { deal(pool, LinesPrefs.seed).firstOrNull() }
+    val line = remember(pool, LinesPrefs.seed, LinesPrefs.shuffled) { LinesFeed.first(pool, LinesPrefs.seed, LinesPrefs.shuffled) }
     val data = rememberRewind(span)
     fun detail(id: String) = nav.open(Route.RewindDetail(id))
 
@@ -205,7 +205,7 @@ fun RewindScreen(onPast: () -> Unit) {
                     LineCard(
                         t, l, today,
                         onOpen = { nav.open(Route.FilmLines(t.id)) },
-                        onShuffle = if (pool.size > 1) ({ LinesPrefs.seed = nextDeal(pool, LinesPrefs.seed) }) else null,
+                        onShuffle = if (pool.size > 1) ({ LinesPrefs.seed = nextDeal(pool, LinesPrefs.seed, l.id); LinesPrefs.shuffled = true }) else null,
                         onShare = { nav.open(Route.LineCard(t.id, l.id)) },
                     )
                 }
@@ -263,8 +263,7 @@ fun RewindScreen(onPast: () -> Unit) {
 }
 
 /** The next seed whose deal starts with a different line, so Shuffle always changes the card. */
-internal fun nextDeal(pool: List<Pair<Title, Line>>, seed: Int): Int {
-    val now = deal(pool, seed).firstOrNull()?.second?.id
+internal fun nextDeal(pool: List<Pair<Title, Line>>, seed: Int, now: String? = deal(pool, seed).firstOrNull()?.second?.id): Int {
     var s = seed
     repeat(16) { s += 1; if (deal(pool, s).firstOrNull()?.second?.id != now) return s }
     return s

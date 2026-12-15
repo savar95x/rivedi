@@ -192,7 +192,7 @@ class Screenshots {
         WatchlistPrefs.query = ""; WatchlistPrefs.picks = emptyMap(); WatchlistPrefs.segment = Kind.MOVIE
         ctx.getSharedPreferences("folds", Context.MODE_PRIVATE).edit().clear().commit()
     }
-    private fun done() { Images.fake = null; DiaryPrefs.reset(); Imdb.ratings.clear() }
+    private fun done() { Images.fake = null; DiaryPrefs.reset(); Imdb.ratings.clear(); LinesPrefs.query = ""; LinesPrefs.view = 0; LinesPrefs.shuffled = false }
     private fun nav() = lastNav!!
 
     @Test fun bigDiary() { big(); shot("big_diary_dark") { RivediRoot(preview = true) }; done() }
@@ -596,13 +596,52 @@ class Screenshots {
         }
     }
 
-    /** All lines, from Rewind's "All n": the poster grid by film, with search. */
+    /** Lines' By film view: the poster grid, each film opening its own lines. */
     @Test
     @Config(sdk = [35], qualifiers = "w411dp-h1200dp-xxhdpi")
     fun allLines() {
-        big(); keepLines()
+        big(); feedLines(); LinesPrefs.view = 1
         shot("all_lines_dark") { RivediRoot(preview = true, startRoute = Route.AllLines) }
         done()
+    }
+
+    /** The Lines feed (0.94.63): two starred lines pinned at the top, then the months, newest first. */
+    @Test
+    @Config(sdk = [35], qualifiers = "w411dp-h2400dp-xxhdpi")
+    fun linesFeed() {
+        big(); feedLines()
+        shot("lines_feed_dark") { RivediRoot(preview = true, startRoute = Route.AllLines) }
+        done()
+    }
+
+    /** A search across the feed: the words, who said them and the film. */
+    @Test
+    @Config(sdk = [35], qualifiers = "w411dp-h891dp-xxhdpi")
+    fun linesSearch() {
+        big(); feedLines(); LinesPrefs.query = "someone"
+        shot("lines_search_dark") { RivediRoot(preview = true, startRoute = Route.AllLines) }
+        done()
+    }
+
+    /** Lines across the last few months (placeholder words, not real quotes), two of them starred. */
+    private fun feedLines() {
+        keepLines()
+        val day = 86_400_000L
+        val now = System.currentTimeMillis()
+        val words = listOf(
+            "A line about looking up, kept the night it was watched.",
+            "Short and sharp.",
+            "A line someone says on the stairs, long enough to wrap onto a second line.",
+            "The pieces are here; someone has to pick them up.",
+            "Kept because of how it was said, not what.",
+        )
+        Fixtures.bigSeen.take(10).forEachIndexed { i, t ->
+            val l = Line(
+                id = "f$i", text = words[i % words.size], who = if (i % 3 == 2) "" else listOf("Someone", "A stranger", "The narrator")[i % 3],
+                createdAt = now - day * (i * 9 + 1), starredAt = if (i == 1 || i == 6) now - i else null,
+            )
+            Store.saveLine(t.id, l)
+        }
     }
 
     @Test

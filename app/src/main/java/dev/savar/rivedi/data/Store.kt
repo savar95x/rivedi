@@ -311,6 +311,14 @@ object Store {
         changed()
     }
 
+    /** Stars or unstars a line (0.94.63); the title's updatedAt moves so the change syncs. */
+    fun starLine(titleId: String, lineId: String, on: Boolean) {
+        val t = titles[titleId] ?: return
+        val l = t.lines.firstOrNull { it.id == lineId } ?: return
+        if ((l.starredAt != null) == on) return
+        saveLine(titleId, l.copy(starredAt = if (on) System.currentTimeMillis() else null))
+    }
+
     fun deleteLine(titleId: String, lineId: String) {
         val t = titles[titleId] ?: return
         if (t.lines.none { it.id == lineId }) return

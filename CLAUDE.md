@@ -434,7 +434,7 @@ of your score against IMDb with a dashed diagonal, then "Higher than the crowd" 
 The pages are pure in `logic/RewindDetails.kt` (tested); `RewindData.crowd` says whether the row shows. Empty pages show
 one muted line, and the Glance card still opens `YearPage`, the line card the film's lines.
 
-**Lines** (`Title.lines`, `Line`: text, who, note, `watchId`): typed or spoken by the owner, never fetched. **Keep a
+**Lines** (`Title.lines`, `Line`: text, who, note, `watchId`, `starredAt`): typed or spoken by the owner, never fetched. **Keep a
 line (0.94.47, `KeepLineScreen.kt`, `Route.KeepLine(titleId?, watchId?, lineId?, quick)`): one page for every way
 in, adding and editing (the old `LineDialog` and `PickForLinePage` are gone).** Ways in: the launcher shortcut
 (`res/xml/shortcuts.xml`, action `Launch.KEEP_LINE`, handled in `MainActivity.handle` → `Launch.keepLine` →
@@ -448,6 +448,18 @@ title within `ADOPT_WINDOW` (24 h, `Store.adoptLines`). Hold the mic (`HoldToSay
 on the mic, no recording kept) to say it. Who said it: a field plus `KeepLine.who` chips (names used on this title,
 then the cast). No sheets, no dialog but Discard. Quotes use `QuoteFont` (Newsreader bundled in `res/font`;
 `FontFamily.Serif` is sans on OxygenOS, don't go back to it). `Store.putTitle` keeps them through refreshes.
+
+**The Lines page** (0.94.63, `LinesScreen`, `Route.AllLines`, the owner's mockup 5): serif title, a search ("Search 23
+lines, films, people", `LinesFeed.matching`: words, who, note, film) and two views as a `QuietSwitch` ("All 23   By
+film 11", `LinesPrefs.view`). **All** (`LinesFeed.sections`, pure, tested): starred lines (`Line.starredAt`, written
+only when set, in Export) pinned in a headless group at the top, most recently starred first, then every other line
+under the month it was kept ("December", "November 2025"), newest first; Material list groups (`groupShape`,
+`ListGap`). `FeedRow`: the line in the serif's italic, then an 18 dp poster, who · film, the star (`Store.starLine`;
+coral `Accent.fill` when starred, the row's one coral) and the day; no glow; tap → `Route.KeepLine(titleId, lineId)`,
+hold for Edit / Delete. **By film**: the poster grid → `FilmLinesPage`. The FAB "Keep a line" → `Route.KeepLine()`.
+Starred lines come up first: Rewind's line card deals from the starred ones until Shuffle is pressed
+(`LinesFeed.first`, `LinesPrefs.shuffled`), the Diary's line of the day takes a starred one two days in three
+(`LinesFeed.ofDay`).
 
 **Title page** (`TitleScreen.kt`, redesigned in 0.94 to the owner's spec, "the poster is on stage"; every constant is
 in `DESIGN.md` → Title page). One scrolling, centred column for every title, watched or not (0.27–0.93's fixed
