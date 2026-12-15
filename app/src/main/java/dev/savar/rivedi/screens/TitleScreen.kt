@@ -699,14 +699,12 @@ fun EntryPage(watchId: String) {
 /** The top bar's height under the status bar: back and ⋮ (40 dp buttons with 4 dp around). */
 internal val TitleBarHeight = 56.dp
 
-/** Back; then the watchlist bookmark and the ⋮ menu (share, trailer, refresh, pin, link, Wikipedia, a line, remove). */
+/** Back; then the watchlist bookmark and the ⋮ menu (share, refresh, pin, link, remove; 0.94.25 dropped Trailer, Wikipedia and Add a line). */
 @Composable
 private fun TitleBar(t: Title, onDelete: () -> Unit, onLink: () -> Unit, name: Float = 0f) {
     val nav = LocalNav.current
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
-    var addLine by remember { mutableStateOf(false) }
-    if (addLine) LineDialog(t, null, onDismiss = { addLine = false }) { Store.saveLine(t.id, it); addLine = false }
     var menu by remember { mutableStateOf(false) }
     val surface = MaterialTheme.colorScheme.surface
     Row(Modifier.fillMaxWidth().height(TitleBarHeight).padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -745,13 +743,6 @@ private fun TitleBar(t: Title, onDelete: () -> Unit, onLink: () -> Unit, name: F
                     leadingIcon = { Icon(Icons.Rounded.Share, null) },
                     onClick = { menu = false; nav.inviteFor = t.id },
                 )
-                if (t.trailer.isNotBlank()) {
-                    DropdownMenuItem(
-                        text = { Text("Trailer") },
-                        leadingIcon = { Icon(Icons.Rounded.PlayArrow, null) },
-                        onClick = { menu = false; openUrl(ctx, "https://www.youtube.com/watch?v=${t.trailer}") },
-                    )
-                }
                 if (t.qid.isNotBlank()) {
                     DropdownMenuItem(
                         text = { Text("Refresh details") },
@@ -781,18 +772,6 @@ private fun TitleBar(t: Title, onDelete: () -> Unit, onLink: () -> Unit, name: F
                         onClick = { menu = false; onLink() },
                     )
                 }
-                if (t.wiki.isNotBlank()) {
-                    DropdownMenuItem(
-                        text = { Text("Open on Wikipedia") },
-                        leadingIcon = { Icon(Icons.AutoMirrored.Rounded.OpenInNew, null) },
-                        onClick = { menu = false; openUrl(ctx, "https://en.wikipedia.org/wiki/" + Uri.encode(t.wiki.replace(' ', '_'))) },
-                    )
-                }
-                DropdownMenuItem(
-                    text = { Text("Add a line") },
-                    leadingIcon = { Icon(Icons.Rounded.FormatQuote, null) },
-                    onClick = { menu = false; addLine = true },
-                )
                 DropdownMenuItem(
                     text = { Text("Remove from Rivedi") },
                     leadingIcon = { Icon(Icons.Rounded.Delete, null) },

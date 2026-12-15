@@ -941,6 +941,23 @@ class Screenshots {
         WatchlistPrefs.set(ctx, ListSort.ADDED_NEW, ListView.LIST); done()
     }
 
+    /** 0.94.24: a Gallery poster behind the floating button moves up clear of it, its window right above it. */
+    @Test
+    fun galleryPeekUnderFab() {
+        big(); WatchlistPrefs.set(ctx, ListSort.ADDED_NEW, ListView.GALLERY)
+        ThemePrefs.force(false)
+        compose.mainClock.autoAdvance = false
+        compose.setContent { RivediTheme { RivediRoot(preview = true, startTab = Tab.WATCHLIST) } }
+        compose.mainClock.advanceTimeBy(1_000)
+        val d = ctx.resources.displayMetrics.density
+        // Right column, in the strip between the button and the tab bar: that poster is mostly behind the button.
+        compose.onRoot().performTouchInput { longClick(androidx.compose.ui.geometry.Offset(360f * d, 846f * d)) }
+        compose.mainClock.advanceTimeBy(1_200)
+        compose.onNode(androidx.compose.ui.test.hasText("Remove")).assertExists()
+        compose.onRoot().captureToImage().asAndroidBitmap().let { b -> File(out, "gallery_peek_fab_dark.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) } }
+        WatchlistPrefs.set(ctx, ListSort.ADDED_NEW, ListView.LIST); done()
+    }
+
     /** The Diary row's action pill on the bottom-most row: the row slides up clear of the tab bar, the pill above it. */
     @Test
     fun diaryPillBottom() {

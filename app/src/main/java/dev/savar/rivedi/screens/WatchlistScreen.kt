@@ -8,7 +8,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
-import androidx.compose.material.icons.rounded.Theaters
+import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.foundation.layout.ColumnScope
 import android.content.Context
@@ -265,17 +265,21 @@ fun WatchlistScreen(onAdd: () -> Unit, onPast: () -> Unit) {
         // Tonight opens as its own page (0.42: the List | Tonight switch is gone); back returns here.
         Page("Watchlist", serif = true, collapsedTitle = if (any) kindName(kinds[pager.currentPage]) else null, actions = {
             if (any) {
-                // 0.94.24, leaner (the owner found the tonal button heavy): plain text and a small mark, no container,
-                // the same weight as the ⋮ beside it.
-                androidx.compose.material3.TextButton(
+                // 0.94.25 (the owner liked 0.94.24's leanness but found bare text flat): a hairline capsule, no fill, and
+                // a small coral moon, the one touch of the accent, so it reads as a way in rather than a label.
+                androidx.compose.material3.Surface(
                     onClick = { ExplorePrefs.opened(kinds[pager.currentPage]); nav.open(Route.Tonight) },
-                    contentPadding = PaddingValues(horizontal = 10.dp),
-                    colors = androidx.compose.material3.ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
-                    modifier = Modifier.height(36.dp),
+                    shape = androidx.compose.foundation.shape.CircleShape,
+                    color = androidx.compose.ui.graphics.Color.Transparent,
+                    contentColor = MaterialTheme.colorScheme.onSurface,
+                    border = androidx.compose.foundation.BorderStroke(1.dp, androidx.compose.ui.graphics.Color.White.copy(alpha = 0.14f)),
+                    modifier = Modifier.padding(end = 4.dp).height(32.dp),
                 ) {
-                    Icon(Icons.Rounded.Theaters, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Spacer(Modifier.width(6.dp))
-                    Text("Tonight", style = MaterialTheme.typography.labelLarge)
+                    Row(Modifier.padding(start = 10.dp, end = 13.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Rounded.Bedtime, null, Modifier.size(15.dp), tint = Accent.fill)
+                        Spacer(Modifier.width(6.dp))
+                        Text("Tonight", style = MaterialTheme.typography.labelLarge)
+                    }
                 }
             }
             TabMenu(onPast)

@@ -520,7 +520,9 @@ internal fun PeekLayer(nav: Nav) {
             // The element's final place (after its slide), not where it is mid-slide.
             val final = a0.translate(0f, pl.first)
             val edge = place.edge ?: run {
-                val want = if (under) final.bottom + gapPx else final.top - gapPx - placeable.height
+                // From the lifted element's scaled edge (0.94.25), so the gap is the same at any lift scale.
+                val grow = a0.height * (spec.scale - 1f) / 2f
+                val want = if (under) final.bottom + grow + gapPx else final.top - grow - gapPx - placeable.height
                 val y = want.coerceIn(top, (bottom - placeable.height).coerceAtLeast(top))
                 (if (under) y else y + placeable.height).also { place.edge = it }
             }

@@ -507,7 +507,7 @@ internal fun GalleryTile(
                 onClick = onClick,
                 onLongClick = if (peek == null) null else ({
                     val w = with(density) { anchor.rect.width.toDp() }
-                    nav.lift(haptics, PeekSpec(key, shared, t, anchor.rect, LiftShape.same(GALLERY_CORNER), 1.06f, peek(), onClick) { sh, open ->
+                    nav.lift(haptics, PeekSpec(key, shared, t, anchor.rect, LiftShape(Corners.all(GALLERY_CORNER), Corners.all(GALLERY_LIFT_CORNER)), GALLERY_LIFT_SCALE, peek(), onClick) { sh, open ->
                         Box(Modifier.fillMaxSize().clickable(onClick = open)) { Poster(t, w, corner = 0.dp, showName = true, shared = sh) }
                     })
                 }),
@@ -518,6 +518,12 @@ internal fun GalleryTile(
 }
 
 private val GALLERY_CORNER = 4.dp
+/**
+ * A lifted Gallery poster (0.94.25, the owner: a little bigger, rounder): 1.10, still short of where a Wikipedia
+ * poster's low resolution shows (0.93.11–0.94.24: 1.06), its corners easing from the tile's 4 dp to 12 dp.
+ */
+private const val GALLERY_LIFT_SCALE = 1.10f
+private val GALLERY_LIFT_CORNER = 12.dp
 
 /** Room at the end of the Diary and Watchlist for the floating button: 16 dp margin, the 56 dp button, 40 dp of air. */
 internal val LIST_END = 112.dp

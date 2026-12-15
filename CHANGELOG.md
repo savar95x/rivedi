@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.94.25] - 2026-12-15
+- Long-press in the Gallery: the poster lifts a little bigger (1.10, was 1.06) with rounder corners, still short of where low-resolution posters look soft.
+- The window keeps the same gap from the lifted poster at any size (it was measured from the unscaled poster).
+- No dark ring around the floating button behind a lifted poster: its shadow fades out while the screen is blurred.
+- Watchlist: Tonight is a hairline capsule with a small coral moon.
+- Title page ⋮: Trailer, Open on Wikipedia and Add a line are gone.
+
 ## [0.94.24] - 2026-12-15
 - Sort and view menu, leaner: sorts are plain text rows and the two views one slim row, the current choice a soft grey highlight instead of cream pills and big tiles.
 - Watchlist: Tonight is a plain text button now, no filled container.

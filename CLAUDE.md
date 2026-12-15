@@ -167,9 +167,9 @@ the right dismisses one (`SwipeAway`). Toasts with Undo where an action leaves n
 `Store.restoreWatchlist`), Add to watchlist on the title page, hiding the Diary's card (`SpotPrefs.undismiss`).
 **Long-press (0.93.11, `Peek.kt`, the owner's design): an anchored floating window, the same everywhere**: Diary and
 Watchlist, Gallery tiles and List rows, Watching too. The pressed poster/row stays exactly where it is and lifts (scale
-1.06 for a poster, 1.03 for a row; a 1.5 dp `Brand.Cream` outline at 85 %; a soft shadow; a faint halo in the poster's
+1.10 for a poster since 0.94.25 (was 1.06), its corners easing 4 → 12 dp, 1.03 for a row; a 1.5 dp `Brand.Cream` outline at 85 %; a soft shadow; a faint halo in the poster's
 glow colour) and is drawn again over the rest, which blurs 10 dp (`peekBackdrop`, a live blur: the owner's call for
-this moment only) and darkens 58 %. **Posters are low resolution: never scale one past 1.06.** One window, screen width
+this moment only) and darkens 58 %. **Posters are low resolution: never scale one past 1.10 (the owner's limit, 0.94.25).** The floating button's shadow fades out with the lift (`FoldingFab` reads `Nav.peekAmount`): blurred, it read as a dark ring. One window, screen width
 less 16 dp a side, 28 dp corners, 1 dp hairline (white 7 %), shadow; above the row if it's in the lower half, else
 below, 14 dp away, inside the safe area; tinted with the poster's glow (~30 %, `heroAlpha`-capped) on the edge facing
 the poster. Content: the name in the serif (26 sp, 2 lines), `peekMeta` (year · director · runtime; shows: run ·
@@ -341,7 +341,7 @@ Goated, Great, Good, Decent, "Below 6" (never "Not my type": it's IMDb's score),
 section shows only on Recently added** (newest first); oldest first and by IMDb, pinned titles sit in their place.
 Month headings are the Diary's (`Fmt.month`: "December", "October 2025"; "This month"/"Last month" went in 0.93).
 Release year (Newest/Oldest first) was removed in 0.91: don't bring it back. Removed enum names (`YEAR_NEW`,
-`YEAR_OLD`) read as Recently added. A **Tonight** button in the top bar opens Tonight.
+`YEAR_OLD`) read as Recently added. A **Tonight** button in the top bar opens Tonight (0.94.25: a 32 dp hairline capsule, no fill, a small coral `Bedtime` moon + "Tonight"; 0.94.24 tried bare text, before that a tonal button the owner found heavy).
 
 **Tonight** (`ExploreScreen.kt`, `Route.Tonight`, a page since 0.42): a **pool** chip (0.47, `Pool`: Unseen ·
 Seen · Both, `pooled()`, tested) reset to Unseen every time Tonight opens (by the Watchlist's Tonight button; never
@@ -396,7 +396,7 @@ exists, tap → Google), `PrimaryAction` (Log it / Log again; a show's Start / "
 then "Show all n" in place; tap → `Route.Entry` → `EntryPage`, the full `WatchCard` with Edit / Share / Delete in its
 ⋮), Lines you kept (plain rows → the film's lines), **Starring** (`Title.cast`, 3 names; `CreditLine` "Directed by" /
 "Created by"; names → Google; 0.94.1's Released / Premiered line was removed in 0.94.2), **Search on Google** (`TitlePage.searchQuery`, " TV series" for shows). Top bar: back,
-bookmark (watchlist, Undo), ⋮ (Share with friends, Trailer, refresh, pin, link, Wikipedia, Add a line, remove); the
+bookmark (watchlist, Undo), ⋮ (Share with friends, refresh, pin, link, remove; 0.94.25, the owner: Trailer, Wikipedia and Add a line removed); the
 name fades into it once the big one has scrolled under it. Removed: the action row (Story → entry cards, Watchlist →
 bookmark, Trailer → ⋮, Streaming/JustWatch gone), the overview (kept in the data, never shown), the wall of every
 entry's full text. **Watch card** (now on `EntryPage`, 0.51, reordered 0.74): the score as a large `ScorePill` + "· n more"
