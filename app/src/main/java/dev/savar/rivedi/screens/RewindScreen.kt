@@ -337,7 +337,11 @@ private fun LineCard(t: Title, line: Line, today: LocalDate, onOpen: () -> Unit,
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
                         if (line.who.isNotBlank()) Text(line.who.trim(), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text("${t.name} · kept $kept", style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        // A long film name gives way first, so the day it was kept always shows.
+                        Row {
+                            Text(t.name, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                            Text(" · kept $kept", style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant, maxLines = 1, softWrap = false)
+                        }
                     }
                     if (onShuffle != null) {
                         RoundButton(onShuffle) { Icon(Icons.Rounded.Shuffle, "Another line", Modifier.size(20.dp)) }

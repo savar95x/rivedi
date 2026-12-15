@@ -626,9 +626,6 @@ object Story {
 
         val lx = 110f
         val lw = W - 220
-        var y = 300f
-        c.drawText("RIVEDI  \u00b7  A LINE I KEPT", lx, y, paint(bold, 26f, CORAL_DEEP).apply { letterSpacing = 0.32f })
-        y += 60f
         val quote = "\u201c" + line.text.trim() + "\u201d"
         val size = when {
             quote.length <= 70 -> 88f
@@ -636,6 +633,12 @@ object Story {
             quote.length <= 240 -> 56f
             else -> 46f
         }
+        // The whole block (label, line, rule, print) sits a little above the middle of the card, never higher than 300.
+        val qh = text(Canvas(Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888)), quote, italic, size, INK, lx, 0f, lw, 12, Layout.Alignment.ALIGN_NORMAL)
+        val block = 60f + qh + 70f + 3f + 60f + 320f
+        var y = maxOf(300f, (H - block) / 2f - 60f)
+        c.drawText("RIVEDI  \u00b7  A LINE I KEPT", lx, y, paint(bold, 26f, CORAL_DEEP).apply { letterSpacing = 0.32f })
+        y += 60f
         y += text(c, quote, italic, size, INK, lx, y, lw, 12, Layout.Alignment.ALIGN_NORMAL)
         y += 70f
         c.drawRect(lx, y, lx + 120f, y + 3f, Paint().apply { color = withAlpha(INK, 0.85f) })

@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.94.53] - 2026-12-15
+- Rewind's line card always shows the day you kept the line; a long film name shortens instead.
+- A shared line sits in the middle of its story card instead of near the top.
+
 ## [0.94.52] - 2026-12-15
 - Converting old voice memos now tells you what it did, for example "Converted 12 old memos to the new format, saved 3.1 MB", or that there were none left to convert. It starts a few seconds sooner after you open Rivedi.
 - Google Drive deletes an old memo's copy in the same sync that uploads its new file, instead of up to a week later, so the space in your Drive drops the same day.
