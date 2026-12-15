@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.94.81] - 2026-12-15
+- Opening a poster no longer dims it halfway: the poster arriving fades in over the one leaving, which stays solid until it's covered. A title page opened from a tile shows the poster from the first frame instead of a blank tile.
+- The title page poster's shadow and edge now appear once the poster has landed, instead of waiting at the landing spot ahead of it.
+- Shows you're watching fly their poster to their progress page from both the Gallery and the List, and scroll out from under the search bar first, like other posters.
+
 ## [0.94.80] - 2026-12-15
 - Settings: the Google Drive row is one line again, your account, like every other row. Under it, a slim strip shows when it last synced on the left and the space it takes in your Drive on the right. Tap the row or the strip to sync now; the sync icon turns while it runs.
 

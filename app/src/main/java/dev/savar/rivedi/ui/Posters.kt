@@ -87,6 +87,16 @@ object Images {
     fun cached(url: String, px: Int): Bitmap? = fake?.let { f -> if (url.isBlank()) null else f(url) } ?: mem.get("$url@$px")
 
     /**
+     * The same poster already decoded at another width, the largest (0.94.81): a title page opened from a tile has its
+     * picture from the first frame instead of a blank tile, while the sharp copy loads.
+     */
+    fun anySize(url: String): Bitmap? {
+        if (url.isBlank()) return null
+        val prefix = "$url@"
+        return mem.snapshot().entries.filter { it.key.startsWith(prefix) }.maxByOrNull { it.value.width }?.value
+    }
+
+    /**
      * The poster at [px] wide. [persist] (the default): from the disk copy, else downloaded, shrunk and stored.
      * `false`: downloaded into memory only and decoded from the original (search results, story cards at 2000 px),
      * nothing written to disk.
@@ -384,7 +394,8 @@ private fun rememberImage(url: String, px: Int, persist: Boolean = true): ImageB
     // A cached poster must reach the tile as the SAME ImageBitmap it started with (0.94.23): a fresh wrapper of the
     // same bitmap is a new state to Crossfade, which then fades the poster out and back in over itself, and the
     // tile's dark background shows through mid-fade (the long-press flicker: the lifted copy is a new Poster).
-    val image by produceState(Images.cached(url, px)?.asImageBitmap(), url, px, persist) {
+    // Not cached at this width: the same poster at another width stands in until the sharp copy is ready (0.94.81).
+    val image by produceState((Images.cached(url, px) ?: Images.anySize(url))?.asImageBitmap(), url, px, persist) {
         val hit = Images.cached(url, px) ?: if (!inPreview && url.isNotBlank()) Images.load(ctx, url, px, persist) else null
         if (value?.asAndroidBitmap() !== hit) value = hit?.asImageBitmap()
     }
@@ -411,8 +422,11 @@ fun Poster(title: Title?, width: Dp, modifier: Modifier = Modifier, corner: Dp =
             modifier.posterShared(shared).size(width, height).clip(RoundedCornerShape(corner)).background(MaterialTheme.colorScheme.surfaceContainerHighest),
             contentAlignment = Alignment.Center,
         ) {
-            Crossfade(img, label = "poster") { b ->
-                if (b != null) {
+            // Fades only from the empty tile to a picture (0.94.81): the stand-in giving way to the sharp copy is
+            // the same picture, so it swaps in place (a cross-fade there dimmed the poster mid-way).
+            Crossfade(img != null, label = "poster") { has ->
+                val b = img
+                if (has && b != null) {
                     Image(b, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                 } else {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {

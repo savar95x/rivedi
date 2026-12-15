@@ -51,11 +51,17 @@ fun Modifier.posterShared(key: String?): Modifier {
             PosterFlight.states += state
             onDispose { PosterFlight.states -= state }
         }
+        // No dip mid-flight (0.94.81, the owner: the poster "fades a bit and comes back, like darkens a bit"). Both
+        // copies used to fade at once, so halfway each was half see-through and the dark page showed through them.
+        // Now the poster arriving is drawn on top and fades in over the one leaving, which stays solid until the
+        // new one is fully there, then goes.
+        val incoming = page.transition.targetState == EnterExitState.Visible
         this@posterShared.sharedBounds(
             state,
             page,
-            enter = fadeIn(tween(260)),
-            exit = fadeOut(tween(260)),
+            enter = fadeIn(tween(POSTER_FADE)),
+            exit = fadeOut(tween(60, delayMillis = POSTER_FADE)),
+            zIndexInOverlay = if (incoming) 0.5f else 0f,
         )
     }
 }
@@ -79,6 +85,8 @@ fun Modifier.entryShared(watchId: String): Modifier {
         )
     }
 }
+
+private const val POSTER_FADE = 260
 
 /** Every poster on screen that can fly; one is flying when it and its partner on the other page are both there. */
 internal object PosterFlight {

@@ -162,7 +162,7 @@ sealed interface Route {
     /** Your year in film, the shareable card (0.46). */
     data class YearCard(val year: Int) : Route
     /** A show in progress (0.76): +1 episode, set season and episode, Finished season, Stop watching. */
-    data class Progress(val watchId: String) : Route
+    data class Progress(val watchId: String, val from: String? = null) : Route
     /** The ending after logging a new watch (0.62): over its title page; Done or Back returns there. */
     data class Closing(val watchId: String) : Route
     /** One entry on its own page (0.94), from the title page's entry card and rows. */
@@ -352,7 +352,9 @@ fun RivediRoot(
                 // Opening a title from its poster (or going back to it): the pages cross-fade in place while the
                 // poster grows or shrinks between them; sliding them as well would pull the poster sideways.
                 // Everything else fades through (0.81): the old page is gone before the new one comes in, never both.
-                val hero = (targetState as? Route.TitlePage)?.from != null || (initialState as? Route.TitlePage)?.from != null
+                val hero = (targetState as? Route.TitlePage)?.from != null || (initialState as? Route.TitlePage)?.from != null ||
+                    // A show you're watching flies its poster to its progress page too (0.94.81, the owner).
+                    (targetState as? Route.Progress)?.from != null || (initialState as? Route.Progress)?.from != null
                 // An entry opens from its card on the title page (0.94.40): the same cross-fade in place, while the card
                 // grows into the page (Shared.kt, entryShared) and shrinks back on Back.
                 val entry = (targetState is Route.Entry && initialState is Route.TitlePage) || (initialState is Route.Entry && targetState is Route.TitlePage)
@@ -421,7 +423,7 @@ fun RivediRoot(
                                 is Route.DetailCard -> DetailCardPage(r.id)
                                 is Route.YearCard -> YearCardPage(r.year)
                                 is Route.Closing -> ClosingScreen(r.watchId)
-                                is Route.Progress -> ProgressPage(r.watchId)
+                                is Route.Progress -> ProgressPage(r.watchId, r.from)
                                 is Route.Entry -> EntryPage(r.watchId)
                                 Route.LanguagePage -> LanguagePage()
                                 Route.ChangelogPage -> ChangelogPage()

@@ -407,11 +407,17 @@ private fun StageHero(t: Title, from: String?, top: androidx.compose.ui.unit.Dp,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Spacer(Modifier.height(top))
+        // The poster's shadow and edge wait for it to land (0.94.81, the owner: "a shadowed outline of the poster"
+        // ran ahead of it). They belong to the page, not to the flying poster, so they stood at the landing spot
+        // before the poster got there; now they're off while it flies and come up once it's in place.
+        val sharedScope = LocalShared.current
+        val flying = sharedScope?.isTransitionActive == true && PosterFlight.flying
+        val landed by animateFloatAsState(if (flying) 0f else 1f, androidx.compose.animation.core.tween(if (flying) 0 else 220), label = "posterLanded")
         Poster(
             t, posterW, corner = 14.dp, shared = from,
             modifier = Modifier
-                .shadow(28.dp, shape, ambientColor = Color.Black, spotColor = Color.Black)
-                .border(1.dp, Color.White.copy(alpha = 0.06f), shape)
+                .shadow(28.dp * landed, shape, ambientColor = Color.Black, spotColor = Color.Black)
+                .border(1.dp, Color.White.copy(alpha = 0.06f * landed), shape)
                 .clip(shape)
                 .clickable(onClickLabel = "View poster") { viewer = true },
         )

@@ -180,7 +180,7 @@ object Shows {
  * can still be picked there) and Stop watching (off the shelf; nothing is lost). A page, not a sheet.
  */
 @Composable
-fun ProgressPage(watchId: String) {
+fun ProgressPage(watchId: String, from: String? = null) {
     val nav = LocalNav.current
     val w = Store.watch(watchId)
     val t = w?.let { Store.title(it.titleId) }
@@ -203,7 +203,7 @@ fun ProgressPage(watchId: String) {
             verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Poster(t, 88.dp, corner = 12.dp, showName = false)
+                Poster(t, 88.dp, corner = 12.dp, showName = false, shared = from)
                 Spacer(Modifier.width(20.dp))
                 Column {
                     Text("Season ${p.season}", style = MaterialTheme.typography.headlineSmall.copy(fontFamily = QuoteFont))

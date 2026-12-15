@@ -598,8 +598,9 @@ private fun BoxScope.WatchlistList(
                     val nav = LocalNav.current
                     val since = Spotlight.since(java.time.Instant.ofEpochMilli(w.updatedAt).atZone(java.time.ZoneId.systemDefault()).toLocalDate(), LocalDate.now())
                     val selected = Select.state(SELECT_WATCHLIST, "s:" + w.id)
-                    GalleryTile(t, m, key = "watching:" + w.id, peek = { watchingPeek(nav, t, w, since) }, selected = selected) {
-                        if (selected != null) Select.toggle("s:" + w.id) else nav.open(Route.Progress(w.id))
+                    // Its poster flies to the progress page (0.94.81, the owner: it "just fades into the next screen").
+                    GalleryTile(t, m, shared = "p:" + w.id, key = "watching:" + w.id, peek = { watchingPeek(nav, t, w, since) }, selected = selected) {
+                        if (selected != null) Select.toggle("s:" + w.id) else nav.open(Route.Progress(w.id, from = "p:" + w.id))
                     }
                 } else {
                     WatchlistItem(t, view, m)
@@ -659,25 +660,30 @@ private fun WatchingRow(t: Title, w: Watch, since: String, shape: androidx.compo
     val anchor = rememberLiftAnchor()
     val key = "watching:" + w.id
     val lifted = nav.isLifted(key)
-    val open = { nav.open(Route.Progress(w.id)) }
+    // Its poster flies to the progress page, as a watchlist row's does to its title page (0.94.81, the owner).
+    val shared = "p:" + w.id
+    val open = { nav.open(Route.Progress(w.id, from = shared)) }
     val corners = rememberCorners(shape)
     // 0.94.37: while selecting, a tap ticks the row; long-press still lifts it.
     val selected = Select.state(SELECT_WATCHLIST, "s:" + w.id)
     val tap = if (selected != null) ({ Select.toggle("s:" + w.id) }) else open
     Box(modifier) {
         // 0.94.31: the Diary's action pill, as on every List row.
-        WatchingRowContent(t, w, since, shape, Modifier.liftAnchor(anchor, lifted).liftDrag(nav, key, anchor), tap, selected = selected, onLongClick = {
-            nav.lift(haptics, PeekSpec(key, null, t, anchor.rect, LiftShape(corners, ROW_LIFT_CORNERS), 1.03f, watchingPeek(nav, t, w, since), open, PeekAnchor.PILL) { _, o ->
-                LiftedRow(t) { color, tint -> WatchingRowContent(t, w, since, androidx.compose.ui.graphics.RectangleShape, Modifier, o, null, color, tint) }
+        WatchingRowContent(t, w, since, shape, if (lifted) null else shared, Modifier.liftAnchor(anchor, lifted).liftDrag(nav, key, anchor), tap, selected = selected, onLongClick = {
+            nav.lift(haptics, PeekSpec(key, shared, t, anchor.rect, LiftShape(corners, ROW_LIFT_CORNERS), 1.03f, watchingPeek(nav, t, w, since), open, PeekAnchor.PILL) { sh, o ->
+                LiftedRow(t) { color, tint -> WatchingRowContent(t, w, since, androidx.compose.ui.graphics.RectangleShape, sh, Modifier, o, null, color, tint) }
             })
         })
     }
 }
 
 @Composable
-private fun WatchingRowContent(t: Title, w: Watch, since: String, shape: androidx.compose.ui.graphics.Shape, modifier: Modifier, onClick: () -> Unit, onLongClick: (() -> Unit)?, color: androidx.compose.ui.graphics.Color? = null, tint: androidx.compose.ui.graphics.Color? = null, selected: Boolean? = null) {
-    Pill(onClick = onClick, modifier = modifier, shape = shape, onLongClick = onLongClick, color = color ?: selectedRow(selected), tint = tint, padding = PaddingValues(start = CONTENT_INSET, end = 20.dp, top = ROW_PAD, bottom = ROW_PAD)) {
-        RowPoster(t, null, selected)
+private fun WatchingRowContent(t: Title, w: Watch, since: String, shape: androidx.compose.ui.graphics.Shape, shared: String?, modifier: Modifier, onClick: () -> Unit, onLongClick: (() -> Unit)?, color: androidx.compose.ui.graphics.Color? = null, tint: androidx.compose.ui.graphics.Color? = null, selected: Boolean? = null) {
+    // Out from under the search bar before it flies, as every poster row (0.94.78, [Reveal]); not while selecting.
+    val reveal = rememberReveal()
+    val tap = if (shared != null && selected == null) ({ reveal.revealThen(onClick) }) else onClick
+    Pill(onClick = tap, modifier = modifier.reveal(reveal), shape = shape, onLongClick = onLongClick, color = color ?: selectedRow(selected), tint = tint, padding = PaddingValues(start = CONTENT_INSET, end = 20.dp, top = ROW_PAD, bottom = ROW_PAD)) {
+        RowPoster(t, shared, selected)
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
             Text(t.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
