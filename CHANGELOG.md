@@ -1,5 +1,8 @@
 # Changelog
 
+## [0.94.38] - 2026-12-15
+- Entry page: an empty entry's button reads "Edit" like every other entry, instead of a cut-off "Add your thoughts".
+
 ## [0.94.37] - 2026-12-15
 - Select several at once, in the Diary and the Watchlist, List and Gallery: ⋮ → Select. Taps then tick and untick (a coral check on the poster); long-press still lifts the row or poster with its usual menu. ×, Back or leaving the tab stops selecting.
   - A bar at the bottom, where the Log / Add button was, shows how many are ticked and what you can do: **All** (everything showing, search included; tap again to clear).

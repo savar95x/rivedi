@@ -748,7 +748,7 @@ fun EntryPage(watchId: String) {
                     FilledTonalButton(onClick = { nav.open(Route.Log(t.id, w.id)) }, shape = CircleShape, modifier = Modifier.weight(1f).height(50.dp)) {
                         Icon(Icons.Rounded.Edit, null, Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))
-                        Text(if (said || head != null) "Edit" else "Add your thoughts", maxLines = 1)
+                        Text("Edit", maxLines = 1)
                     }
                     FilledTonalButton(onClick = { nav.storyFor = w.id }, shape = CircleShape, modifier = Modifier.weight(1f).height(50.dp)) {
                         Icon(Icons.Rounded.Share, null, Modifier.size(18.dp))
