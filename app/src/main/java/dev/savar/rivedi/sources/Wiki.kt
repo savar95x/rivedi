@@ -170,7 +170,7 @@ object Wiki {
             .sortedBy { it.optInt("index", Int.MAX_VALUE) }
             .mapNotNull { p ->
                 val desc = p.optString("description")
-                val kind = kindOf(desc) ?: limited?.takeUnless { NOT_A_TITLE.containsMatchIn(desc) } ?: return@mapNotNull null
+                val kind = kindOf(desc) ?: limited?.takeUnless { notATitle(desc) } ?: return@mapNotNull null
                 val qid = p.optJSONObject("pageprops")?.optString("wikibase_item").orEmpty()
                 if (qid.isBlank()) return@mapNotNull null
                 val wiki = p.optString("title")
@@ -190,10 +190,18 @@ object Wiki {
     private val FILM = Regex("""\b(film|movie)\b""", RegexOption.IGNORE_CASE)
     private val NOT_A_TITLE = Regex("""\b(score|soundtrack|album|song|single|director|actor|actress|producer|studio|company|festival|award|franchise|character|series of films|film series|novel|book|episode|season|video game|filmography|list of)\b""", RegexOption.IGNORE_CASE)
 
+    /**
+     * Whether a description names something other than a film or show (a score, a person, an episode…). Only the part
+     * before " by " counts: what follows is a credit, a name, and a name can be a word on the list ("2023 film by
+     * Celine Song" is a film, not a song; "2014 film score by Hans Zimmer" still isn't one).
+     */
+    internal fun notATitle(description: String): Boolean =
+        NOT_A_TITLE.containsMatchIn(description.split(Regex("""\s+by\s+""", RegexOption.IGNORE_CASE), limit = 2)[0])
+
     /** "2014 film by Christopher Nolan" → MOVIE, "2021 animated television series" → TV, anything else → null. */
     internal fun kindOf(description: String): Kind? = when {
         description.isBlank() -> null
-        NOT_A_TITLE.containsMatchIn(description) -> null
+        notATitle(description) -> null
         description.contains("television film", true) -> Kind.MOVIE
         TV.containsMatchIn(description) -> Kind.TV
         FILM.containsMatchIn(description) -> Kind.MOVIE

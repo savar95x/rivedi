@@ -1,5 +1,8 @@
 # Changelog
 
+## [0.94.45] - 2026-12-15
+- Search: films whose director's name is also a word like "Song" or "Score" show up again. Past Lives (and Materialists) by Celine Song were being taken for songs and left out.
+
 ## [0.94.44] - 2026-12-15
 - What's new has the Diary's scrollbar: drag it to move through every release quickly, with a bubble naming the version you're at.
 

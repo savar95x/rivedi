@@ -117,6 +117,10 @@ class ModelTest {
         assertEquals(Kind.TV, Wiki.kindOf("Indian Hindi-language web series"))
         assertEquals(null, Wiki.kindOf("British-American filmmaker (born 1970)"))
         assertEquals(null, Wiki.kindOf("2014 film score by Hans Zimmer"))
+        // A credited name that's also a word on the not-a-title list (0.94.45: Past Lives was missing).
+        assertEquals(Kind.MOVIE, Wiki.kindOf("2023 film by Celine Song"))
+        assertEquals(Kind.MOVIE, Wiki.kindOf("2025 film by Celine Song"))
+        assertEquals(null, Wiki.kindOf("2014 song by Taylor Swift"))
         assertEquals(null, Wiki.kindOf("American actor"))
         assertEquals(null, Wiki.kindOf("Hypothetical tunnel in spacetime"))
         assertEquals(null, Wiki.kindOf(""))
