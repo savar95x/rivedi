@@ -1345,9 +1345,11 @@ class ModelTest {
         val ago = listOf(6L, 13, 20, 27, 34, 41, 1, 2, 3, 50, 60, 70)
         val ws = ts.mapIndexed { k, t -> seen(t, 80, daysAgo = ago[k]) }
         val r = RewindStats.rhythm(ins(ts, ws, span = Span.YEAR))!!
-        assertEquals(26, r.weeks)
-        assertEquals(java.time.LocalDate.of(2026, 6, 15), r.start) // a Monday, 25 weeks before this one
-        assertEquals("Jun \u2013 Dec", r.range)
+        // The whole year (0.94.82): from the Monday on or before 1 January to the week of 31 December.
+        assertEquals(53, r.weeks)
+        assertEquals(java.time.LocalDate.of(2025, 12, 29), r.start)
+        assertEquals(java.time.LocalDate.of(2026, 12, 31).toEpochDay(), r.to)
+        assertEquals("Jan \u2013 Dec", r.range)
         assertEquals("3 days, 8\u201310 Dec", r.run)
         assertEquals(6, r.weekdays[5]); assertEquals(5, r.top)
         assertEquals("Saturdays are for films.", r.sentence)
@@ -1366,7 +1368,7 @@ class ModelTest {
         val early = RewindStats.rhythm(ins(ts, jan, span = Span.YEAR, today = java.time.LocalDate.of(2026, 2, 3)))!!
         assertEquals(java.time.LocalDate.of(2025, 12, 29), early.start)
         assertEquals(java.time.LocalDate.of(2026, 1, 1).toEpochDay(), early.from)
-        assertEquals(6, early.weeks)
+        assertEquals(53, early.weeks)
     }
 
     @Test fun rewindWatchlist() {

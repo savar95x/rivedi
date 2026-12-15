@@ -236,6 +236,8 @@ object RewindStats {
         val today: LocalDate,
         /** Days before this one (epoch day) are outside the span and draw as nothing: the year began. */
         val from: Long,
+        /** The span's last day (epoch day): 31 December this year, today for All time. Days after today draw faint. */
+        val to: Long,
         /** "Jul – Dec", "Dec 2025 – Dec 2026". */
         val range: String,
         /** "6 days, 3–8 Dec"; null under two days in a row. */
@@ -250,8 +252,9 @@ object RewindStats {
     private fun weeks(start: LocalDate, end: LocalDate) = (ChronoUnit.DAYS.between(start, end) / 7 + 1).toInt()
 
     /**
-     * The heatmap of when you watch, the longest run of days in a row, and the busiest weekday. This year: the last
-     * 26 weeks, never before 1 January. All time: the last 52 weeks; the run and the weekdays count every year.
+     * The heatmap of when you watch, the longest run of days in a row, and the busiest weekday. This year: the whole
+     * year, 1 January to 31 December (0.94.82, the owner: "why is the whole year not over there?"), the days still to
+     * come drawn faint. All time: the last 52 weeks; the run and the weekdays count every year.
      */
     fun rhythm(src: InsightInput): Rhythm? {
         val i = View(src)
@@ -260,14 +263,15 @@ object RewindStats {
         val today = i.today
         val monday = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
         val jan1 = today.withDayOfYear(1)
-        val back = if (i.span == Span.YEAR) 25L else 51L
-        var start = monday.minusWeeks(back)
-        val from = if (i.span == Span.YEAR) maxOf(start, jan1) else start
-        if (i.span == Span.YEAR && start < jan1) start = jan1.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+        val year = i.span == Span.YEAR
+        val dec31 = today.withDayOfYear(today.lengthOfYear())
+        val start = if (year) jan1.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)) else monday.minusWeeks(51)
+        val from = if (year) jan1 else start
+        val last = if (year) dec31 else today
         val counts = dated.groupingBy { it.day }.eachCount().filterKeys { it >= from.toEpochDay() && it <= today.toEpochDay() }
         val mon = DateTimeFormatter.ofPattern("MMM", Locale.getDefault())
         val monYear = DateTimeFormatter.ofPattern("MMM yyyy", Locale.getDefault())
-        val range = if (from.year == today.year) "${mon.format(from)} \u2013 ${mon.format(today)}" else "${monYear.format(from)} \u2013 ${monYear.format(today)}"
+        val range = if (from.year == today.year) "${mon.format(from)} \u2013 ${mon.format(last)}" else "${monYear.format(from)} \u2013 ${monYear.format(last)}"
         val days = dated.map { it.day }.distinct().sorted()
         val run = longestRun(days)?.let { (a, b) -> runText(LocalDate.ofEpochDay(a), LocalDate.ofEpochDay(b), today) }
         val enough = dated.size >= 10
@@ -283,7 +287,8 @@ object RewindStats {
             clear && tops == listOf(5, 6) -> "Weekends are for films."
             else -> "Any night is film night."
         }
-        return Rhythm(start, weeks(start, monday), counts, today, from.toEpochDay(), range, run, week, top, sentence)
+        val lastMonday = last.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+        return Rhythm(start, weeks(start, lastMonday), counts, today, from.toEpochDay(), last.toEpochDay(), range, run, week, top, sentence)
     }
 
     /** The longest run of consecutive days in sorted, distinct epoch days, the latest on a tie; null under two days. */

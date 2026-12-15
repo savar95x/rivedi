@@ -313,6 +313,12 @@ private fun attribution(t: Title, l: Line): String =
     listOfNotNull(l.who.ifBlank { null }?.let { "— $it" }, t.name + (t.year?.let { " ($it)" } ?: "")).joinToString(" · ")
 
 /** "— Cooper · The docking scene", for a film's own page where the film needn't be named again. */
+/** "Kept 14 Nov 2023" (0.94.82, the owner: the date belongs on the film's lines page, not on Rewind's line card). */
+internal fun keptOn(l: Line, today: java.time.LocalDate = java.time.LocalDate.now()): String {
+    val d = java.time.Instant.ofEpochMilli(l.createdAt).atZone(java.time.ZoneId.systemDefault()).toLocalDate()
+    return "Kept " + java.time.format.DateTimeFormatter.ofPattern(if (d.year == today.year) "d MMM" else "d MMM yyyy", java.util.Locale.getDefault()).format(d)
+}
+
 private fun byline(l: Line): String =
     listOfNotNull(l.who.ifBlank { null }?.let { "— $it" }, l.note.ifBlank { null }).joinToString(" · ")
 
@@ -396,7 +402,7 @@ fun FilmLinesPage(titleId: String) {
                     item(key = l.id) {
                         Box(Modifier.padding(bottom = if (i == lines.lastIndex) 0.dp else ListGap)) {
                             LineRow(
-                                l, by = byline(l), shape = groupShape(i, lines.size), preview = false,
+                                l, by = listOf(byline(l), keptOn(l)).filter { it.isNotBlank() }.joinToString(" · "), shape = groupShape(i, lines.size), preview = false,
                                 onClick = {},
                                 onEdit = { nav.open(Route.KeepLine(t.id, lineId = l.id)) },
                                 onDelete = { Store.deleteLine(t.id, l.id) },

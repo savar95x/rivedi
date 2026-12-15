@@ -402,7 +402,7 @@ page counts them via `Rewind.numbers`; 12 month bars, this month coral, or up to
 sentence and the card opens `Route.YearPage`, which shows the rewatches), **2. On this day** (in earlier
 years, falling back to ±3 days: "This week, years ago"; `MemoryHero(talked = true)` adds "You talked for 6 min"),
 **3. A line you kept** (`LineCard`: one line in the serif's italic with its film's hero glow, who said it, the film,
-the day kept on a line of its own under the film since 0.94.79; Shuffle (see-through round buttons since 0.94.75) deals another via `LinesPrefs.seed`/`nextDeal`, Share → `Route.LineCard` → `LineCardPage` →
+the day kept on a line of its own under the film in 0.94.79, gone from the card since 0.94.82 (the owner: it "doesn't need to be there"), shown instead on the film's lines page (`keptOn`, after the byline); Shuffle (see-through round buttons since 0.94.75) deals another via `LinesPrefs.seed`/`nextDeal`, Share → `Route.LineCard` → `LineCardPage` →
 `Story.lineCard`, Placard style; "All n" → `Route.AllLines`; lines kept in the period, or all of them when none),
 **4. Your taste** (`TasteCard`: a serif sentence with the band word coral, a strip split by `Band` (since 0.94.75 each band a subtle tint, `BAND_TINTS`), and since
 0.94.70 a one-line legend of band words and counts, no ranges (those are on the Score bands page); then up to four stats: most watched genre, your director (2+ films), sweet spot (the runtime bucket with the
@@ -411,9 +411,9 @@ poster at 44 dp, `ROW_PAD`, the answer in titleMedium, "Most watched · 7 titles
 RewindDetailScreen.kt: the sentence and a small `Scatter`; was a quiet row until 0.94.74) and **5. How
 you watch** (`SetupsCard`: per Setup, "8 of 9 at 8+" as a share bar, the lead coral, the top two only since 0.94.70; only once
 two setups hold 3+ rated titles), then (0.94.55) **6. Your rhythm** (`RhythmCard`: a square a day, weeks as columns, Monday on
-top; one row under month names (0.94.77 wrapped it into blocks of 13; back to one row in 0.94.79 at the owner's ask); since 0.94.75 days watched in three coral steps, empty days grey, today ringed in cream; the last 26 weeks this year (never before 1 January), the last 52 for All time;
+top; one row under month names (0.94.77 wrapped it into blocks of 13; back to one row in 0.94.79 at the owner's ask); since 0.94.75 days watched in three coral steps, empty days grey, today ringed in cream; this year the whole of it since 0.94.82, the Monday on or before 1 January to the week of 31 December, days still to come faint (`Rhythm.to`; 0.94.55–0.94.81 showed the last 26 weeks), the last 52 for All time;
 "Longest run · 6 days, 3–8 Dec"; since 0.94.70 the weekday sentence, "Saturdays are for films.", leads the card,
-and the seven weekday columns moved to the rhythm page, where they're rows), **7. Watchlist** (its own heading since 0.94.77; a serif sentence, "You've watched 5 of the 12 titles you added." with the figures coral, a neutral share bar, "Usually 37 days from adding a title to watching it." from `Watch.listedAt`; the title waiting longest as a Diary-style inset row, 44 dp poster, "Waiting the longest · 214 days" (0.94.79) → its title page; no tint since 0.94.75) and **8. Your voice** (`VoiceCard`: "You've
+and the seven weekday columns moved to the rhythm page, where they're rows), **7. Watchlist** (its own heading since 0.94.77; a serif sentence, "You've watched 5 of the 12 titles you added." with the figures coral, a neutral share bar, "Usually 37 days from adding a title to watching it." from `Watch.listedAt`; the title waiting longest as a Diary-style inset row, 44 dp poster, "WAITING THE LONGEST" in the card's small capitals above it and "On your list for 214 days" under the name (0.94.82; 0.94.79's one line was cut off on the phone) → its title page; no tint since 0.94.75) and **8. Your voice** (`VoiceCard`: "You've
 talked about films for 4h 12m this year." with the time coral, the longest memo playable with its `WaveBars`, and the
 top twelve since 0.94.79 (five before), each with how often it comes up, words or two-word phrases from thoughts and transcripts, `RewindStats.keyWords` with `Insights.STOP`, the top
 three cream; no divider or tint since 0.94.75; on the phone, never sent). The numbers are `RewindStats` (logic/RewindStats.kt, pure, tested): counts only, **no averaged
@@ -435,7 +435,7 @@ Share in the top bar → `Route.DetailCard(id)` → `Story.detailCard`, Placard 
 Sinners." (the film's name in italic, not coral, because the scatter's one coral dot is the hottest take), a scatter
 of your score against IMDb with a dashed diagonal, then "Higher than the crowd" and "Lower than the crowd" rows ("IMDb
 7.6", "+1.5", the pill); no averages. Since 0.94.75 it has its own card on Rewind after Your taste. Since 0.94.77 the
-scatter has no words inside the plot: a rounded plot, dotted guides with their numbers outside, dots ringed in the card's colour, the hot take coral with a halo; under it a one-line key and the film (the hot take, or a tapped dot) as a Diary-style row with its poster (0.94.79).
+scatter has no words inside the plot: a rounded plot, dotted guides with their numbers outside, dots ringed in the card's colour, the hot take coral with a halo; under it a one-line key and the film (the hot take, or a tapped dot) as a Diary-style row with its poster (0.94.79). Since 0.94.82 the plot is square, so a point on either axis is the same length and the diagonal runs at 45 degrees, with a guide at every whole score in range; the card and the page draw the same `Scatter` at the same size (both cards are 24 dp in from the page's 16 dp).
 The pages are pure in `logic/RewindDetails.kt` (tested); `RewindData.crowd` says whether the row shows. Empty pages show
 one muted line, and the Glance card still opens `YearPage`, the line card the film's lines.
 

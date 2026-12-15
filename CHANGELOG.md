@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.94.82] - 2026-12-15
+- Rewind: the line card no longer shows the day a line was kept. A film's lines page shows it next to each line instead.
+- Rewind: the rhythm grid shows the whole year, January to December, with the days still to come drawn faint.
+- Rewind: the Watchlist's longest-waiting title has "Waiting the longest" above it, and the line under its name reads "On your list for 9 days", so it no longer gets cut off.
+- Rewind: the crowd graph is square, so both scales match and the diagonal runs at 45 degrees. The card and its page show the same graph at the same size, with a guide at every whole score.
+
 ## [0.94.81] - 2026-12-15
 - Opening a poster no longer dims it halfway: the poster arriving fades in over the one leaving, which stays solid until it's covered. A title page opened from a tile shows the poster from the first frame instead of a blank tile.
 - The title page poster's shadow and edge now appear once the poster has landed, instead of waiting at the landing spot ahead of it.

@@ -347,10 +347,6 @@ private fun Figure(n: Int, label: String, big: Boolean, modifier: Modifier) {
 @Composable
 private fun LineCard(t: Title, line: Line, today: LocalDate, onOpen: () -> Unit, onShuffle: (() -> Unit)?, onShare: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
-    val kept = remember(line.createdAt) {
-        val d = Instant.ofEpochMilli(line.createdAt).atZone(ZoneId.systemDefault()).toLocalDate()
-        DateTimeFormatter.ofPattern(if (d.year == today.year) "d MMM" else "d MMM yyyy", Locale.getDefault()).format(d)
-    }
     Surface(onClick = onOpen, shape = CARD, color = scheme.surfaceContainer, contentColor = scheme.onSurface, modifier = Modifier.fillMaxWidth()) {
         Box(Modifier.heroGlow(t, scheme.surfaceContainer, scheme.surface)) {
             Column(Modifier.padding(start = 24.dp, end = 16.dp, top = 24.dp, bottom = 18.dp)) {
@@ -365,12 +361,12 @@ private fun LineCard(t: Title, line: Line, today: LocalDate, onOpen: () -> Unit,
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Poster(t, 28.dp, corner = 6.dp, showName = false)
                     Spacer(Modifier.width(12.dp))
-                    // 0.94.79 (the owner: "Green Book" cut to "Gree…" and the date touching Shuffle): the film has a line
-                    // of its own and the day goes under it, with room before the buttons.
+                    // 0.94.79 (the owner: "Green Book" cut to "Gree…"): the film has a line of its own, with room before
+                    // the buttons. 0.94.82, the owner: the kept date "doesn't need to be there"; it's on the film's
+                    // lines page now.
                     Column(Modifier.weight(1f)) {
                         if (line.who.isNotBlank()) Text(line.who.trim(), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(t.name, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text("Kept $kept", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant, maxLines = 1)
                     }
                     Spacer(Modifier.width(12.dp))
                     if (onShuffle != null) {
@@ -510,7 +506,8 @@ private fun RhythmCard(r: RewindStats.Rhythm, onOpen: () -> Unit) {
             r.sentence?.let { PhraseText(RewindStats.Phrase(it)); Spacer(Modifier.height(18.dp)) }
             // Seven rows, Monday at the top, under the month names. 0.94.77 wrapped the weeks into blocks of 13 to
             // draw them bigger; 0.94.79 went back to one row at the owner's ask.
-            // 0.94.79, the owner's ask: back to one row, the whole span at once; the month names stay.
+            // 0.94.79, the owner's ask: back to one row, the whole span at once; the month names stay. Since 0.94.82
+            // this year is all of it, January to December.
             val per = r.weeks
             val blocks = (r.weeks + per - 1) / per
             val gapK = 0.28f
@@ -537,9 +534,10 @@ private fun RhythmCard(r: RewindStats.Rhythm, onOpen: () -> Unit) {
                     }
                     for (row in 0 until 7) {
                         val d = start + col * 7 + row
-                        if (d > today || d < r.from) continue
+                        if (d > r.to || d < r.from) continue
                         val n = r.counts[d] ?: 0
-                        val c = if (n == 0) empty else steps[(n - 1).coerceAtMost(2)]
+                        // The days still to come this year are there, faint (0.94.82: the whole year at once).
+                        val c = if (d > today) empty.copy(alpha = 0.4f) else if (n == 0) empty else steps[(n - 1).coerceAtMost(2)]
                         val at = Offset(bx, top + labelK * cell + row * (cell + gap))
                         drawRoundRect(c, at, Size(cell, cell), CornerRadius(cell * 0.22f))
                         if (d == today) {
@@ -593,8 +591,12 @@ private fun WatchlistCard(w: RewindStats.WatchStats, onOpen: () -> Unit, onTitle
                 )
             }
             w.waiting?.let { t ->
-                Spacer(Modifier.height(18.dp))
+                Spacer(Modifier.height(22.dp))
                 // 0.94.79 (the owner: the waiting row felt cluttered): a Diary row, poster, the title, one muted line.
+                // 0.94.82 (the owner: "Waiting the longest · 9 da…" cut off on the phone): what the row is moves up
+                // into the card's small capitals, so the line under the title only says how long.
+                Topic("Waiting the longest")
+                Spacer(Modifier.height(10.dp))
                 Surface(onClick = { onTitle(t.id) }, shape = RoundedCornerShape(20.dp), color = scheme.surfaceContainerHigh, modifier = Modifier.fillMaxWidth()) {
                     Row(Modifier.padding(start = 14.dp, end = 8.dp, top = ROW_PAD, bottom = ROW_PAD), verticalAlignment = Alignment.CenterVertically) {
                         Poster(t, 44.dp, corner = 6.dp, showName = false)
@@ -603,8 +605,8 @@ private fun WatchlistCard(w: RewindStats.WatchStats, onOpen: () -> Unit, onTitle
                             Text(t.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Spacer(Modifier.height(3.dp))
                             Text(
-                                "Waiting the longest \u00b7 " + if (w.waitingDays == 1L) "1 day" else "${w.waitingDays} days",
-                                style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                "On your list for " + if (w.waitingDays == 1L) "1 day" else "${w.waitingDays} days",
+                                style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis,
                             )
                         }
                         Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = scheme.onSurfaceVariant)

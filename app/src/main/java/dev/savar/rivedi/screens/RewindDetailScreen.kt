@@ -1,6 +1,8 @@
 package dev.savar.rivedi
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.ui.layout.layout
+import kotlin.math.roundToInt
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.input.pointer.pointerInput
@@ -199,7 +201,7 @@ private fun ShowAll(n: Int, shape: androidx.compose.ui.graphics.Shape, onClick: 
  * tapped, ringed in cream) with both scores, tap to open it; a one-line key says what above and below the line mean.
  */
 @Composable
-internal fun Scatter(points: List<RewindDetails.Point>, hot: String?, height: androidx.compose.ui.unit.Dp = 240.dp, interactive: Boolean = false) {
+internal fun Scatter(points: List<RewindDetails.Point>, hot: String?, interactive: Boolean = false) {
     val nav = LocalNav.current
     val scheme = MaterialTheme.colorScheme
     val dot = scheme.onSurface.copy(alpha = 0.55f)
@@ -215,6 +217,8 @@ internal fun Scatter(points: List<RewindDetails.Point>, hot: String?, height: an
     val axis = TextStyle(fontSize = 11.sp, letterSpacing = 1.2.sp, color = scheme.onSurfaceVariant)
     val lo = remember(points) { kotlin.math.floor((points.minOf { minOf(it.you, it.imdb) } - 0.3).coerceAtLeast(0.0) * 2) / 2 }
     val hi = remember(points) { kotlin.math.ceil((points.maxOf { maxOf(it.you, it.imdb) } + 0.3).coerceAtMost(10.0) * 2) / 2 }
+    // A guide at every whole score inside the range, the same on both axes.
+    val guides = remember(lo, hi) { (kotlin.math.ceil(lo).toInt()..kotlin.math.floor(hi).toInt()).map { it.toDouble() }.filter { it > lo && it < hi } }
     var picked by remember(points) { mutableStateOf<String?>(null) }
     val density = androidx.compose.ui.platform.LocalDensity.current
     val left = with(density) { 22.dp.toPx() }
@@ -235,7 +239,17 @@ internal fun Scatter(points: List<RewindDetails.Point>, hot: String?, height: an
     }
     Column {
         Text("YOU", style = axis, modifier = Modifier.padding(start = 22.dp, bottom = 6.dp))
-        Canvas(Modifier.fillMaxWidth().height(height).then(tap)) {
+        // A square plot (0.94.82, the owner: "why is the size of the graph not the same in both pages, why is the scale
+        // changing, why is the scale not symmetric"): a point on IMDb's axis is as long as one on yours, the diagonal
+        // runs at 45 degrees, and the card and the page draw the very same chart at the same size.
+        Canvas(
+            Modifier.fillMaxWidth().layout { m, c ->
+                val w = c.maxWidth
+                val h = (w - left + bottom).roundToInt().coerceAtLeast(0)
+                val placeable = m.measure(androidx.compose.ui.unit.Constraints.fixed(w, h))
+                layout(w, h) { placeable.place(0, 0) }
+            }.then(tap),
+        ) {
             val (x, y) = frame(size.width, size.height)
             val pw = size.width - left
             val ph = size.height - bottom
@@ -250,13 +264,13 @@ internal fun Scatter(points: List<RewindDetails.Point>, hot: String?, height: an
                     moveTo(x(lo), y(lo)); lineTo(x(lo), y(hi)); lineTo(x(hi), y(hi)); close()
                 }, wash)
                 val dots = PathEffect.dashPathEffect(floatArrayOf(2f, 8f))
-                listOf(7.0, 8.0, 9.0).filter { it > lo && it < hi }.forEach { v ->
+                guides.forEach { v ->
                     drawLine(guide, Offset(x(v), 0f), Offset(x(v), ph), strokeWidth = 1.5f, pathEffect = dots, cap = androidx.compose.ui.graphics.StrokeCap.Round)
                     drawLine(guide, Offset(left, y(v)), Offset(size.width, y(v)), strokeWidth = 1.5f, pathEffect = dots, cap = androidx.compose.ui.graphics.StrokeCap.Round)
                 }
                 drawLine(diagonal, Offset(x(lo), y(lo)), Offset(x(hi), y(hi)), strokeWidth = 1.5f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 10f)))
             }
-            listOf(7.0, 8.0, 9.0).filter { it > lo && it < hi }.forEach { v ->
+            guides.forEach { v ->
                 val m = measurer.measure(v.toInt().toString(), tick)
                 drawText(m, topLeft = Offset(x(v) - m.size.width / 2f, ph + 4.dp.toPx()))
                 drawText(m, topLeft = Offset(left - m.size.width - 8.dp.toPx(), y(v) - m.size.height / 2f))
@@ -317,7 +331,7 @@ internal fun Scatter(points: List<RewindDetails.Point>, hot: String?, height: an
 internal fun CrowdCard(d: RewindDetails.Detail, onOpen: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     Surface(onClick = onOpen, shape = RoundedCornerShape(28.dp), color = scheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(start = 24.dp, end = 24.dp, top = 22.dp, bottom = 18.dp)) {
+        Column(Modifier.padding(start = 24.dp, end = 24.dp, top = 22.dp, bottom = 22.dp)) {
             d.phrase?.let { p ->
                 Text(
                     buildAnnotatedString {
@@ -327,9 +341,9 @@ internal fun CrowdCard(d: RewindDetails.Detail, onOpen: () -> Unit) {
                     },
                     style = MaterialTheme.typography.headlineSmall.copy(fontFamily = QuoteFont),
                 )
-                Spacer(Modifier.height(16.dp))
+                Spacer(Modifier.height(20.dp))
             }
-            Scatter(d.points, d.hot, height = 160.dp)
+            Scatter(d.points, d.hot)
         }
     }
 }
