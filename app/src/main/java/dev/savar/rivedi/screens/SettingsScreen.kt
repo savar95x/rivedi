@@ -32,7 +32,6 @@ import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Restore
 import androidx.compose.material.icons.rounded.SystemUpdate
-import androidx.compose.material.icons.rounded.Storage
 import androidx.compose.material.icons.rounded.NewReleases
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -140,7 +139,8 @@ fun SettingsScreen(onBack: (() -> Unit)? = null) {
                 SettingSwitch(
                     Icons.Rounded.CloudSync,
                     "Google Drive",
-                    when {
+                    // 0.94.69, the owner's ask: the space Rivedi takes there is this row's second line, not a row of its own.
+                    listOfNotNull(when {
                         driveMessage != null -> driveMessage
                         !Drive.on -> "Off · everything stays on this phone"
                         Drive.needsConsent -> "Paused · approve again"
@@ -149,28 +149,11 @@ fun SettingsScreen(onBack: (() -> Unit)? = null) {
                         Drive.error != null -> Drive.error
                         Drive.lastSync == 0L -> listOf(Drive.email, "starting").filter { it.isNotBlank() }.joinToString(" · ")
                         else -> listOf(Drive.email, "synced ${Fmt.ago(Drive.lastSync)}").filter { it.isNotBlank() }.joinToString(" · ")
-                    },
+                    }, space(ctx).takeIf { Drive.on }).joinToString("\n"),
                     Drive.on,
                 ) { want ->
                     driveMessage = null
                     if (!want) Drive.disconnect(ctx) else connectDrive()
-                }
-            }
-            if (Drive.on) {
-                item {
-                    val used = Drive.usedBytes
-                    SettingRow(
-                        Icons.Rounded.Storage,
-                        "Space in your Drive",
-                        when {
-                            used < 0 && Drive.measuring -> "Measuring…"
-                            used < 0 -> "Tap to measure"
-                            else -> listOfNotNull(
-                                android.text.format.Formatter.formatShortFileSize(ctx, used),
-                                when (Drive.usedMemos) { 0 -> null; 1 -> "1 voice memo"; else -> "${Drive.usedMemos} voice memos" },
-                            ).joinToString(" · ") + if (Drive.measuring) " · updating…" else ""
-                        },
-                    ) { driveScope.launch { Drive.measure(ctx) } }
                 }
             }
             if (Drive.on && Drive.needsConsent) {
@@ -317,7 +300,7 @@ private fun RowScope.SettingText(title: String, line: String?) {
     Column(Modifier.weight(1f)) {
         Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
         if (!line.isNullOrBlank()) {
-            Text(line, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(line, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 3, overflow = TextOverflow.Ellipsis)
         }
     }
 }
@@ -453,4 +436,14 @@ private fun ChangeLine(item: Changelog.Item) {
             color = if (sub) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
         )
     }
+}
+
+/** How much of the user's Drive Rivedi takes, "4.6 MB · 26 voice memos", or null before the first measure. */
+private fun space(ctx: android.content.Context): String? {
+    val used = Drive.usedBytes
+    if (used < 0) return if (Drive.measuring) "Measuring space…" else null
+    return listOfNotNull(
+        android.text.format.Formatter.formatShortFileSize(ctx, used),
+        when (Drive.usedMemos) { 0 -> null; 1 -> "1 voice memo"; else -> "${Drive.usedMemos} voice memos" },
+    ).joinToString(" · ")
 }

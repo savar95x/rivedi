@@ -1,5 +1,8 @@
 # Changelog
 
+## [0.94.69] - 2026-12-15
+- Settings has one Google Drive row: under the switch, your account and when it last synced, then how much space Rivedi takes there and how many voice memos. The separate "Space in your Drive" row is gone.
+
 ## [0.94.68] - 2026-12-15
 - When a poster grows into its page or shrinks back, the bars on the page you land on come back as the poster lands, instead of staying away for half a second after it.
 

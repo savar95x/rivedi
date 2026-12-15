@@ -280,7 +280,7 @@ Settings and "Add past watches" live in the ⋮ (`TabMenu`) on each tab.
 (`SettingsHeading`: labelLarge, cream, sentence case, at `CONTENT_INSET`; not `Group`'s grey caps), rows local to the
 screen (`SettingRow` / `SettingSwitch`: plain muted 22 dp icon, no `RowIcon` circle, titleMedium over a muted
 bodyMedium line, no chevron), no coral. Look (Pure black only, since 0.93.12: the app is dark only) · Voice memos
-(Transcription language → `Route.LanguagePage`, each language with its `SpeechSupport` status) · Sync (Drive; **Space in your Drive** = `Drive.measure`, 0.94.42: sums the app folder's file sizes, remembered in prefs, refreshed on opening Settings; **Use
+(Transcription language → `Route.LanguagePage`, each language with its `SpeechSupport` status) · Sync (Drive; the Google Drive row's second line is the space Rivedi takes there ("4.6 MB · 26 voice memos", `Drive.measure`, 0.94.42: sums the app folder's file sizes, remembered in prefs, refreshed on opening Settings; its own "Space in your Drive" row was folded in in 0.94.69, the owner's ask); **Use
 mobile data** = `Net.mobileData` in Http.kt, governing Drive sync and the IMDb file) · Your data (Back up, Restore,
 Export, each saying what it makes) · About (version/updates, **What's new** = `ChangelogPage`, 0.94.42: `Changelog.parse` (logic/Changelog.kt, tested) over CHANGELOG.md, which `changelogAsset` in app/build.gradle.kts copies into the APK's assets, so keep CHANGELOG.md's `## [x.y.z] - date` + `- ` bullet shape; source, the privacy line, data
 credits; TVmaze's CC BY-SA needs the credit and link, keep it). No sheets in Settings. **Font: none (0.93.6, the owner's
