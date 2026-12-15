@@ -343,8 +343,7 @@ fun WatchlistScreen(onAdd: () -> Unit, onPast: () -> Unit) {
                     }
                     KindSwitch(
                         pager, kinds, counts,
-                        // The first word's text at the large title's edge (16 dp; each word has 8 dp of tap room).
-                        Modifier.align(Alignment.TopStart).padding(top = QuickBarSpace, start = 8.dp)
+                        Modifier.align(Alignment.TopStart).padding(top = QuickBarSpace, start = 16.dp)
                             .graphicsLayer {
                                 val f = pager.currentPageOffsetFraction
                                 val here = scrolled(kinds[pager.currentPage])
@@ -378,13 +377,13 @@ fun WatchlistScreen(onAdd: () -> Unit, onPast: () -> Unit) {
 }
 
 /** The Films / Shows line under the search bar (0.94.19: smaller, a 32 dp row right under the bar's room). */
-internal val SWITCH_HEIGHT = 34.dp
+internal val SWITCH_HEIGHT = 32.dp
 
 /** What the pages pad their tops by: the search bar and the Films / Shows line under it. */
 internal val WatchlistTop = QuickBarSpace + SWITCH_HEIGHT
 
 /** The Gallery's room under the header (0.94.17). */
-internal val GALLERY_TOP = 0.dp
+internal val GALLERY_TOP = 4.dp
 
 /** "Films" or "Shows": the line's words, and the collapsed top bar's title. */
 internal fun kindName(k: Kind) = if (k == Kind.TV) "Shows" else "Films"
@@ -407,9 +406,8 @@ private fun KindSwitch(
 ) {
     val scheme = MaterialTheme.colorScheme
     Row(
-        // 0.94.20: the text 13 dp under the field (it ends 8 dp above this row), 13 dp of room under it.
-        modifier.height(SWITCH_HEIGHT),
-        verticalAlignment = Alignment.Top,
+        modifier.padding(start = CONTENT_INSET - 8.dp).height(SWITCH_HEIGHT),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         kinds.forEachIndexed { i, k ->
             // How far this word is from the swipe: 0 = active, 1 = the other one.
@@ -421,30 +419,25 @@ private fun KindSwitch(
                         indication = null,
                         onClickLabel = kindName(k),
                     ) { onTap(i) }
-                    // 8 dp either side widens the tap target (the gap between the two reads 16 dp).
-                    .padding(start = 8.dp, end = 8.dp, top = SUBLINE_TOP - 8.dp),
-                verticalAlignment = Alignment.Top,
+                    // 8 dp either side widens the tap target; the first word's text still starts at CONTENT_INSET.
+                    .padding(horizontal = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                // Active Medium, the other Regular (0.94.20), the weight following the swipe.
                 Text(
                     kindName(k),
-                    style = MaterialTheme.typography.titleSmall.copy(
-                        fontSize = SUBLINE_SP.sp, lineHeight = 16.sp,
-                        fontWeight = if (pager.currentPage == i) FontWeight.Medium else FontWeight.Normal,
-                    ),
-                    modifier = Modifier.alignByBaseline(),
+                    style = MaterialTheme.typography.titleSmall.copy(fontSize = 13.sp, lineHeight = 18.sp, fontWeight = FontWeight.Medium),
                     color = androidx.compose.ui.graphics.lerp(scheme.onSurface, scheme.onSurfaceVariant, away()),
                     maxLines = 1,
                 )
                 Spacer(Modifier.width(5.dp))
                 Text(
                     (counts[k] ?: 0).toString(),
-                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 10.sp, lineHeight = 16.sp, fontWeight = FontWeight.Normal, fontFeatureSettings = "tnum"),
+                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.5.sp, fontWeight = FontWeight.Normal, fontFeatureSettings = "tnum"),
                     color = scheme.onSurfaceVariant.copy(alpha = 0.75f - 0.2f * away()),
                     maxLines = 1,
-                    modifier = Modifier.alignByBaseline(),
                 )
             }
+            if (i < kinds.size - 1) Spacer(Modifier.width(12.dp))
         }
     }
 }

@@ -101,7 +101,7 @@ names) and `stoppedAt` (Stop watching: off the shelf, nothing lost); `scores` ax
 | Launcher icon | One icon, the ticket (`ic_launcher_ticket`), on MainActivity itself. The owner removed the icon picker in 0.10.2: don't add switchable icons back. **Rivedi's own mark since 0.53, not the family palette:** a solid cream ticket with small notches and a three-dash perforation, tilted −12°, on a tonal gradient tile, coral-red `#FF6A55` → `#E23E4A` (0.66, the owner's pick t2; 0.55's coral → magenta felt cheap, its deep notches read as a camera); see **App icon** in `DESIGN.md`. The tile is a gradient vector background layer (`ic_bg_ticket`), not a colour. The bolder colours are for the icon only: in-app coral stays `Brand.Coral`. Drawables from `docs/icon/make.py --write` (`SHAPE_PICK` + `TILE_PICK` = the chosen mark and tile; ~80 px on OxygenOS + 10%, optically centred, safe-zone checked); never hand-edit them. `docs/icon/rivedi-512.png` is the 512 px Play Store/README icon. |
 | `Theme.kt`, `Fonts.kt`, `Components.kt`, `Updater.kt`, `Posters.kt`, `Fmt.kt`, `Http.kt` | Shared with the siblings: theme, the fixed DM Sans (`Fonts.kt`), Group/NavRow/Page, GitHub Releases updater; poster cache (+ `PosterBackdrop` and `Blur`: pre-blurred, cached poster backdrops). |
 
-## Screens today (0.94.20)
+## Screens today (0.94.21)
 Owner's direction (Dec 2026): **minimal, only what makes the app useful**; he dictates changes and tests each
 release on his phone. History of what he tried and rejected is in `CHANGELOG.md`; the "don't" notes below are the
 ones that matter.
@@ -218,7 +218,7 @@ ask for the English Wikipedia file itself, not a scaled thumbnail (`Wiki.origina
 by policy; Commons files and SVG thumbnails stay thumbnails, asked at 1000 px); `Store.sharpenPosters` moves the
 journal's old thumbnail URLs once at start (no updatedAt bump; the glow follows). Shows keep TVmaze's `original`.
 `Images.decode` subsamples, then scales once (bilinear, no sharpening) to the tile's width.
-**The Diary's rows are leaner still (0.94.20, the owner's type pass):** titles `DIARY_TITLE_SP` 14 sp, the day 11 sp, `DIARY_ROW_PAD` 5 dp (76 dp a row), poster, pill and gaps as below; its month headers 12.5 sp Medium at the large title's edge, 20 dp above and 8 below. The Watchlist's rows keep the values below. **List rows are lean (0.93.11, the owner: the List is for reading and scrolling, the Gallery shows posters):** a 44 dp poster (`ROW_POSTER`, was 52) and 10 dp above and below (`ROW_PAD`), 86 dp a row (was 102), in `PosterRow` and `WatchingRow`. **List rows are one family (0.93, the owner's ask):** every row's title is one line ending in "…" (`PosterRow`'s
+**Type sizes are as they stand (0.94.21):** 0.94.20 shrank the Diary rows, month headers, year line and the Watchlist's Films / Shows line and moved them to the large title's edge; on the owner's phone it was far too small, and 0.94.21 put back 0.94.19 exactly. Don't shrink text below these values again without the owner seeing it first. **List rows are lean (0.93.11, the owner: the List is for reading and scrolling, the Gallery shows posters):** a 44 dp poster (`ROW_POSTER`, was 52) and 10 dp above and below (`ROW_PAD`), 86 dp a row (was 102), in `PosterRow` and `WatchingRow`. **List rows are one family (0.93, the owner's ask):** every row's title is one line ending in "…" (`PosterRow`'s
 `titleLines` = 1, `WatchingRow` too, and poster captions), and every muted second line uses `rowSub()` (Browse.kt:
 bodySmall since 0.93.1, the owner preferred it to 0.93.0's bodyMedium; tabular figures): the Diary's day, the Watchlist's `YearLine(style = rowSub())`, Watching's "S2 · E3"
 and its "3d". Don't give one list its own size again.
@@ -271,7 +271,7 @@ else the season after the last finished, E1). `Spot.StillWatching` is gone from 
 
 **Diary** (`DiaryScreen.kt`) = the watches you finished, and nothing else (0.80: no Watching group; its headings are
 only dates or rating bands). Show rows read "Arcane" + TV mark, or "Arcane · S2" for part of a show. Top of the list, in order: the
-update card, the year line (`yearLine`: "14 films · 1 show in 2026 ›" → `Route.YearPage`; 0.94.20: the Films / Shows line's sibling, `SUBLINE_SP` Medium muted, at the large title's edge, `SUBLINE_TOP` under the field; shows count as shows
+update card, the year line (`yearLine`: "14 films · 1 show in 2026 ›" → `Route.YearPage`; shows count as shows
 since 0.81, as on the year page, the year card and the ending page; it replaced the "2026 so far" card in 0.41
 and left the title bar in 0.42 so it scrolls away), then **one card slot** (`SpotlightCard`, hidden while
 searching): an action first (`StillWithYou` = Memorable 2–14 days on, for any watch with its headline score (0.93.16: no Advanced switch); `Unrated` = finished in the
@@ -306,7 +306,7 @@ hours, top rated with poster, hot take, grew on me, most-used word. No review te
 
 **Watchlist** (`WatchlistScreen.kt`) = a herd that only grows. Pinned titles first (long-press: the window's Pin / Log / Remove).
 **Films / Shows as a quiet line of text (0.94.17, the owner's spec; 0.94.9–0.94.16 had underlined pinned tabs,
-0.76–0.94.8 a `SlidePill`).** `KindSwitch` (0.94.19, the owner's call: secondary subtext; 0.94.20 type pass: words `SUBLINE_SP` 11.5 sp, active Medium / inactive Regular, counts 10 sp, 16 dp between the two, text at the large title's 16 dp edge, 13 dp under the field and 13 dp above the grid, a 34 dp row) under the search
+0.76–0.94.8 a `SlidePill`).** `KindSwitch` (0.94.19, the owner's call: secondary subtext, words 13 sp, counts 11.5 sp, a 32 dp row) under the search
 bar's resting place; it scrolls with the page (its place follows the list in view, blended mid-swipe) and never comes
 back with the search bar, which alone returns on a scroll up, as in the Diary: "Films 79   Shows 15", left-aligned at `CONTENT_INSET`, the active word
 cream, the other muted, counts dimmer still (while searching, the matching counts); the words cross-fade with the

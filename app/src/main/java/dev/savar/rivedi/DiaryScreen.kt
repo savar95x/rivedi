@@ -22,7 +22,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -281,13 +280,11 @@ private fun DiaryBody(
                             ix.item("year") {
                                 Text(
                                     "$line  ›",
-                                    // The Watchlist's Films / Shows line's sibling (0.94.20): its size, muted, its place.
-                                    style = MaterialTheme.typography.titleSmall.copy(fontSize = SUBLINE_SP.sp, lineHeight = 16.sp, fontWeight = FontWeight.Medium),
+                                    style = MaterialTheme.typography.titleSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    // The text starts at the large title's edge, SUBLINE_TOP under the field; its tap
-                                    // target reaches 8 dp either side (pulled left by as much) and 5 dp above and below (the list starts 8 dp under the field).
-                                    modifier = Modifier.padding(top = SUBLINE_TOP - 8.dp - 5.dp).offset(x = (-8).dp).clip(RoundedCornerShape(12.dp)).clickable { nav.open(Route.YearPage(year)) }
-                                        .padding(horizontal = 8.dp, vertical = 5.dp),
+                                    // The text starts at CONTENT_INSET (0.77); its tap target reaches 8 dp either side.
+                                    modifier = Modifier.padding(start = CONTENT_INSET - 8.dp, top = 4.dp).clip(RoundedCornerShape(12.dp)).clickable { nav.open(Route.YearPage(year)) }
+                                        .padding(horizontal = 8.dp, vertical = 8.dp),
                                 )
                             }
                         }
@@ -375,8 +372,7 @@ private fun diaryGroup(
     val rows = list.mapNotNull { w -> Store.title(w.titleId)?.let { it to w } }
     if (rows.isEmpty()) return false
     // List headings start at CONTENT_INSET, in line with the dates (0.77). (The Gallery has no headings.)
-    // Month headers at the large title's edge, 20 dp above, 8 below (0.94.20, the owner's type pass).
-    ix.header("h:$label", mark) { GroupHeading(label, top = 20.dp, start = 0.dp) }
+    ix.header("h:$label", mark) { GroupHeading(label, top = if (first) 12.dp else 20.dp, start = CONTENT_INSET) }
     rows.forEachIndexed { i, (t, w) ->
         ix.item("$label:" + w.id) {
             val nav = LocalNav.current
@@ -392,7 +388,7 @@ private fun diaryGroup(
 @androidx.compose.runtime.Composable
 private fun GroupHeading(label: String, top: Dp = 20.dp, start: Dp = 16.dp) {
     Box(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).padding(start = start, top = top, bottom = 8.dp)) {
-        Text(label, style = MaterialTheme.typography.labelLarge.copy(fontSize = 12.5.sp, lineHeight = 18.sp, fontWeight = FontWeight.Medium), color = MaterialTheme.colorScheme.primary)
+        Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
     }
 }
 
@@ -459,15 +455,13 @@ private fun ListRowContent(t: Title, w: Watch, byDate: Boolean, shape: androidx.
         tint = tint,
         title = t.name + if (w.id in Store.rewatchIds()) " ↺" else "",
         titleLines = 1,
-        line = day?.let { d -> { Text(d, style = rowSub().copy(fontSize = DIARY_DAY_SP.sp, lineHeight = 15.sp), color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis) } },
-        titleStyle = MaterialTheme.typography.titleMedium.copy(fontSize = DIARY_TITLE_SP.sp, lineHeight = 20.sp),
-        pad = DIARY_ROW_PAD,
+        line = day?.let { d -> { Text(d, style = rowSub(), color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis) } },
         titleSuffix = if (t.kind == Kind.TV) ({
             // A show: the TV mark inline after the title, and "· S3" muted for part of it.
             val muted = MaterialTheme.colorScheme.onSurfaceVariant
             Spacer(Modifier.width(6.dp))
             Icon(Icons.Rounded.Tv, "Show", tint = muted, modifier = Modifier.size(14.dp))
-            if (part != null) Text(" · $part", style = MaterialTheme.typography.titleMedium.copy(fontSize = DIARY_TITLE_SP.sp, lineHeight = 20.sp), color = muted, maxLines = 1, softWrap = false)
+            if (part != null) Text(" · $part", style = MaterialTheme.typography.titleMedium, color = muted, maxLines = 1, softWrap = false)
         }) else null,
         trailing = {
             // A fixed slot, kept even when unrated, so every pill ends in the same place (0.85: the coral pill).

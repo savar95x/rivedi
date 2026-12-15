@@ -633,19 +633,15 @@ internal fun PosterRow(
     modifier: Modifier = Modifier,
     color: androidx.compose.ui.graphics.Color? = null,
     tint: androidx.compose.ui.graphics.Color? = null,
-    /** The title's style (0.94.20: the Diary's rows take [DIARY_TITLE]). */
-    titleStyle: androidx.compose.ui.text.TextStyle? = null,
-    /** Padding above and below (0.94.20: the Diary's rows [DIARY_ROW_PAD]). */
-    pad: androidx.compose.ui.unit.Dp = ROW_PAD,
 ) {
     // Leaner since 0.93.11 (the owner: the List is for reading and scrolling, the Gallery shows the posters): a 44 dp
     // poster (was 52) and 10 dp above and below (was 12), 86 dp a row instead of 102.
-    Pill(onClick = onClick, modifier = modifier, shape = shape, onLongClick = onLongClick, color = color, tint = tint, padding = androidx.compose.foundation.layout.PaddingValues(start = CONTENT_INSET, end = 16.dp, top = pad, bottom = pad)) {
+    Pill(onClick = onClick, modifier = modifier, shape = shape, onLongClick = onLongClick, color = color, tint = tint, padding = androidx.compose.foundation.layout.PaddingValues(start = CONTENT_INSET, end = 16.dp, top = ROW_PAD, bottom = ROW_PAD)) {
         Poster(t, ROW_POSTER, corner = 10.dp, showName = false, shared = shared)
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(title, style = titleStyle ?: MaterialTheme.typography.titleMedium, maxLines = titleLines, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                Text(title, style = MaterialTheme.typography.titleMedium, maxLines = titleLines, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                 titleSuffix?.invoke()
             }
             if (line != null) {
@@ -663,21 +659,6 @@ internal fun PosterRow(
 /** A list row's poster width and its padding above and below (0.93.11: leaner rows). */
 internal val ROW_POSTER = 44.dp
 internal val ROW_PAD = 10.dp
-
-/**
- * The Diary's rows (0.94.20, the owner's type pass): titles about 15 % smaller than titleMedium, the day line a step
- * smaller, 5 dp above and below the poster (76 dp a row, was 86). The poster, the pill and the gaps stay.
- */
-internal val DIARY_ROW_PAD = 5.dp
-internal const val DIARY_TITLE_SP = 14f
-internal const val DIARY_DAY_SP = 11f
-
-/**
- * The quiet lines under the search bar (0.94.20, the owner's type pass): the Watchlist's Films / Shows and the Diary's
- * year line, siblings. Their text starts at the large title's edge (16 dp from the screen), 13 dp under the field.
- */
-internal const val SUBLINE_SP = 11.5f
-internal val SUBLINE_TOP = 13.dp
 
 /** A lifted list row's corners (0.93.11): whole, out of its group; reached corner by corner with the lift (0.93.15). */
 internal val ROW_LIFT_CORNERS = Corners.all(24.dp)

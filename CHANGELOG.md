@@ -1,5 +1,8 @@
 # Changelog
 
+## [0.94.21] - 2026-12-15
+- Back to 0.94.19's sizes and spacing in the Diary and Watchlist: 0.94.20's type pass made everything too small.
+
 ## [0.94.20] - 2026-12-15
 - Type and spacing pass on the Diary and Watchlist, sized to look right on the owner's phone:
   - One left edge: the Watchlist's Films / Shows line, the Diary's year line and its month headers start where the large title does.
