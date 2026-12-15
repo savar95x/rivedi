@@ -194,12 +194,16 @@ object RewindDetails {
         fun date(ms: Long) = Instant.ofEpochMilli(ms).atZone(zone).toLocalDate()
         fun days(n: Long) = if (n == 1L) "1 day" else "$n days"
         val waiting = src.watchlist.filter { it.watchlistAt != null && it.watchlistAt > 978_307_200_000L }.sortedBy { it.watchlistAt }.take(12)
-            .map { t -> Row(t.name, "Waiting " + days(ChronoUnit.DAYS.between(date(t.watchlistAt!!), i.today).coerceAtLeast(0)), titleId = t.id) }
+            .map { t ->
+                val n = ChronoUnit.DAYS.between(date(t.watchlistAt!!), i.today).coerceAtLeast(0)
+                Row(t.name, if (n == 0L) "Added today" else "Waiting " + days(n), titleId = t.id)
+            }
         val score = i.rated.associate { it.first.id to it.third }
         val recent = i.done.filter { it.listedAt != null && it.dated }.groupBy { it.titleId }.map { (_, ws) -> ws.minBy { it.day } }
             .sortedByDescending { it.day }.take(12).mapNotNull { x ->
                 val t = i.titles[x.titleId] ?: return@mapNotNull null
-                Row(t.name, "Waited " + days(ChronoUnit.DAYS.between(date(x.listedAt!!), x.date).coerceAtLeast(0)) + " · " + day(x.date, i.today), titleId = t.id, score = score[t.id])
+                val n = ChronoUnit.DAYS.between(date(x.listedAt!!), x.date).coerceAtLeast(0)
+                Row(t.name, (if (n == 0L) "Added that day" else "Waited " + days(n)) + " · " + day(x.date, i.today), titleId = t.id, score = score[t.id])
             }
         val phrase = RewindStats.Phrase(
             "You added ${w.added} and watched ${w.watched} from it." + if (w.medianDays != null) " A title usually waits " else "",

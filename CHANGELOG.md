@@ -1,5 +1,8 @@
 # Changelog
 
+## [0.94.62] - 2026-12-15
+- Rewind's watchlist page says "Added today" instead of "Waiting 0 days", and "Added that day" for a film you watched the day you added it.
+
 ## [0.94.61] - 2026-12-15
 - When a poster grows into its page or shrinks back, the top bar, search bar, tab bar and button stay solid while it passes under them, then fade as the other page comes in. The dark bands from 0.94.58 are gone.
 
