@@ -139,7 +139,7 @@ fun SettingsScreen(onBack: (() -> Unit)? = null) {
                 SettingSwitch(
                     Icons.Rounded.CloudSync,
                     "Google Drive",
-                    // 0.94.69, the owner's ask: the space Rivedi takes there is this row's second line, not a row of its own.
+                    // 0.94.69, the owner's ask: one row. The account, then when it synced, then the space Rivedi takes there, each on its own line.
                     listOfNotNull(when {
                         driveMessage != null -> driveMessage
                         !Drive.on -> "Off · everything stays on this phone"
@@ -147,8 +147,8 @@ fun SettingsScreen(onBack: (() -> Unit)? = null) {
                         Drive.waitingForWifi -> "Waiting for Wi-Fi"
                         Drive.busy -> "Syncing…"
                         Drive.error != null -> Drive.error
-                        Drive.lastSync == 0L -> listOf(Drive.email, "starting").filter { it.isNotBlank() }.joinToString(" · ")
-                        else -> listOf(Drive.email, "synced ${Fmt.ago(Drive.lastSync)}").filter { it.isNotBlank() }.joinToString(" · ")
+                        Drive.lastSync == 0L -> listOf(Drive.email, "Starting").filter { it.isNotBlank() }.joinToString("\n")
+                        else -> listOf(Drive.email, "Synced ${Fmt.ago(Drive.lastSync)}").filter { it.isNotBlank() }.joinToString("\n")
                     }, space(ctx).takeIf { Drive.on }).joinToString("\n"),
                     Drive.on,
                 ) { want ->

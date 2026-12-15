@@ -1,5 +1,8 @@
 # Changelog
 
+## [0.94.71] - 2026-12-15
+- Settings' Google Drive row puts your account, when it last synced and the space it takes on their own lines, so "ago" no longer wraps onto a line by itself.
+
 ## [0.94.70] - 2026-12-15
 - Rewind is shorter and calmer. Your year now opens with one sentence and three big numbers (films, shows and hours), with rewatches at the foot of the card.
 - Your taste shows one bar and a one-line legend. Each band's range and its films are on the Score bands page.
