@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The launcher's long-press shortcuts (0.94.47). Keep a line opens over whatever screen is open. -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="keep_line"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_line"
+        android:shortcutShortLabel="@string/shortcut_line"
+        android:shortcutLongLabel="@string/shortcut_line_long">
+        <intent
+            android:action="dev.savar.rivedi.KEEP_LINE"
+            android:targetPackage="dev.savar.rivedi"
+            android:targetClass="dev.savar.rivedi.MainActivity" />
+    </shortcut>
+</shortcuts>

@@ -140,7 +140,11 @@ sealed interface Route {
     data class Log(val titleId: String, val watchId: String? = null, val finish: Boolean = false) : Route
     /** Settings left the tab bar in 0.25: it opens from the ⋮ at the top of each tab. */
     data object SettingsPage : Route
-    data object PickForLine : Route
+    /**
+     * Keep a line (0.94.47): one page for every way in. [titleId] null: Rivedi guesses the film (or asks); [watchId]:
+     * the watch it goes with (the ending page); [lineId]: editing that line; [quick]: from the app shortcut.
+     */
+    data class KeepLine(val titleId: String? = null, val watchId: String? = null, val lineId: String? = null, val quick: Boolean = false) : Route
     /** One film's lines under one header (0.39). */
     data class FilmLines(val titleId: String) : Route
     /** Every line, by film, with search (0.40: was the Lines tab). */
@@ -225,6 +229,12 @@ class Nav(
 
 val LocalNav = staticCompositionLocalOf<Nav> { error("no Nav") }
 
+/** What the app was opened to do from outside (0.94.47): the launcher shortcut. */
+object Launch {
+    const val KEEP_LINE = "dev.savar.rivedi.KEEP_LINE"
+    var keepLine by mutableStateOf(false)
+}
+
 /** The running root's [Nav], for tests that drive a gesture and check what it did. */
 internal var lastNav: Nav? = null
 
@@ -233,7 +243,18 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         Store.load(this)
+        if (savedInstanceState == null) handle(intent)
         setContent { RivediTheme { RivediRoot() } }
+    }
+
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        handle(intent)
+    }
+
+    /** The launcher's long-press shortcut (0.94.47): Keep a line, over whatever screen is open. */
+    private fun handle(intent: android.content.Intent?) {
+        if (intent?.action == Launch.KEEP_LINE) Launch.keepLine = true
     }
 
     override fun onStop() {
@@ -278,6 +299,17 @@ fun RivediRoot(
     }
 
     BackHandler(enabled = stack.isEmpty() && tab != Tab.DIARY) { tab = Tab.DIARY }
+
+    // Long-press the icon → Keep a line (0.94.47): over whatever is open, so Back returns there.
+    LaunchedEffect(Launch.keepLine) {
+        if (Launch.keepLine) {
+            Launch.keepLine = false
+            search = null
+            nav.storyFor = null
+            nav.inviteFor = null
+            nav.open(Route.KeepLine(quick = true))
+        }
+    }
 
     lastNav = nav
     CompositionLocalProvider(LocalNav provides nav) {
@@ -375,7 +407,7 @@ fun RivediRoot(
                                 is Route.TitlePage -> TitleScreen(r.id, r.from)
                                 is Route.Log -> LogScreen(r.titleId, r.watchId, finish = r.finish)
                                 Route.SettingsPage -> SettingsScreen(onBack = { nav.back() })
-                                Route.PickForLine -> PickForLinePage()
+                                is Route.KeepLine -> KeepLinePage(r.titleId, r.watchId, r.lineId, r.quick)
                                 is Route.FilmLines -> FilmLinesPage(r.titleId)
                                 Route.AllLines -> LinesScreen()
                                 is Route.YearPage -> YearPage(r.year)

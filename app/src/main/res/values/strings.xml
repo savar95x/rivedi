@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Rivedi</string>
+    <string name="shortcut_line">Keep a line</string>
+    <string name="shortcut_line_long">Keep a line from what you\'re watching</string>
 </resources>

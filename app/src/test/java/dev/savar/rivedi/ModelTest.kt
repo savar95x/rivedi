@@ -1495,4 +1495,64 @@ class ModelTest {
         assertEquals("2026", whenOf(y, byDate = false))
         assertEquals(null, whenOf(w.copy(precision = Precision.UNKNOWN), byDate = false))
     }
+
+    // ---------- 0.94.47: Keep a line ----------
+
+    @Test fun keepLineGuessesTheLatestTitle() {
+        val now = 1_800_000_000_000L
+        val h = 60 * 60 * 1000L
+        val exists = { _: String -> true }
+        val logged = Watch(id = "a", titleId = "film", createdAt = now - 3 * h)
+        val shelf = Watch(id = "b", titleId = "show", watching = true, updatedAt = now - 1 * h)
+        // The show moved on an hour ago beats the film logged three hours ago.
+        assertEquals("show", KeepLine.guess(now, null, listOf(shelf), listOf(logged, shelf), exists))
+        // A title page opened after both wins.
+        assertEquals("opened", KeepLine.guess(now, "opened" to now - 10 * 60 * 1000L, listOf(shelf), listOf(logged), exists))
+        // Nothing in the last 12 hours: ask.
+        assertEquals(null, KeepLine.guess(now, "old" to now - 13 * h, emptyList(), listOf(logged.copy(createdAt = now - 20 * h)), exists))
+        // A title that's gone isn't guessed.
+        assertEquals("film", KeepLine.guess(now, "gone" to now - h, emptyList(), listOf(logged)) { it != "gone" })
+        // Still-watching watches count through the shelf only.
+        assertEquals(null, KeepLine.guess(now, null, emptyList(), listOf(shelf), exists))
+    }
+
+    @Test fun keepLineFindsTheWatch() {
+        val today = java.time.LocalDate.of(2026, 12, 15)
+        val d = { n: Long -> today.minusDays(n).toEpochDay() }
+        val old = Watch(id = "old", titleId = "t", day = d(10))
+        val recent = Watch(id = "recent", titleId = "t", day = d(1))
+        val other = Watch(id = "other", titleId = "x", day = d(0))
+        assertEquals("recent", KeepLine.watchFor("t", listOf(old, recent, other), today)?.id)
+        assertEquals(null, KeepLine.watchFor("t", listOf(old, other), today))
+        // A show you're in the middle of comes first.
+        val shelf = Watch(id = "shelf", titleId = "t", watching = true, day = d(30))
+        assertEquals("shelf", KeepLine.watchFor("t", listOf(recent, shelf), today)?.id)
+        // A year-only date isn't "recent".
+        assertEquals(null, KeepLine.watchFor("t", listOf(recent.copy(precision = Precision.YEAR)), today))
+        assertEquals("Yesterday", KeepLine.label(recent, today))
+        assertEquals("Watching now", KeepLine.label(shelf, today))
+    }
+
+    @Test fun keepLineCleansAndSuggests() {
+        assertEquals("Do not go gentle", KeepLine.clean("  “Do not go gentle”  "))
+        assertEquals("Hello", KeepLine.clean("\"Hello\""))
+        assertEquals("It's fine", KeepLine.clean("It's fine"))
+        assertEquals("", KeepLine.clean("  "))
+        val t = Title("t", Kind.MOVIE, "T", cast = listOf("Anne Hathaway", "Cooper"), lines = listOf(
+            Line(text = "a", who = "Cooper", createdAt = 2), Line(text = "b", who = "", createdAt = 3), Line(text = "c", who = "Murph", createdAt = 1),
+        ))
+        assertEquals(listOf("Cooper", "Murph", "Anne Hathaway"), KeepLine.who(t))
+    }
+
+    @Test fun keepLineAdoptsRecentFreeLines() {
+        val lines = listOf(
+            Line(id = "free", text = "a", createdAt = 100),
+            Line(id = "old", text = "b", createdAt = 10),
+            Line(id = "kept", text = "c", createdAt = 200, watchId = "w0"),
+        )
+        val out = KeepLine.adopt(lines, "w1", since = 50)
+        assertEquals(listOf("w1", "", "w0"), out.map { it.watchId })
+        assertEquals(1, KeepLine.adoptable(lines, since = 50))
+        assertEquals(lines, KeepLine.adopt(lines, "w1", since = 1000))
+    }
 }

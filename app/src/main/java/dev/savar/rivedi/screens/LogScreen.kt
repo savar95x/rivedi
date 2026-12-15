@@ -145,6 +145,10 @@ fun LogScreen(titleId: String, watchId: String?, finish: Boolean = false, previe
     // Memos recorded on this screen. Deleting one only takes it out of the draft (0.61): its file stays until Save
     // (deleted then) or Discard (all of these deleted), so Undo and "Discard changes" can always bring it back.
     val recordedHere = remember { mutableStateListOf<Memo>() }
+    // Lines kept on their own in the last day (the app shortcut, 0.94.47) go with a new watch, or a show being finished.
+    val adopts = existing == null || finish
+    val adoptSince = remember { System.currentTimeMillis() - KeepLine.ADOPT_WINDOW }
+    val adoptable = if (adopts) KeepLine.adoptable(t.lines, adoptSince) else 0
     // Optional fields shown though still empty (tapped open from their chip), and the one to focus next.
     var revealed by remember { mutableStateOf(emptySet<OptField>()) }
     var focusNext by remember { mutableStateOf<String?>(null) }
@@ -312,6 +316,7 @@ fun LogScreen(titleId: String, watchId: String?, finish: Boolean = false, previe
             val kept = lines.filter { it.text.isNotBlank() }.map { it.copy(text = it.text.trim(), who = it.who.trim(), watchId = draft.id) }
             linesBefore.filter { b -> kept.none { it.id == b.id } }.forEach { Store.deleteLine(titleId, it.id) }
             kept.filter { it !in linesBefore }.forEach { Store.saveLine(titleId, it) }
+            if (adopts && !draft.watching && !draft.backfill) Store.adoptLines(titleId, draft.id, adoptSince)
             Drive.syncSoon(ctx)
             // No banner: the entry is right there on the page you land on. A new log (0.62) closes on a quiet ending
             // page over the title page, where sharing the story is a choice; a backfill opens its story card as before.
@@ -551,14 +556,17 @@ fun LogScreen(titleId: String, watchId: String?, finish: Boolean = false, previe
                             }
                         }
                     }
-                    // Lines live in Rewind (0.93.18, the owner's call): no line fields here, just where to keep one.
-                    // Saying "quote" while you record still keeps it as a line.
-                    Text(
-                        "Kept a line? Add it in Rewind → Lines.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(start = 4.dp, top = 2.dp),
-                    )
+                    // No line fields here (0.93.18, the owner's call): lines are kept on their own page, from the
+                    // ending page, the title page or the app shortcut (0.94.47). Lines kept today before logging go
+                    // with this watch; saying "quote" while you record still keeps one.
+                    if (adoptable > 0) {
+                        Text(
+                            if (adoptable == 1) "The line you kept goes with this watch." else "The $adoptable lines you kept go with this watch.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(start = 4.dp, top = 2.dp),
+                        )
+                    }
                 }
             }
 
@@ -995,7 +1003,7 @@ internal fun MonthCalendar(selected: LocalDate, today: LocalDate, onSelect: (Loc
  * label sits inside and lifts as you type, as in Material's filled field.
  */
 @Composable
-private fun SoftField(
+internal fun SoftField(
     value: String,
     onValueChange: (String) -> Unit,
     modifier: Modifier = Modifier,
@@ -1297,7 +1305,7 @@ fun ClosingScreen(watchId: String) {
         val n = w.year?.let { Store.countThisYear(t.kind, it) } ?: 0
         listOfNotNull(day, if (n > 0) "your ${ordinal(n)} $kind of ${w.year}" else null).joinToString("  ·  ")
     }
-    val quote = remember(watchId) {
+    val quote = remember(watchId, t.lines) {
         t.lines.firstOrNull { it.watchId == w.id && it.text.isNotBlank() }?.text?.trim() ?: w.line.trim().takeIf { it.isNotEmpty() }
     }
     // Last time: the latest finished watch of this title before this one.
@@ -1353,6 +1361,13 @@ fun ClosingScreen(watchId: String) {
                         textAlign = TextAlign.Center,
                         modifier = Modifier.padding(top = 32.dp),
                     )
+                }
+                // Keep a line (0.94.47): a quiet link, right where the line would show.
+                FadeUp(step++) {
+                    KeepLineLink(
+                        if (quote == null) "Kept a line?" else "Keep another line",
+                        Modifier.padding(top = if (quote == null) 24.dp else 12.dp),
+                    ) { nav.open(Route.KeepLine(t.id, watchId = w.id)) }
                 }
                 if (last != null) FadeUp(step++) {
                     Surface(

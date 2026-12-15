@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.94.47] - 2026-12-15
+- Keep a line: a new page for saving a line you liked, with the film at the top, the words big, who said it (names you've used and the cast, one tap), the moment, and which watch it goes with. Hold the mic to say the line instead of typing it.
+- While the film is playing: long-press Rivedi's icon → Keep a line. Rivedi guesses the film (the show you're watching, the title you just opened, or what you just logged), so it's a few seconds and back to the film. Tap the film to change it.
+- Lines kept before you log go with the watch when you log it later that day.
+- After a log, the ending page has "Kept a line?" right where the line shows. Title pages you've watched have a Lines section ending in "Keep a line".
+- The Lines pages add and edit through the same page; the old pop-up dialog is gone. The "Kept a line? Add it in Rewind → Lines." hint on the log is gone too.
+
 ## [0.94.46] - 2026-12-15
 - Search forgives typos and half-typed titles: "interstelar", "past lifes", "la la lnd", "shawshank redmption", "godfathr" and "interst" all put the film you meant first. It now also asks Wikipedia's "did you mean", and among close matches the film people actually read about ranks first (The Godfather before a 2022 film called Godfather; Black Panther before Wakanda Forever).
 - Title completion works again: Wikipedia had stopped accepting the way Rivedi asked for it, so it found nothing.

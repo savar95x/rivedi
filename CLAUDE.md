@@ -40,8 +40,9 @@ Sibling projects with the same conventions: `savar95x/regista` (template for thi
    of mind (free text, a "+" chip, `Watch.mood`); the title page shows them in its muted notes line (`oldNotes`).
    **Memorable is not a rescore** (0.93.17): it's how memorable a film was, whatever its score; no insight compares it
    with Overall ("grew on you / faded" is gone; the year card's "grew on me" is a rewatch scored higher). The prompt
-   reads "How memorable was it?". **0.93.18:** no story line and no line fields on the log any more (the owner); a
-   muted hint, "Kept a line? Add it in Rewind → Lines.", points there, and a spoken "quote" still becomes a line. Old
+   reads "How memorable was it?". **0.93.18:** no story line and no line fields on the log any more (the owner); lines are kept
+   on their own page (**Keep a line**, 0.94.47, see Lines below); the log shows only "The line you kept goes with this
+   watch." when it will adopt one, and a spoken "quote" still becomes a line. Old
    story lines stay in the data and still show (title page, story cards, the ending page).
    Memorable isn't on a new log: it's the later "Rate how it's stayed" prompt (card slot + title page, Edit lists it
    from 2 days on). **Removed from the UI, never from the data:** the Advanced switch, Settings → Scores and → How you
@@ -93,7 +94,7 @@ names) and `stoppedAt` (Stop watching: off the shelf, nothing lost); `scores` ax
 | `Backup.kt` | Zip export/import of journal.json + memos (merge on import). |
 | `Export.kt`, `Ladder.kt` | Export for analysis: one flat JSON via the file picker, schema in `docs/export-schema.md` (bump `Export.SCHEMA` on breaking changes). `Ladder`: the "nearest films on this score" line under each slider (sorted once, binary search). Analytics UI: Rewind's insights (0.45). |
 | `Story.kt`, `StorySheet.kt` | 1080×1920 story card drawn on a platform Canvas in the family palette, three `StoryTemplate`s (Poster, Ticket, Placard), all clear of Instagram's top bar and reply bar; Instagram ADD_TO_STORY intent with share-sheet fallback; save to Pictures/Rivedi. Opens from the title page's Story button, from Share story on the ending page (0.62, `Nav.storyFor`, an overlay over any screen since 0.78) and by itself after a backfill: the card is the app's reason to exist, keep it discoverable and beautiful. |
-| `LogScreen.kt` (layers) | **Since 0.93.16 (lighter logging):** the film card and date, Talk about it, the score (the headline; Memorable too when editing 2+ days on or once given), "If you like" (Thoughts, Why this score, State of mind; 0.93.18: no lines or story line, a hint points to Rewind → Lines), then Energy and How you watched: Setup, Attention and With as one-tap chips (`OneTap`). Nothing else. **Lines are a log field:** `Line.watchId` ties a line to its watch; the log edits that watch's lines (blank = delete on save) and saves them onto the title with `Store.saveLine`. A transcript segment starting with "quote" (`SPOKEN_LINE`, `END_QUOTE`, tested) goes to a line instead of Thoughts. |
+| `LogScreen.kt` (layers) | **Since 0.93.16 (lighter logging):** the film card and date, Talk about it, the score (the headline; Memorable too when editing 2+ days on or once given), "If you like" (Thoughts, Why this score, State of mind; 0.93.18: no lines or story line; 0.94.47: no hint either, see Lines), then Energy and How you watched: Setup, Attention and With as one-tap chips (`OneTap`). Nothing else. **Lines are a log field:** `Line.watchId` ties a line to its watch; the log edits that watch's lines (blank = delete on save) and saves them onto the title with `Store.saveLine`. A transcript segment starting with "quote" (`SPOKEN_LINE`, `END_QUOTE`, tested) goes to a line instead of Thoughts. |
 | `LogScreen.kt` (calendar) | "When did you watch it?" uses `MonthCalendar` (0.36), not Material's `DatePicker`: the stock picker's fixed min width cut off Saturday on the owner's phone. Seven weight-1 columns, locale's first weekday, 6 fixed rows, tap the month for a year grid. Don't switch back. |
 | `RewindScreen.kt` | The Rewind tab (0.40): `object Rewind` (on this day, numbers; pure, tested) and its screen. |
 | `Glow.kt`, `Shared.kt` | The poster glow (0.50) and the poster-to-page transition (0.50); see **Shared look**. |
@@ -405,8 +406,19 @@ dot, the top word, the first figure; the rest neutral) (`Chart`: Bars, Columns, 
 (`rememberInsights`). One decimal everywhere (`Insights.f1`); no averaged score shown as "your rating". No "not
 enough data" text: hidden instead. Raw counts live on the year page.
 
-**Lines** (`Title.lines`, `Line`: text, who, note, `watchId`): typed by the owner, never fetched. Mostly added in the
-log; also from a title's ⋮ or a film's lines page. Quotes use `QuoteFont` (Newsreader bundled in `res/font`;
+**Lines** (`Title.lines`, `Line`: text, who, note, `watchId`): typed or spoken by the owner, never fetched. **Keep a
+line (0.94.47, `KeepLineScreen.kt`, `Route.KeepLine(titleId?, watchId?, lineId?, quick)`): one page for every way
+in, adding and editing (the old `LineDialog` and `PickForLinePage` are gone).** Ways in: the launcher shortcut
+(`res/xml/shortcuts.xml`, action `Launch.KEEP_LINE`, handled in `MainActivity.handle` → `Launch.keepLine` →
+`Route.KeepLine(quick = true)` over whatever is open; a toast says "Line kept"), the ending page's quiet "Kept a
+line?" link (`KeepLineLink`, with the watch), the title page's Lines section (shown for any watched title, ending in
+`KeepLineRow`), and the Lines pages' buttons and Edit. `KeepLine.guess` (pure, tested): of the title page opened last
+(`LinePrefs`, this phone only), shows moved on and watches logged, the most recent in `GUESS_WINDOW` (12 h), else the
+film picker; tap the film card to change it. `KeepLine.watchFor`: the shelf watch, else a dated watch of the last two
+days, offered as the "Goes with" chip (on by default). Lines kept free (no watch) are adopted by a new log of that
+title within `ADOPT_WINDOW` (24 h, `Store.adoptLines`). Hold the mic (`HoldToSay`, audio/: a plain SpeechRecognizer
+on the mic, no recording kept) to say it. Who said it: a field plus `KeepLine.who` chips (names used on this title,
+then the cast). No sheets, no dialog but Discard. Quotes use `QuoteFont` (Newsreader bundled in `res/font`;
 `FontFamily.Serif` is sans on OxygenOS, don't go back to it). `Store.putTitle` keeps them through refreshes.
 
 **Title page** (`TitleScreen.kt`, redesigned in 0.94 to the owner's spec, "the poster is on stage"; every constant is

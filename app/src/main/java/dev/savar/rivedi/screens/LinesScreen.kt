@@ -85,8 +85,6 @@ fun LinesScreen() {
         if (q.blank) all else all.filter { (t, l) -> q.hits(haystack(listOf(l.text, l.who, l.note, t.name))) }
     }
     val films = remember(all) { linesByFilm(all) }
-    var editing by remember { mutableStateOf<Pair<Title, Line>?>(null) }
-    editing?.let { (t, l) -> LineDialog(t, l, onDismiss = { editing = null }) { Store.saveLine(t.id, it); editing = null } }
     val fab = rememberFabState()
     Box(Modifier.fillMaxSize().nestedScroll(fab.connection)) {
         Page("Lines", onBack = { nav.back() }, serif = true) { pad ->
@@ -100,9 +98,9 @@ fun LinesScreen() {
                         Empty(
                             Icons.Rounded.FormatQuote,
                             "No lines yet",
-                            "Keep the lines that stayed with you when you log, or add one here.",
-                            "Add a line",
-                            { nav.open(Route.PickForLine) },
+                            "Keep the lines that stayed with you. Long-press Rivedi's icon to keep one while you watch.",
+                            "Keep a line",
+                            { nav.open(Route.KeepLine()) },
                         )
                     }
                     return@LazyColumn
@@ -139,7 +137,7 @@ fun LinesScreen() {
                                 LineRow(
                                     l, by = attribution(t, l), shape = groupShape(i, shown.size), preview = true,
                                     onClick = { nav.open(Route.FilmLines(t.id)) },
-                                    onEdit = { editing = t to l },
+                                    onEdit = { nav.open(Route.KeepLine(t.id, lineId = l.id)) },
                                     onDelete = { Store.deleteLine(t.id, l.id) },
                                 )
                             }
@@ -151,8 +149,8 @@ fun LinesScreen() {
         FoldingFab(
             expanded = fab.expanded,
             icon = Icons.Rounded.FormatQuote,
-            text = "Add a line",
-            onClick = { nav.open(Route.PickForLine) },
+            text = "Keep a line",
+            onClick = { nav.open(Route.KeepLine()) },
             modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
         )
     }
@@ -300,14 +298,10 @@ private fun LineRow(
 fun FilmLinesPage(titleId: String) {
     val nav = LocalNav.current
     val t = Store.title(titleId)
-    var editing by remember { mutableStateOf<Line?>(null) }
-    var adding by remember { mutableStateOf(false) }
     if (t == null) {
         Page("Lines", onBack = { nav.back() }, serif = true) { }
         return
     }
-    editing?.let { l -> LineDialog(t, l, onDismiss = { editing = null }) { Store.saveLine(t.id, it); editing = null } }
-    if (adding) LineDialog(t, null, onDismiss = { adding = false }) { Store.saveLine(t.id, it); adding = false }
     val lines = t.lines.sortedByDescending { it.createdAt }
     val fab = rememberFabState()
     Box(Modifier.fillMaxSize().nestedScroll(fab.connection)) {
@@ -331,7 +325,7 @@ fun FilmLinesPage(titleId: String) {
                             LineRow(
                                 l, by = byline(l), shape = groupShape(i, lines.size), preview = false,
                                 onClick = {},
-                                onEdit = { editing = l },
+                                onEdit = { nav.open(Route.KeepLine(t.id, lineId = l.id)) },
                                 onDelete = { Store.deleteLine(t.id, l.id) },
                             )
                         }
@@ -342,86 +336,9 @@ fun FilmLinesPage(titleId: String) {
         FoldingFab(
             expanded = fab.expanded,
             icon = Icons.Rounded.FormatQuote,
-            text = "Add a line",
-            onClick = { adding = true },
+            text = "Keep a line",
+            onClick = { nav.open(Route.KeepLine(t.id)) },
             modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
         )
-    }
-}
-
-/** Add or edit a line: the words, then who said it and where, both optional. */
-@Composable
-fun LineDialog(t: Title, line: Line?, onDismiss: () -> Unit, onSave: (Line) -> Unit) {
-    var text by remember { mutableStateOf(line?.text.orEmpty()) }
-    var who by remember { mutableStateOf(line?.who.orEmpty()) }
-    var note by remember { mutableStateOf(line?.note.orEmpty()) }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(if (line == null) "A line from ${t.name}" else "Edit line") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                OutlinedTextField(
-                    text, { text = it }, label = { Text("The line") }, minLines = 3,
-                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                OutlinedTextField(
-                    who, { who = it.take(60) }, label = { Text("Who said it") }, singleLine = true,
-                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                OutlinedTextField(
-                    note, { note = it.take(80) }, label = { Text("Where (optional)") }, placeholder = { Text("The docking scene") }, singleLine = true,
-                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
-        },
-        confirmButton = {
-            TextButton(
-                onClick = {
-                    val clean = text.trim().removeSurrounding("\"").removeSurrounding("“", "”").trim()
-                    onSave((line ?: Line(text = clean)).copy(text = clean, who = who.trim(), note = note.trim()))
-                },
-                enabled = text.isNotBlank(),
-            ) { Text("Save") }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
-    )
-}
-
-/**
- * Which film is the line from? Everything you've logged (most recent first), then your watchlist, with a search.
- * Picking one asks for the line; saving comes back here to Lines.
- */
-@Composable
-fun PickForLinePage() {
-    val nav = LocalNav.current
-    var query by remember { mutableStateOf("") }
-    val titles = remember(Store.titles) {
-        val logged = Store.diary().mapNotNull { Store.title(it.titleId) }.distinctBy { it.id }
-        logged + Store.watchlist().filter { w -> logged.none { it.id == w.id } }
-    }
-    val shown = remember(titles, query) { Query(query).let { q -> if (q.blank) titles else titles.filter { q.hits(haystack(titleText(it))) } } }
-    var chosen by remember { mutableStateOf<Title?>(null) }
-    chosen?.let { t -> LineDialog(t, null, onDismiss = { chosen = null }) { Store.saveLine(t.id, it); chosen = null; nav.back() } }
-    Page("Which film?", onBack = { nav.back() }) { pad ->
-        LazyColumn(Modifier.fillMaxSize().padding(pad), state = rememberKeptListState("lines-2"), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 32.dp)) {
-            item("search") { SearchField(query, { query = it }, "Search your titles", Modifier.padding(top = 4.dp, bottom = 12.dp)) }
-            shown.forEachIndexed { i, t ->
-                item(key = t.id) {
-                    Box(Modifier.padding(bottom = if (i == shown.lastIndex) 0.dp else ListGap)) {
-                        Pill(onClick = { chosen = t }, shape = groupShape(i, shown.size)) {
-                            Poster(t, 40.dp, corner = 6.dp, showName = false)
-                            Spacer(Modifier.width(14.dp))
-                            Column(Modifier.weight(1f)) {
-                                Text(t.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                YearLine(t)
-                            }
-                        }
-                    }
-                }
-            }
-        }
     }
 }

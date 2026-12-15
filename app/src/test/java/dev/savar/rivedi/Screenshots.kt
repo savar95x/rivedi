@@ -518,6 +518,42 @@ class Screenshots {
         Store.saveLine(first.id, Line(id = "m2", text = words[1], createdAt = 1_700_000_000_200L))
     }
 
+    // ---------- 0.94.47: Keep a line ----------
+
+    /** A new line from the title page: the film card, the empty serif field, who said it from the cast. */
+    @Test fun keepLineNew() {
+        Fixtures.seed()
+        shot("keep_line_new_dark") { RivediRoot(preview = true, startRoute = Route.KeepLine(Fixtures.interstellar.id)) }
+    }
+
+    /** Editing a kept line: the words, who, the moment and the watch it goes with. */
+    @Test fun keepLineEdit() {
+        Fixtures.seed()
+        Store.saveLine(Fixtures.interstellar.id, Line(id = "k1", text = "A line kept from the film, long enough to wrap onto a second line.", who = "Someone", note = "The docking scene", watchId = "w1"))
+        shot("keep_line_edit_dark") { RivediRoot(preview = true, startRoute = Route.KeepLine(Fixtures.interstellar.id, lineId = "k1")) }
+    }
+
+    /** From the app shortcut: the film guessed from what was just logged. */
+    @Test fun keepLineQuick() {
+        Fixtures.seed()
+        shot("keep_line_quick_dark") { RivediRoot(preview = true, startRoute = Route.KeepLine(quick = true)) }
+    }
+
+    /** The ending page after a log, with its quiet "Kept a line?" link. */
+    @Test fun closingKeepLine() {
+        Fixtures.seed()
+        shot("closing_keep_line_dark") { RivediRoot(preview = true, startRoute = Route.Closing("w1")) }
+    }
+
+    /** The title page's Lines section with a line and "Keep a line" under it. */
+    @Test
+    @Config(sdk = [35], qualifiers = "w411dp-h2600dp-xxhdpi")
+    fun titleKeepLine() {
+        Fixtures.seed()
+        Store.saveLine(Fixtures.interstellar.id, Line(id = "k2", text = "A short one.", who = "Someone"))
+        shot("title_keep_line_dark") { RivediRoot(preview = true, startRoute = Route.TitlePage(Fixtures.interstellar.id)) }
+    }
+
     @Test fun rewindEmpty() {
         Fixtures.seed(); Store.seed(emptyList(), emptyList())
         shot("rewind_empty_dark") { RivediRoot(preview = true, startTab = Tab.REWIND) }

@@ -133,6 +133,15 @@ fixed. Check every change against them. If a change needs to break one, ask the 
   rows), **Starring** (top 3 names, 15.5 sp cream, 13 dp padding, white 6 % hairlines; then "Directed by **X**" /
   "Created by", names search Google; 0.94.1's "Released …" line under it was removed in 0.94.2), then an outlined 52 dp "Search on Google" pill (white 10 % border). Cards and
   buttons 20 dp in, text 24 dp. No other boxes, chips or dividers. The serif is for the name only on this page.
+- **Keep a line (0.94.47, `KeepLinePage`): a task page like Log.** Small fixed serif bar ("Keep a line" / "Edit line",
+  Delete in it when editing, with Undo), no page glow. The film card (the log's `FilmCard` look, blurred poster under
+  the surface at 84 %, "Change" muted at its end; tap → "Which film?"). 28 dp, the words in the serif italic 27 / 36 sp,
+  cream, cream cursor, borderless; placeholder muted at 60 %. Labels in small spaced caps 24 dp from the edge, 34 dp
+  then 26 dp above: Who said it (a `SoftField` + up to 6 cream-selected `FilterChip`s), The moment · optional (a
+  `SoftField`). "Goes with" muted + a chip "Your watch · Today". Bottom, above the keyboard: a muted hint line, then a
+  58 dp coral circle with the ink mic (hold to say it, grows 1.12 while listening; the one coral thing on the page) and
+  a 58 dp fully round cream **Keep it**. The ending page's link and the title page's row are muted text ("Kept a
+  line?  ›", "+ Keep a line"), never buttons.
 - **Entry page (0.94.35, `EntryPage`): the title page's language for one watch.** The title page's top bar (back · ⋮
   with Edit, Share to story, Delete; the name fades in in the serif). A small stage: poster 96 dp (12 dp corners, the
   same shadow and hairline), 22 dp, the name in the serif 28 / 32 sp centred, 12 dp, the date line (`DateLine`: the day,

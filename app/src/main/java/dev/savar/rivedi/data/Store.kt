@@ -312,6 +312,18 @@ object Store {
         changed()
     }
 
+    /**
+     * Lines kept on their own from this title since [since] (0.94.47: kept from the app shortcut before you logged)
+     * now go with [watchId]. Nothing changes, and nothing syncs, when there are none.
+     */
+    fun adoptLines(titleId: String, watchId: String, since: Long) {
+        val t = titles[titleId] ?: return
+        val lines = KeepLine.adopt(t.lines, watchId, since)
+        if (lines == t.lines) return
+        titles = titles + (titleId to t.copy(lines = lines, updatedAt = System.currentTimeMillis()))
+        changed()
+    }
+
     /** Every line you've kept, newest first, with its title. */
     fun lines(): List<Pair<Title, Line>> =
         titles.values.filter { !it.gone }.flatMap { t -> t.lines.map { t to it } }.sortedByDescending { it.second.createdAt }

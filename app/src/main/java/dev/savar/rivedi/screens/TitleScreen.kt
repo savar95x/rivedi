@@ -15,6 +15,7 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.text.withLink
 import androidx.compose.material.icons.rounded.Replay
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.core.animateFloatAsState
@@ -128,6 +129,8 @@ fun TitleScreen(id: String, from: String? = null) {
         return
     }
     val watches = Store.watchesOf(id).sortedWith(compareByDescending<Watch> { it.day }.thenByDescending { it.createdAt })
+    // The title you opened last is the film Keep a line guesses from the app shortcut (0.94.47).
+    LaunchedEffect(id) { LinePrefs.opened(ctx, id) }
     var deleteTitle by remember { mutableStateOf(false) }
     var link by remember { mutableStateOf(false) }
     val linkScope = rememberCoroutineScope()
@@ -204,9 +207,15 @@ fun TitleScreen(id: String, from: String? = null) {
                 }
             }
 
-            // Lines you kept from it (0.38), as plain rows like the cast: their home is Rewind → Lines.
-            if (t.lines.isNotEmpty()) {
-                item(key = "lines") { SpacedCaps(if (t.lines.size == 1) "A line you kept" else "Lines you kept · ${t.lines.size}", Modifier.padding(top = 34.dp)) }
+            // Lines you kept from it (0.38), as plain rows like the cast, then "Keep a line" (0.94.47). A title you've
+            // watched always has the section; one you haven't only once it holds a line.
+            if (t.lines.isNotEmpty() || watches.isNotEmpty()) {
+                item(key = "lines") {
+                    SpacedCaps(
+                        when (t.lines.size) { 0 -> "Lines"; 1 -> "A line you kept"; else -> "Lines you kept · ${t.lines.size}" },
+                        Modifier.padding(top = 34.dp),
+                    )
+                }
                 val lines = t.lines.asReversed()
                 lines.forEachIndexed { i, l ->
                     item(key = "line:" + l.id) {
@@ -218,6 +227,7 @@ fun TitleScreen(id: String, from: String? = null) {
                         )
                     }
                 }
+                item(key = "line:add") { KeepLineRow(divider = lines.isNotEmpty()) { nav.open(Route.KeepLine(t.id)) } }
             }
 
             // Starring: the top-billed cast, then who made it. Names open a Google search.
@@ -623,6 +633,20 @@ private fun PlainRow(text: String, sub: String? = null, divider: Boolean, onClic
         Column(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 13.dp)) {
             Text(text, style = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.5.sp), color = MaterialTheme.colorScheme.onSurface)
             if (sub != null) Text(sub, style = rowSub(), color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 2.dp))
+        }
+    }
+}
+
+/** The lines section's last row (0.94.47): "+ Keep a line", muted, in the plain rows' rhythm. */
+@Composable
+private fun KeepLineRow(divider: Boolean, onClick: () -> Unit) {
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp)) {
+        if (divider) Box(Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = 0.06f)))
+        Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Rounded.Add, null, tint = muted, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(8.dp))
+            Text("Keep a line", style = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.5.sp), color = muted)
         }
     }
 }

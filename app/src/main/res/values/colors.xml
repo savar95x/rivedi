@@ -2,4 +2,6 @@
 <resources>
     <!-- Brand.Ink: the app is dark only (0.93.12). -->
     <color name="splash_bg">#FF0F0F11</color>
+    <!-- Keep a line shortcut icon tile (0.94.47): the cards' ink. -->
+    <color name="shortcut_bg">#FF1B1B1E</color>
 </resources>
