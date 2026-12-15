@@ -957,13 +957,13 @@ class ModelTest {
             Watch(id = "e", titleId = "e", day = d, scores = mapOf("overall" to 64)),
         )
         val g = groupByRating(ws, "overall")
-        assertEquals(listOf("Goated", "Great", "Good", "Decent", "Unrated"), g.map { it.first })
+        assertEquals(listOf("Goated", "Great", "Worth it", "Not for me", "Unrated"), g.map { it.first })
         assertEquals(listOf("c"), g[0].second.map { it.id })
-        // The owner's bands (0.94.15): 9+, 8 – 8.9, 7 – 7.9, 6 – 6.9, below 6.
+        // The owner's bands (0.94.67): 9+ Goated, 8+ Great, 7.5+ Good, 7+ Worth it, under 7 Not for me.
         assertEquals(Band.GOAT, Band.of(100)); assertEquals(Band.GOAT, Band.of(90)); assertEquals(Band.TOP, Band.of(89))
-        assertEquals(Band.TOP, Band.of(80)); assertEquals(Band.HIGH, Band.of(79)); assertEquals(Band.HIGH, Band.of(70))
-        assertEquals(Band.MID, Band.of(69)); assertEquals(Band.MID, Band.of(60)); assertEquals(Band.LOW, Band.of(59))
-        assertEquals("Not my type", Band.of(10).label); assertEquals(Band.NONE, Band.of(null))
+        assertEquals(Band.TOP, Band.of(80)); assertEquals(Band.HIGH, Band.of(79)); assertEquals(Band.HIGH, Band.of(75))
+        assertEquals(Band.MID, Band.of(74)); assertEquals(Band.MID, Band.of(70)); assertEquals(Band.LOW, Band.of(69))
+        assertEquals("Not for me", Band.of(10).label); assertEquals("Worth it", Band.of(72).label); assertEquals(Band.NONE, Band.of(null))
     }
 
     @Test fun compactFacts() {
@@ -1018,9 +1018,9 @@ class ModelTest {
         assertEquals(listOf("ADDED_NEW", "ADDED_OLD", "IMDB"), ListSort.entries.map { it.name })
         assertEquals(listOf("Newest added", "Oldest added", "IMDb rating"), ListSort.entries.map { it.label })
         assertEquals(null, ListSort.entries.firstOrNull { it.name == "YEAR_NEW" })
-        // IMDb bands, as the Diary's (0.94.15: 8.6 Great, 7.0 Good).
+        // IMDb bands, as the Diary's (0.94.67: 8.6 Great, 7.0 Worth it).
         Imdb.seed(mapOf("tt1" to "8.6", "tt2" to "7.0"))
-        assertEquals(listOf("Great", "Good", "No IMDb rating"), sections(listOf(c, ib.copy(imdb = "tt2"), a.copy(imdb = "tt1")), ListSort.IMDB).map { it.first })
+        assertEquals(listOf("Great", "Worth it", "No IMDb rating"), sections(listOf(c, ib.copy(imdb = "tt2"), a.copy(imdb = "tt1")), ListSort.IMDB).map { it.first })
         Imdb.seed(emptyMap())
     }
 
@@ -1258,7 +1258,7 @@ class ModelTest {
         val ts = (1..7).map { film("b$it") }
         val ws = ts.mapIndexed { i, t -> seen(t, listOf(95, 85, 82, 75, 65, 50, null)[i]) }
         val taste = RewindStats.taste(ins(ts, ws))!!
-        assertEquals(listOf(Band.GOAT to 1, Band.TOP to 2, Band.HIGH to 1, Band.MID to 1, Band.LOW to 1), taste.bands) // unrated left out
+        assertEquals(listOf(Band.GOAT to 1, Band.TOP to 2, Band.HIGH to 1, Band.MID to 0, Band.LOW to 2), taste.bands) // unrated left out
         assertEquals(6, taste.rated)
         assertEquals("Most of what you've watched was Good or better.", taste.phrase.text)
         assertEquals("Good", taste.phrase.word)
@@ -1268,7 +1268,7 @@ class ModelTest {
         assertEquals(null, RewindStats.taste(ins(ts, ws.take(4))))
         val year = ws.take(4) + seen(ts[4], 80, daysAgo = 400)
         assertEquals(null, RewindStats.taste(ins(ts, year, span = Span.YEAR)))
-        assertEquals("8.0–8.9", RewindStats.range(Band.TOP)); assertEquals("9.0+", RewindStats.range(Band.GOAT)); assertEquals("under 6.0", RewindStats.range(Band.LOW))
+        assertEquals("8+", RewindStats.range(Band.TOP)); assertEquals("9+", RewindStats.range(Band.GOAT)); assertEquals("7.5+", RewindStats.range(Band.HIGH)); assertEquals("under 7", RewindStats.range(Band.LOW))
     }
 
     @Test fun rewindTiles() {
@@ -1282,9 +1282,9 @@ class ModelTest {
         val ws = ts.zip(listOf(90, 85, 70, 80, 60, 50)).map { (t, sc) -> seen(t, sc) }
         val tiles = RewindStats.tiles(ins(ts, ws)).associateBy { it.id }
         assertEquals(listOf("genre", "director", "runtime", "decade"), RewindStats.tiles(ins(ts, ws)).map { it.id })
-        assertEquals("Drama" to "4 films · 3 Great or better", tiles.getValue("genre").let { it.value to it.sub })
-        assertEquals("Christopher Nolan" to "2 films, all Great+", tiles.getValue("director").let { it.value to it.sub })
-        assertEquals("2h 30m or longer" to "2 of 3 Great or better", tiles.getValue("runtime").let { it.value to it.sub })
+        assertEquals("Drama" to "4 films · 3 at 8+", tiles.getValue("genre").let { it.value to it.sub })
+        assertEquals("Christopher Nolan" to "2 films, all 8+", tiles.getValue("director").let { it.value to it.sub })
+        assertEquals("2h 30m or longer" to "2 of 3 at 8+", tiles.getValue("runtime").let { it.value to it.sub })
         assertEquals("The 2010s" to "4 films · then the 1990s", tiles.getValue("decade").let { it.value to it.sub })
         // One Nolan isn't a director to speak of; two runtime groups are needed to name a sweet spot.
         val fewer = RewindStats.tiles(ins(ts.drop(1), ws.drop(1))).map { it.id }
@@ -1300,7 +1300,7 @@ class ModelTest {
         val s = RewindStats.setups(ins(ts, ws))!!
         assertEquals(listOf(WatchPlace.CINEMA, WatchPlace.TV_LAPTOP), s.rows.map { it.place }) // one on the phone isn't enough
         assertEquals(3 to 3, s.rows[0].great to s.rows[0].rated); assertEquals(1 to 4, s.rows[1].great to s.rows[1].rated)
-        assertEquals("Your best nights are at the cinema: 3 of 3 were Great or better.", s.phrase.text)
+        assertEquals("Your best nights are at the cinema: 3 of 3 were 8+.", s.phrase.text)
         assertEquals(null, RewindStats.setups(ins(ts, ws.take(3) + ws.last())))
     }
 
@@ -1436,13 +1436,13 @@ class ModelTest {
         )
         val ws = ts.mapIndexed { k, t -> seen(t, listOf(92, 88, 81, 75, 64, 50)[k], daysAgo = 10L + k) }
         val bands = RewindDetails.of(ins(ts, ws), "bands")!!
-        assertEquals(listOf("Goated", "Great", "Good", "Decent", "Not my type"), bands.groups.map { it.heading })
-        assertEquals("2 · 8.0\u20138.9", bands.groups[1].aside)
+        assertEquals(listOf("Goated", "Great", "Good", "Not for me"), bands.groups.map { it.heading })
+        assertEquals("2 · 8+", bands.groups[1].aside)
         assertEquals(listOf("B", "C"), bands.groups[1].rows.map { it.label })
         assertEquals(88, bands.groups[1].rows[0].score)
         val genre = RewindDetails.of(ins(ts, ws), "genre")!!
         assertEquals("Drama", genre.groups[0].heading)
-        assertEquals("4 films · 3 Great+", genre.groups[0].aside)
+        assertEquals("4 films · 3 at 8+", genre.groups[0].aside)
         assertEquals(listOf("A", "B", "C", "E"), genre.groups[0].rows.map { it.label }) // best first
         assertEquals(listOf("Christopher Nolan"), RewindDetails.of(ins(ts, ws), "director")!!.groups.map { it.heading })
         val decades = RewindDetails.of(ins(ts, ws), "decade")!!
@@ -1475,9 +1475,9 @@ class ModelTest {
         val ws = listOf(at(ts[0], 90, "cinema", "locked_in"), at(ts[1], 70, "cinema", "half"), at(ts[2], 85, "phone", "locked_in"), at(ts[3], 60, "phone", "half"))
         val d = RewindDetails.of(ins(ts, ws), "setups")!!
         assertEquals(listOf("Setup", "Attention"), d.groups.map { it.heading })
-        assertEquals("1 of 2 Great+", d.groups[0].rows[0].value)
+        assertEquals("1 of 2 at 8+", d.groups[0].rows[0].value)
         assertEquals(listOf("Locked in", "Half-watching"), d.groups[1].rows.map { it.label })
-        assertEquals("2 of 2 Great+", d.groups[1].rows[0].value)
+        assertEquals("2 of 2 at 8+", d.groups[1].rows[0].value)
         // Rhythm: the streaks, the seven weekdays and the months that have watches.
         val hs = (1..12).map { film("h$it") }
         val ago = listOf(6L, 13, 20, 27, 34, 41, 1, 2, 3, 50, 60, 70)

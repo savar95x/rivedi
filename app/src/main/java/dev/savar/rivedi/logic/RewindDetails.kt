@@ -84,7 +84,7 @@ object RewindDetails {
         else -> ""
     }
 
-    private fun greats(n: Int, g: Int, noun: String) = if (g > 0) "$n $noun · $g Great+" else "$n $noun"
+    private fun greats(n: Int, g: Int, noun: String) = if (g > 0) "$n $noun · $g at ${Band.GREAT}" else "$n $noun"
 
     /** Each title of a group as a poster row with its latest score in the span, best first. */
     private fun titleRows(i: RewindStats.View, ts: List<Title>): List<Row> {
@@ -108,7 +108,7 @@ object RewindDetails {
         return Detail("bands", title("bands"), taste.phrase, groups)
     }
 
-    /** Genres, directors, runtime or decades: each group with its count and how many were Great or better, then its titles. */
+    /** Genres, directors, runtime or decades: each group with its count and how many were 8+, then its titles. */
     private fun grouped(src: InsightInput, id: String): Detail? {
         val i = RewindStats.View(src)
         val tile = RewindStats.tiles(src).firstOrNull { it.id == id }
@@ -139,14 +139,14 @@ object RewindDetails {
         return Detail(id, title(id), phrase, groups)
     }
 
-    /** How you watch: Setup, Attention and With, each choice with how many of its films were Great or better. */
+    /** How you watch: Setup, Attention and With, each choice with how many of its films were 8+. */
     private fun setups(src: InsightInput): Detail? {
         val i = RewindStats.View(src)
         fun <T> group(heading: String, of: (Watch) -> T?, label: (T) -> String): Group? {
             val rows = i.rated.mapNotNull { r -> of(r.second)?.let { it to r } }.groupBy({ it.first }, { it.second })
                 .map { (k, rs) -> Triple(k, rs.count { it.third >= 80 }, rs.size) }
                 .sortedWith(compareByDescending<Triple<T, Int, Int>> { it.third }.thenByDescending { it.second })
-                .map { (k, g, n) -> Row(label(k), if (n == 1) "1 rated" else "$n rated", value = "$g of $n Great+") }
+                .map { (k, g, n) -> Row(label(k), if (n == 1) "1 rated" else "$n rated", value = "$g of $n at ${Band.GREAT}") }
             return rows.takeIf { it.isNotEmpty() }?.let { Group(heading, rows = it) }
         }
         val groups = listOfNotNull(

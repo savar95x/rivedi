@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.94.67] - 2026-12-15
+- One set of words for scores everywhere in the app: Goated is 9 and up, Great is 8 and up, Good is 7.5 and up, Worth it is 7 and up, and Not for me is under 7. The Diary's rating groups, its filter, the Watchlist's IMDb groups and Rewind all use them.
+- Counts now say "3 at 8+" instead of "3 Great or better", and the Rewind legend shows 9+, 8+, 7.5+, 7+ and under 7.
+- Only a Goated score's pill is coral now. Every other score has a quiet cream pill, so the 9s stand out.
+
 ## [0.94.66] - 2026-12-15
 - The memo migration is finished, so its banner and the code behind it are gone. New memos are still saved in the smaller packed format.
 

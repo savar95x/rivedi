@@ -469,7 +469,7 @@ private fun TasteRow(tile: RewindStats.Tile, shape: androidx.compose.ui.graphics
     }
 }
 
-/** 5. How you watch: per setup, how many were Great or better, as a share bar; the leading setup's bar in coral. */
+/** 5. How you watch: per setup, how many were 8+, as a share bar; the leading setup's bar in coral. */
 @Composable
 private fun SetupsCard(s: RewindStats.Setups, onOpen: () -> Unit) {
     val scheme = MaterialTheme.colorScheme

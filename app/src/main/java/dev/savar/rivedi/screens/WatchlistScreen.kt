@@ -179,8 +179,8 @@ private fun grouped(titles: List<Title>, sort: ListSort, today: LocalDate): List
         ListSort.ADDED_NEW, ListSort.ADDED_OLD -> { t -> monthHeading(t.watchlistAt, today) }
         // The Diary's bands on IMDb's score (0.93: one unheaded group read as "Everything else").
         ListSort.IMDB -> { t -> Band.of(Critics.imdb(t)?.let { (it * 10).roundToInt() }).let {
-            // IMDb's score, not yours: "Not my type" would be wrong here (0.94.15).
-            when (it) { Band.NONE -> "No IMDb rating"; Band.LOW -> "Below 6"; else -> it.label }
+            // IMDb's score, not yours: "Not for me" would be wrong here (0.94.15).
+            when (it) { Band.NONE -> "No IMDb rating"; Band.LOW -> "Below 7"; else -> it.label }
         } }
     }
     if (key == null) return listOf(null to list)

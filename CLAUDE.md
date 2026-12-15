@@ -23,7 +23,7 @@ Sibling projects with the same conventions: `savar95x/regista` (template for thi
    removed it in 0.10.0 so there is one sign-in and nothing to host: don't bring it back.)
 5. **The headline score is the rating; verdict tiers were deleted (0.40, the owner's call; hidden since 0.22).** The
    *first* score in Settings → Scores is the **headline** (Overall since 0.15, rated by hand). It's what the Diary
-   sorts and filters by, in `Band`s (0.94.15, the owner's: 9+ Goated, 8–8.9 Great, 7–7.9 Good, 6–6.9 Decent, below 6 Not my type, unrated). Scores are 0.0–10.0, shown
+   sorts and filters by, in `Band`s (0.94.67, the owner's, one set of words everywhere: 9+ Goated, 8+ Great, 7.5+ Good, 7+ Worth it, under 7 Not for me, unrated; counts say "3 at 8+"; a score shows its pill or its word, never both, never a range). Scores are 0.0–10.0, shown
    with one decimal ("7.0", "8.5"), except a perfect score, which reads "10": **the owner's choice (0.79), not a bug,
    don't "fix" it to "10.0"**. Every score on screen and on the cards goes through `Scores.text` (Int tenths, or a
    Double for averages; `Insights.f1` delegates to it), never a format string of its own; the slider snaps to halves, − / + move a tenth. Keep it small beside the title: the owner
@@ -333,7 +333,7 @@ grid, three across, `GALLERY_GAP` 2 dp, 4 dp corners (`GalleryTile` in Browse.kt
 (the scrollbar bubble still names the month or band). **0.93.1:** the wall starts right under the search bar (no
 year line or card slot in Gallery: they belong to reading the diary, in List), 16 dp below the search
 bar (0.93.2, as the Watchlist's wall sits under its pill); **long-press opens the anchored window** (0.93.11, the owner's design, "mockup v2", replacing 0.93.2–0.93.10's
-peek; see **Long-press** above). Sorts: **Date watched** (months) and **Rating** (`Band`s named Goated/Great/Good/Decent/Not my type/Unrated). Search covers your notes too (index built off the main thread).
+peek; see **Long-press** above). Sorts: **Date watched** (months) and **Rating** (`Band`s named Goated/Great/Good/Worth it/Not for me/Unrated). Search covers your notes too (index built off the main thread).
 
 **Year page** (`YearPage` in `Spotlight.kt`): year chips, the numbers card (0.76: films and hours of film, then
 seasons and hours of shows, the latter only where TVmaze counted the episodes), facts
@@ -365,7 +365,7 @@ it replaced Posters in 0.93.5, a saved `LARGE` reads as Gallery: Watching then
 the watchlist as one poster grid, no headings or captions, `GALLERY_TOP` under the header; long-press opens the window, as everywhere).
 **Sorts (0.94.30, the owner: three plain rows, no arrows or tap-again flips):** **Newest added** (the default,
 `ADDED_NEW`), **Oldest added** (`ADDED_OLD`) and **IMDb rating** (`IMDB`; in the Diary's `Band`s on IMDb's score:
-Goated, Great, Good, Decent, "Below 6" (never "Not my type": it's IMDb's score), then "No IMDb rating"; Metascore and Tomatoes fill in late and sort badly). **The Pinned
+Goated, Great, Good, Worth it, "Below 7" (never "Not for me": it's IMDb's score), then "No IMDb rating"; Metascore and Tomatoes fill in late and sort badly). **The Pinned
 section shows on Added, newest and oldest first** (0.94.28, the owner's ask; before, newest only); by IMDb, pinned titles sit in their place.
 Month headings are the Diary's (`Fmt.month`: "December", "October 2025"; "This month"/"Last month" went in 0.93).
 Release year (Newest/Oldest first) was removed in 0.91: don't bring it back. Removed enum names (`YEAR_NEW`,
@@ -405,8 +405,8 @@ the day kept; Shuffle deals another via `LinesPrefs.seed`/`nextDeal`, Share → 
 `Story.lineCard`, Placard style; "All n" → `Route.AllLines`; lines kept in the period, or all of them when none),
 **4. Your taste** (`TasteCard`: a serif sentence with the band word coral, a neutral strip split by `Band`, a legend
 of counts; then up to four tiles: most watched genre, your director (2+ films), sweet spot (the runtime bucket with the
-highest share of Great or better), decade; a tile hides below its bar, fewer than two show as plain rows) and **5. How
-you watch** (`SetupsCard`: per Setup, "8 of 9" Great or better as a share bar, the lead coral; only once two setups
+highest share at 8+), decade; a tile hides below its bar, fewer than two show as plain rows) and **5. How
+you watch** (`SetupsCard`: per Setup, "8 of 9 at 8+" as a share bar, the lead coral; only once two setups
 hold 3+ rated titles), then (0.94.55) **6. Your rhythm** (`RhythmCard`: a square a day, weeks as columns, Monday on
 top, neutral steps, today coral; the last 26 weeks this year (never before 1 January), the last 52 for All time;
 "Longest run · 6 days, 3–8 Dec"; `WeekdaysCard` a card of its own, so each keeps one coral: "Saturdays are for
@@ -424,7 +424,7 @@ enough data" text: hidden instead.
 **Rewind detail pages** (0.94.60, the owner's mockup 4): every Rewind card and taste tile opens
 `Route.RewindDetail(id)` → `RewindDetailPage` (`screens/RewindDetailScreen.kt`), ids in `RewindDetails.IDS`: bands,
 genre, director, runtime, decade, setups, rhythm, watchlist, voice, crowd. Each page: the same `QuietSwitch` period
-line, the section's sentence in a card, then groups (`GroupHeading` with a count aside such as "6 films · 4 Great+")
+line, the section's sentence in a card, then groups (`GroupHeading` with a count aside such as "6 films · 4 at 8+")
 of rows: a title as a `PosterRow` with a muted line and its own `ScorePill`, or a plain label with a count on the right.
 Share in the top bar → `Route.DetailCard(id)` → `Story.detailCard`, Placard cream, no review text. **You and the crowd**
 (`RewindDetails.crowd`, 5+ rated films with IMDb ratings): "You rate above IMDb on 29 of 46 films. Your hottest take:

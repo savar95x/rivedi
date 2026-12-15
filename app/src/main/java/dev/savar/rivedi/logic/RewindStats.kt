@@ -102,7 +102,7 @@ object RewindStats {
     // ---------- 4. Your taste ----------
 
     data class Taste(
-        /** Goated to Not my type, each with how many titles landed there; unrated left out. */
+        /** Goated to Not for me, each with how many titles landed there; unrated left out. */
         val bands: List<Pair<Band, Int>>,
         val rated: Int,
         val phrase: Phrase,
@@ -140,7 +140,7 @@ object RewindStats {
         return listOfNotNull(genre(i), director(i), sweetSpot(i), decade(i))
     }
 
-    private fun greatLine(n: Int, g: Int, noun: String) = if (g > 0) "$n $noun · $g Great or better" else "$n $noun"
+    private fun greatLine(n: Int, g: Int, noun: String) = if (g > 0) "$n $noun · $g at ${Band.GREAT}" else "$n $noun"
 
     private fun genre(i: View): Tile? {
         val by = i.seen.flatMap { t -> Genres.of(t).map { it to t } }.groupBy({ it.first }, { it.second })
@@ -156,7 +156,7 @@ object RewindStats {
         ) ?: return null
         if (ts.size < Insights.MIN_DIRECTOR) return null
         val g = ts.count { it.id in i.great }
-        val sub = if (g == ts.size) "${ts.size} films, all Great+" else greatLine(ts.size, g, "films")
+        val sub = if (g == ts.size) "${ts.size} films, all ${Band.GREAT}" else greatLine(ts.size, g, "films")
         return Tile("director", "Your director", d, sub, ts.map { it.id })
     }
 
@@ -170,7 +170,7 @@ object RewindStats {
         ).value
         val g = rs.count { it.third >= 80 }
         if (g == 0) return null
-        return Tile("runtime", "Sweet spot", label, "$g of ${rs.size} Great or better", rs.sortedByDescending { it.third }.map { it.first.id })
+        return Tile("runtime", "Sweet spot", label, "$g of ${rs.size} at ${Band.GREAT}", rs.sortedByDescending { it.third }.map { it.first.id })
     }
 
     private fun decade(i: View): Tile? {
@@ -183,13 +183,13 @@ object RewindStats {
         return Tile("decade", "Decade", "The ${top.key}s", sub, top.value.map { it.id })
     }
 
-    /** A band's range in scores, for the legend: "9.0+", "8.0–8.9", "under 6.0". */
+    /** A band's range in scores, for the legend: "9+", "8+", "7.5+", "7+", "under 7". */
     fun range(b: Band): String = when (b) {
-        Band.GOAT -> Scores.text(90) + "+"
-        Band.TOP -> Scores.text(80) + "\u2013" + Scores.text(89)
-        Band.HIGH -> Scores.text(70) + "\u2013" + Scores.text(79)
-        Band.MID -> Scores.text(60) + "\u2013" + Scores.text(69)
-        Band.LOW -> "under " + Scores.text(60)
+        Band.GOAT -> "9+"
+        Band.TOP -> "8+"
+        Band.HIGH -> "7.5+"
+        Band.MID -> "7+"
+        Band.LOW -> "under 7"
         Band.NONE -> ""
     }
 
@@ -209,7 +209,7 @@ object RewindStats {
         WatchPlace.PHONE -> "on your phone"
     }
 
-    /** Per setup, how many rated titles were Great or better, best first. Only once two setups hold 3 or more. */
+    /** Per setup, how many rated titles were 8+, best first. Only once two setups hold 3 or more. */
     fun setups(src: InsightInput): Setups? {
         val i = View(src)
         val rows = WatchPlace.entries.mapNotNull { p ->
@@ -219,7 +219,7 @@ object RewindStats {
         if (rows.size < 2) return null
         val best = rows.first()
         val phrase = if (best.share - rows.last().share < 0.15) Phrase("Where you watch barely changes how a film lands with you.")
-        else Phrase("Your best nights are ${where(best.place)}: ${best.great} of ${best.rated} were Great or better.")
+        else Phrase("Your best nights are ${where(best.place)}: ${best.great} of ${best.rated} were ${Band.GREAT}.")
         return Setups(rows, phrase)
     }
 

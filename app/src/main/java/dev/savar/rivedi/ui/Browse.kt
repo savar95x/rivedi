@@ -226,21 +226,25 @@ object Genres {
 }
 
 /**
- * Score bands for sorting and filtering by your headline score (they replaced the verdict tiers in 0.22). 0.94.15, the
- * owner's bands: 9 and up Goated, 8 – 8.9 Great, 7 – 7.9 Good, 6 – 6.9 Decent, below 6 Not my type, unrated. Names
- * are filter keys: keep them stable (GOAT is new; the others kept their names).
+ * Score bands for sorting and filtering by your headline score (they replaced the verdict tiers in 0.22). 0.94.67, the
+ * owner's bands, one system everywhere: 9 and up Goated, 8 – 8.9 Great, 7.5 – 7.9 Good, 7 – 7.4 Worth it (his "worth
+ * watching" line), under 7 Not for me, unrated. The 7s are split because that's where his scores bunch. Names are
+ * filter keys: keep them stable (the labels and cut-offs changed in 0.94.67, the keys didn't).
  */
 enum class Band(val label: String) {
     // Words, not ranges (0.28, the owner's ask): the score itself is on every row.
-    GOAT("Goated"), TOP("Great"), HIGH("Good"), MID("Decent"), LOW("Not my type"), NONE("Unrated");
+    GOAT("Goated"), TOP("Great"), HIGH("Good"), MID("Worth it"), LOW("Not for me"), NONE("Unrated");
 
     companion object {
+        /** "8+": how counts name the films you rated 8 or higher, the owner's own shorthand (0.94.67). */
+        const val GREAT = "8+"
+
         fun of(tenths: Int?): Band = when {
             tenths == null -> NONE
             tenths >= 90 -> GOAT
             tenths >= 80 -> TOP
-            tenths >= 70 -> HIGH
-            tenths >= 60 -> MID
+            tenths >= 75 -> HIGH
+            tenths >= 70 -> MID
             else -> LOW
         }
     }
