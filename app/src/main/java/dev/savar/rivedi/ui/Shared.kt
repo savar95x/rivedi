@@ -71,7 +71,7 @@ fun Modifier.posterShared(key: String?, clip: Shape? = null): Modifier {
             exit = fadeOut(tween(60, delayMillis = POSTER_FADE)),
             zIndexInOverlay = if (incoming) 0.5f else 0f,
             // The poster's corners while it flies (0.95.6, [posterShape]): one clip at its size in flight.
-            clipInOverlayDuringTransition = if (clip != null) OverlayClip(clip) else ParentClip,
+            clipInOverlayDuringTransition = OverlayClip(clip ?: androidx.compose.ui.graphics.RectangleShape),
         )
     }
 }
