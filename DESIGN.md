@@ -95,7 +95,7 @@ fixed. Check every change against them. If a change needs to break one, ask the 
 - **Show entries (0.80):** the show, not seasons: "Arcane" + the TV mark; "· S3" (or "S3–4") muted after the title
   only when an entry covers part of a show. Never "Season 2" or "Seasons 1–2" on a row.
 - **Watchlist Films / Shows line (0.94.17, the owner's spec; replaced 0.94.9–0.94.16's underlined tabs):** a quiet
-  line of text under the search bar's resting place (0.94.19; 0.94.26: 20 dp from the search field to its text and from its text to what follows, as the Diary's year line; a row that scrolls with the page and never returns
+  line of text under the search bar's resting place (0.94.19; 0.94.28: 16 dp from the search field to its text and from its text to what follows (0.94.26's 20 felt too much), as the Diary's year line; a row that scrolls with the page and never returns
   with the search bar): "Films 79   Shows 15", left-aligned at `CONTENT_INSET`, words in `SubtextStyle` (13.5 sp Medium, 0.94.26, shared with the Diary's year line; secondary subtext;
   cream active, `onSurfaceVariant` inactive, cross-fading with the swipe), counts `SubtextCountStyle` (12 sp) regular at 75 % of muted (55 % on the inactive word), 12 dp
   between the two. No underline, pill, indicator or background, no ripple, never focusable: coral stays on the bottom

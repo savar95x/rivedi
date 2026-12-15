@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.94.28] - 2026-12-15
+- Watchlist: pinned titles stay pinned at the top when you sort by Added oldest first too (by IMDb they still sit in their place).
+- Tighter room around the line under the search bar, the same on both tabs: 16 dp above and below the Watchlist's Films / Shows and the Diary's year line (was 20).
+- Watchlist: the scrollbar is back. It never showed since Films and Shows became swipeable pages.
+- Watchlist: swiping from a scrolled list to one at its top no longer leaves an empty band under the search bar where Films / Shows belongs.
+
 ## [0.94.27] - 2026-12-15
 - Long-press, steadier:
   - A poster at the top of an unscrolled list no longer slides down: the window may now sit over the header and the floating button, so the poster only moves when it's behind something. The window also lands right beside the poster again.

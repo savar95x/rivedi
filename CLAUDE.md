@@ -290,7 +290,7 @@ and left the title bar in 0.42 so it scrolls away), then **one card slot** (`Spo
 searching): an action first (`StillWithYou` = Memorable 2–14 days on, for any watch with its headline score (0.93.16: no Advanced switch); `Unrated` = finished in the
 last 14 days without a headline score), else a
 memory (`Memory`: Rewind's on-this-day, one with a memo first, memo playable on the card; or `KeptLine`, the line of
-the day), else nothing (an empty diary never shows it). **Even spacing (0.67):** search bar → year line → card → first heading all 20 dp apart (0.68; 16 felt cramped; the first heading's top is 12 dp, later ones 20). Only action cards have × (`SpotPrefs.dismiss`, per watch);
+the day), else nothing (an empty diary never shows it). **Even spacing (0.67):** search bar → year line → card 16 dp apart (0.94.28, matching the Watchlist's line; was 20), card → first heading 20 dp (0.68; 16 felt cramped there; the first heading's top is 12 dp, later ones 20). Only action cards have × (`SpotPrefs.dismiss`, per watch);
 memories rotate daily. **The card slot is a `HeroCard` (0.89, Spotlight.kt; `SpotCard` per kind, `MemoryHero` also
 for Rewind's on-this-day):** one shell, fixed `HERO_HEIGHT` 152 dp for every kind (the page never jumps), the card
 surface with `heroGlow` (poster glow colour from the left, capped by `heroAlpha` so it's never darker than the page;
@@ -319,7 +319,7 @@ hours, top rated with poster, hot take, grew on me, most-used word. No review te
 
 **Watchlist** (`WatchlistScreen.kt`) = a herd that only grows. Pinned titles first (long-press: the window's Pin / Log / Remove).
 **Films / Shows as a quiet line of text (0.94.17, the owner's spec; 0.94.9–0.94.16 had underlined pinned tabs,
-0.76–0.94.8 a `SlidePill`).** `KindSwitch` (0.94.19, the owner's call: secondary subtext; 0.94.26: `SubtextStyle` 13.5 sp words / `SubtextCountStyle` 12 sp counts, shared with the Diary's year line, 20 dp above and below its text like the year line) under the search
+0.76–0.94.8 a `SlidePill`).** `KindSwitch` (0.94.19, the owner's call: secondary subtext; 0.94.26: `SubtextStyle` 13.5 sp words / `SubtextCountStyle` 12 sp counts, shared with the Diary's year line; 0.94.28: 16 dp above and below its text like the year line (20 felt too much), hidden only once scrolled fully off the top) under the search
 bar's resting place; it scrolls with the page (its place follows the list in view, blended mid-swipe) and never comes
 back with the search bar, which alone returns on a scroll up, as in the Diary: "Films 79   Shows 15", left-aligned at `CONTENT_INSET`, the active word
 cream, the other muted, counts dimmer still (while searching, the matching counts); the words cross-fade with the
@@ -331,7 +331,7 @@ switch (the bar draws its title twice; only the titleLarge one takes it). A `Hor
 its own kept scroll position (0.94.14: as a swipe starts with the header slid away, the other page, if nearer its top
 than the hidden height, scrolls to line up under the bar, so nothing jumps when it settles). One `QuickBarState`
 connection for both pages; the search bar says "Search watchlist". Pages pad their tops by `WatchlistTop` (search field +
-the line, `SWITCH_HEIGHT`). The settled page is remembered in the 0.80 `segment` pref (`WatchlistPrefs.choose`). The search applies to
+the line, `SWITCH_GAP` + `SWITCH_HEIGHT`). **One `FastScroller` over the pager (0.94.28)** for the page in view (`lists` / `marksOf`); one inside each page never showed. The settled page is remembered in the 0.80 `segment` pref (`WatchlistPrefs.choose`). The search applies to
 both pages; no auto-switch to the page with matches. Films and Shows share one sort and one view (0.91, prefs
 `sort`/`layout`):** changing either applies to both, and both lists go to the top (the off-screen one via
 `WatchlistPrefs.stale` → `rememberKeptListState(top = true)`). Not a third view or a sort.
@@ -342,7 +342,7 @@ the watchlist as one poster grid, no headings or captions, `GALLERY_TOP` under t
 oldest first, `ADDED_OLD`; the label never changes, a 16 dp `ArrowDownward` beside it turns 180°, so the pill doesn't
 shift; `nextListSort`) and **Rating** (IMDb, in the Diary's `Band`s on IMDb's score:
 Goated, Great, Good, Decent, "Below 6" (never "Not my type": it's IMDb's score), then "No IMDb rating"; Metascore and Tomatoes fill in late and sort badly). **The Pinned
-section shows only on Recently added** (newest first); oldest first and by IMDb, pinned titles sit in their place.
+section shows on Added, newest and oldest first** (0.94.28, the owner's ask; before, newest only); by IMDb, pinned titles sit in their place.
 Month headings are the Diary's (`Fmt.month`: "December", "October 2025"; "This month"/"Last month" went in 0.93).
 Release year (Newest/Oldest first) was removed in 0.91: don't bring it back. Removed enum names (`YEAR_NEW`,
 `YEAR_OLD`) read as Recently added. A **Tonight** button in the top bar opens Tonight (0.94.25: a 32 dp hairline capsule, no fill, a small coral `LocalActivity` ticket + "Tonight" (0.94.25's moon read as sleep); 0.94.24 tried bare text, before that a tonal button the owner found heavy).

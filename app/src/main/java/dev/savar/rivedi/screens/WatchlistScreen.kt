@@ -155,11 +155,11 @@ internal fun titleText(t: Title): List<String> = listOf(t.name, t.credit) + t.ge
 
 /**
  * The watchlist in headed sections: months added, or the IMDb bands. Pinned titles come first (most recently pinned
- * on top) only in the default view, Recently added (0.93, the owner's ask); oldest first and by IMDb they sit in
- * their place like any other title.
+ * on top) when sorted by when added, newest or oldest first (0.93; oldest first too since 0.94.28, the owner's ask);
+ * by IMDb they sit in their place like any other title.
  */
 internal fun sections(all: List<Title>, sort: ListSort, today: LocalDate = LocalDate.now()): List<Pair<String?, List<Title>>> {
-    if (sort != ListSort.ADDED_NEW) return grouped(all, sort, today)
+    if (sort == ListSort.IMDB) return grouped(all, sort, today)
     val pinned = all.filter { it.pinnedAt != null }.sortedByDescending { it.pinnedAt }
     val rest = grouped(all.filter { it.pinnedAt == null }, sort, today)
     if (pinned.isEmpty()) return rest
@@ -231,6 +231,8 @@ fun WatchlistScreen(onAdd: () -> Unit, onPast: () -> Unit) {
     val holder = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
     // The pages' lists, for the search bar's "at the top" (the page on screen).
     val lists = remember { androidx.compose.runtime.mutableStateMapOf<Kind, androidx.compose.foundation.lazy.LazyListState>() }
+    // Their scrollbar labels (0.94.28: one scrollbar over the pager reads the page in view's).
+    val marksOf = remember { HashMap<Kind, MarksRef>() }
     val searching = query.isNotBlank()
     // Films | Shows as pinned tabs over a pager (0.94.9, the owner's spec, Instagram's profile grid): swipe or tap.
     val kinds = remember { listOf(Kind.MOVIE, Kind.TV) }
@@ -284,7 +286,7 @@ fun WatchlistScreen(onAdd: () -> Unit, onPast: () -> Unit) {
         }) { pad ->
             Box(Modifier.fillMaxSize().padding(pad).clipToBounds()) {
                 if (!any) {
-                    holder.SaveableStateProvider(Kind.MOVIE.name) { WatchlistList(Kind.MOVIE, any, shelf, onAdd, lists) }
+                    holder.SaveableStateProvider(Kind.MOVIE.name) { WatchlistList(Kind.MOVIE, any, shelf, onAdd, lists, marksOf) }
                 } else {
                     androidx.compose.foundation.pager.HorizontalPager(
                         pager,
@@ -293,7 +295,7 @@ fun WatchlistScreen(onAdd: () -> Unit, onPast: () -> Unit) {
                         beyondViewportPageCount = 1,
                         key = { kinds[it].name },
                     ) { i ->
-                        holder.SaveableStateProvider(kinds[i].name) { WatchlistList(kinds[i], any, shelf, onAdd, lists) }
+                        holder.SaveableStateProvider(kinds[i].name) { WatchlistList(kinds[i], any, shelf, onAdd, lists, marksOf) }
                     }
                     val atTop by remember { derivedStateOf { lists[kinds[pager.currentPage]]?.canScrollBackward != true } }
                     val scope = rememberCoroutineScope()
@@ -315,11 +317,23 @@ fun WatchlistScreen(onAdd: () -> Unit, onPast: () -> Unit) {
                                 val f = pager.currentPageOffsetFraction
                                 val here = scrolled(kinds[pager.currentPage])
                                 val other = kinds.getOrNull(pager.currentPage + if (f > 0f) 1 else -1)?.let(scrolled) ?: here
-                                val y = (here + (other - here) * kotlin.math.abs(f)).coerceAtMost(size.height + 1f)
+                                // Hidden only once it has scrolled fully off the top (0.94.28). 0.94.19 hid it after its
+                                // own height, but it starts [SWITCH_GAP] + the search bar's room down: a page lined up
+                                // under the top bar by a swipe (0.94.14) left an empty band where the line belonged.
+                                // Under the search bar it needs nothing: the bar is opaque and drawn over it.
+                                val off = (QuickBarSpace + SWITCH_GAP).toPx() + size.height
+                                val y = (here + (other - here) * kotlin.math.abs(f)).coerceAtMost(off + 1f)
                                 translationY = -y
-                                alpha = if (y >= size.height) 0f else 1f
+                                alpha = if (y >= off) 0f else 1f
                             },
                     ) { i -> scope.launch { pager.animateScrollToPage(i) } }
+                    // One scrollbar for the page in view, over the pager (0.94.28): drawn inside a page it never showed.
+                    val shownKind = kinds[pager.currentPage]
+                    lists[shownKind]?.let { l ->
+                        androidx.compose.runtime.key(shownKind) {
+                            FastScroller(l, { marksOf[shownKind]?.marks?.at(it) }, clearTop = WatchlistTop)
+                        }
+                    }
                     // The search bar alone rides over the pages, moving with the list 1:1 (0.73), as in the Diary.
                     QuickReturnBar(fab, pinned = atTop || searching) {
                         SearchField(
@@ -344,16 +358,17 @@ fun WatchlistScreen(onAdd: () -> Unit, onPast: () -> Unit) {
 }
 
 /**
- * The Films / Shows line under the search bar (0.94.26): a 36 dp row [SWITCH_GAP] under the bar's room, so its 20 sp
- * text sits 20 dp under the search field, as the Diary's year line does.
+ * The Films / Shows line under the search bar (0.94.28: 16 dp either side of its text, the owner found 0.94.26's 20
+ * too much): a 28 dp row [SWITCH_GAP] under the bar's room, so its 20 sp text starts 16 dp under the search field,
+ * as the Diary's year line does, and the first heading (12 dp top) or the Gallery ([GALLERY_TOP]) 16 dp under it.
  */
-internal val SWITCH_HEIGHT = 36.dp
+internal val SWITCH_HEIGHT = 28.dp
 internal val SWITCH_GAP = 4.dp
 
 /** What the pages pad their tops by: the search bar and the Films / Shows line under it. */
 internal val WatchlistTop = QuickBarSpace + SWITCH_GAP + SWITCH_HEIGHT
 
-/** The Gallery's room under the header (0.94.26: 12 dp, so the posters start 20 dp under the line's text, as the headings do). */
+/** The Gallery's room under the header (0.94.28: 12 dp, so the posters start 16 dp under the line's text, as the headings do). */
 internal val GALLERY_TOP = 12.dp
 
 /** "Films" or "Shows": the line's words, and the collapsed top bar's title. */
@@ -421,6 +436,7 @@ private fun BoxScope.WatchlistList(
     shelf: List<Watch>,
     onAdd: () -> Unit,
     lists: MutableMap<Kind, androidx.compose.foundation.lazy.LazyListState>,
+    marksOf: MutableMap<Kind, MarksRef>,
 ) {
     val query = WatchlistPrefs.query
     val searching = query.isNotBlank()
@@ -448,6 +464,10 @@ private fun BoxScope.WatchlistList(
         onDispose { if (lists[seg] === list) lists.remove(seg) }
     }
     val marks = remember { MarksRef() }
+    androidx.compose.runtime.DisposableEffect(marks) {
+        marksOf[seg] = marks
+        onDispose { if (marksOf[seg] === marks) marksOf.remove(seg) }
+    }
     ListManners(list, "${sort.name}/${view.name}", query) { WatchlistPrefs.query = "" }
     val heading = @Composable { label: String ->
         // List headings at CONTENT_INSET (over the row posters); Posters headings flush with the grid (0.78).
@@ -537,7 +557,6 @@ private fun BoxScope.WatchlistList(
             EndCount(if (seg == Kind.MOVIE) n else 0, if (seg == Kind.TV) n else 0, if (view == ListView.LIST) CONTENT_INSET else GRID_INSET)
         }
     }
-    FastScroller(list, { marks.marks.at(it) }, clearTop = WatchlistTop)
 }
 
 /**

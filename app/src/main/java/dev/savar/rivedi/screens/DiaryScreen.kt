@@ -252,8 +252,10 @@ private fun DiaryBody(
                                     style = SubtextStyle,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     // The text starts at CONTENT_INSET (0.77); its tap target reaches 8 dp either side.
-                                    modifier = Modifier.padding(start = CONTENT_INSET - 8.dp, top = 4.dp).clip(RoundedCornerShape(12.dp)).clickable { nav.open(Route.YearPage(year)) }
-                                        .padding(horizontal = 8.dp, vertical = 8.dp),
+                                    // 0.94.28: 16 dp from the search field to the text and from the text to the card or first
+                                    // heading (8 above it here, 4 below + the card's 12 or the heading's 12), as the Watchlist's line.
+                                    modifier = Modifier.padding(start = CONTENT_INSET - 8.dp).clip(RoundedCornerShape(12.dp)).clickable { nav.open(Route.YearPage(year)) }
+                                        .padding(start = 8.dp, end = 8.dp, top = 8.dp, bottom = 4.dp),
                                 )
                             }
                         }
@@ -264,9 +266,8 @@ private fun DiaryBody(
                     }
                     if (searching) ix.item("result") { ResultLine(shown.size, diary.size, if (diary.size == 1) "watch" else "watches") }
                     if (shown.isEmpty()) return@LazyColumn
-                    // Even spacing at the top (0.67, 20 dp since 0.68; re-measured 0.79): search bar → year line → card → Watching →
-                    // first month all read 24 dp from edge to glyph (8 under the field + 4 + the year line's 8; 12 above the card,
-                    // nothing below; first heading's top 12; 20 above a heading after rows).
+                    // Spacing at the top (0.94.28): search field → year line → card or first heading 16 dp, edge to the text's line box
+                    // (the year line pads 8 above, 4 below; the card and first heading add 12). 20 above a heading after rows.
                     var first = !searching
                     fun group(label: String, mark: String, ws: List<Watch>, byDate: Boolean = true) {
                         if (diaryGroup(ix, label, mark, ws, view, byDate, first)) first = false

@@ -615,13 +615,17 @@ class ModelTest {
             Title(id = "b", kind = Kind.MOVIE, name = "Beta", watchlistAt = 2_000_000_000_001, pinnedAt = 5),
             Title(id = "c", kind = Kind.MOVIE, name = "Gamma", watchlistAt = 2_000_000_000_002, pinnedAt = 9),
         )
-        // Pinned first only in the default view (0.93); by IMDb and oldest first they sit in their place.
+        // Pinned first when sorted by added, either way (0.93, 0.94.28); by IMDb they sit in their place.
         val s = sections(ts, ListSort.ADDED_NEW, java.time.LocalDate.of(2033, 5, 20))
         assertEquals("Pinned", s[0].first)
         assertEquals(listOf("c", "b"), s[0].second.map { it.id }) // most recently pinned on top
         assertEquals(listOf("a"), s.drop(1).flatMap { it.second }.map { it.id })
         assertEquals(listOf("No IMDb rating"), sections(ts, ListSort.IMDB).map { it.first })
-        assertEquals(listOf("a", "b", "c"), sections(ts, ListSort.ADDED_OLD).flatMap { it.second }.map { it.id })
+        // Oldest first keeps them pinned too (0.94.28); the rest oldest first.
+        val old = sections(ts, ListSort.ADDED_OLD, java.time.LocalDate.of(2033, 5, 20))
+        assertEquals("Pinned", old[0].first)
+        assertEquals(listOf("c", "b"), old[0].second.map { it.id })
+        assertEquals(listOf("a"), old.drop(1).flatMap { it.second }.map { it.id })
         val t = ts[1]
         assertEquals(t, Title.fromJson(t.toJson()))
     }
