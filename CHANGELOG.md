@@ -1,5 +1,8 @@
 # Changelog
 
+## [0.94.34] - 2026-12-15
+- Sort and view menu (Diary and Watchlist): the sorts now have the same 4 dp gap between them as the two views have side by side, instead of sitting flush.
+
 ## [0.94.33] - 2026-12-15
 - Long-press, Watchlist: Log is no longer a solid cream button. It has a soft grey fill with cream text, so it still stands out as the main action without glaring over the dimmed screen. Same in List and Gallery, and for shows you're watching.
 

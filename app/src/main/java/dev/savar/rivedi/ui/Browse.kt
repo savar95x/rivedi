@@ -581,6 +581,8 @@ internal fun OptionsPanel(
     val scheme = MaterialTheme.colorScheme
     val fill = scheme.surfaceContainerHighest
     Column(Modifier.width(196.dp).padding(horizontal = 6.dp)) {
+        // 0.94.34: the sorts keep the same 4 dp gap between them as the two views do side by side (the owner's ask).
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         sorts.forEachIndexed { i, label ->
             val on = i == sort
             Row(
@@ -595,6 +597,7 @@ internal fun OptionsPanel(
                     sortTrailing?.invoke(i)
                 }
             }
+        }
         }
         if (sorts.isNotEmpty() && views.isNotEmpty()) {
             Box(Modifier.padding(horizontal = 6.dp, vertical = 6.dp).fillMaxWidth().height(1.dp).background(scheme.outlineVariant.copy(alpha = 0.5f)))
