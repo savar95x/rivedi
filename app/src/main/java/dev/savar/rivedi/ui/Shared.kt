@@ -5,19 +5,27 @@ package dev.savar.rivedi
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.SharedTransitionScope
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.core.FiniteAnimationSpec
-import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.findRootCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.unit.dp
 
 /**
@@ -70,8 +78,7 @@ fun Modifier.entryShared(watchId: String): Modifier {
 }
 
 /**
- * The pages' cross-fade while a poster flies between them (MainActivity): the old page out, then the new one in. Kept
- * here so [aboveFlyingPoster] fades the bars it lifts out of the page exactly as the page fades.
+ * The pages' cross-fade while a poster flies between them (MainActivity): the old page out, then the new one in.
  */
 internal fun <T> heroIn(): FiniteAnimationSpec<T> = tween(Through.IN + 40, delayMillis = Through.OUT)
 internal fun <T> heroOut(): FiniteAnimationSpec<T> = tween(Through.OUT)
@@ -82,34 +89,50 @@ internal object PosterFlight {
     val flying: Boolean get() = states.any { it.isMatchFound }
 }
 
+/** Which way a bar leaves the screen while a poster flies: off the top, or off the bottom. */
+internal enum class BarEdge { Top, Bottom }
+
 /**
- * Headers, the tab bar and the floating button stay in front of a flying poster (0.94.54, the owner: "the posters
- * ALWAYS behind the headers and the navbar and the bottom right button"). A shared poster is drawn in the transition's
- * overlay, above both pages; while one flies, these are drawn in the overlay too, one layer up. Not while a poster is
+ * The bars get out of a flying poster's way (0.94.65, the owner's pick: "Poster on top, bars slide away"). A poster
+ * in the top half has to cross the header and search bar to reach its page, so it can't stay behind them: it flies on
+ * top (the transition's overlay, above both pages) and Page's top bars, the QuickReturnBar and the title page's bar
+ * slide up off the screen while [BarEdge.Bottom] ones (TabBar, FoldingFab) slide down. Leaving, a page's bars slide out as
+ * it fades; coming in, they start off the screen and slide back once the poster has landed. Not while a poster is
  * lifted (the bars sit blurred under it) or for the entry card's container transform, whose page must stay whole.
  *
- * How they fade (0.94.61). 0.94.54 faded them with their page, which fades through the page colour, so mid-flight they
- * were half see-through and the poster showed through them; 0.94.58 put a box of the page colour behind them, which on
- * the owner's phone read as black bands over the other page. Now a [chrome] bar cross-fades instead: coming in, it
- * fades in while the old page fades out (heroOut), so it's whole by the time the poster travels under it; going, it
- * stays whole and fades out as the new page fades in (heroIn). A clear bar (the title page's) keeps its page's fade.
+ * 0.94.54–0.94.61 drew these bars above the poster instead; on the owner's phone the poster showed through them
+ * mid-fade (0.94.54), a page-coloured cover read as black bands (0.94.58), and a cross-fade still collided (0.94.61).
  */
 @Composable
-internal fun Modifier.aboveFlyingPoster(chrome: Boolean = true): Modifier {
+internal fun Modifier.clearOfFlyingPoster(edge: BarEdge): Modifier {
     val shared = LocalShared.current ?: return this
     val page = LocalPageScope.current ?: return this
     val nav = LocalNav.current
-    val fade by page.transition.animateFloat(
-        transitionSpec = {
-            val coming = targetState == EnterExitState.Visible
-            if (chrome) { if (coming) heroOut() else heroIn() } else { if (coming) heroIn() else heroOut() }
-        },
-        label = "aboveFlyingPoster",
-    ) { if (it == EnterExitState.Visible) 1f else 0f }
-    val lifted: () -> Boolean = { shared.isTransitionActive && PosterFlight.flying && nav.peekAmount == 0f }
-    return with(shared) {
-        this@aboveFlyingPoster
-            .renderInSharedTransitionScopeOverlay(zIndexInOverlay = 1f, renderInOverlay = lifted)
-            .graphicsLayer { if (lifted()) alpha = fade }
+    val flying by remember(shared) {
+        derivedStateOf { shared.isTransitionActive && PosterFlight.flying && nav.peekAmount == 0f }
     }
+    val leaving = page.transition.targetState == EnterExitState.PostExit
+    val away = remember { Animatable(0f) }
+    LaunchedEffect(flying, leaving) {
+        when {
+            flying && leaving -> away.animateTo(1f, tween(SLIDE_OUT, easing = FastOutLinearInEasing))
+            flying -> away.snapTo(1f)
+            else -> away.animateTo(0f, tween(SLIDE_IN, easing = LinearOutSlowInEasing))
+        }
+    }
+    // How far the bar has to travel to be off the screen: below its bottom edge for a top bar, above its top for a
+    // bottom one. Read where it sits before it slides, so the slide itself doesn't change it.
+    val travel = remember { FloatArray(1) }
+    return this
+        .onGloballyPositioned {
+            val y = it.positionInRoot().y
+            travel[0] = if (edge == BarEdge.Top) y + it.size.height else it.findRootCoordinates().size.height - y
+        }
+        .graphicsLayer {
+            val f = away.value
+            if (f != 0f) translationY = if (edge == BarEdge.Top) -travel[0] * f else travel[0] * f
+        }
 }
+
+private const val SLIDE_OUT = 160
+private const val SLIDE_IN = 240

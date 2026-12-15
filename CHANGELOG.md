@@ -1,5 +1,8 @@
 # Changelog
 
+## [0.94.65] - 2026-12-15
+- When a poster grows into its page or shrinks back, it now flies over everything while the top bar, search bar, tab bar and button slide off the edges of the screen. They slide back once the poster has landed.
+
 ## [0.94.64] - 2026-12-15
 - Voice memos take about 40% less space, on your phone and in Google Drive, and sound exactly the same. Android's recorder had saved every 20 ms of audio with its own small header; new memos are now saved with about a second of audio per header.
 - Force migration v2: each time Rivedi opens, the banner packs every older memo the same way (downloading the ones only in Google Drive first), checks that each one still plays to its full length, then uploads the new files and deletes the old ones from Google Drive.
