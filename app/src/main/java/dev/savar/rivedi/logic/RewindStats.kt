@@ -273,11 +273,16 @@ object RewindStats {
         val run = longestRun(days)?.let { (a, b) -> runText(LocalDate.ofEpochDay(a), LocalDate.ofEpochDay(b), today) }
         val enough = dated.size >= 10
         val week = if (enough) DayOfWeek.entries.map { d -> dated.count { it.date.dayOfWeek == d } } else emptyList()
-        val top = week.indices.maxWithOrNull(compareBy<Int> { week[it] }.thenBy { -it })?.takeIf { week[it] >= 1.4 * dated.size / 7.0 }
+        // One busiest day gets the sentence and the coral; Saturday and Sunday level at the top are the weekend.
+        val most = week.maxOrNull() ?: 0
+        val tops = week.indices.filter { week[it] == most }
+        val clear = enough && most >= 1.4 * dated.size / 7.0
+        val top = tops.singleOrNull()?.takeIf { clear }
         val sentence = when {
             !enough -> null
-            top == null -> "Any night is film night."
-            else -> DayOfWeek.entries[top].getDisplayName(TextStyle.FULL, Locale.getDefault()) + "s are for films."
+            top != null -> DayOfWeek.entries[top].getDisplayName(TextStyle.FULL, Locale.getDefault()) + "s are for films."
+            clear && tops == listOf(5, 6) -> "Weekends are for films."
+            else -> "Any night is film night."
         }
         return Rhythm(start, weeks(start, monday), counts, today, from.toEpochDay(), range, run, week, top, sentence)
     }

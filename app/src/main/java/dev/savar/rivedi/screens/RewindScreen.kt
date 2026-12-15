@@ -6,6 +6,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -501,8 +502,8 @@ private fun RhythmCard(r: RewindStats.Rhythm) {
     Surface(shape = CARD, color = scheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(start = 24.dp, end = 24.dp, top = 24.dp, bottom = 20.dp)) {
             // Seven rows, Monday at the top; the cell's side follows the card's width so 26 or 52 weeks both fit.
-            Canvas(Modifier.fillMaxWidth().height(if (r.weeks > 30) 64.dp else 112.dp)) {
-                val gapK = 0.28f
+            val gapK = 0.28f
+            Canvas(Modifier.fillMaxWidth().aspectRatio((r.weeks + (r.weeks - 1) * gapK) / (7 + 6 * gapK))) {
                 val cell = minOf(size.width / (r.weeks + (r.weeks - 1) * gapK), size.height / (7 + 6 * gapK))
                 val gap = cell * gapK
                 val start = r.start.toEpochDay()

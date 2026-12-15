@@ -1352,6 +1352,10 @@ class ModelTest {
         assertEquals(6, r.weekdays[5]); assertEquals(5, r.top)
         assertEquals("Saturdays are for films.", r.sentence)
         assertEquals(1, r.counts[java.time.LocalDate.of(2026, 12, 5).toEpochDay()])
+        // Saturday and Sunday level at the top: the weekend, with no one day in coral.
+        val sundays = listOf(5L, 12, 19, 26, 33, 40).mapIndexed { k, a -> seen(film("s$k"), 80, daysAgo = a, id = "su$k") }
+        val weekend = RewindStats.rhythm(ins(ts + (0..5).map { film("s$it") }, ws + sundays, span = Span.YEAR))!!
+        assertEquals("Weekends are for films.", weekend.sentence); assertEquals(null, weekend.top)
         assertEquals(52, RewindStats.rhythm(ins(ts, ws, span = Span.ALL))!!.weeks)
         // Under ten dated watches: the heatmap, but no weekday sentence. Under five: nothing.
         val few = RewindStats.rhythm(ins(ts, ws.take(6), span = Span.YEAR))!!
