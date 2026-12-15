@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.95.2] - 2026-12-15
+- Rewind: each card grows into its page when you tap it, and shrinks back when you go back. The crowd graph moves whole from the card into its page, since both now draw it the same.
+- Rewind: posters grow into their title page from the Watchlist card, the film under the crowd graph and the rows on each Rewind page.
+- Rewind and Lines: the line card's poster grows into its film's lines page, and that page's poster grows into the title page. The films in Lines do the same.
+- Rewind: the rhythm grid's month names no longer run into each other now that it shows the whole year.
+
 ## [0.95.1] - 2026-12-15
 - Settings: the Google Drive strip stays on one line. "Synced just now" no longer breaks in two, and the space reads "4.6 MB · 26 memos".
 

@@ -301,7 +301,7 @@ internal val QuoteFont = FontFamily(
 private fun FilmCell(t: Title, n: Int, modifier: Modifier, onClick: () -> Unit) {
     Column(modifier.clip(RoundedCornerShape(14.dp, 14.dp, 6.dp, 6.dp)).clickable(onClick = onClick).padding(bottom = 4.dp)) {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
-            Poster(t, maxWidth, corner = 14.dp, showName = true)
+            Poster(t, maxWidth, corner = 14.dp, showName = true, shared = "lines:" + t.id)
             Box(Modifier.align(Alignment.TopEnd).padding(6.dp)) { Badge("$n") }
         }
         Text(t.name, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp))
@@ -387,8 +387,10 @@ fun FilmLinesPage(titleId: String) {
         Page(t.name, onBack = { nav.back() }, subtitle = if (lines.size == 1) "1 line" else "${lines.size} lines") { pad ->
             LazyColumn(Modifier.fillMaxSize().padding(pad), state = rememberKeptListState("film-lines"), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 112.dp)) {
                 item("film") {
-                    Pill(onClick = { nav.open(Route.TitlePage(t.id)) }, shape = RoundedCornerShape(24.dp)) {
-                        Poster(t, 44.dp, corner = 6.dp, showName = false)
+                    // One key both ways (0.95.2): the poster you came from (Rewind's line card, a film in Lines) grows
+                    // into this one, and this one grows into the title page.
+                    Pill(onClick = { nav.open(Route.TitlePage(t.id, from = "lines:" + t.id)) }, shape = RoundedCornerShape(24.dp)) {
+                        Poster(t, 44.dp, corner = 6.dp, showName = false, shared = "lines:" + t.id)
                         Spacer(Modifier.width(14.dp))
                         Column(Modifier.weight(1f)) {
                             Text(t.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)

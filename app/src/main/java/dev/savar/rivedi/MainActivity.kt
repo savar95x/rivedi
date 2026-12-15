@@ -358,7 +358,11 @@ fun RivediRoot(
                 // An entry opens from its card on the title page (0.94.40): the same cross-fade in place, while the card
                 // grows into the page (Shared.kt, entryShared) and shrinks back on Back.
                 val entry = (targetState is Route.Entry && initialState is Route.TitlePage) || (initialState is Route.Entry && targetState is Route.TitlePage)
-                if (hero || entry) {
+                // A Rewind card grows into its page, and a line's poster into its film's lines (0.95.2): the same.
+                val rewind = (targetState is Route.RewindDetail && initialState == null) || (initialState is Route.RewindDetail && targetState == null)
+                val lines = (targetState is Route.FilmLines && (initialState == null || initialState is Route.AllLines)) ||
+                    (initialState is Route.FilmLines && (targetState == null || targetState is Route.AllLines))
+                if (hero || entry || rewind || lines) {
                     fadeIn(tween(Through.IN + 40, delayMillis = Through.OUT)).togetherWith(fadeOut(tween(Through.OUT)))
                 } else {
                     Through.transform

@@ -244,7 +244,7 @@ fun RewindScreen(onPast: () -> Unit) {
             }
             data?.watchlist?.let { w ->
                 item("watchlist:head") { Heading("Watchlist") }
-                item("watchlist") { Box { WatchlistCard(w, onOpen = { detail("watchlist") }) { id -> nav.open(Route.TitlePage(id)) } } }
+                item("watchlist") { Box { WatchlistCard(w, onOpen = { detail("watchlist") }) { id, key -> nav.open(Route.TitlePage(id, from = key)) } } }
             }
             data?.voice?.let { v ->
                 item("voice:head") { Heading("Your voice") }
@@ -359,7 +359,8 @@ private fun LineCard(t: Title, line: Line, today: LocalDate, onOpen: () -> Unit,
                 )
                 Spacer(Modifier.height(18.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Poster(t, 28.dp, corner = 6.dp, showName = false)
+                    // Grows into the poster at the top of the film's lines page (0.95.2).
+                    Poster(t, 28.dp, corner = 6.dp, showName = false, shared = "lines:" + t.id)
                     Spacer(Modifier.width(12.dp))
                     // 0.94.79 (the owner: "Green Book" cut to "Gree…"): the film has a line of its own, with room before
                     // the buttons. 0.94.82, the owner: the kept date "doesn't need to be there"; it's on the film's
@@ -411,7 +412,7 @@ private fun bandShade(k: Int) = BAND_TINTS[k.coerceIn(0, 4)].copy(alpha = 0.85f)
 @Composable
 private fun TasteCard(taste: RewindStats.Taste, onOpen: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
-    Surface(onClick = onOpen, shape = CARD, color = scheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
+    Surface(onClick = onOpen, shape = CARD, color = scheme.surfaceContainer, modifier = Modifier.rewindShared("bands").fillMaxWidth()) {
         Column(Modifier.padding(start = 24.dp, end = 24.dp, top = 22.dp, bottom = 12.dp)) {
             PhraseText(taste.phrase)
             Spacer(Modifier.height(20.dp))
@@ -444,7 +445,7 @@ private fun TasteCard(taste: RewindStats.Taste, onOpen: () -> Unit) {
 @Composable
 private fun TasteRow(tile: RewindStats.Tile, shape: androidx.compose.ui.graphics.Shape, onOpen: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
-    Surface(onClick = onOpen, shape = shape, color = scheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
+    Surface(onClick = onOpen, shape = shape, color = scheme.surfaceContainer, modifier = Modifier.rewindShared(tile.id, corner = 6.dp).fillMaxWidth()) {
         Row(Modifier.padding(start = CONTENT_INSET, end = 12.dp, top = ROW_PAD, bottom = ROW_PAD), verticalAlignment = Alignment.CenterVertically) {
             tile.titles.firstNotNullOfOrNull { Store.title(it) }?.let { Poster(it, 44.dp, corner = 6.dp, showName = false) }
             Spacer(Modifier.width(14.dp))
@@ -465,7 +466,7 @@ private fun TasteRow(tile: RewindStats.Tile, shape: androidx.compose.ui.graphics
 @Composable
 private fun SetupsCard(s: RewindStats.Setups, onOpen: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
-    Surface(onClick = onOpen, shape = CARD, color = scheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
+    Surface(onClick = onOpen, shape = CARD, color = scheme.surfaceContainer, modifier = Modifier.rewindShared("setups").fillMaxWidth()) {
         Column(Modifier.padding(start = 24.dp, end = 24.dp, top = 22.dp, bottom = 14.dp)) {
             Topic("How you watch")
             Spacer(Modifier.height(10.dp))
@@ -501,7 +502,7 @@ private fun RhythmCard(r: RewindStats.Rhythm, onOpen: () -> Unit) {
     // 0.94.75, the owner's ask: the days you watched are coral, deeper on busier days; today is ringed in cream.
     val steps = listOf(Accent.fill.copy(alpha = 0.38f), Accent.fill.copy(alpha = 0.68f), Accent.fill)
     val ring = Brand.Cream
-    Surface(onClick = onOpen, shape = CARD, color = scheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
+    Surface(onClick = onOpen, shape = CARD, color = scheme.surfaceContainer, modifier = Modifier.rewindShared("rhythm").fillMaxWidth()) {
         Column(Modifier.padding(start = 24.dp, end = 24.dp, top = 24.dp, bottom = 20.dp)) {
             r.sentence?.let { PhraseText(RewindStats.Phrase(it)); Spacer(Modifier.height(18.dp)) }
             // Seven rows, Monday at the top, under the month names. 0.94.77 wrapped the weeks into blocks of 13 to
@@ -510,27 +511,33 @@ private fun RhythmCard(r: RewindStats.Rhythm, onOpen: () -> Unit) {
             // this year is all of it, January to December.
             val per = r.weeks
             val blocks = (r.weeks + per - 1) / per
-            val gapK = 0.28f
-            val labelK = 1.6f
+            val gapK = 0.22f
+            val labelK = 2.8f
             val blockGapK = 1.0f
             val unitsW = per + (per - 1) * gapK
             val unitsH = blocks * (labelK + 7 + 6 * gapK) + (blocks - 1) * blockGapK
             val measurer = rememberTextMeasurer()
-            val monthStyle = TextStyle(fontSize = 11.sp, color = scheme.onSurfaceVariant)
+            val monthStyle = TextStyle(fontSize = 10.sp, color = scheme.onSurfaceVariant)
             Canvas(Modifier.fillMaxWidth().aspectRatio(unitsW / unitsH)) {
                 val cell = minOf(size.width / unitsW, size.height / unitsH)
                 val gap = cell * gapK
                 val start = r.start.toEpochDay()
                 val today = r.today.toEpochDay()
+                // A month's name sits over the first week that is mostly in it (its Thursday), and only where the one
+                // before it has room (0.95.2: with the whole year, "Dec" and "Jan" ran into each other).
+                var labelEnd = Float.NEGATIVE_INFINITY
                 for (col in 0 until r.weeks) {
                     val block = col / per
                     val bx = (col % per) * (cell + gap)
                     val top = block * (labelK + 7 + 6 * gapK + blockGapK) * cell
-                    val weekStart = r.start.plusWeeks(col.toLong())
-                    val first = col % per == 0
-                    if (first || weekStart.month != weekStart.minusWeeks(1).month) {
-                        val name = weekStart.month.getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.getDefault())
-                        drawText(measurer.measure(name, monthStyle), topLeft = Offset(bx, top))
+                    val mid = r.start.plusWeeks(col.toLong()).plusDays(3)
+                    if (col == 0 || mid.month != mid.minusWeeks(1).month) {
+                        val name = mid.month.getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.getDefault())
+                        val m = measurer.measure(name, monthStyle)
+                        if (bx >= labelEnd) {
+                            drawText(m, topLeft = Offset(bx, top))
+                            labelEnd = bx + m.size.width + cell
+                        }
                     }
                     for (row in 0 until 7) {
                         val d = start + col * 7 + row
@@ -567,9 +574,9 @@ private fun RhythmCard(r: RewindStats.Rhythm, onOpen: () -> Unit) {
  * longest as an inset row with a bigger poster.
  */
 @Composable
-private fun WatchlistCard(w: RewindStats.WatchStats, onOpen: () -> Unit, onTitle: (String) -> Unit) {
+private fun WatchlistCard(w: RewindStats.WatchStats, onOpen: () -> Unit, onTitle: (String, String) -> Unit) {
     val scheme = MaterialTheme.colorScheme
-    Surface(onClick = onOpen, shape = CARD, color = scheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
+    Surface(onClick = onOpen, shape = CARD, color = scheme.surfaceContainer, modifier = Modifier.rewindShared("watchlist").fillMaxWidth()) {
         Column(Modifier.padding(start = 24.dp, end = 24.dp, top = 24.dp, bottom = 20.dp)) {
             val share = w.added > 0 && w.watched <= w.added
             val noun = if (w.added == 1) "title" else "titles"
@@ -597,9 +604,10 @@ private fun WatchlistCard(w: RewindStats.WatchStats, onOpen: () -> Unit, onTitle
                 // into the card's small capitals, so the line under the title only says how long.
                 Topic("Waiting the longest")
                 Spacer(Modifier.height(10.dp))
-                Surface(onClick = { onTitle(t.id) }, shape = RoundedCornerShape(20.dp), color = scheme.surfaceContainerHigh, modifier = Modifier.fillMaxWidth()) {
+                Surface(onClick = { onTitle(t.id, "rw:" + t.id) }, shape = RoundedCornerShape(20.dp), color = scheme.surfaceContainerHigh, modifier = Modifier.fillMaxWidth()) {
                     Row(Modifier.padding(start = 14.dp, end = 8.dp, top = ROW_PAD, bottom = ROW_PAD), verticalAlignment = Alignment.CenterVertically) {
-                        Poster(t, 44.dp, corner = 6.dp, showName = false)
+                        // Grows into the title page (0.95.2).
+                        Poster(t, 44.dp, corner = 6.dp, showName = false, shared = "rw:" + t.id)
                         Spacer(Modifier.width(14.dp))
                         Column(Modifier.weight(1f)) {
                             Text(t.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -633,7 +641,7 @@ private fun Stat(value: String, label: String, modifier: Modifier) {
 @Composable
 private fun VoiceCard(v: RewindStats.Voice, onOpen: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
-    Surface(onClick = onOpen, shape = CARD, color = scheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
+    Surface(onClick = onOpen, shape = CARD, color = scheme.surfaceContainer, modifier = Modifier.rewindShared("voice").fillMaxWidth()) {
         Column {
             Column(Modifier.padding(start = 24.dp, end = 24.dp, top = 22.dp, bottom = 20.dp)) {
                 v.phrase?.let { PhraseText(it) }
