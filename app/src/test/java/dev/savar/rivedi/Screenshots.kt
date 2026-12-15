@@ -635,7 +635,7 @@ class Screenshots {
         // Oppenheimer's row, by rating.
         compose.onRoot().performTouchInput { longClick(androidx.compose.ui.geometry.Offset(200f * d, 690f * d)) }
         compose.mainClock.advanceTimeBy(1_000)
-        compose.onNode(androidx.compose.ui.test.hasText("Log again")).assertExists()
+        compose.onNode(androidx.compose.ui.test.hasText("Delete")).assertExists()
         compose.onRoot().captureToImage().asAndroidBitmap().let { b -> File(out, "diary_row_peek_dark.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) } }
         DiaryPrefs.set(ctx, DiarySort.DATE, DiaryView.LIST); done()
     }
@@ -1045,7 +1045,7 @@ class Screenshots {
         // Just above the tab bar: the row there is partly under it.
         compose.onRoot().performTouchInput { longClick(androidx.compose.ui.geometry.Offset(200f * d, 845f * d)) }
         compose.mainClock.advanceTimeBy(1_000)
-        compose.onNode(androidx.compose.ui.test.hasText("Log again")).assertExists()
+        compose.onNode(androidx.compose.ui.test.hasText("Delete")).assertExists()
         compose.onRoot().captureToImage().asAndroidBitmap().let { b -> File(out, "diary_pill_bottom_dark.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) } }
         DiaryPrefs.set(ctx, DiarySort.DATE, DiaryView.LIST); done()
     }
