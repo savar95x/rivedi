@@ -1,5 +1,8 @@
 # Changelog
 
+## [0.94.33] - 2026-12-15
+- Long-press, Watchlist: Log is no longer a solid cream button. It has a soft grey fill with cream text, so it still stands out as the main action without glaring over the dimmed screen. Same in List and Gallery, and for shows you're watching.
+
 ## [0.94.32] - 2026-12-15
 - Watchlist: Films / Shows is already in place on the list you swipe to, instead of appearing once the swipe settles. Each list carries its own copy of the line; when both lists are at their tops it still reads as one line that stays put.
 - Watchlist: no "Pinned" or "Watching" heading. Pinned rows (with their pin) and the shows you're watching sit right under Films / Shows, as the Diary's card does; month and IMDb headings stay.

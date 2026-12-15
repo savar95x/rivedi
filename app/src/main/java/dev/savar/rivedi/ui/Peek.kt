@@ -608,14 +608,16 @@ private fun ActionPill(actions: List<PeekAction>, glow: Color?, below: Boolean, 
 
 /**
  * One action, the same in the List's pill and the Gallery's window (0.94.31, the owner: one family): a round button,
- * icon beside its label. Plain is clear (lit white 12 % under a held finger), the main action filled cream with ink,
+ * icon beside its label. Plain is clear (lit white 12 % under a held finger), the main action a soft white 12 % fill (0.94.33),
  * destructive in coral. [fill] spreads it to an equal share of the row (the window's three).
  */
 @Composable
 private fun PeekChip(a: PeekAction, enabled: Boolean, hot: Boolean, modifier: Modifier, fill: Boolean = false, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val (bg, ink) = when (a.style) {
-        PeekStyle.PRIMARY -> (if (hot) scheme.primary.copy(alpha = 0.82f) else scheme.primary) to scheme.onPrimary
+        // 0.94.33, the owner: a solid cream button was the loudest thing over the dimmed, poster-lit screen. The main
+        // action is now a soft white 12 % fill with cream text: still the one filled button, never a block of light.
+        PeekStyle.PRIMARY -> Color.White.copy(alpha = if (hot) 0.20f else 0.12f) to scheme.onSurface
         PeekStyle.DESTRUCTIVE -> (if (hot) Color.White.copy(alpha = 0.12f) else Color.Transparent) to scheme.error
         PeekStyle.PLAIN -> (if (hot) Color.White.copy(alpha = 0.12f) else Color.Transparent) to scheme.onSurface
     }
