@@ -1,5 +1,8 @@
 # Changelog
 
+## [0.94.50] - 2026-12-15
+- Voice memos recorded in the early versions (the larger .m4a files) are converted to today's smaller format the first time you open this version. Each one keeps its waveform, transcript and date, and the old file is deleted only after the new one plays back at the same length. Google Drive swaps in the new files at its next sync.
+
 ## [0.94.49] - 2026-12-15
 - Posters that stayed blank after 0.94.48 load again. When Wikipedia's image server asks Rivedi to slow down, Rivedi now waits and tries again instead of giving up on the poster for ten minutes.
 

@@ -53,7 +53,12 @@ object Store {
     private fun file(ctx: Context) = File(ctx.filesDir, "journal.json")
     private fun prefs(ctx: Context) = ctx.getSharedPreferences("settings", Context.MODE_PRIVATE)
     fun memoDir(ctx: Context) = File(ctx.filesDir, "memos").apply { mkdirs() }
-    fun memoFile(ctx: Context, m: Memo) = File(memoDir(ctx), m.file)
+    fun memoFile(ctx: Context, m: Memo): File {
+        val f = File(memoDir(ctx), m.file)
+        // An old .m4a moved to .ogg while a log that names it was open (OldMemos, 0.94.50).
+        if (!f.exists() && m.file.endsWith(".m4a")) File(memoDir(ctx), OldMemos.twin(m.file)).takeIf { it.isFile }?.let { return it }
+        return f
+    }
 
     fun load(ctx: Context) {
         app = ctx.applicationContext
@@ -74,6 +79,7 @@ object Store {
             titles = t.associateBy { it.id }
             watches = w
         }
+        followTwins(ctx)
         purgeBin()
     }
 
@@ -328,7 +334,9 @@ object Store {
     fun lines(): List<Pair<Title, Line>> =
         titles.values.filter { !it.gone }.flatMap { t -> t.lines.map { t to it } }.sortedByDescending { it.second.createdAt }
 
-    fun saveWatch(w: Watch) {
+    fun saveWatch(given: Watch) {
+        // A log opened before its old memo moved to .ogg still names the .m4a: follow it (OldMemos, 0.94.50).
+        val w = app?.let { given.copy(memos = OldMemos.tidy(given.memos, OldMemos.onPhone(it))) } ?: given
         val now = System.currentTimeMillis()
         // How long it waited (0.45): if it's on the watchlist as you log it, keep when it went on.
         val listed = w.listedAt ?: titles[w.titleId]?.takeIf { it.onWatchlist }?.watchlistAt
@@ -350,6 +358,18 @@ object Store {
             val t = if (before != null && before.scores[k] == after.scores[k]) before.scoredAt[k] else now
             t?.let { k to it }
         }.toMap()
+
+    /** Old memos moved to .ogg ([OldMemos]): each watch names the twins; a watch that changes syncs. */
+    fun followTwins(ctx: Context) {
+        val has = OldMemos.onPhone(ctx)
+        val now = System.currentTimeMillis()
+        var any = false
+        val next = watches.map { w ->
+            val m = OldMemos.tidy(w.memos, has)
+            if (m != w.memos) { any = true; w.copy(memos = m, updatedAt = now) } else w
+        }
+        if (any) { watches = next; changed() }
+    }
 
     fun deleteWatch(id: String) {
         val ctx = app
@@ -487,7 +507,8 @@ object Store {
         for (r in remoteWatches) {
             val l = w[r.id]
             if (l == null || r.updatedAt > l.updatedAt) {
-                val memos = if (l == null || r.deleted) r.memos else (r.memos + l.memos).distinctBy { it.file }
+                val both = if (l == null || r.deleted) r.memos else (r.memos + l.memos).distinctBy { it.file }
+                val memos = app?.let { OldMemos.tidy(both, OldMemos.onPhone(it)) } ?: OldMemos.tidy(both) { false }
                 w[r.id] = r.copy(memos = memos)
                 n++
             }

@@ -1,0 +1,42 @@
+package dev.savar.rivedi
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class OldMemosTest {
+    private fun memo(file: String) = Memo(file, 60_000, 1L, wave = listOf(10, 20), transcript = "loved it")
+
+    @Test fun twinIsTheSameNameAsOgg() {
+        assertEquals("memo-abc.ogg", OldMemos.twin("memo-abc.m4a"))
+    }
+
+    @Test fun movedMemoKeepsEverythingButTheFile() {
+        val m = OldMemos.upgrade(memo("a.m4a")) { it == "a.ogg" }
+        assertEquals(memo("a.m4a").copy(file = "a.ogg"), m)
+    }
+
+    @Test fun notMovedYetStays() {
+        assertEquals(memo("a.m4a"), OldMemos.upgrade(memo("a.m4a")) { false })
+        assertEquals(memo("b.ogg"), OldMemos.upgrade(memo("b.ogg")) { true })
+    }
+
+    @Test fun anotherPhonesOldCopyNeverComesBack() {
+        // The merged union of a moved watch and an older copy of it: one memo, the .ogg.
+        val merged = OldMemos.tidy(listOf(memo("a.ogg"), memo("a.m4a"), memo("b.ogg"))) { false }
+        assertEquals(listOf("a.ogg", "b.ogg"), merged.map { it.file })
+    }
+
+    @Test fun orderIsKept() {
+        val out = OldMemos.tidy(listOf(memo("1.m4a"), memo("2.ogg"), memo("3.m4a"))) { it == "1.ogg" }
+        assertEquals(listOf("1.ogg", "2.ogg", "3.m4a"), out.map { it.file })
+    }
+
+    @Test fun lengthMustMatch() {
+        assertTrue(OldMemos.sameLength(60_000, 60_300))
+        assertTrue(OldMemos.sameLength(400_000, 407_000))
+        assertFalse(OldMemos.sameLength(60_000, 58_000))
+        assertFalse(OldMemos.sameLength(2_000, 2_600))
+    }
+}
