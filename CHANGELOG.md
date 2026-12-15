@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.94.51] - 2026-12-15
+- Rewind is one new page. Under the title, a quiet "2026   All time" line picks the period, and every section follows it.
+- Your year so far: films, shows, hours and rewatches, a bar for each month with this month in coral, and a line on your biggest month. Tap it for the year page. All time shows a bar for each year.
+- On this day now says how long you talked about that watch.
+- A line you kept: one of your lines, big, with the film and who said it. Shuffle deals another, Share makes a story card of it, and "All" opens your lines.
+- Your taste: what share of your films landed in each band, counted, never averaged, plus your most watched genre, your director, your sweet spot for runtime and your decade.
+- How you watch: how often a film was Great or better at the cinema, at home or on your phone, once there's enough to compare.
+- The old stack of insight cards is gone.
+
 ## [0.94.50] - 2026-12-15
 - Voice memos recorded in the early versions (the larger .m4a files) are converted to today's smaller format the first time you open this version. Each one keeps its waveform, transcript and date, and the old file is deleted only after the new one plays back at the same length. Google Drive swaps in the new files at its next sync.
 

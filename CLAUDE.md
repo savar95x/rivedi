@@ -102,7 +102,7 @@ names) and `stoppedAt` (Stop watching: off the shelf, nothing lost); `scores` ax
 | `Shows.kt` | Series with their own rhythm (0.76): `object Shows` (pure, tested: progress, next episode, start season, season counts, minutes), `ProgressPage` (`Route.Progress`), `Title.isOut`. |
 | `Tidy.kt` | Transcripts tidied for reading (0.74): `Tidy.tidy` (display only, rules, on the phone) and `Tidy.covered` (is a memo's transcript already in Thoughts). Pure, tested. |
 | `Waves.kt` | `Brand` palette, `Waves` (bars, wave from audio, cached), `LiveWave`, `WaveBars`, `MemoPlayer(s)`, `MemoChip` (0.44). |
-| `Insights.kt`, `InsightsUi.kt` | Rewind's insights (0.45): pure engine with thresholds, cards and charts, `InsightPage`. |
+| `Insights.kt`, `RewindStats.kt`, `InsightsUi.kt` | Rewind's numbers: the 0.45 engine (year card, words, streaks), `RewindStats` (0.94.51: the page's sections, counts only), `rememberRewind` and its cache. |
 | `Spotlight.kt` | The Diary's card slot (`Spotlight.pick`, pure and tested; `SpotlightCard`; `SpotPrefs`) and `YearPage`. See **Screens today**. |
 | `DiaryScreen.kt`, `WatchlistScreen.kt`, `ExploreScreen.kt`, `TitleScreen.kt`, `LogScreen.kt`, `LinesScreen.kt`, `Search.kt`, `SettingsScreen.kt` | Screens; see **Screens today** below. `MainActivity.kt` holds the tabs + a small route stack (`Route`, `Nav`, `LocalNav`). |
 | `Browse.kt` | Long-list helpers. The old `FilterPage`/`ActiveFilters` (0.21–0.24) were removed in the 0.94.22 cleanup; don't put filters back on the Diary or Watchlist (the only choosing is Tonight's chips and moods). `Genres.of` folds Wikidata genres into ~19 plain ones for display (compounds split, styles like "Flashback" dropped; stored data untouched). `narrow`/`facetOf` pure and tested (OR within a facet, AND across). Headings scroll with the list (`Indexer.header`; sticky headers were removed in 0.22: pinned under the collapsed bar they read as a second bar); `FastScroller` bubble labels from `Marks` (`Indexer.grid(mark = …)` marks rows, e.g. A–Z). `YearLine`: the same film/TV mark + year for both kinds. **Scale:** `Store.rewatchIds()` (one pass, cached), search haystacks prebuilt (the Diary's off the main thread, only while searching), names folded once for sorting; `ModelTest.scalesToThousands` (3,000 titles, 6,000 watches) guards it. |
@@ -259,7 +259,7 @@ bodySmall since 0.93.1, the owner preferred it to 0.93.0's bodyMedium; tabular f
 and its "3d". Don't give one list its own size again.
 **List manners (0.51, `ListManners` in Browse.kt)** for the Diary and Watchlist: a new sort/direction/view scrolls to
 the top; starting a search saves the position, clearing it restores it; Back with a search clears it first. Each tab
-has its own saved state (`tabSaved` in MainActivity), Rewind's insights are cached (`InsightsCache`) so the list is
+has its own saved state (`tabSaved` in MainActivity), Rewind's sections are cached (`RewindCache`) so the list is
 whole on return. `FastScroller` (0.51, 0.52): position estimated in pixels from measured row heights (`Extent`; item-count fractions jittered because headings and rows differ), the same estimate for dragging, gentle fades, grab without a jump, one conflated scroll.
 The **search bar** (`SearchField`): 44 dp pill, "Search N titles", and the sort/view as a plain sort icon at its end (0.94.7: `Sort`, 18 dp, 16 dp from the bar's end like the glass
 from its start; 0.94.6 had a tune icon, before that a labelled "Date ⌄" capsule) opening `OptionsPanel` (0.94.24, leaner: sorts as plain text rows, the views one slim icon-and-name row, the choice a soft grey fill with cream text; 0.94.7: a choice applies and closes it). In the Diary and
@@ -393,19 +393,25 @@ unless nothing else fits, a different title per tile where possible (dealt scarc
 titles are taken, the purest repeats); a mood with nothing fitting gets a plain tonal tile with the genre's icon
 (`moodIcon`).
 
-**Rewind** (`RewindScreen.kt`): on this day in earlier years (falls back to ±3 days: "This week, years ago"), your
-lines as a `Deck` (swipe; dealt by `LinesPrefs.seed` once per launch) with "All n" → `Route.AllLines` (`LinesScreen`:
-search + "By film" poster grid with counts → `FilmLinesPage`), then **Insights (0.45)**: `Insights.all` (Insights.kt,
-pure, tested) ranks ~19 insights, each a function returning null below its threshold (`MIN_FILMS` 5 for averages,
-`MIN_GROUP` 3 per group, `MIN_DIRECTOR` 2): hot takes, genres by score, grew/faded, scale, love words, vs IMDb,
-directors, talk length vs score, words, runtime sweet spot, context (cinema vs elsewhere, alone vs with others, or locked in vs not (0.93.19), each side ≥ `MIN_FILMS`; hidden if < 0.3 apart), rewatch changes, memo
-time, decades, weekdays, months (all time only), streaks, films vs shows, watchlist health (`Watch.listedAt`, stamped
-in `Store.saveWatch` since 0.45). `Span` This year / All time (`InsightPrefs`). Cards (`InsightsUi.kt`): grey-caps topic,
-one sentence in `QuoteFont`, a small chart with **at most one coral highlight** (0.51: the hot bar, the lead film's
-dot, the top word, the first figure; the rest neutral) (`Chart`: Bars, Columns, Versus, Change, Words, TwoWords, Figures); tap →
-`Route.InsightDetail` (`InsightPage`: sentence, chart, the films behind it with notes). Computed off the main thread
-(`rememberInsights`). One decimal everywhere (`Insights.f1`); no averaged score shown as "your rating". No "not
-enough data" text: hidden instead. Raw counts live on the year page.
+**Rewind** (`RewindScreen.kt`, one magazine-like page since 0.94.51, the owner's mockups): under the serif title a
+quiet period line (`QuietSwitch`, Components.kt: "2026   All time", the year's number, never "This year"; `Span` in
+`InsightPrefs`, kept while the app is open) that every section follows. Then **1. Your year so far** (`GlanceCard`:
+films, shows, hours, rewatches counted as the year page counts them via `Rewind.numbers`; 12 month bars, this month
+coral, or up to 12 years for All time; one muted line with a chevron → `Route.YearPage`), **2. On this day** (in earlier
+years, falling back to ±3 days: "This week, years ago"; `MemoryHero(talked = true)` adds "You talked for 6 min"),
+**3. A line you kept** (`LineCard`: one line in the serif's italic with its film's hero glow, who said it, the film,
+the day kept; Shuffle deals another via `LinesPrefs.seed`/`nextDeal`, Share → `Route.LineCard` → `LineCardPage` →
+`Story.lineCard`, Placard style; "All n" → `Route.AllLines`; lines kept in the period, or all of them when none),
+**4. Your taste** (`TasteCard`: a serif sentence with the band word coral, a neutral strip split by `Band`, a legend
+of counts; then up to four tiles: most watched genre, your director (2+ films), sweet spot (the runtime bucket with the
+highest share of Great or better), decade; a tile hides below its bar, fewer than two show as plain rows) and **5. How
+you watch** (`SetupsCard`: per Setup, "8 of 9" Great or better as a share bar, the lead coral; only once two setups
+hold 3+ rated titles). The numbers are `RewindStats` (logic/RewindStats.kt, pure, tested): counts only, **no averaged
+score anywhere** (rule 5). `RewindData` is worked out off the main thread and cached per span (`rememberRewind`,
+`RewindCache` in InsightsUi.kt). The 0.45 insight cards, `InsightPage` and `Route.InsightDetail` are gone (0.94.51);
+`Insights.kt` keeps what the year card (`recap`) and the coming sections use: hot takes, changed your mind, words,
+memo time, weekdays, months, streaks, watchlist (`Watch.listedAt`, stamped in `Store.saveWatch` since 0.45). No "not
+enough data" text: hidden instead.
 
 **Lines** (`Title.lines`, `Line`: text, who, note, `watchId`): typed or spoken by the owner, never fetched. **Keep a
 line (0.94.47, `KeepLineScreen.kt`, `Route.KeepLine(titleId?, watchId?, lineId?, quick)`): one page for every way

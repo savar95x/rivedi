@@ -237,9 +237,11 @@ internal fun SpotCard(spot: Spot, t: Title, modifier: Modifier = Modifier) {
  * watched it and your score. No review text. A memo plays from the corner.
  */
 @Composable
-internal fun MemoryHero(t: Title, w: Watch, label: String, modifier: Modifier = Modifier) {
+internal fun MemoryHero(t: Title, w: Watch, label: String, modifier: Modifier = Modifier, talked: Boolean = false) {
     val nav = LocalNav.current
     val memo = w.memos.firstOrNull()
+    // Rewind's on-this-day (0.94.51): how long you talked about it, on a line of its own; the name keeps to one line.
+    val talk = if (talked) w.memos.sumOf { it.durationMs }.takeIf { it > 0 }?.let { "You talked for " + Fmt.talk(it) } else null
     HeroCard(
         t,
         onClick = { nav.open(Route.TitlePage(t.id)) },
@@ -247,13 +249,16 @@ internal fun MemoryHero(t: Title, w: Watch, label: String, modifier: Modifier = 
         trailing = memo?.let { m -> { MemoPlay(m) } },
     ) {
         HeroLabel(label)
-        HeroTitle(t.name)
+        HeroTitle(t.name, lines = if (talk != null) 1 else 2)
         Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             heroDate(w)?.let {
                 Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                 Spacer(Modifier.width(10.dp))
             }
             Store.settings.headlineOf(w)?.let { ScorePill(Scores.text(it)) }
+        }
+        if (talk != null) {
+            Text(talk, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, modifier = Modifier.padding(top = 4.dp))
         }
     }
 }

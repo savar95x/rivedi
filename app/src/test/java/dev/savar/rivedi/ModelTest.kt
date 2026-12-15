@@ -1190,82 +1190,137 @@ class ModelTest {
         Watch(id = id, titleId = t.id, day = java.time.LocalDate.of(2026, 12, 11).minusDays(daysAgo).toEpochDay(),
             scores = listOfNotNull(score?.let { "overall" to it }, mem?.let { "memorable" to it }).toMap(), thoughts = thoughts)
 
-    @Test fun insightsWaitForEnoughData() {
-        val ts = (1..4).map { film("f$it", "drama film") }
-        val few = ins(ts, ts.mapIndexed { i, t -> seen(t, 70 + i) })
-        assertEquals(null, Insights.scale(few)) // 4 films: no averages yet
-        val more = (1..5).map { film("f$it", "drama film") }
-        val s = Insights.scale(ins(more, more.mapIndexed { i, t -> seen(t, 80 + i * 2) }))!!
-        assertTrue(s.sentence, s.sentence.startsWith("You score generously: 8.4 on average"))
-        assertTrue(s.sentence.contains("8.2") && s.sentence.contains("8.6")) // one decimal, quartiles
-    }
-
-    @Test fun genresByScoreNotCount() {
-        val drama = (1..4).map { film("d$it", "drama film") }
-        val scifi = (1..3).map { film("s$it", "science fiction film") }
-        val ws = drama.map { seen(it, 70) } + scifi.map { seen(it, 88) }
-        val g = Insights.genres(ins(drama + scifi, ws))!!
-        assertEquals("You watch the most Drama, but rate Sci-fi highest: 8.8 on average.", g.sentence)
-        // Two films in a genre isn't enough to compare.
-        assertEquals(null, Insights.genres(ins(drama + scifi.take(2), drama.map { seen(it, 70) } + scifi.take(2).map { seen(it, 88) })))
-    }
-
-    @Test fun directorsNeedTwoFilms() {
-        val a = film("a", credit = "Christopher Nolan"); val b = film("b", credit = "Christopher Nolan"); val c = film("c", credit = "Joel Coen and Ethan Coen")
-        val d = Insights.directors(ins(listOf(a, b, c), listOf(seen(a, 90), seen(b, 88), seen(c, 95))))!!
-        assertEquals("Christopher Nolan is your highest-rated director: 8.9 across 2 films.", d.sentence)
+    @Test fun peopleSplitCredits() {
         assertEquals(listOf("Joel Coen", "Ethan Coen"), Insights.people("Joel Coen and Ethan Coen"))
+        assertEquals(listOf("Christian Linke", "Alex Yee"), Insights.people("Christian Linke, Alex Yee"))
     }
 
-    @Test fun hotTakesAndCrowd() {
+    @Test fun hotTakes() {
         val ts = (1..6).map { film("t$it") }
         val ws = ts.mapIndexed { i, t -> seen(t, listOf(85, 70, 72, 74, 60, 80)[i]) }
         val imdb = mapOf("t1" to 7.0, "t2" to 7.1, "t3" to 7.2, "t4" to 7.3, "t5" to 8.4, "t6" to 7.9)
         val h = Insights.hotTakes(ins(ts, ws, imdb))!!
         assertEquals("Everyone loved it, you didn't: T5, 6.0 to IMDb's 8.4.", h.sentence)
-        val c = Insights.crowd(ins(ts, ws, imdb))!!
-        assertTrue(c.sentence, c.sentence.contains("lower than IMDb") || c.sentence.contains("higher than IMDb") || c.sentence.contains("almost exactly"))
         assertEquals(null, Insights.hotTakes(ins(ts, ws, imdb.filterKeys { it != "t6" && it != "t5" }))) // under 5 with IMDb
     }
 
-    /** Memorable isn't a rescore (0.93.17): no insight compares it with Overall. */
+    /** Memorable isn't a rescore (0.93.17): nothing compares it with Overall. */
     @Test fun memorableIsNoRescore() {
         val ts = (1..3).map { film("g$it") }
         val ws = listOf(seen(ts[0], 75, mem = 87), seen(ts[1], 80, mem = 82), seen(ts[2], 70, mem = 71))
-        assertTrue(Insights.all(ins(ts, ws)).none { it.id == "grew" })
+        assertEquals(null, Insights.changedMind(ins(ts, ws)))
     }
 
     @Test fun wordsSkipFillerAndTitles() {
         val ts = (1..5).map { film("w$it") }
         val ws = ts.mapIndexed { i, t -> seen(t, 80, thoughts = "The score was haunting and really beautiful. W${i + 1} is just a film, the ending haunting.") }
         val w = Insights.words(ins(ts, ws))!!
-        assertTrue(w.sentence, w.sentence.startsWith("Your most-used word is \u201chaunting\u201d (10 times)"))
+        assertTrue(w.sentence, w.sentence.startsWith("Your most-used word is “haunting” (10 times)"))
         val chart = w.chart as Chart.Words
         assertFalse(chart.words.any { it.first in setOf("the", "really", "just", "film", "w1") })
     }
 
-    @Test fun loveWords() {
-        val ts = (1..9).map { film("l$it") }
-        val ws = ts.mapIndexed { i, t ->
-            val sc = listOf(92, 90, 88, 75, 74, 73, 55, 52, 50)[i]
-            seen(t, sc, thoughts = when { sc >= 88 -> "gorgeous score, gorgeous ending"; sc <= 55 -> "slow and tedious"; else -> "fine enough" })
-        }
-        val l = Insights.loveWords(ins(ts, ws))!!
-        val c = l.chart as Chart.TwoWords
-        assertTrue(c.high.contains("gorgeous")); assertTrue(c.low.contains("slow") || c.low.contains("tedious"))
-    }
-
-    @Test fun spanAndWatchlist() {
-        val old = film("o"); val now = film("n")
-        val wOld = seen(old, 80, daysAgo = 400)
-        val year = ins(listOf(old, now), listOf(wOld, seen(now, 80, daysAgo = 3)), span = Span.YEAR)
-        assertEquals(null, Insights.scale(year))
+    @Test fun watchlistInsight() {
         // Watchlist: 5 waiting, growing faster than watched.
         val at = java.time.LocalDate.of(2026, 3, 1).atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
         val list = (1..5).map { film("q$it").copy(watchlistAt = at + it) }
         val wl = Insights.watchlist(ins(list, emptyList(), watchlist = list))!!
         assertTrue(wl.sentence, wl.sentence.startsWith("Your watchlist is growing faster than you watch it: 5 added, 0 watched from it."))
         assertTrue(wl.sentence.contains("Q1 has waited longest"))
+    }
+
+    // ---------- 0.94.51: the new Rewind ----------
+
+    @Test fun rewindGlance() {
+        val ts = (1..4).map { film("y$it", "drama film", runtime = 120) }
+        val show = Title(id = "sh", kind = Kind.TV, name = "SH")
+        val old = film("old")
+        val ws = listOf(seen(ts[0], 80, daysAgo = 5), seen(ts[1], 80, daysAgo = 40), seen(ts[2], 80, daysAgo = 42), seen(show, null, daysAgo = 6),
+            seen(old, 80, daysAgo = 400))
+        val all = ts + show + old
+        // Dec, Nov and Oct have one each: this month is the biggest yet (a tie counts).
+        val g = RewindStats.glance(ins(all, ws, span = Span.YEAR))!!
+        assertEquals(3, g.films); assertEquals(1, g.shows); assertEquals(6, g.hours); assertEquals(0, g.rewatches)
+        assertEquals(12, g.bars.size); assertEquals(11, g.hot); assertEquals(2, g.bars[11])
+        assertEquals("December is your biggest month yet.", g.sentence)
+        // One more in October makes it the biggest.
+        val more = ws + seen(ts[3], 80, daysAgo = 41) + seen(ts[3], 80, daysAgo = 44, id = "wy4b")
+        assertEquals("October was your biggest month: 3 watches.", RewindStats.glance(ins(all, more, span = Span.YEAR))!!.sentence)
+        // All time: one bar a year, now last; rewatches as the store counts them.
+        val a = RewindStats.glance(InsightInput(ws.sortedByDescending { it.day }, all.associateBy { it.id }, "overall", { null }, emptyList(), setOf("wy1"), java.time.LocalDate.of(2026, 12, 11), Span.ALL))!!
+        assertEquals(4, a.films); assertEquals(1, a.rewatches)
+        assertEquals(listOf("’25", "’26"), a.labels); assertEquals(listOf(1, 4), a.bars); assertEquals(1, a.hot)
+        assertEquals("2026 is your biggest year yet.", a.sentence)
+        assertEquals(null, RewindStats.glance(ins(emptyList(), emptyList())))
+    }
+
+    @Test fun rewindTasteCountsBands() {
+        val ts = (1..7).map { film("b$it") }
+        val ws = ts.mapIndexed { i, t -> seen(t, listOf(95, 85, 82, 75, 65, 50, null)[i]) }
+        val taste = RewindStats.taste(ins(ts, ws))!!
+        assertEquals(listOf(Band.GOAT to 1, Band.TOP to 2, Band.HIGH to 1, Band.MID to 1, Band.LOW to 1), taste.bands) // unrated left out
+        assertEquals(6, taste.rated)
+        assertEquals("Most of what you've watched was Good or better.", taste.phrase.text)
+        assertEquals("Good", taste.phrase.word)
+        val goat = ts.take(5).mapIndexed { i, t -> seen(t, listOf(95, 92, 91, 90, 60)[i]) }
+        assertEquals("Most of your year was Goated.", RewindStats.taste(ins(ts, goat, span = Span.YEAR))!!.phrase.text)
+        // Four rated isn't enough, and last year's watch isn't this year's.
+        assertEquals(null, RewindStats.taste(ins(ts, ws.take(4))))
+        val year = ws.take(4) + seen(ts[4], 80, daysAgo = 400)
+        assertEquals(null, RewindStats.taste(ins(ts, year, span = Span.YEAR)))
+        assertEquals("8.0–8.9", RewindStats.range(Band.TOP)); assertEquals("9.0+", RewindStats.range(Band.GOAT)); assertEquals("under 6.0", RewindStats.range(Band.LOW))
+    }
+
+    @Test fun rewindTiles() {
+        val a = film("a", "drama film", credit = "Christopher Nolan", year = 2010, runtime = 160)
+        val b = film("b", "drama film", credit = "Christopher Nolan", year = 2012, runtime = 160)
+        val c = film("c", "drama film", year = 2015, runtime = 160)
+        val d = film("d", "drama film", year = 2011, runtime = 110)
+        val e = film("e", "science fiction film", year = 1999, runtime = 110)
+        val f = film("f", "science fiction film", year = 1998, runtime = 110)
+        val ts = listOf(a, b, c, d, e, f)
+        val ws = ts.zip(listOf(90, 85, 70, 80, 60, 50)).map { (t, sc) -> seen(t, sc) }
+        val tiles = RewindStats.tiles(ins(ts, ws)).associateBy { it.id }
+        assertEquals(listOf("genre", "director", "runtime", "decade"), RewindStats.tiles(ins(ts, ws)).map { it.id })
+        assertEquals("Drama" to "4 films · 3 Great or better", tiles.getValue("genre").let { it.value to it.sub })
+        assertEquals("Christopher Nolan" to "2 films, all Great+", tiles.getValue("director").let { it.value to it.sub })
+        assertEquals("2h 30m or longer" to "2 of 3 Great or better", tiles.getValue("runtime").let { it.value to it.sub })
+        assertEquals("The 2010s" to "4 films · then the 1990s", tiles.getValue("decade").let { it.value to it.sub })
+        // One Nolan isn't a director to speak of; two runtime groups are needed to name a sweet spot.
+        val fewer = RewindStats.tiles(ins(ts.drop(1), ws.drop(1))).map { it.id }
+        assertEquals(listOf("genre", "decade"), fewer)
+    }
+
+    @Test fun rewindSetups() {
+        fun at(t: Title, sc: Int, place: String) = seen(t, sc).copy(context = mapOf(HowWatched.SETUP to place))
+        val ts = (1..8).map { film("p$it") }
+        val ws = listOf(at(ts[0], 90, "cinema"), at(ts[1], 85, "cinema"), at(ts[2], 82, "cinema"),
+            at(ts[3], 85, "tv_laptop"), at(ts[4], 70, "tv_laptop"), at(ts[5], 60, "tv_laptop"), at(ts[6], 50, "tv_laptop"),
+            at(ts[7], 95, "phone"))
+        val s = RewindStats.setups(ins(ts, ws))!!
+        assertEquals(listOf(WatchPlace.CINEMA, WatchPlace.TV_LAPTOP), s.rows.map { it.place }) // one on the phone isn't enough
+        assertEquals(3 to 3, s.rows[0].great to s.rows[0].rated); assertEquals(1 to 4, s.rows[1].great to s.rows[1].rated)
+        assertEquals("Your best nights are at the cinema: 3 of 3 were Great or better.", s.phrase.text)
+        assertEquals(null, RewindStats.setups(ins(ts, ws.take(3) + ws.last())))
+    }
+
+    @Test fun talkInWords() {
+        assertEquals("40 sec", Fmt.talk(40_000))
+        assertEquals("6 min", Fmt.talk(6 * 60_000L + 10_000))
+        assertEquals("1h 12m", Fmt.talk(72 * 60_000L))
+        assertEquals("2h", Fmt.talk(120 * 60_000L))
+    }
+
+    @Test fun rewindLinePool() {
+        fun ms(y: Int) = java.time.LocalDate.of(y, 6, 1).atTime(12, 0).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+        val t = film("lp")
+        val now = t to Line(id = "n", text = "now", createdAt = ms(2026))
+        val then = t to Line(id = "t", text = "then", createdAt = ms(2025))
+        assertEquals(listOf(now), RewindStats.linePool(listOf(now, then), Span.YEAR, 2026))
+        assertEquals(listOf(now, then), RewindStats.linePool(listOf(now, then), Span.ALL, 2026))
+        assertEquals(listOf(then), RewindStats.linePool(listOf(then), Span.YEAR, 2026)) // none this year: every line
+        val three = listOf(now, then, t to Line(id = "x", text = "x"))
+        assertTrue(deal(three, nextDeal(three, 5)).first() != deal(three, 5).first())
     }
 
     @Test fun loggingKeepsWhenItWasListed() {

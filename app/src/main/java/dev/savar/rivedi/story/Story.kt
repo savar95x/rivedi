@@ -602,6 +602,69 @@ object Story {
         bmp
     }
 
+    // ---------- A line you kept (0.94.51) ----------
+
+    /**
+     * A line you kept as a story card, in the Placard's look: the warm paper wall, the line large in the serif's
+     * italic, then the film as a small framed print with who said it, the film and the day you kept it. Only the line
+     * itself: never a review, a score or a note.
+     */
+    suspend fun lineCard(ctx: Context, t: Title, line: Line): Bitmap = withContext(Dispatchers.IO) {
+        val poster = t.poster.takeIf { it.isNotBlank() }?.let { Images.load(ctx, it, 2000, persist = false) }
+        val bold = Fonts.typeface(ctx, 700) ?: Typeface.create(Typeface.DEFAULT, 700, false)
+        val medium = Fonts.typeface(ctx, 500) ?: Typeface.create(Typeface.DEFAULT, 500, false)
+        val serif = runCatching { androidx.core.content.res.ResourcesCompat.getFont(ctx, R.font.quote_regular) }.getOrNull() ?: Typeface.SERIF
+        val italic = runCatching { androidx.core.content.res.ResourcesCompat.getFont(ctx, R.font.quote_italic) }.getOrNull() ?: Typeface.create(Typeface.SERIF, Typeface.ITALIC)
+        val bmp = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888)
+        val c = Canvas(bmp)
+        val seed = (t.id + line.id).hashCode()
+        c.drawColor(CREAM)
+        c.drawRect(0f, 0f, W.toFloat(), H.toFloat(), Paint().apply {
+            shader = RadialGradient(W / 2f, H * 0.4f, H * 0.75f, intArrayOf(0x00000000, 0x22000000), floatArrayOf(0.45f, 1f), Shader.TileMode.CLAMP)
+        })
+        grain(c, RectF(0f, 0f, W.toFloat(), H.toFloat()), seed, 0x12)
+
+        val lx = 110f
+        val lw = W - 220
+        var y = 300f
+        c.drawText("RIVEDI  \u00b7  A LINE I KEPT", lx, y, paint(bold, 26f, CORAL_DEEP).apply { letterSpacing = 0.32f })
+        y += 60f
+        val quote = "\u201c" + line.text.trim() + "\u201d"
+        val size = when {
+            quote.length <= 70 -> 88f
+            quote.length <= 140 -> 70f
+            quote.length <= 240 -> 56f
+            else -> 46f
+        }
+        y += text(c, quote, italic, size, INK, lx, y, lw, 12, Layout.Alignment.ALIGN_NORMAL)
+        y += 70f
+        c.drawRect(lx, y, lx + 120f, y + 3f, Paint().apply { color = withAlpha(INK, 0.85f) })
+        y += 60f
+
+        // The film as a small print in its frame, and the wall label beside it.
+        val pw = 200f
+        val ph = 300f
+        val frame = RectF(lx, y, lx + pw + 20f, y + ph + 20f)
+        c.drawRect(frame, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = INK; setShadowLayer(26f, 0f, 14f, 0x55000000) })
+        val inner = RectF(frame.left + 10f, frame.top + 10f, frame.right - 10f, frame.bottom - 10f)
+        drawPoster(c, poster, inner, 0f, t.name, bold, shadow = false)
+        if (poster != null) grain(c, inner, seed + 1, 0x14)
+        val tx = frame.right + 44f
+        val tw = (lx + lw - tx).toInt()
+        var ty = y + 10f
+        if (line.who.isNotBlank()) ty += text(c, line.who.trim(), bold, 36f, INK, tx, ty, tw, 2, Layout.Alignment.ALIGN_NORMAL) + 8f
+        val name = SpannableStringBuilder(t.name).apply {
+            setSpan(TypefaceSpanCompat(italic), 0, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            t.year?.let { append(", $it") }
+        }
+        ty += text(c, name, serif, if (t.name.length > 22) 44f else 52f, INK, tx, ty, tw, 3, Layout.Alignment.ALIGN_NORMAL) + 22f
+        val kept = "KEPT " + DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH).format(
+            java.time.Instant.ofEpochMilli(line.createdAt).atZone(java.time.ZoneId.systemDefault()).toLocalDate(),
+        ).uppercase(Locale.ENGLISH)
+        c.drawText(kept, tx, ty + 22f, paint(medium, 22f, withAlpha(INK, 0.5f)).apply { letterSpacing = 0.22f })
+        bmp
+    }
+
     // ---------- shared ----------
 
     /** The poster blurred (shrunk and stretched back) to fill the card, darkened with [shade] top to bottom. */

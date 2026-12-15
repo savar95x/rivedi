@@ -124,13 +124,33 @@ fun StoryPage(t: Title, w: Watch, onDismiss: () -> Unit) {
 @Composable
 fun YearCardPage(year: Int) {
     val ctx = LocalContext.current
+    CardPage("Your $year", "Your year in film", "My year in film $year", year to Store.watches) {
+        val r = Insights.recap(Store.diary(), Store.titles, Store.settings.headline?.id, { t -> Critics.imdb(t) }, year)
+        Story.yearCard(ctx, r)
+    }
+}
+
+/** A line you kept as a story card (0.94.51), opened from Rewind's line card. */
+@Composable
+fun LineCardPage(titleId: String, lineId: String) {
+    val ctx = LocalContext.current
+    val t = Store.title(titleId)
+    val line = t?.lines?.firstOrNull { it.id == lineId }
+    CardPage("Share a line", "A line you kept", "A line from ${t?.name.orEmpty()}", line) {
+        if (t == null || line == null) null else Story.lineCard(ctx, t, line)
+    }
+}
+
+/**
+ * A story card as a page of its own (no sheet): the card at full height, drawn by [render] whenever [key] changes,
+ * and the three ways out: Instagram story, share, save (as [saveName]).
+ */
+@Composable
+internal fun CardPage(title: String, description: String, saveName: String, key: Any?, render: suspend () -> Bitmap?) {
     val nav = LocalNav.current
     var bmp by remember { mutableStateOf<Bitmap?>(null) }
-    LaunchedEffect(year, Store.watches) {
-        val r = Insights.recap(Store.diary(), Store.titles, Store.settings.headline?.id, { t -> Critics.imdb(t) }, year)
-        bmp = Story.yearCard(ctx, r)
-    }
-    Page("Your $year", onBack = { nav.back() }) { pad ->
+    LaunchedEffect(key) { bmp = render() }
+    Page(title, onBack = { nav.back() }) { pad ->
         Column(
             Modifier.fillMaxWidth().padding(pad).verticalScroll(rememberScrollState()).padding(horizontal = 24.dp).padding(bottom = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -143,11 +163,11 @@ fun YearCardPage(year: Int) {
                 Box(contentAlignment = Alignment.Center) {
                     val b = bmp
                     if (b == null) LoadingIndicator()
-                    else Image(b.asImageBitmap(), contentDescription = "Your year in film", contentScale = ContentScale.Fit, modifier = Modifier.clip(RoundedCornerShape(20.dp)))
+                    else Image(b.asImageBitmap(), contentDescription = description, contentScale = ContentScale.Fit, modifier = Modifier.clip(RoundedCornerShape(20.dp)))
                 }
             }
             Spacer(Modifier.height(20.dp))
-            StoryActions(bmp, "My year in film $year")
+            StoryActions(bmp, saveName)
         }
     }
 }

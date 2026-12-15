@@ -76,6 +76,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.draw.clip
@@ -783,5 +784,32 @@ internal fun ScorePill(text: String, modifier: Modifier = Modifier, large: Boole
     }
     Box(box, contentAlignment = Alignment.Center) {
         Text(text, style = style, color = if (on == PillSurface.NEUTRAL) androidx.compose.ui.graphics.lerp(Accent.text, Brand.Ink, solid) else Brand.Ink, maxLines = 1, softWrap = false)
+    }
+}
+
+/**
+ * Two words as a quiet line of text (0.94.51: Rewind's "2026   All time"; the Watchlist's Films / Shows look without
+ * its swipe): left-aligned with the headings ([CONTENT_INSET]) when the list pads its sides by 16 dp, the active word
+ * cream, the other muted. No underline, pill, ripple or background, never focusable. Tap a word to switch.
+ */
+@Composable
+internal fun QuietSwitch(words: List<String>, active: Int, modifier: Modifier = Modifier, onTap: (Int) -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    Row(modifier.padding(start = CONTENT_INSET - 8.dp).height(SWITCH_HEIGHT), verticalAlignment = Alignment.CenterVertically) {
+        words.forEachIndexed { i, w ->
+            Box(
+                Modifier.fillMaxHeight().focusProperties { canFocus = false }
+                    .clickable(
+                        interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+                        indication = null,
+                        onClickLabel = w,
+                    ) { onTap(i) }
+                    .padding(horizontal = 8.dp),
+                contentAlignment = Alignment.CenterStart,
+            ) {
+                Text(w, style = SubtextStyle, color = if (i == active) scheme.onSurface else scheme.onSurfaceVariant, maxLines = 1)
+            }
+            if (i < words.lastIndex) Spacer(Modifier.width(4.dp))
+        }
     }
 }

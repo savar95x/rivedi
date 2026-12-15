@@ -1,26 +1,53 @@
 package dev.savar.rivedi
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.Shuffle
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import java.time.Instant
 import java.time.LocalDate
 import java.time.YearMonth
+import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
 import java.util.Locale
@@ -88,8 +115,9 @@ object Rewind {
 }
 
 /**
- * The third tab (0.40, replacing Lines): looking back. On this day, the lines you've kept (the deck, with all of
- * them a tap away), and your numbers. The owner's later analysis goes here too.
+ * The third tab (0.40), one page since 0.94.51 (the owner's mockups): the period line ("2026   All time"), your year
+ * at a glance, on this day, a line you kept, your taste and how you watch. Every section follows the period and hides
+ * until it has something true to say. Counts only: no averaged score anywhere (CLAUDE.md, rule 5).
  */
 @Composable
 fun RewindScreen(onPast: () -> Unit) {
@@ -98,8 +126,10 @@ fun RewindScreen(onPast: () -> Unit) {
     val diary = remember(Store.watches, Store.titles) { Store.diary() }
     val day = remember(diary) { Rewind.onThisDay(diary, today) }
     val lines = remember(Store.titles) { Store.lines() }
-    val deck = remember(lines, LinesPrefs.seed) { deal(lines, LinesPrefs.seed) }
-    val insights = rememberInsights(InsightPrefs.span)
+    val span = InsightPrefs.span
+    val pool = remember(lines, span) { RewindStats.linePool(lines, span, today.year) }
+    val line = remember(pool, LinesPrefs.seed) { deal(pool, LinesPrefs.seed).firstOrNull() }
+    val data = rememberRewind(span)
 
     Page("Rewind", serif = true, actions = { TabMenu(onPast) }) { pad ->
         LazyColumn(
@@ -119,52 +149,309 @@ fun RewindScreen(onPast: () -> Unit) {
                 return@LazyColumn
             }
 
+            item("period") {
+                QuietSwitch(listOf(today.year.toString(), "All time"), if (span == Span.YEAR) 0 else 1, Modifier.padding(bottom = 12.dp)) { k ->
+                    InsightPrefs.span = if (k == 0) Span.YEAR else Span.ALL
+                }
+            }
+
+            data?.glance?.let { g ->
+                item("glance") {
+                    val year = if (span == Span.YEAR) today.year else diary.filter { !it.watching }.mapNotNull { it.year }.maxOrNull() ?: today.year
+                    GlanceCard(g) { nav.open(Route.YearPage(year)) }
+                }
+            }
+
             if (day.watches.isNotEmpty()) {
                 item("day:head") { Heading(if (day.exact) "On this day" else "This week, years ago") }
                 day.watches.forEachIndexed { i, w ->
                     val t = Store.titles[w.titleId] ?: return@forEachIndexed
                     item(key = "otd:" + w.id) {
-                        // The same hero as the Diary's card slot (0.89): how long ago, the name, the day, the score.
+                        // The same hero as the Diary's card slot (0.89), and how long you talked about it (0.94.51).
                         Box(Modifier.padding(bottom = if (i == day.watches.lastIndex) 0.dp else 8.dp)) {
-                            MemoryHero(t, w, Rewind.yearsAgo(w, today))
+                            MemoryHero(t, w, Rewind.yearsAgo(w, today), talked = true)
                         }
                     }
                 }
-                // No "2 years ago" caption under the group (0.81): the heading and the rows' dates already say it.
             }
 
-            if (lines.isNotEmpty()) {
-                item("lines:head") {
+            if (line != null) {
+                item("line:head") {
                     Heading(
-                        "Lines",
+                        "A line you kept",
                         trailing = if (lines.size == 1) "1 line" else "All ${lines.size}",
                         onTrailing = { nav.open(Route.AllLines) },
                     )
                 }
-                item("lines:deck") { Deck(deck) { t -> nav.open(Route.FilmLines(t.id)) } }
+                item("line") {
+                    val (t, l) = line
+                    LineCard(
+                        t, l, today,
+                        onOpen = { nav.open(Route.FilmLines(t.id)) },
+                        onShuffle = if (pool.size > 1) ({ LinesPrefs.seed = nextDeal(pool, LinesPrefs.seed) }) else null,
+                        onShare = { nav.open(Route.LineCard(t.id, l.id)) },
+                    )
+                }
             }
 
-            // Insights (0.45): the most interesting first, each hidden until there's enough to say something true.
-            if (diary.isNotEmpty()) {
-                item("insights:head") {
-                    Row(Modifier.fillMaxWidth().padding(top = 24.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            "Insights",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.weight(1f).padding(start = CONTENT_INSET),
-                        )
-                        SpanSwitch(InsightPrefs.span) { InsightPrefs.span = it }
-                    }
-                }
-                val shown = insights
-                if (shown != null) {
-                    shown.forEach { ins ->
-                        item(key = "ins:" + ins.id) {
-                            Box(Modifier.padding(bottom = 12.dp)) {
-                                InsightCard(ins) { nav.open(Route.InsightDetail(ins.id, InsightPrefs.span)) }
+            val taste = data?.taste
+            val tiles = data?.tiles.orEmpty()
+            if (taste != null || tiles.isNotEmpty()) {
+                item("taste:head") { Heading("Your taste", aside = if (span == Span.YEAR) today.year.toString() else "All time") }
+                taste?.let { item("taste") { TasteCard(it) } }
+                if (tiles.size >= 2) {
+                    tiles.chunked(2).forEachIndexed { k, pair ->
+                        item("tiles:$k") {
+                            Row(
+                                Modifier.fillMaxWidth().height(IntrinsicSize.Min).padding(top = 8.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                pair.forEach { TasteTile(it, Modifier.weight(1f).fillMaxHeight()) }
+                                if (pair.size == 1) Spacer(Modifier.weight(1f))
                             }
                         }
+                    }
+                } else if (tiles.isNotEmpty()) {
+                    // Fewer than two clear their bar: plain rows instead of a grid of one.
+                    item("tiles:rows") {
+                        Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(ListGap)) {
+                            tiles.forEachIndexed { k, tile -> TasteRow(tile, groupShape(k, tiles.size)) }
+                        }
+                    }
+                }
+            }
+
+            data?.setups?.let { s -> item("setups") { Box(Modifier.padding(top = 8.dp)) { SetupsCard(s) } } }
+        }
+    }
+}
+
+/** The next seed whose deal starts with a different line, so Shuffle always changes the card. */
+internal fun nextDeal(pool: List<Pair<Title, Line>>, seed: Int): Int {
+    val now = deal(pool, seed).firstOrNull()?.second?.id
+    var s = seed
+    repeat(16) { s += 1; if (deal(pool, s).firstOrNull()?.second?.id != now) return s }
+    return s
+}
+
+private val CARD = RoundedCornerShape(28.dp)
+
+/** A card's topic in small grey spaced capitals (0.51): "HOW YOU WATCH". */
+@Composable
+private fun Topic(text: String) = Text(
+    text.uppercase(Locale.getDefault()),
+    style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 1.8.sp),
+    color = MaterialTheme.colorScheme.onSurfaceVariant,
+    maxLines = 1,
+)
+
+/** An insight's sentence in the serif, its one word set apart in coral. */
+@Composable
+private fun PhraseText(p: RewindStats.Phrase) {
+    val coral = Accent.text
+    val text = remember(p, coral) {
+        buildAnnotatedString {
+            append(p.before)
+            if (p.word.isNotEmpty()) withStyle(SpanStyle(color = coral)) { append(p.word) }
+            append(p.after)
+        }
+    }
+    Text(text, style = MaterialTheme.typography.headlineSmall.copy(fontFamily = QuoteFont))
+}
+
+/** 1. Your year so far: four figures, the months (or years) as bars with now in coral, one line about them. */
+@Composable
+private fun GlanceCard(g: RewindStats.Glance, onOpen: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    Surface(onClick = onOpen, shape = CARD, color = scheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
+        Column {
+            Column(Modifier.padding(start = 24.dp, end = 20.dp, top = 22.dp, bottom = 18.dp)) {
+                Row(verticalAlignment = Alignment.Bottom) {
+                    Figure(g.films, if (g.films == 1) "film" else "films", big = true, Modifier.weight(1.2f))
+                    Figure(g.shows, if (g.shows == 1) "show" else "shows", big = false, Modifier.weight(1f))
+                    Figure(g.hours, if (g.hours == 1) "hour" else "hours", big = false, Modifier.weight(1f))
+                    Figure(g.rewatches, if (g.rewatches == 1) "rewatch" else "rewatches", big = false, Modifier.weight(1.2f))
+                }
+                Spacer(Modifier.height(24.dp))
+                val max = (g.bars.maxOrNull() ?: 0).coerceAtLeast(1)
+                Row(Modifier.fillMaxWidth().height(64.dp), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    g.bars.forEachIndexed { k, n ->
+                        Box(
+                            Modifier.weight(1f).height(6.dp + 58.dp * (n.toFloat() / max)).clip(RoundedCornerShape(6.dp))
+                                .background(if (k == g.hot) Accent.fill else scheme.surfaceContainerHighest),
+                        )
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    g.labels.forEachIndexed { k, l ->
+                        Text(
+                            l,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = if (k == g.hot) scheme.onSurface else scheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center,
+                            maxLines = 1,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
+            }
+            HorizontalDivider(thickness = 1.dp, color = scheme.surface)
+            Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 16.dp, top = 16.dp, bottom = 18.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(g.sentence ?: "Your year at a glance", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = scheme.onSurfaceVariant)
+            }
+        }
+    }
+}
+
+@Composable
+private fun Figure(n: Int, label: String, big: Boolean, modifier: Modifier) {
+    Column(modifier) {
+        Text(n.toString(), style = if (big) MaterialTheme.typography.displayMedium else MaterialTheme.typography.headlineLarge, maxLines = 1)
+        Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+    }
+}
+
+/** 3. A line you kept: the line in the serif's italic, lit by its film's glow (one film, so the glow is allowed). */
+@Composable
+private fun LineCard(t: Title, line: Line, today: LocalDate, onOpen: () -> Unit, onShuffle: (() -> Unit)?, onShare: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    val kept = remember(line.createdAt) {
+        val d = Instant.ofEpochMilli(line.createdAt).atZone(ZoneId.systemDefault()).toLocalDate()
+        DateTimeFormatter.ofPattern(if (d.year == today.year) "d MMM" else "d MMM yyyy", Locale.getDefault()).format(d)
+    }
+    Surface(onClick = onOpen, shape = CARD, color = scheme.surfaceContainer, contentColor = scheme.onSurface, modifier = Modifier.fillMaxWidth()) {
+        Box(Modifier.heroGlow(t, scheme.surfaceContainer, scheme.surface)) {
+            Column(Modifier.padding(start = 24.dp, end = 16.dp, top = 24.dp, bottom = 18.dp)) {
+                Text(
+                    "“" + line.text.trim() + "”",
+                    style = MaterialTheme.typography.titleLarge.copy(fontFamily = QuoteFont, fontStyle = FontStyle.Italic, fontSize = 24.sp, lineHeight = 31.sp),
+                    maxLines = 6,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(end = 8.dp),
+                )
+                Spacer(Modifier.height(18.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Poster(t, 28.dp, corner = 6.dp, showName = false)
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        if (line.who.isNotBlank()) Text(line.who.trim(), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text("${t.name} · kept $kept", style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    if (onShuffle != null) {
+                        RoundButton(onShuffle) { Icon(Icons.Rounded.Shuffle, "Another line", Modifier.size(20.dp)) }
+                        Spacer(Modifier.width(8.dp))
+                    }
+                    RoundButton(onShare) { Icon(Icons.Rounded.Share, "Share this line", Modifier.size(20.dp)) }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RoundButton(onClick: () -> Unit, content: @Composable () -> Unit) {
+    Surface(onClick = onClick, shape = CircleShape, color = MaterialTheme.colorScheme.surfaceContainerHigh, modifier = Modifier.size(44.dp)) {
+        Box(contentAlignment = Alignment.Center) { content() }
+    }
+}
+
+/** The bands from Goated down, in neutral steps: the sentence's word is the card's one coral. */
+@Composable
+private fun bandShade(k: Int) = MaterialTheme.colorScheme.onSurface.copy(alpha = listOf(0.8f, 0.58f, 0.4f, 0.26f, 0.16f)[k.coerceIn(0, 4)])
+
+/** 4. Your taste: where your titles landed across the bands, counted, never averaged. */
+@Composable
+private fun TasteCard(taste: RewindStats.Taste) {
+    val scheme = MaterialTheme.colorScheme
+    Surface(shape = CARD, color = scheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(start = 24.dp, end = 24.dp, top = 22.dp, bottom = 12.dp)) {
+            PhraseText(taste.phrase)
+            Spacer(Modifier.height(20.dp))
+            Row(Modifier.fillMaxWidth().height(14.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                taste.bands.forEachIndexed { k, (_, n) ->
+                    if (n > 0) Box(Modifier.weight(n.toFloat()).fillMaxHeight().clip(RoundedCornerShape(5.dp)).background(bandShade(k)))
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            taste.bands.forEachIndexed { k, (b, n) ->
+                Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(10.dp).clip(CircleShape).background(bandShade(k)))
+                    Spacer(Modifier.width(14.dp))
+                    Text(b.label, style = MaterialTheme.typography.bodyLarge, maxLines = 1)
+                    Spacer(Modifier.width(10.dp))
+                    Text(RewindStats.range(b), style = MaterialTheme.typography.bodyLarge, color = scheme.onSurfaceVariant, maxLines = 1, modifier = Modifier.weight(1f))
+                    Text(n.toString(), style = MaterialTheme.typography.bodyLarge, color = scheme.onSurfaceVariant)
+                }
+            }
+        }
+    }
+}
+
+/** A taste tile: its topic, the answer, the counts; the director's tile shows a few of their posters. */
+@Composable
+private fun TasteTile(tile: RewindStats.Tile, modifier: Modifier) {
+    val scheme = MaterialTheme.colorScheme
+    Surface(shape = RoundedCornerShape(24.dp), color = scheme.surfaceContainer, modifier = modifier.heightIn(min = 132.dp)) {
+        Column(Modifier.padding(start = 18.dp, end = 16.dp, top = 18.dp, bottom = 18.dp)) {
+            Topic(tile.label)
+            Spacer(Modifier.height(12.dp))
+            if (tile.id == "director") {
+                val ts = tile.titles.mapNotNull { Store.title(it) }.take(3)
+                if (ts.isNotEmpty()) {
+                    Box(Modifier.height(42.dp).width(28.dp + 18.dp * (ts.size - 1))) {
+                        ts.forEachIndexed { k, t -> Poster(t, 28.dp, Modifier.offset(x = 18.dp * k), corner = 6.dp, showName = false) }
+                    }
+                    Spacer(Modifier.height(10.dp))
+                }
+            }
+            Text(tile.value, style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Spacer(Modifier.height(2.dp))
+            Text(tile.sub, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+/** A taste tile as a plain row, when it's the only one that clears its bar. */
+@Composable
+private fun TasteRow(tile: RewindStats.Tile, shape: androidx.compose.ui.graphics.Shape) {
+    val scheme = MaterialTheme.colorScheme
+    Surface(shape = shape, color = scheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
+        Row(Modifier.padding(horizontal = 20.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Topic(tile.label)
+                Spacer(Modifier.height(4.dp))
+                Text(tile.value, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            Spacer(Modifier.width(12.dp))
+            Text(tile.sub, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant, maxLines = 2, textAlign = TextAlign.End, modifier = Modifier.weight(1f))
+        }
+    }
+}
+
+/** 5. How you watch: per setup, how many were Great or better, as a share bar; the leading setup's bar in coral. */
+@Composable
+private fun SetupsCard(s: RewindStats.Setups) {
+    val scheme = MaterialTheme.colorScheme
+    Surface(shape = CARD, color = scheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(start = 24.dp, end = 24.dp, top = 22.dp, bottom = 14.dp)) {
+            Topic("How you watch")
+            Spacer(Modifier.height(10.dp))
+            PhraseText(s.phrase)
+            Spacer(Modifier.height(14.dp))
+            s.rows.forEachIndexed { k, r ->
+                Column(Modifier.padding(vertical = 8.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(r.place.label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f), maxLines = 1)
+                        Text("${r.great} of ${r.rated}", style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Box(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)).background(scheme.surfaceContainerHighest)) {
+                        Box(
+                            Modifier.fillMaxWidth(r.share.toFloat().coerceIn(0.02f, 1f)).fillMaxHeight().clip(RoundedCornerShape(4.dp))
+                                .background(if (k == 0) Accent.fill else scheme.onSurface.copy(alpha = 0.4f)),
+                        )
                     }
                 }
             }
@@ -172,11 +459,9 @@ fun RewindScreen(onPast: () -> Unit) {
     }
 }
 
-private val MONTH = DateTimeFormatter.ofPattern("MMM yyyy", Locale.getDefault())
-
 @Composable
-private fun Heading(label: String, trailing: String? = null, onTrailing: () -> Unit = {}) {
-    Row(Modifier.fillMaxWidth().padding(top = 24.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+private fun Heading(label: String, trailing: String? = null, onTrailing: () -> Unit = {}, aside: String? = null) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(top = 16.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(
             label,
             style = MaterialTheme.typography.labelLarge,
@@ -188,7 +473,8 @@ private fun Heading(label: String, trailing: String? = null, onTrailing: () -> U
                 Text(trailing)
                 Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null)
             }
+        } else if (aside != null) {
+            Text(aside, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(end = CONTENT_INSET))
         }
     }
 }
-

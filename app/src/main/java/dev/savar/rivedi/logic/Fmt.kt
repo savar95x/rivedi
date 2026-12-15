@@ -39,6 +39,14 @@ object Fmt {
 
     fun runtime(min: Int?): String? = min?.takeIf { it > 0 }?.let { if (it < 60) "${it}m" else if (it % 60 == 0) "${it / 60}h" else "${it / 60}h ${it % 60}m" }
 
+    /** How long you talked, in words (0.94.51): "40 sec", "6 min", "1h 12m". */
+    fun talk(ms: Long): String {
+        val s = Math.round(ms / 1000.0)
+        if (s < 60) return "$s sec"
+        val m = Math.round(s / 60.0)
+        return if (m < 60) "$m min" else if (m % 60 == 0L) "${m / 60}h" else "${m / 60}h ${m % 60}m"
+    }
+
     fun duration(ms: Long): String {
         val s = (ms / 1000).toInt()
         return "%d:%02d".format(s / 60, s % 60)

@@ -475,14 +475,40 @@ class Screenshots {
 
     /** Both, in the light coral scheme: seen titles by score first, then unseen. */
 
-    /** Rewind (0.40): on this day (a watch two years ago today), the lines deck, your numbers, by year. */
+    /**
+     * Rewind (0.94.51): the period line, your year so far, on this day (a watch two years ago today, with a memo), a
+     * line you kept, then your taste and how you watch.
+     */
     @Test
     @Config(sdk = [35], qualifiers = "w411dp-h2000dp-xxhdpi")
     fun bigRewind() {
-        big(); keepLines()
-        Store.saveWatch(Watch(id = "twoyears", titleId = Fixtures.bigSeen[3].id, day = java.time.LocalDate.now().minusYears(2).toEpochDay(), scores = mapOf("overall" to 81)))
+        rewindSeed()
         shot("big_rewind_dark") { RivediRoot(preview = true, startTab = Tab.REWIND) }
         done()
+    }
+
+    /** The whole of Rewind in one tall shot: the taste card, its tiles and how you watch. */
+    @Test
+    @Config(sdk = [35], qualifiers = "w411dp-h3200dp-xxhdpi")
+    fun bigRewindWhole() {
+        rewindSeed()
+        shot("big_rewind_whole_dark") { RivediRoot(preview = true, startTab = Tab.REWIND) }
+        done()
+    }
+
+    /** All time: the years as bars, every section counting everything. */
+    @Test
+    @Config(sdk = [35], qualifiers = "w411dp-h3200dp-xxhdpi")
+    fun bigRewindAllTime() {
+        rewindSeed(); InsightPrefs.span = Span.ALL
+        shot("big_rewind_alltime_dark") { RivediRoot(preview = true, startTab = Tab.REWIND) }
+        InsightPrefs.span = Span.YEAR; done()
+    }
+
+    private fun rewindSeed() {
+        big(); keepLines(); InsightPrefs.span = Span.YEAR
+        Store.saveWatch(Watch(id = "twoyears", titleId = Fixtures.bigSeen[3].id, day = java.time.LocalDate.now().minusYears(2).toEpochDay(), scores = mapOf("overall" to 81),
+            memos = listOf(Memo("x.m4a", 372_000, 0))))
     }
 
     /** All lines, from Rewind's "All n": the poster grid by film, with search. */
@@ -1177,6 +1203,18 @@ class Screenshots {
         }
         val bmp = runBlocking { Story.yearCard(ctx, r.copy(top = r.top?.let { (t, s) -> t.copy(poster = "https://example/${t.name}") to s })) }
         File(out, "year_card.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        done()
+    }
+
+    /** A line you kept as a story card (0.94.51), Placard style. */
+    @Test fun lineCard() {
+        big(); keepLines()
+        val t = Store.title(Fixtures.bigSeen[0].id)!!
+        val line = t.lines.first { it.id == "l0" }.copy(who = "Cooper")
+        val bmp = runBlocking { Story.lineCard(ctx, t.copy(poster = "https://example/${t.name}"), line) }
+        File(out, "line_card.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        val long = runBlocking { Story.lineCard(ctx, t.copy(poster = "https://example/${t.name}"), t.lines.first { it.id == "m1" }) }
+        File(out, "line_card_long.png").outputStream().use { long.compress(Bitmap.CompressFormat.PNG, 100, it) }
         done()
     }
 

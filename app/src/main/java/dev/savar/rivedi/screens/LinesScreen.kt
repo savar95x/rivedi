@@ -4,8 +4,6 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.Font
@@ -158,70 +156,12 @@ fun LinesScreen() {
 
 /**
  * Quotes read in Newsreader (bundled, Latin only; other scripts fall back to the system font): FontFamily.Serif
- * is sans on OxygenOS, so a real serif ships with the app. Regular for lists, italic for the deck.
+ * is sans on OxygenOS, so a real serif ships with the app. Regular for lists, italic for a line on its own card.
  */
 internal val QuoteFont = FontFamily(
     Font(R.font.quote_regular, FontWeight.Normal, FontStyle.Normal),
     Font(R.font.quote_italic, FontWeight.Normal, FontStyle.Italic),
 )
-
-/** One line per card, swiped sideways; the next card peeks in from the right. Tap for that film's lines. */
-@Composable
-internal fun Deck(deck: List<Pair<Title, Line>>, onOpen: (Title) -> Unit) {
-    val pager = rememberPagerState { deck.size }
-    HorizontalPager(
-        state = pager,
-        contentPadding = PaddingValues(end = if (deck.size > 1) 28.dp else 0.dp),
-        pageSpacing = 10.dp,
-        modifier = Modifier.fillMaxWidth(),
-    ) { page ->
-        val (t, l) = deck[page]
-        QuoteCard(t, l, "${page + 1} / ${deck.size}".takeIf { deck.size > 1 }) { onOpen(t) }
-    }
-}
-
-@Composable
-private fun QuoteCard(t: Title, l: Line, count: String?, onOpen: () -> Unit) {
-    val scheme = MaterialTheme.colorScheme
-    val type = MaterialTheme.typography
-    // Short lines get room to be big; long ones step down so more of them fits.
-    val style = when {
-        l.text.length <= 50 -> type.headlineMedium
-        l.text.length <= 120 -> type.headlineSmall
-        else -> type.titleLarge
-    }
-    Surface(
-        onClick = onOpen,
-        color = scheme.secondaryContainer,
-        contentColor = scheme.onSecondaryContainer,
-        shape = RoundedCornerShape(28.dp),
-        modifier = Modifier.fillMaxWidth().height(252.dp),
-    ) {
-        Column(Modifier.padding(start = 24.dp, end = 20.dp, top = 12.dp, bottom = 20.dp)) {
-            Row(verticalAlignment = Alignment.Top) {
-                Text("“", style = type.displayMedium, fontFamily = QuoteFont, color = scheme.primary, modifier = Modifier.height(44.dp))
-                Spacer(Modifier.weight(1f))
-                if (count != null) Text(count, style = type.labelMedium, color = scheme.onSecondaryContainer.copy(alpha = 0.6f), modifier = Modifier.padding(top = 10.dp))
-            }
-            Text(
-                l.text,
-                style = style,
-                fontFamily = QuoteFont,
-                fontStyle = FontStyle.Italic,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
-            )
-            Spacer(Modifier.height(12.dp))
-            Text(
-                attribution(t, l),
-                style = type.labelLarge,
-                color = scheme.onSecondaryContainer.copy(alpha = 0.75f),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-    }
-}
 
 /** A film in the grid: its poster with the count of lines kept from it, and the name. */
 @Composable
