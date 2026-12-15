@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.94.59] - 2026-12-15
+- Force migration v1 now runs every time you open Rivedi, and its banner shows every time, even when there's nothing left to convert. It ends with where all your memos stand, for example "No old memos to convert. All 26 voice memos are in the new format."
+- It also runs after a Google Drive sync brings old memos, for example on a fresh install, and it waits for a sync that's under way to finish before it checks.
+- A memo that couldn't be converted is tried again the next time.
+
 ## [0.94.58] - 2026-12-15
 - A poster growing into its page or shrinking back no longer shows through the top bar and the search bar while they fade.
 

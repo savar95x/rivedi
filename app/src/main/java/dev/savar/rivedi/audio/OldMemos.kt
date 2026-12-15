@@ -19,7 +19,7 @@ import java.io.File
  * again as Opus into its twin `<same name>.ogg`; the new file is decoded back and must last as long as the old one
  * before it is kept. The watch then points at the twin (no other field changes: wave, transcript, length and date
  * stay), and only then is the .m4a deleted here. Drive uploads the twin at the next sync and deletes the .m4a in the
- * same sync once the twin is there (Drive.kt, 0.94.52), never before. A memo that fails is remembered and left alone.
+ * same sync once the twin is there (Drive.kt, 0.94.52), never before. A memo that fails stays as it was and is tried again next time.
  *
  * The rule "an .m4a whose .ogg twin exists is the twin" ([upgrade], [tidy]) is applied wherever memos come in
  * (load, save, merge), so a log opened before a memo was moved, or a copy from another phone, never brings the .m4a
@@ -46,13 +46,17 @@ object OldMemos {
         return { name -> File(dir, name).let { it.isFile && it.length() > 0 } }
     }
 
-    private fun prefs(ctx: Context) = ctx.getSharedPreferences("old_memos", Context.MODE_PRIVATE)
-
     /** Where the new files stand in Google Drive after a run. */
     enum class InDrive { OFF, UPLOADED, LATER }
 
-    /** What a run did: moved, space saved, failed, not on this phone (nor in Drive), and Drive. */
-    data class Report(val moved: Int, val saved: Long, val failed: Int, val elsewhere: Int, val drive: InDrive = InDrive.OFF)
+    /**
+     * What a run did: moved, space saved, failed, not on this phone nor in Drive, and Drive; then the whole journal
+     * after it: every memo, and how many are still in the old format (0.94.59: the owner wants to see it's all done).
+     */
+    data class Report(
+        val moved: Int, val saved: Long, val failed: Int, val elsewhere: Int, val drive: InDrive = InDrive.OFF,
+        val memos: Int = 0, val stillOld: Int = 0,
+    )
 
     // Force migration v1 (0.94.56, the owner's ask): the big banner at the top follows these.
     enum class Phase { IDLE, RUNNING, DONE }
@@ -64,24 +68,48 @@ object OldMemos {
 
     fun close() { phase = Phase.IDLE }
 
-    /**
-     * Force migration v1: every old memo, also the ones only in Drive (downloaded first), is converted, the journal
-     * follows, and Drive gets the new files (and drops the old ones) before the banner says it's done. Call off the
-     * main thread, once per start.
-     */
-    private val started = java.util.concurrent.atomic.AtomicBoolean(false)
+    private val running = java.util.concurrent.atomic.AtomicBoolean(false)
 
-    suspend fun force(ctx: Context) {
-        if (!started.compareAndSet(false, true)) return // once per run, also when the screen is recreated
-        if (Recorder.extension != "ogg") return // no Opus encoder: nothing to move to
+    /** True when the journal still names an old memo (a sync may just have brought one). */
+    fun anyOld(): Boolean = Store.watches.any { w -> w.memos.any { old(it.file) } }
+
+    /**
+     * Force migration v1: every old memo, on this phone or only in Drive (downloaded first), is converted, the
+     * journal follows, and Drive gets the new files (and drops the old ones) before the banner says it's done.
+     * 0.94.59 (the owner's ask): runs every time Rivedi comes to the front ([banner] true: the banner shows even when
+     * there's nothing to convert, with the count of memos checked), and after a sync that brings an old memo
+     * ([banner] false: the banner only if there's work). Never two at once. Call off the main thread.
+     */
+    suspend fun force(ctx: Context, banner: Boolean) {
+        if (!running.compareAndSet(false, true)) return
+        try {
+            if (banner) withContext(Dispatchers.Main) { total = 0; done = 0; step = "Checking your voice memos"; phase = Phase.RUNNING }
+            // A sync under way may be bringing memos (a fresh install pulls the whole journal): let it finish.
+            var waited = 0
+            while (withContext(Dispatchers.Main) { Drive.busy } && waited < 60_000) { kotlinx.coroutines.delay(1_000); waited += 1_000 }
+            val r = convertAll(ctx)
+            if (!banner && r.moved == 0 && r.failed == 0) return
+            val msg = message(r)
+            withContext(Dispatchers.Main) { result = msg; phase = Phase.DONE }
+        } finally {
+            running.set(false)
+        }
+    }
+
+    private suspend fun convertAll(ctx: Context): Report {
         val dir = Store.memoDir(ctx)
-        val failed = prefs(ctx).getStringSet("failed", emptySet()) ?: emptySet()
-        val olds = withContext(Dispatchers.Main) { Store.watches.flatMap { it.memos } }.filter { old(it.file) }.distinctBy { it.file }
-        val todo = olds.filter { it.file !in failed && !File(dir, twin(it.file)).let { t -> t.isFile && t.length() > 0 } }
-        val twins = olds.any { File(dir, twin(it.file)).let { t -> t.isFile && t.length() > 0 } }
+        val all = withContext(Dispatchers.Main) { Store.watches.flatMap { it.memos } }.distinctBy { it.file }
+        fun count(r: Report): Report {
+            val now = Store.watches.flatMap { it.memos }.distinctBy { it.file }
+            return r.copy(memos = now.size, stillOld = now.count { old(it.file) })
+        }
+        if (Recorder.extension != "ogg") return count(Report(0, 0, all.count { old(it.file) }, 0)) // no Opus encoder here
+        val olds = all.filter { old(it.file) }
+        val todo = olds.filter { !File(dir, twin(it.file)).let { t -> t.isFile && t.length() > 0 } }
+        val twins = olds.size > todo.size
         var moved = 0
         var saved = 0L
-        var fails = olds.count { it.file in failed }
+        var fails = 0
         var elsewhere = 0
         val newFiles = ArrayList<String>()
         if (todo.isNotEmpty()) withContext(Dispatchers.Main) { total = todo.size; done = 0; step = "Getting ready"; phase = Phase.RUNNING }
@@ -106,7 +134,6 @@ object OldMemos {
                 newFiles += dest.name
             } else {
                 fails++
-                prefs(ctx).edit().putStringSet("failed", (prefs(ctx).getStringSet("failed", emptySet()) ?: emptySet()) + m.file).apply()
             }
             withContext(Dispatchers.Main) { done = i + 1 }
         }
@@ -118,13 +145,7 @@ object OldMemos {
                 ?.forEach { it.delete() }
         }
         val drive = if (!Drive.on || moved == 0) InDrive.OFF else upload(ctx, newFiles)
-        val r = Report(moved, saved, fails, elsewhere, drive)
-        val msg = message(r)
-        val p = prefs(ctx)
-        // The banner after any work, otherwise only when there's something new to say (not on every start).
-        if (todo.isEmpty() && p.getString("last_message", null) == msg) return
-        p.edit().putString("last_message", msg).apply()
-        withContext(Dispatchers.Main) { result = msg; phase = Phase.DONE }
+        return withContext(Dispatchers.Main) { count(Report(moved, saved, fails, elsewhere, drive)) }
     }
 
     /** Syncs until Drive has the new files (at most about three minutes); LATER if it couldn't. */
@@ -140,7 +161,7 @@ object OldMemos {
         return InDrive.LATER
     }
 
-    /** What a run did, in a few sentences: converted and saved, couldn't be, not found anywhere, and Drive. */
+    /** What a run did, in a few sentences, ending with where the whole journal stands. */
     internal fun message(r: Report): String {
         fun memos(n: Int) = if (n == 1) "1 old memo" else "$n old memos"
         val parts = buildList {
@@ -152,8 +173,16 @@ object OldMemos {
                 InDrive.LATER -> add("Google Drive will get the new files at its next sync")
                 InDrive.OFF -> Unit
             }
+            add(
+                when {
+                    r.memos == 0 -> "Your journal has no voice memos yet"
+                    r.stillOld == 0 -> "All ${r.memos} voice memos are in the new format"
+                    else -> "${r.stillOld} of ${r.memos} voice memos ${if (r.stillOld == 1) "is" else "are"} still in the old format"
+                },
+            )
         }
-        return if (parts.isEmpty()) "No old memos to convert: they're all in the new format" else parts.joinToString(". ") + "."
+        val head = if (r.moved == 0 && r.failed == 0 && r.elsewhere == 0) "No old memos to convert. " else ""
+        return head + parts.joinToString(". ") + "."
     }
 
     internal fun mb(bytes: Long): String =

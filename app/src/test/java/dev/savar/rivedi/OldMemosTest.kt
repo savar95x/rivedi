@@ -41,12 +41,22 @@ class OldMemosTest {
     }
 
     @Test fun messageSaysWhatHappened() {
-        assertEquals("Converted 12 old memos to the new format, saved 3.1 MB.", OldMemos.message(OldMemos.Report(12, 3_140_000, 0, 0)))
-        assertEquals("Converted 1 old memo to the new format, saved 40 KB. Google Drive has the new files.", OldMemos.message(OldMemos.Report(1, 40_500, 0, 0, OldMemos.InDrive.UPLOADED)))
-        assertEquals("No old memos to convert: they're all in the new format", OldMemos.message(OldMemos.Report(0, 0, 0, 0)))
         assertEquals(
-            "Converted 2 old memos to the new format, saved 1.0 MB. 1 old memo couldn't be converted and stays as it was. Google Drive will get the new files at its next sync.",
-            OldMemos.message(OldMemos.Report(2, 1_000_000, 1, 0, OldMemos.InDrive.LATER)),
+            "Converted 12 old memos to the new format, saved 3.1 MB. All 26 voice memos are in the new format.",
+            OldMemos.message(OldMemos.Report(12, 3_140_000, 0, 0, memos = 26, stillOld = 0)),
         )
+        assertEquals(
+            "Converted 1 old memo to the new format, saved 40 KB. Google Drive has the new files. All 3 voice memos are in the new format.",
+            OldMemos.message(OldMemos.Report(1, 40_500, 0, 0, OldMemos.InDrive.UPLOADED, memos = 3)),
+        )
+        assertEquals(
+            "No old memos to convert. All 26 voice memos are in the new format.",
+            OldMemos.message(OldMemos.Report(0, 0, 0, 0, memos = 26)),
+        )
+        assertEquals(
+            "Converted 2 old memos to the new format, saved 1.0 MB. 1 old memo couldn't be converted and stays as it was. Google Drive will get the new files at its next sync. 1 of 9 voice memos is still in the old format.",
+            OldMemos.message(OldMemos.Report(2, 1_000_000, 1, 0, OldMemos.InDrive.LATER, memos = 9, stillOld = 1)),
+        )
+        assertEquals("No old memos to convert. Your journal has no voice memos yet.", OldMemos.message(OldMemos.Report(0, 0, 0, 0)))
     }
 }
