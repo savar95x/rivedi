@@ -1,5 +1,8 @@
 # Changelog
 
+## [0.94.40] - 2026-12-15
+- Title page → entry: the entry card (or older entry row) you tap under Your entries now grows into the entry's page, and Back shrinks the page back into it. Before, the title page faded out and the entry page faded in, with nothing connecting them.
+
 ## [0.94.39] - 2026-12-15
 - A bin: nothing you delete is gone at once. Settings → Your data → Bin keeps it for 30 days, then it goes for good by itself.
   - What goes there: Diary entries you delete (score, thoughts and voice memos), titles you remove from their page (with every watch of them), and titles taken off the watchlist (long-press Remove, the bookmark, or selecting).

@@ -142,6 +142,9 @@ fixed. Check every change against them. If a change needs to break one, ask the 
   score (DM Sans 17.5 / 26 sp Medium, as on the entry card), Thoughts (16 / 25 sp), Voice memos (`MemoStack`), How you
   watched (`FactRow`: label muted left, value cream right, white 6 % hairlines), State of mind, On your story. The
   serif is for the name only, as on the title page. The old `WatchCard` is gone.
+  **Opening (0.94.40):** the tapped card or row grows into the page (`entryShared`, a shared-bounds container
+  transform clipped to 24 dp corners; the card's content fades out in 120 ms, the page's in over 220 ms after 60);
+  Back shrinks it home. The rest of the title page cross-fades in place, as for poster-to-page.
 - **Diary List row (0.89, the default view):** poster · title + the day · score, the Watchlist's `PosterRow`:
   52 dp poster with 12 dp corners at `CONTENT_INSET`, 16 dp, the title (titleMedium, one line; a show's 14 dp TV mark
   inline after it and "· S3" muted for part of a show) over the day in muted bodyMedium (`whenOf`: "Fri 11" under

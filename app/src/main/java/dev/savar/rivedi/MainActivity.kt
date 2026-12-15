@@ -316,7 +316,10 @@ fun RivediRoot(
                 // poster grows or shrinks between them; sliding them as well would pull the poster sideways.
                 // Everything else fades through (0.81): the old page is gone before the new one comes in, never both.
                 val hero = (targetState as? Route.TitlePage)?.from != null || (initialState as? Route.TitlePage)?.from != null
-                if (hero) {
+                // An entry opens from its card on the title page (0.94.40): the same cross-fade in place, while the card
+                // grows into the page (Shared.kt, entryShared) and shrinks back on Back.
+                val entry = (targetState is Route.Entry && initialState is Route.TitlePage) || (initialState is Route.Entry && targetState is Route.TitlePage)
+                if (hero || entry) {
                     fadeIn(tween(Through.IN + 40, delayMillis = Through.OUT)).togetherWith(fadeOut(tween(Through.OUT)))
                 } else {
                     Through.transform

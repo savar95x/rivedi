@@ -555,7 +555,7 @@ internal fun entryDate(t: Title, w: Watch): String {
 private fun LatestEntry(t: Title, w: Watch, modifier: Modifier = Modifier, onStory: () -> Unit, onOpen: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val head = Store.settings.headlineOf(w)
-    Surface(onClick = onOpen, color = scheme.surfaceContainer, shape = RoundedCornerShape(24.dp), modifier = modifier.fillMaxWidth()) {
+    Surface(onClick = onOpen, color = scheme.surfaceContainer, shape = RoundedCornerShape(24.dp), modifier = modifier.entryShared(w.id).fillMaxWidth()) {
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (head != null) {
@@ -591,7 +591,7 @@ private fun EntryRow(t: Title, w: Watch, modifier: Modifier = Modifier, onStory:
     val head = Store.settings.headlineOf(w)
     val shape = RoundedCornerShape(20.dp)
     Row(
-        modifier.fillMaxWidth().clip(shape).background(scheme.surfaceContainer)
+        modifier.entryShared(w.id).fillMaxWidth().clip(shape).background(scheme.surfaceContainer)
             .combinedClickable(
                 onClickLabel = "Open entry",
                 onLongClickLabel = "Share to story",
@@ -705,7 +705,8 @@ fun EntryPage(watchId: String) {
     )
     val said = w.why.isNotBlank() || w.thoughts.isNotBlank() || w.memos.isNotEmpty()
 
-    Box(Modifier.fillMaxSize()) {
+    // The page is the entry card grown to fill the screen (0.94.40): opaque, so it reads as one surface while it grows.
+    Box(Modifier.entryShared(w.id).fillMaxSize().background(scheme.surface)) {
         Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
             // The stage, smaller than the title page's: this page is about one evening, not the film.
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
