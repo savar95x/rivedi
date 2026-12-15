@@ -1,5 +1,8 @@
 # Changelog
 
+## [0.94.58] - 2026-12-15
+- A poster growing into its page or shrinking back no longer shows through the top bar and the search bar while they fade.
+
 ## [0.94.57] - 2026-12-15
 - Rewind's day squares fill their card without a gap under them.
 - When Saturday and Sunday tie as your busiest days, Rewind says "Weekends are for films." instead of picking one.
