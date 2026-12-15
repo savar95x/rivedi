@@ -129,6 +129,15 @@ class Screenshots {
     @Config(sdk = [35], qualifiers = "w411dp-h2400dp-xxhdpi")
     fun titleLongWatch() { longWatch(); shot("title_long_dark") { RivediRoot(preview = true, startRoute = Route.TitlePage(Fixtures.interstellar.id)) } }
 
+    /** The entry page (0.94.35): the title page's language for one watch, long and plain. */
+    @Test
+    @Config(sdk = [35], qualifiers = "w411dp-h2000dp-xxhdpi")
+    fun entryPage() { longWatch(); shot("entry_dark") { RivediRoot(preview = true, startRoute = Route.Entry("w1")) } }
+
+    @Test fun entryPageScrolled() { longWatch(); shotScrolledBack("entry_scrolled_dark") { RivediRoot(preview = true, startRoute = Route.Entry("w1")) } }
+
+    @Test fun entryPageBare() { Fixtures.seed(); shot("entry_bare_dark") { RivediRoot(preview = true, startRoute = Route.Entry("w0")) } }
+
     @Test fun titleScrolled() { longWatch(); shotScrolledBack("title_scrolled_dark") { RivediRoot(preview = true, startRoute = Route.TitlePage(Fixtures.interstellar.id)) } }
 
     /** The search bar back after scrolling up (0.43: its padding under the collapsed bar). */

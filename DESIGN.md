@@ -129,10 +129,19 @@ fixed. Check every change against them. If a change needs to break one, ask the 
   "Watching · S2 · E3" under it, the waiting line. Sections 34 dp apart, labels in small spaced caps 14 dp above:
   **Your entries · n** (the latest as a 24 dp card: tonal score pill, date, a 36 dp round Share; what you said at
   17.5 sp Medium, 5 lines; the memos. Older ones as 20 dp slim rows: pill, date over the first line, ›; long-press
-  shares. Three, then "Show all n" in place. Tap opens `EntryPage`, the full watch card), Lines you kept (plain
+  shares. Three, then "Show all n" in place. Tap opens `EntryPage`, see below), Lines you kept (plain
   rows), **Starring** (top 3 names, 15.5 sp cream, 13 dp padding, white 6 % hairlines; then "Directed by **X**" /
   "Created by", names search Google; 0.94.1's "Released …" line under it was removed in 0.94.2), then an outlined 52 dp "Search on Google" pill (white 10 % border). Cards and
   buttons 20 dp in, text 24 dp. No other boxes, chips or dividers. The serif is for the name only on this page.
+- **Entry page (0.94.35, `EntryPage`): the title page's language for one watch.** The title page's top bar (back · ⋮
+  with Edit, Share to story, Delete; the name fades in in the serif). A small stage: poster 96 dp (12 dp corners, the
+  same shadow and hairline), 22 dp, the name in the serif 28 / 32 sp centred, 12 dp, the date line (`DateLine`: the day,
+  a show's part, Rewatch). No page glow. 26 dp, the score strip (the ratings strip's shape: `ScorePill(large)` over its
+  label, Overall and Memorable). 24 dp, Edit · Story as two 50 dp round tonal buttons (Finished it, cream, above them
+  for a show in progress); "How memorable was it? ›" a quiet line. Then 34 dp sections under spaced caps: Why this
+  score (DM Sans 17.5 / 26 sp Medium, as on the entry card), Thoughts (16 / 25 sp), Voice memos (`MemoStack`), How you
+  watched (`FactRow`: label muted left, value cream right, white 6 % hairlines), State of mind, On your story. The
+  serif is for the name only, as on the title page. The old `WatchCard` is gone.
 - **Diary List row (0.89, the default view):** poster · title + the day · score, the Watchlist's `PosterRow`:
   52 dp poster with 12 dp corners at `CONTENT_INSET`, 16 dp, the title (titleMedium, one line; a show's 14 dp TV mark
   inline after it and "· S3" muted for part of a show) over the day in muted bodyMedium (`whenOf`: "Fri 11" under

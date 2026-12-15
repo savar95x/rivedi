@@ -401,8 +401,7 @@ and runtime, "23 May 1980 · 2h 24m" with a dot; a show's run (`Fmt.years`), sea
 on a second line if it won't fit), `RatingsStrip` (`TitlePage.ratings`: Tomatoes, IMDb, Metacritic, IMDb in the middle since 0.94.8, only what
 exists, tap → Google), `PrimaryAction` (Log it / Log again; a show's Start / "Watching · S2 · E3"; `Fmt.waiting`),
 **Your entries** (`LatestEntry` card with a round Share → story card; older `EntryRow`s, long-press shares; three,
-then "Show all n" in place; tap → `Route.Entry` → `EntryPage`, the full `WatchCard` with Edit / Share / Delete in its
-⋮), Lines you kept (plain rows → the film's lines), **Starring** (`Title.cast`, 3 names; `CreditLine` "Directed by" /
+then "Show all n" in place; tap → `Route.Entry` → `EntryPage` (0.94.35: the title page's language, small stage, score strip, Edit · Story, spaced-caps sections, `FactRow`s; Delete in ⋮; see DESIGN.md)), Lines you kept (plain rows → the film's lines), **Starring** (`Title.cast`, 3 names; `CreditLine` "Directed by" /
 "Created by"; names → Google; 0.94.1's Released / Premiered line was removed in 0.94.2), **Search on Google** (`TitlePage.searchQuery`, " TV series" for shows). Top bar: back,
 bookmark (watchlist, Undo), ⋮ (Share with friends, refresh, pin, link, remove; 0.94.25, the owner: Trailer, Wikipedia and Add a line removed); the
 name fades into it once the big one has scrolled under it. Removed: the action row (Story → entry cards, Watchlist →

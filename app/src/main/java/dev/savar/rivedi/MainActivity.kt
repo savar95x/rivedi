@@ -359,7 +359,7 @@ fun RivediRoot(
                     containerColor = MaterialTheme.colorScheme.surface,
                     snackbarHost = { RivediSnackbarHost(snackbar) },
                     // The title page draws its header under the status bar and pads itself.
-                    contentWindowInsets = if (r is Route.TitlePage) WindowInsets(0, 0, 0, 0) else ScaffoldDefaults.contentWindowInsets.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom),
+                    contentWindowInsets = if (r is Route.TitlePage || r is Route.Entry) WindowInsets(0, 0, 0, 0) else ScaffoldDefaults.contentWindowInsets.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom),
                 ) { pad ->
                     Box(Modifier.fillMaxSize().padding(pad)) {
                         val key = r.toString()

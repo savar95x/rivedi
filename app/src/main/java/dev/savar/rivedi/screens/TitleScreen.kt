@@ -659,8 +659,10 @@ private fun SearchOnGoogle(modifier: Modifier = Modifier, onClick: () -> Unit) {
 }
 
 /**
- * One entry on its own page (0.94): the whole watch card (score, why, thoughts, memos and transcripts, the details),
- * opened from the title page's entry card or rows. Edit, share and delete from its ⋮.
+ * One entry on its own page (0.94.35, redesigned to speak the title page's language): no card inside a page and no
+ * serif bar. A small centred stage (the poster, the name in the serif, the day as the title page's date line), the
+ * scores in the ratings strip's shape, Edit and Share as two round buttons, then the title page's sections: what you
+ * said in DM Sans (as on the entry card), the memos, and how you watched as plain hairline rows. Delete lives in ⋮.
  */
 @Composable
 fun EntryPage(watchId: String) {
@@ -672,17 +674,163 @@ fun EntryPage(watchId: String) {
         return
     }
     var delete by remember { mutableStateOf(false) }
-    Page(t.name, onBack = { nav.back() }, serif = true, small = true) { pad ->
-        Column(Modifier.fillMaxSize().padding(pad).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(top = 8.dp, bottom = 32.dp)) {
-            WatchCard(
-                t, w,
-                open = true,
-                onEdit = { nav.open(Route.Log(t.id, w.id)) },
-                onFinish = { nav.open(Route.Log(t.id, w.id, finish = true)) },
-                onStory = { nav.storyFor = w.id },
-                onDelete = { delete = true },
-            )
+    val scheme = MaterialTheme.colorScheme
+    val scroll = rememberScrollState()
+    val density = LocalDensity.current
+    val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    var nameBottom by remember { mutableFloatStateOf(Float.MAX_VALUE) }
+    val bar = with(density) { (statusTop + TitleBarHeight).toPx() }
+    val fade = with(density) { 48.dp.toPx() }
+    val name = if (scroll.value == 0) 0f else ((bar - nameBottom) / fade + 1f).coerceIn(0f, 1f)
+
+    val st = Store.settings
+    val memorableId = "memorable"
+    val head = st.headline?.let { a -> w.scores[a.id]?.let { a.label to it } }
+    val memorable = w.scores[memorableId]?.takeIf { st.headline?.id != memorableId }
+        ?.let { (st.axes.firstOrNull { it.id == memorableId }?.label ?: "Memorable") to it }
+    val days = if (w.dated) java.time.temporal.ChronoUnit.DAYS.between(w.date, java.time.LocalDate.now()) else -1
+    val nudge = !w.watching && memorableId !in w.scores && days in 2..60
+    val how = listOfNotNull(
+        HowWatched.place(w)?.let { "Setup" to it.label },
+        HowWatched.attention(w)?.let { "Attention" to it.label },
+        HowWatched.company(w)?.let { "With" to it.label },
+        w.energy.takeIf { it.isNotBlank() }?.let { "Going in" to Opts.label(it) },
+        w.wanted.trim().takeIf { it.isNotBlank() && it !in Watching.WANTED }?.let { "Wanted" to it },
+    )
+    val said = w.why.isNotBlank() || w.thoughts.isNotBlank() || w.memos.isNotEmpty()
+
+    Box(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
+            // The stage, smaller than the title page's: this page is about one evening, not the film.
+            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                Spacer(Modifier.height(statusTop + TitleBarHeight + 12.dp))
+                val shape = RoundedCornerShape(12.dp)
+                Poster(
+                    t, 96.dp, corner = 12.dp,
+                    modifier = Modifier
+                        .shadow(22.dp, shape, ambientColor = Color.Black, spotColor = Color.Black)
+                        .border(1.dp, Color.White.copy(alpha = 0.06f), shape)
+                        .clip(shape),
+                )
+                Spacer(Modifier.height(22.dp))
+                Text(
+                    t.name,
+                    style = MaterialTheme.typography.headlineMedium.copy(
+                        fontFamily = QuoteFont,
+                        fontSize = 28.sp,
+                        lineHeight = 32.sp,
+                        lineBreak = androidx.compose.ui.text.style.LineBreak.Heading,
+                        textAlign = TextAlign.Center,
+                    ),
+                    modifier = Modifier.padding(horizontal = 24.dp).onGloballyPositioned { nameBottom = it.positionInWindow().y + it.size.height },
+                )
+                Spacer(Modifier.height(12.dp))
+                DateLine(entryParts(t, w))
+            }
+
+            // The scores in the ratings strip's shape: the coral pill over its label, hairlines around and between.
+            val scores = listOfNotNull(head, memorable)
+            if (scores.isNotEmpty()) ScoreStrip(scores, Modifier.padding(top = 26.dp))
+
+            // Edit and Share, side by side; a show in progress gets Finished it above them.
+            Column(
+                Modifier.padding(horizontal = 20.dp).padding(top = if (scores.isEmpty()) 28.dp else 24.dp).fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                if (w.watching) {
+                    Button(onClick = { nav.open(Route.Log(t.id, w.id, finish = true)) }, shape = CircleShape, modifier = Modifier.fillMaxWidth().height(54.dp)) {
+                        Icon(Icons.Rounded.Check, null, Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text("Finished it", maxLines = 1)
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    FilledTonalButton(onClick = { nav.open(Route.Log(t.id, w.id)) }, shape = CircleShape, modifier = Modifier.weight(1f).height(50.dp)) {
+                        Icon(Icons.Rounded.Edit, null, Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text(if (said || head != null) "Edit" else "Add your thoughts", maxLines = 1)
+                    }
+                    FilledTonalButton(onClick = { nav.storyFor = w.id }, shape = CircleShape, modifier = Modifier.weight(1f).height(50.dp)) {
+                        Icon(Icons.Rounded.Share, null, Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text("Story", maxLines = 1)
+                    }
+                }
+                // Memorable is asked a few days after: a quiet line, not a button.
+                if (nudge) {
+                    Text(
+                        "How memorable was it?  ›",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = scheme.onSurfaceVariant,
+                        modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 4.dp).clip(CircleShape)
+                            .clickable { nav.open(Route.Log(t.id, w.id)) }.padding(horizontal = 12.dp, vertical = 8.dp),
+                    )
+                }
+            }
+
+            // What you said: the verdict as on the entry card (17.5 sp Medium), Thoughts as reading text, the memos.
+            if (w.why.isNotBlank()) {
+                SpacedCaps("Why this score", Modifier.padding(top = 34.dp))
+                Box(Modifier.padding(horizontal = 24.dp)) {
+                    ExpandableText(
+                        w.why, lines = 8,
+                        style = MaterialTheme.typography.bodyLarge.copy(fontSize = 17.5.sp, lineHeight = 26.sp, fontWeight = FontWeight.Medium, color = scheme.onSurface),
+                    )
+                }
+            }
+            if (w.thoughts.isNotBlank()) {
+                SpacedCaps("Thoughts", Modifier.padding(top = 34.dp))
+                Box(Modifier.padding(horizontal = 24.dp)) {
+                    ExpandableText(
+                        w.thoughts, lines = 14,
+                        style = MaterialTheme.typography.bodyLarge.copy(fontSize = 16.sp, lineHeight = 25.sp, color = scheme.onSurface),
+                    )
+                }
+            }
+            if (w.memos.isNotEmpty()) {
+                SpacedCaps(if (w.memos.size == 1) "Voice memo" else "Voice memos · ${w.memos.size}", Modifier.padding(top = 34.dp))
+                Box(Modifier.padding(horizontal = 20.dp)) { MemoStack(w.memos, w.thoughts) }
+            }
+
+            // How you watched, as the title page's plain rows: label muted on the left, the choice in cream.
+            if (how.isNotEmpty()) {
+                SpacedCaps("How you watched", Modifier.padding(top = 34.dp))
+                how.forEachIndexed { i, (label, value) -> FactRow(label, value, divider = i > 0) }
+            }
+            // Older entries' free-text state of mind (read-only since 0.93.16), and the story line.
+            if (w.mood.isNotBlank()) {
+                SpacedCaps("State of mind", Modifier.padding(top = 34.dp))
+                Text(w.mood.trim(), style = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.5.sp, lineHeight = 23.sp), color = scheme.onSurface, modifier = Modifier.padding(horizontal = 24.dp))
+            }
+            if (w.line.isNotBlank()) {
+                SpacedCaps("On your story", Modifier.padding(top = 34.dp))
+                Text("“" + w.line.trim() + "”", style = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.5.sp, lineHeight = 23.sp), color = scheme.onSurface, modifier = Modifier.padding(horizontal = 24.dp))
+            }
+            if (!said && head == null && how.isEmpty() && w.line.isBlank() && w.mood.isBlank()) {
+                Text(
+                    "Nothing kept from this watch yet.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = scheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(top = 30.dp),
+                )
+            }
+            Spacer(Modifier.height(40.dp))
             Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
+        }
+
+        // The title page's top bar: back and ⋮ stay put, the page fills in behind them, the name settles in.
+        val surface = scheme.surface
+        val scrolled = scroll.value > 0
+        Column(
+            Modifier.fillMaxWidth()
+                .drawBehind {
+                    val band = if (scrolled) 0.85f else 0f
+                    drawRect(Brush.verticalGradient(0f to surface.copy(alpha = maxOf(band, name)), 1f to surface.copy(alpha = name)))
+                }
+                .statusBarsPadding(),
+        ) {
+            EntryBar(t, name, onEdit = { nav.open(Route.Log(t.id, w.id)) }, onStory = { nav.storyFor = w.id }, onDelete = { delete = true })
         }
     }
     if (delete) {
@@ -693,6 +841,75 @@ fun EntryPage(watchId: String) {
             confirmButton = { TextButton(onClick = { delete = false; Store.deleteWatch(w.id); nav.back() }) { Text("Delete") } },
             dismissButton = { TextButton(onClick = { delete = false }) { Text("Cancel") } },
         )
+    }
+}
+
+/** The entry's date line: "Tue 15 Dec 2026 · Rewatch", a show's part with its episodes. */
+private fun entryParts(t: Title, w: Watch): List<String> = listOfNotNull(
+    watchWhen(w),
+    Shows.partWithEpisodes(w, t).takeIf { t.kind == Kind.TV && it.isNotBlank() },
+    "Rewatch".takeIf { Store.isRewatch(w) },
+)
+
+/** The ratings strip's shape for your own scores: one equal column each, the tonal coral pill over its label. */
+@Composable
+private fun ScoreStrip(scores: List<Pair<String, Int>>, modifier: Modifier = Modifier) {
+    val hair = Color.White.copy(alpha = 0.07f)
+    Row(
+        modifier.padding(horizontal = 20.dp).fillMaxWidth()
+            .drawBehind {
+                drawRect(hair, size = androidx.compose.ui.geometry.Size(size.width, 1.dp.toPx()))
+                drawRect(hair, topLeft = Offset(0f, size.height - 1.dp.toPx()), size = androidx.compose.ui.geometry.Size(size.width, 1.dp.toPx()))
+            }
+            .height(IntrinsicSize.Min),
+    ) {
+        scores.forEachIndexed { i, (label, value) ->
+            if (i > 0) Box(Modifier.padding(vertical = 16.dp).width(1.dp).fillMaxHeight().background(hair))
+            Column(Modifier.weight(1f).padding(vertical = 14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                ScorePill(Scores.text(value), large = true)
+                Spacer(Modifier.height(6.dp))
+                Text(label, style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.5.sp), color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+            }
+        }
+    }
+}
+
+/** A row of facts, as the cast rows: the label muted on the left, the value in cream on the right, hairlines between. */
+@Composable
+private fun FactRow(label: String, value: String, divider: Boolean) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp)) {
+        if (divider) Box(Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = 0.06f)))
+        Row(Modifier.fillMaxWidth().padding(vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(label, style = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.5.sp), color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+            Text(value, style = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.5.sp), color = MaterialTheme.colorScheme.onSurface, textAlign = TextAlign.End, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 16.dp))
+        }
+    }
+}
+
+/** The title page's bar for an entry: back; the film's name fading in; ⋮ with Edit, Share to story and Delete. */
+@Composable
+private fun EntryBar(t: Title, name: Float, onEdit: () -> Unit, onStory: () -> Unit, onDelete: () -> Unit) {
+    val nav = LocalNav.current
+    var menu by remember { mutableStateOf(false) }
+    val surface = MaterialTheme.colorScheme.surface
+    val colors = IconButtonDefaults.filledIconButtonColors(containerColor = surface.copy(alpha = 0.7f), contentColor = MaterialTheme.colorScheme.onSurface)
+    Row(Modifier.fillMaxWidth().height(TitleBarHeight).padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
+        FilledIconButton(onClick = { nav.back() }, colors = colors) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") }
+        Text(
+            t.name,
+            style = MaterialTheme.typography.titleLarge.copy(fontFamily = QuoteFont),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f).padding(horizontal = 12.dp).graphicsLayer { alpha = name },
+        )
+        Box {
+            FilledIconButton(onClick = { menu = true }, colors = colors) { Icon(Icons.Rounded.MoreVert, "More") }
+            DropdownMenu(menu, onDismissRequest = { menu = false }) {
+                DropdownMenuItem(text = { Text("Edit") }, leadingIcon = { Icon(Icons.Rounded.Edit, null) }, onClick = { menu = false; onEdit() })
+                DropdownMenuItem(text = { Text("Share to story") }, leadingIcon = { Icon(Icons.Rounded.Share, null) }, onClick = { menu = false; onStory() })
+                DropdownMenuItem(text = { Text("Delete") }, leadingIcon = { Icon(Icons.Rounded.Delete, null) }, onClick = { menu = false; onDelete() })
+            }
+        }
     }
 }
 
@@ -783,168 +1000,6 @@ private fun TitleBar(t: Title, onDelete: () -> Unit, onLink: () -> Unit, name: F
 }
 
 /**
- * One watch (0.51, reordered in 0.74): up top the score, large in coral, with "· 3 more" as a quiet expander, and the
- * date under it as a small muted label. Right under it, why this score: the verdict, in the upright serif a step
- * larger than the reading text, no label. Then Thoughts in the upright serif, four lines and More, opening in place at
- * full width; the memos (one row, "7 memos · 6:23", Play all, tap for the list), their transcripts folded and never
- * offered when they're already in Thoughts; and last the small details (going in, how you watched, what it asks, the
- * story line) under grey caps. Older watches start folded to their top line; tap it to open.
- */
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-fun WatchCard(
-    t: Title,
-    w: Watch,
-    onEdit: () -> Unit,
-    onFinish: () -> Unit,
-    onStory: () -> Unit,
-    onDelete: () -> Unit,
-    modifier: Modifier = Modifier,
-    open: Boolean = true,
-) {
-    var shown by remember(w.id) { mutableStateOf(open) }
-    val scheme = MaterialTheme.colorScheme
-    val st = Store.settings
-    // Lighter logging (0.93.16): only the headline and Memorable are shown; old extra scores stay in the file.
-    val memorable = st.axes.firstOrNull { it.id == "memorable" } ?: AxisDef("memorable", "Memorable")
-    val head = st.headline?.takeIf { it.id in w.scores } ?: memorable.takeIf { it.id in w.scores }
-    val rest = listOf(memorable.id).filter { it in w.scores && it != head?.id }
-    val notes = oldNotes(w)
-    val empty = !w.watching && head == null && w.thoughts.isBlank() && w.why.isBlank() && notes == null &&
-        HowWatched.line(w) == null && w.memos.isEmpty() && w.line.isBlank()
-    var all by remember(w.id) { mutableStateOf(false) }
-    Surface(color = scheme.surfaceContainer, shape = RoundedCornerShape(24.dp), modifier = modifier.fillMaxWidth()) {
-        Column(Modifier.animateContentSize()) {
-            Row(
-                Modifier.fillMaxWidth().clickable(enabled = !empty) { shown = !shown }.padding(start = 20.dp, end = 4.dp, top = 14.dp, bottom = 10.dp),
-                verticalAlignment = Alignment.Top,
-            ) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    if (head != null) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            if (head.id != st.headline?.id) {
-                                Text(head.label + " ", style = MaterialTheme.typography.titleMedium, color = scheme.onSurfaceVariant)
-                            }
-                            // The watch card's score: the coral pill, a size up (0.85).
-                            w.scores[head.id]?.let { ScorePill(Scores.text(it), large = true) }
-                            if (rest.isNotEmpty()) {
-                                val turn by animateFloatAsState(if (all) 180f else 0f, MaterialTheme.motionScheme.defaultSpatialSpec(), label = "chevron")
-                                Row(
-                                    Modifier.padding(start = 6.dp, bottom = 3.dp).clip(RoundedCornerShape(50))
-                                        .clickable(onClickLabel = if (all) "Hide scores" else "Show scores") { all = !all; shown = true }
-                                        .padding(horizontal = 6.dp, vertical = 2.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    Text("·  ${rest.size} more", style = MaterialTheme.typography.labelLarge, color = scheme.onSurfaceVariant)
-                                    Icon(Icons.Rounded.ExpandMore, null, Modifier.size(18.dp).graphicsLayer { rotationZ = turn }, tint = scheme.onSurfaceVariant)
-                                }
-                            }
-                        }
-                    }
-                    // When, small and muted ("Tue 24 Nov 2026"), with what part of a show and whether it was a rewatch.
-                    Text(
-                        listOfNotNull(watchWhen(w), Shows.partWithEpisodes(w, t).takeIf { t.kind == Kind.TV && it.isNotBlank() }, "Rewatch".takeIf { Store.isRewatch(w) }).joinToString(" · "),
-                        style = if (head == null) MaterialTheme.typography.titleSmall else MaterialTheme.typography.labelLarge,
-                        color = if (head == null) scheme.onSurface else scheme.onSurfaceVariant,
-                    )
-                }
-                var menu by remember { mutableStateOf(false) }
-                Box {
-                    IconButton(onClick = { menu = true }) { Icon(Icons.Rounded.MoreVert, "More") }
-                    DropdownMenu(menu, onDismissRequest = { menu = false }) {
-                        DropdownMenuItem(text = { Text("Share to story") }, leadingIcon = { Icon(Icons.Rounded.Share, null) }, onClick = { menu = false; onStory() })
-                        DropdownMenuItem(text = { Text("Edit") }, leadingIcon = { Icon(Icons.Rounded.Edit, null) }, onClick = { menu = false; onEdit() })
-                        DropdownMenuItem(text = { Text("Delete") }, leadingIcon = { Icon(Icons.Rounded.Delete, null) }, onClick = { menu = false; onDelete() })
-                    }
-                }
-            }
-            // The other scores, unfolding from the top line: three to a row in a tonal block.
-            AnimatedVisibility(
-                visible = all && rest.isNotEmpty(),
-                enter = expandVertically(MaterialTheme.motionScheme.defaultSpatialSpec(), expandFrom = Alignment.Top) + fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()),
-                exit = shrinkVertically(MaterialTheme.motionScheme.fastSpatialSpec(), shrinkTowards = Alignment.Top) + fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()),
-            ) {
-                Column(
-                    Modifier.padding(horizontal = 16.dp).padding(bottom = 8.dp).fillMaxWidth().clip(RoundedCornerShape(16.dp))
-                        .background(scheme.surfaceContainerHigh).padding(vertical = 14.dp, horizontal = 8.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp),
-                ) {
-                    rest.chunked(3).forEach { row ->
-                        Row {
-                            row.forEach { id ->
-                                Column(Modifier.weight(1f).padding(horizontal = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                                    w.scores[id]?.let { ScorePill(Scores.text(it)) }
-                                    Spacer(Modifier.height(4.dp))
-                                    Text(st.axisLabel(id), style = MaterialTheme.typography.labelMedium, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                }
-                            }
-                            repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
-                        }
-                    }
-                }
-            }
-            if (empty) {
-                TextButton(onClick = onEdit, modifier = Modifier.padding(start = 8.dp, bottom = 8.dp)) { Text("Add your thoughts") }
-            } else if (shown) {
-                Column(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 20.dp, top = 6.dp), verticalArrangement = Arrangement.spacedBy(22.dp)) {
-                    // What you said: why this score (the verdict, a step larger), Thoughts (the main reading), the memos.
-                    // Long reading text is upright serif; italic is only for short quotes (0.74).
-                    if (w.why.isNotBlank() || w.thoughts.isNotBlank() || w.memos.isNotEmpty()) {
-                        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                            if (w.why.isNotBlank()) {
-                                ExpandableText(
-                                    w.why, lines = 3,
-                                    style = MaterialTheme.typography.bodyLarge.copy(fontFamily = QuoteFont, fontSize = 20.sp, lineHeight = 28.sp),
-                                )
-                            }
-                            if (w.thoughts.isNotBlank()) {
-                                ExpandableText(
-                                    w.thoughts, lines = 4,
-                                    style = MaterialTheme.typography.bodyLarge.copy(fontFamily = QuoteFont, fontSize = 17.sp, lineHeight = 26.sp),
-                                )
-                            }
-                            if (w.memos.isNotEmpty()) MemoStack(w.memos, w.thoughts)
-                        }
-                    }
-                    // Memorable is asked a few days after: a quiet text action, not a row (0.51).
-                    val days = if (w.dated) java.time.temporal.ChronoUnit.DAYS.between(w.date, java.time.LocalDate.now()) else -1
-                    val nudge = !w.watching && "memorable" !in w.scores && days in 2..60
-                    if (w.watching || nudge) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                            if (w.watching) {
-                                FilledTonalButton(onClick = onFinish) {
-                                    Icon(Icons.Rounded.Check, null, Modifier.size(18.dp))
-                                    Spacer(Modifier.width(8.dp))
-                                    Text("Finished it")
-                                }
-                            }
-                            if (nudge) {
-                                Text(
-                                    "How memorable was it?  ›",
-                                    style = MaterialTheme.typography.labelLarge,
-                                    color = scheme.onSurfaceVariant,
-                                    modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onEdit).padding(vertical = 6.dp),
-                                )
-                            }
-                        }
-                    }
-                    // The rest, smaller and muted, close together: how you watched in one line ("Cinema · With
-                    // someone"), only if set; older entries' own notes (state of mind, read-only since 0.93.16).
-                    val how = HowWatched.line(w)
-                    if (how != null || notes != null || w.line.isNotBlank()) {
-                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            if (notes != null) ExpandableText(notes, lines = 2, style = detailStyle())
-                            if (how != null) Text(how, style = detailStyle())
-                            if (w.line.isNotBlank()) Detail("On your story") { Text("“${w.line}”", style = detailStyle(), fontStyle = FontStyle.Italic) }
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-/**
  * Notes an older entry holds that nothing asks for since 0.93.16: its free-text state of mind, and a "wanted" typed by
  * hand (not one of the old chips). Shown read-only, so personal notes aren't lost; null when there are none.
  */
@@ -955,23 +1010,6 @@ internal fun oldNotes(w: Watch): String? = listOfNotNull(
 ).joinToString(" · ").ifBlank { null }
 
 private val CARD_DAY = java.time.format.DateTimeFormatter.ofPattern("EEE d MMM yyyy", java.util.Locale.getDefault())
-
-@Composable
-private fun detailStyle() = MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurfaceVariant)
-
-/** A secondary detail: its label in small grey caps, its text muted under it. */
-@Composable
-private fun Detail(label: String, content: @Composable () -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Text(
-            label.uppercase(),
-            style = MaterialTheme.typography.labelSmall,
-            letterSpacing = 1.2.sp,
-            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
-        )
-        content()
-    }
-}
 
 @Composable
 fun Pill(text: String, strong: Boolean = false) {

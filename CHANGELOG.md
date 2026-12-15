@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.94.35] - 2026-12-15
+- An entry's own page (tap an entry under Your entries) is redesigned to match the title page:
+  - No card inside a page and no serif bar: the title page's top bar (back and ⋮, the name settling in as you scroll), then a small centred poster, the name in the serif and the day as the title page's date line ("Tue 15 Dec 2026 · Rewatch").
+  - Your scores sit in the ratings strip's shape: the coral pill over "Overall" (and "Memorable" once given), hairlines around and between.
+  - Edit and Story as two round buttons under it; a show in progress gets Finished it above them; "How memorable was it?" stays a quiet line. Delete is in ⋮.
+  - What you said reads like the entry card: Why this score in DM Sans 17.5 sp Medium, Thoughts as plain reading text, no more serif for long text. Each under the title page's small spaced caps.
+  - Memos under "Voice memos · n"; how you watched as plain hairline rows (Setup, Attention, With, Going in), the label muted and the choice in cream, like Starring.
+
 ## [0.94.34] - 2026-12-15
 - Sort and view menu (Diary and Watchlist): the sorts now have the same 4 dp gap between them as the two views have side by side, instead of sitting flush.
 
