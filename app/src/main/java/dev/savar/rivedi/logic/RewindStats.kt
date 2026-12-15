@@ -394,7 +394,7 @@ object RewindStats {
             val own = i.titles[w.titleId]?.name?.lowercase()?.let { n -> WORD.findAll(n).map { it.value }.toSet() }.orEmpty()
             (w.thoughts + " " + w.why) to own
         }.filter { it.first.isNotBlank() }
-        val words = if (texts.size >= Insights.MIN_GROUP) keyWords(texts).takeIf { it.size >= 3 }.orEmpty() else emptyList()
+        val words = if (texts.size >= Insights.MIN_GROUP) keyWords(texts, take = 12).takeIf { it.size >= 3 }.orEmpty() else emptyList()
         if (total < 60_000 && words.isEmpty()) return null
         val phrase = if (total >= 60_000) Phrase("You've talked about films for ", Fmt.talk(total), if (i.span == Span.YEAR) " this year." else ", all told.") else null
         return Voice(total, phrase, memos.maxByOrNull { it.second.durationMs }, words)

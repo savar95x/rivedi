@@ -282,28 +282,30 @@ internal fun Scatter(points: List<RewindDetails.Point>, hot: String?, height: an
         if (interactive) {
             Text(
                 "Above the line you liked it more; below it, the crowd did.",
-                style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant, modifier = Modifier.padding(top = 10.dp),
+                style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant, modifier = Modifier.padding(top = 14.dp),
             )
             val p = points.firstOrNull { it.titleId == (picked ?: hot) }
             if (p == null) {
-                Text("Tap a dot to see the film.", style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant, modifier = Modifier.padding(top = 14.dp))
+                Text("Tap a dot to see the film.", style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant, modifier = Modifier.padding(top = 18.dp))
             } else {
-                Row(
-                    Modifier.fillMaxWidth().padding(top = 12.dp).clip(RoundedCornerShape(16.dp))
-                        .background(scheme.onSurface.copy(alpha = 0.05f))
-                        .clickable { nav.open(Route.TitlePage(p.titleId)) }.padding(start = 14.dp, end = 8.dp, top = 10.dp, bottom = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
+                // 0.94.79 (the owner: the film under the graph felt congested): a Diary row, its poster, the name and
+                // both scores, with room above it.
+                Surface(
+                    onClick = { nav.open(Route.TitlePage(p.titleId)) }, shape = RoundedCornerShape(20.dp),
+                    color = scheme.surfaceContainerHigh, modifier = Modifier.fillMaxWidth().padding(top = 18.dp),
                 ) {
-                    Box(Modifier.size(10.dp).clip(androidx.compose.foundation.shape.CircleShape).background(if (p.titleId == hot) coral else cream))
-                    Spacer(Modifier.width(12.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(p.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(
-                            "You " + Scores.text(Scores.fromDecimal(p.you)) + " \u00b7 IMDb " + Scores.text(Scores.fromDecimal(p.imdb)),
-                            style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant,
-                        )
+                    Row(Modifier.padding(start = 14.dp, end = 8.dp, top = ROW_PAD, bottom = ROW_PAD), verticalAlignment = Alignment.CenterVertically) {
+                        Store.title(p.titleId)?.let { Poster(it, 44.dp, corner = 6.dp, showName = false); Spacer(Modifier.width(14.dp)) }
+                        Column(Modifier.weight(1f)) {
+                            Text(p.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Spacer(Modifier.height(3.dp))
+                            Text(
+                                "You " + Scores.text(Scores.fromDecimal(p.you)) + " \u00b7 IMDb " + Scores.text(Scores.fromDecimal(p.imdb)),
+                                style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant,
+                            )
+                        }
+                        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = scheme.onSurfaceVariant)
                     }
-                    Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = scheme.onSurfaceVariant)
                 }
             }
         }

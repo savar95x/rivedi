@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.94.79] - 2026-12-15
+- Rewind: the line card gives the film its own line and puts the day it was kept under it, with room before Shuffle.
+- Rewind: the taste stats and the Watchlist's longest-waiting title are laid out like Diary rows: one poster, the answer, one muted line.
+- Rewind: the film under the crowd graph is a Diary-style row with its poster, with more room above it.
+- Rewind: the rhythm grid is back to one row for the whole span, with month names above it.
+- Rewind: Your voice shows up to twelve words, each with how often you used it.
+
 ## [0.94.78] - 2026-12-15
 - Tapping a poster that sits partly under the search bar first scrolls it fully into view, then opens it, so it no longer jumps from behind the search bar to in front of it. Going back, it lands in view.
 

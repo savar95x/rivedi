@@ -365,14 +365,14 @@ private fun LineCard(t: Title, line: Line, today: LocalDate, onOpen: () -> Unit,
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Poster(t, 28.dp, corner = 6.dp, showName = false)
                     Spacer(Modifier.width(12.dp))
+                    // 0.94.79 (the owner: "Green Book" cut to "Gree…" and the date touching Shuffle): the film has a line
+                    // of its own and the day goes under it, with room before the buttons.
                     Column(Modifier.weight(1f)) {
                         if (line.who.isNotBlank()) Text(line.who.trim(), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        // A long film name gives way first, so the day it was kept always shows.
-                        Row {
-                            Text(t.name, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-                            Text(" · kept $kept", style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant, maxLines = 1, softWrap = false)
-                        }
+                        Text(t.name, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text("Kept $kept", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant, maxLines = 1)
                     }
+                    Spacer(Modifier.width(12.dp))
                     if (onShuffle != null) {
                         RoundButton(onShuffle) { Icon(Icons.Rounded.Shuffle, "Another line", Modifier.size(20.dp)) }
                         Spacer(Modifier.width(8.dp))
@@ -441,27 +441,24 @@ private fun TasteCard(taste: RewindStats.Taste, onOpen: () -> Unit) {
 }
 
 /**
- * A taste stat as a row of one grouped list (0.94.77, replacing 0.94.70's 2 by 2 tiles): up to three of its best
- * posters fanned on the left, the topic small above the answer, the counts under it, a chevron to its page.
+ * A taste stat as a row of one grouped list, laid out like a Diary row (0.94.79, the owner: the rows felt cramped
+ * beside the Diary): its best poster at the Diary's 44 dp, the answer in titleMedium, one muted line with the topic
+ * and the counts, the Diary's padding, a chevron.
  */
 @Composable
 private fun TasteRow(tile: RewindStats.Tile, shape: androidx.compose.ui.graphics.Shape, onOpen: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     Surface(onClick = onOpen, shape = shape, color = scheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
-        Row(Modifier.padding(start = 20.dp, end = 12.dp, top = 14.dp, bottom = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-            val ts = tile.titles.mapNotNull { Store.title(it) }.take(3)
-            Box(Modifier.width(36.dp + 12.dp * 2).height(54.dp), contentAlignment = Alignment.CenterStart) {
-                ts.reversed().forEachIndexed { k, t ->
-                    val at = ts.size - 1 - k
-                    Poster(t, 36.dp, Modifier.offset(x = 12.dp * at), corner = 6.dp, showName = false)
-                }
-            }
-            Spacer(Modifier.width(16.dp))
+        Row(Modifier.padding(start = CONTENT_INSET, end = 12.dp, top = ROW_PAD, bottom = ROW_PAD), verticalAlignment = Alignment.CenterVertically) {
+            tile.titles.firstNotNullOfOrNull { Store.title(it) }?.let { Poster(it, 44.dp, corner = 6.dp, showName = false) }
+            Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
-                Topic(tile.label)
-                Spacer(Modifier.height(4.dp))
                 Text(tile.value, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(tile.sub, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Spacer(Modifier.height(3.dp))
+                Text(
+                    tile.label.lowercase().replaceFirstChar { it.uppercase() } + " \u00b7 " + tile.sub,
+                    style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                )
             }
             Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = scheme.onSurfaceVariant)
         }
@@ -511,10 +508,10 @@ private fun RhythmCard(r: RewindStats.Rhythm, onOpen: () -> Unit) {
     Surface(onClick = onOpen, shape = CARD, color = scheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(start = 24.dp, end = 24.dp, top = 24.dp, bottom = 20.dp)) {
             r.sentence?.let { PhraseText(RewindStats.Phrase(it)); Spacer(Modifier.height(18.dp)) }
-            // Seven rows, Monday at the top. 0.94.77 (the owner: the grid read very small): the weeks wrap into blocks of
-            // 13 (26 for All time), so the year's 26 weeks draw as two rows of 13 at twice the size, each block under
-            // its month names.
-            val per = if (r.weeks <= 26) minOf(13, r.weeks) else 26
+            // Seven rows, Monday at the top, under the month names. 0.94.77 wrapped the weeks into blocks of 13 to
+            // draw them bigger; 0.94.79 went back to one row at the owner's ask.
+            // 0.94.79, the owner's ask: back to one row, the whole span at once; the month names stay.
+            val per = r.weeks
             val blocks = (r.weeks + per - 1) / per
             val gapK = 0.28f
             val labelK = 1.6f
@@ -597,17 +594,17 @@ private fun WatchlistCard(w: RewindStats.WatchStats, onOpen: () -> Unit, onTitle
             }
             w.waiting?.let { t ->
                 Spacer(Modifier.height(18.dp))
+                // 0.94.79 (the owner: the waiting row felt cluttered): a Diary row, poster, the title, one muted line.
                 Surface(onClick = { onTitle(t.id) }, shape = RoundedCornerShape(20.dp), color = scheme.surfaceContainerHigh, modifier = Modifier.fillMaxWidth()) {
-                    Row(Modifier.padding(start = 12.dp, end = 8.dp, top = 12.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Poster(t, 48.dp, corner = 8.dp, showName = false)
+                    Row(Modifier.padding(start = 14.dp, end = 8.dp, top = ROW_PAD, bottom = ROW_PAD), verticalAlignment = Alignment.CenterVertically) {
+                        Poster(t, 44.dp, corner = 6.dp, showName = false)
                         Spacer(Modifier.width(14.dp))
                         Column(Modifier.weight(1f)) {
-                            Topic("Waiting the longest")
-                            Spacer(Modifier.height(4.dp))
                             Text(t.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Spacer(Modifier.height(3.dp))
                             Text(
-                                (if (w.waitingDays == 1L) "1 day" else "${w.waitingDays} days") + " on your list",
-                                style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant, maxLines = 1,
+                                "Waiting the longest \u00b7 " + if (w.waitingDays == 1L) "1 day" else "${w.waitingDays} days",
+                                style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
                             )
                         }
                         Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = scheme.onSurfaceVariant)
@@ -652,9 +649,13 @@ private fun VoiceCard(v: RewindStats.Voice, onOpen: () -> Unit) {
                     Topic("Words you keep coming back to")
                     Spacer(Modifier.height(12.dp))
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp), itemVerticalAlignment = Alignment.CenterVertically) {
-                        v.words.take(5).forEachIndexed { k, (word, _) ->
+                        // 0.94.79, the owner's ask: more words (up to twelve, was five) and how often each comes up.
+                        v.words.take(12).forEachIndexed { k, (word, n) ->
                             Text(
-                                word,
+                                buildAnnotatedString {
+                                    append(word)
+                                    withStyle(SpanStyle(fontFamily = androidx.compose.ui.text.font.FontFamily.Default, fontSize = 12.sp, color = scheme.onSurfaceVariant)) { append(" $n") }
+                                },
                                 style = if (k < 3) MaterialTheme.typography.headlineSmall.copy(fontFamily = QuoteFont) else MaterialTheme.typography.titleMedium.copy(fontFamily = QuoteFont),
                                 color = if (k < 3) Brand.Cream else scheme.onSurfaceVariant,
                             )
