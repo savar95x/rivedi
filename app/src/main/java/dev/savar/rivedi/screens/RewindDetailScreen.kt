@@ -1,6 +1,12 @@
 package dev.savar.rivedi
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -135,7 +141,7 @@ private fun DetailHead(d: RewindDetails.Detail, chart: List<Pair<String, Int>>) 
             }
             if (scatter) {
                 Spacer(Modifier.height(20.dp))
-                Scatter(d.points, d.hot)
+                Scatter(d.points, d.hot, interactive = true)
             } else if (chart.isNotEmpty()) {
                 if (d.phrase != null) Spacer(Modifier.height(18.dp))
                 Bars(chart)
@@ -182,37 +188,121 @@ private fun ShowAll(n: Int, shape: androidx.compose.ui.graphics.Shape, onClick: 
     }
 }
 
-/** Your score up, IMDb's across, one scale for both so the dashed diagonal is "the same"; the hottest take coral. */
+/**
+ * Your score up, IMDb's across, one scale for both so the dashed diagonal is "the same"; the hottest take coral.
+ * 0.94.75 (the owner loved this one and asked for more from it): faint guides at 7, 8 and 9, the bands' lines, on both
+ * axes; above the diagonal a faint wash, "You liked it more", below it "The crowd liked it more". [interactive] (the
+ * page): tap a dot to name it with both scores under the chart, and tap that line to open the film.
+ */
 @Composable
-private fun Scatter(points: List<RewindDetails.Point>, hot: String?) {
+internal fun Scatter(points: List<RewindDetails.Point>, hot: String?, height: androidx.compose.ui.unit.Dp = 240.dp, interactive: Boolean = false) {
+    val nav = LocalNav.current
     val scheme = MaterialTheme.colorScheme
     val dot = scheme.onSurface.copy(alpha = 0.5f)
     val line = scheme.onSurfaceVariant.copy(alpha = 0.6f)
+    val guide = scheme.onSurface.copy(alpha = 0.10f)
+    val wash = scheme.onSurface.copy(alpha = 0.035f)
     val coral = Accent.fill
+    val cream = Brand.Cream
     val measurer = rememberTextMeasurer()
     val label = MaterialTheme.typography.bodyMedium.copy(color = scheme.onSurface)
     val axis = TextStyle(fontSize = 12.sp, color = scheme.onSurfaceVariant)
+    val region = TextStyle(fontSize = 11.sp, color = scheme.onSurfaceVariant.copy(alpha = 0.8f))
     val lo = remember(points) { (points.minOf { minOf(it.you, it.imdb) } - 0.4).coerceAtLeast(0.0) }
     val hi = remember(points) { (points.maxOf { maxOf(it.you, it.imdb) } + 0.3).coerceAtMost(10.0) }
-    Column {
-        Text("You ↑", style = axis)
-        Canvas(Modifier.fillMaxWidth().height(240.dp).padding(vertical = 8.dp)) {
+    var picked by remember(points) { mutableStateOf<String?>(null) }
+    val tap = if (!interactive) Modifier else Modifier.pointerInput(points, lo, hi) {
+        detectTapGestures { o ->
             val span = (hi - lo).coerceAtLeast(0.5).toFloat()
             fun x(v: Double) = ((v - lo) / span).toFloat() * size.width
             fun y(v: Double) = size.height - ((v - lo) / span).toFloat() * size.height
+            val near = points.minByOrNull { (Offset(x(it.imdb), y(it.you)) - o).getDistance() }
+            picked = near?.takeIf { (Offset(x(it.imdb), y(it.you)) - o).getDistance() <= 28.dp.toPx() }?.titleId
+        }
+    }
+    Column {
+        Text("You ↑", style = axis)
+        Canvas(Modifier.fillMaxWidth().height(height).padding(vertical = 8.dp).then(tap)) {
+            val span = (hi - lo).coerceAtLeast(0.5).toFloat()
+            fun x(v: Double) = ((v - lo) / span).toFloat() * size.width
+            fun y(v: Double) = size.height - ((v - lo) / span).toFloat() * size.height
+            // Above the diagonal: where you rated higher than the crowd.
+            drawPath(androidx.compose.ui.graphics.Path().apply {
+                moveTo(x(lo), y(lo)); lineTo(x(lo), y(hi)); lineTo(x(hi), y(hi)); close()
+            }, wash)
+            listOf(7.0, 8.0, 9.0).filter { it > lo && it < hi }.forEach { v ->
+                drawLine(guide, Offset(x(v), 0f), Offset(x(v), size.height), strokeWidth = 1f)
+                drawLine(guide, Offset(0f, y(v)), Offset(size.width, y(v)), strokeWidth = 1f)
+                val m = measurer.measure(v.toInt().toString(), axis)
+                drawText(m, topLeft = Offset(x(v) + 4f, size.height - m.size.height))
+                drawText(m, topLeft = Offset(2f, y(v) - m.size.height - 2f))
+            }
+            if (interactive) {
+                val up = measurer.measure("You liked it more", region)
+                drawText(up, topLeft = Offset(size.width * 0.06f, size.height * 0.04f))
+                val down = measurer.measure("The crowd liked it more", region)
+                drawText(down, topLeft = Offset(size.width - down.size.width - size.width * 0.03f, size.height * 0.86f - down.size.height))
+            }
             drawLine(line, Offset(x(lo), y(lo)), Offset(x(hi), y(hi)), strokeWidth = 1.5f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 10f)))
             val r = 4.5.dp.toPx()
             points.filter { it.titleId != hot }.forEach { drawCircle(dot, r, Offset(x(it.imdb), y(it.you))) }
             points.firstOrNull { it.titleId == hot }?.let { p ->
                 val c = Offset(x(p.imdb), y(p.you))
                 drawCircle(coral, r * 1.6f, c)
-                val m = measurer.measure(p.name, label, maxLines = 1)
-                val left = c.x + r * 2.6f + m.size.width <= size.width
-                val tx = if (left) c.x + r * 2.6f else (c.x - r * 2.6f - m.size.width).coerceAtLeast(0f)
-                drawText(m, topLeft = Offset(tx, (c.y - m.size.height / 2f).coerceIn(0f, size.height - m.size.height)))
+                if (picked == null || picked == hot) {
+                    val m = measurer.measure(p.name, label, maxLines = 1)
+                    val left = c.x + r * 2.6f + m.size.width <= size.width
+                    val tx = if (left) c.x + r * 2.6f else (c.x - r * 2.6f - m.size.width).coerceAtLeast(0f)
+                    drawText(m, topLeft = Offset(tx, (c.y - m.size.height / 2f).coerceIn(0f, size.height - m.size.height)))
+                }
+            }
+            points.firstOrNull { it.titleId == picked }?.let { p ->
+                drawCircle(cream, r * 2.2f, Offset(x(p.imdb), y(p.you)), style = androidx.compose.ui.graphics.drawscope.Stroke(1.5.dp.toPx()))
             }
         }
         Text("IMDb →", style = axis)
+        if (interactive) {
+            val p = points.firstOrNull { it.titleId == picked }
+            if (p == null) {
+                Text("Tap a dot to see the film.", style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant, modifier = Modifier.padding(top = 14.dp))
+            } else {
+                Row(
+                    Modifier.fillMaxWidth().padding(top = 10.dp).clip(RoundedCornerShape(16.dp)).clickable { nav.open(Route.TitlePage(p.titleId)) }.padding(vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(p.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(
+                            "You " + Scores.text(Scores.fromDecimal(p.you)) + " \u00b7 IMDb " + Scores.text(Scores.fromDecimal(p.imdb)),
+                            style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant,
+                        )
+                    }
+                    Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = scheme.onSurfaceVariant)
+                }
+            }
+        }
+    }
+}
+
+/** Rewind's card for You and the crowd (0.94.75, the owner's ask: out of the quiet row): the sentence and a small scatter. */
+@Composable
+internal fun CrowdCard(d: RewindDetails.Detail, onOpen: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    Surface(onClick = onOpen, shape = RoundedCornerShape(28.dp), color = scheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(start = 24.dp, end = 24.dp, top = 22.dp, bottom = 18.dp)) {
+            d.phrase?.let { p ->
+                Text(
+                    buildAnnotatedString {
+                        append(p.before)
+                        if (p.word.isNotEmpty()) withStyle(SpanStyle(fontStyle = FontStyle.Italic)) { append(p.word) }
+                        append(p.after)
+                    },
+                    style = MaterialTheme.typography.headlineSmall.copy(fontFamily = QuoteFont),
+                )
+                Spacer(Modifier.height(16.dp))
+            }
+            Scatter(d.points, d.hot, height = 160.dp)
+        }
     }
 }
 

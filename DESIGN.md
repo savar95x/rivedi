@@ -10,12 +10,12 @@ fixed. Check every change against them. If a change needs to break one, ask the 
 ## The rules
 1. **Neutral surfaces: ink, cream, greys. Posters bring the colour.** No surface, bar, sheet or container carries a
    hue. Anything that isn't ink, cream, grey or coral is a bug, except posters and colour taken from a poster
-   (blurred backdrops, the glow). One look only: no dynamic colour, nothing takes the wallpaper's tones. Since
-   0.94.70 (the owner's overhaul) a Rewind card about one film (a taste tile, the Watchlist card, Your voice) carries
-   a soft tint from that film's poster (`posterTint`: the hero glow at 0.20 instead of 0.30); cards about many films
-   stay neutral.
+   (blurred backdrops, the glow). One look only: no dynamic colour, nothing takes the wallpaper's tones. 0.94.70's poster tints
+   on single-film Rewind cards were removed in 0.94.75 at the owner's ask ("too much gradient"). One exception the
+   owner asked for (0.94.75): Rewind's score bands (the taste strip and its legend) each take a subtle muted tint,
+   `BAND_TINTS` in RewindScreen.kt, Goated coral; nowhere else in the app.
 2. **Coral is the one accent: scores (as the pill), voice and insights.** At most one coral highlight per card (an
-   insight card's hot bar, lead dot, top word or key figure; the rest neutral). Coral is for: scores, the mic and
+   insight card's hot bar, lead dot, top word or key figure; the rest neutral; one owner-asked exception since 0.94.75: Rewind's rhythm grid shows watched days in three coral steps, today ringed in cream). Coral is for: scores, the mic and
    recording view, waveforms, Rewind insight highlights, the tab underline, pins, the score slider while editing, and
    error text. Never on surfaces, bars or large areas.
    **Scores are a coral pill (`ScorePill`; 0.84's serif-and-cream was tried and reverted, 0.85's filled pill was

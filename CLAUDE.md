@@ -398,25 +398,25 @@ titles are taken, the purest repeats); a mood with nothing fitting gets a plain 
 quiet period line (`QuietSwitch`, Components.kt: "2026   All time", the year's number, never "This year"; `Span` in
 `InsightPrefs`, kept while the app is open) that every section follows. Then **1. Your year so far** (`GlanceCard`:
 since 0.94.70 the sentence first in the serif, then three big figures, films, shows and hours, counted as the year
-page counts them via `Rewind.numbers`; 12 month bars, this month coral, or up to 12 years for All time; a footer
-"Your year in full" with the rewatch count and a chevron → `Route.YearPage`), **2. On this day** (in earlier
+page counts them via `Rewind.numbers`; 12 month bars, this month coral, or up to 12 years for All time; since 0.94.75 no footer: a chevron sits by the
+sentence and the card opens `Route.YearPage`, which shows the rewatches), **2. On this day** (in earlier
 years, falling back to ±3 days: "This week, years ago"; `MemoryHero(talked = true)` adds "You talked for 6 min"),
 **3. A line you kept** (`LineCard`: one line in the serif's italic with its film's hero glow, who said it, the film,
-the day kept; Shuffle deals another via `LinesPrefs.seed`/`nextDeal`, Share → `Route.LineCard` → `LineCardPage` →
+the day kept; Shuffle (see-through round buttons since 0.94.75) deals another via `LinesPrefs.seed`/`nextDeal`, Share → `Route.LineCard` → `LineCardPage` →
 `Story.lineCard`, Placard style; "All n" → `Route.AllLines`; lines kept in the period, or all of them when none),
-**4. Your taste** (`TasteCard`: a serif sentence with the band word coral, a neutral strip split by `Band`, and since
+**4. Your taste** (`TasteCard`: a serif sentence with the band word coral, a strip split by `Band` (since 0.94.75 each band a subtle tint, `BAND_TINTS`), and since
 0.94.70 a one-line legend of band words and counts, no ranges (those are on the Score bands page); then up to four tiles: most watched genre, your director (2+ films), sweet spot (the runtime bucket with the
-highest share at 8+), decade; a tile hides below its bar, fewer than two show as plain rows; each tile tinted by its
-best film's poster, `posterTint`) and **5. How
+highest share at 8+), decade; a tile hides below its bar, fewer than two show as plain rows; plain since 0.94.75, no poster tint), then (0.94.75) **You and the crowd** (`CrowdCard` in
+RewindDetailScreen.kt: the sentence and a small `Scatter`; was a quiet row until 0.94.74) and **5. How
 you watch** (`SetupsCard`: per Setup, "8 of 9 at 8+" as a share bar, the lead coral, the top two only since 0.94.70; only once
 two setups hold 3+ rated titles), then (0.94.55) **6. Your rhythm** (`RhythmCard`: a square a day, weeks as columns, Monday on
-top, neutral steps, today coral; the last 26 weeks this year (never before 1 January), the last 52 for All time;
+top; since 0.94.75 days watched in three coral steps, empty days grey, today ringed in cream; the last 26 weeks this year (never before 1 January), the last 52 for All time;
 "Longest run · 6 days, 3–8 Dec"; since 0.94.70 the weekday sentence, "Saturdays are for films.", leads the card,
 and the seven weekday columns moved to the rhythm page, where they're rows), **7. Watchlist** (added, watched from it, the median days from adding
-to watching via `Watch.listedAt`, the title waiting longest → its title page; tinted by that title's poster) and **8. Your voice** (`VoiceCard`: "You've
+to watching via `Watch.listedAt`, the title waiting longest as a plain row with a 44 dp poster → its title page; no tint since 0.94.75) and **8. Your voice** (`VoiceCard`: "You've
 talked about films for 4h 12m this year." with the time coral, the longest memo playable with its `WaveBars`, and the
 top five (of up to seven) words or two-word phrases from thoughts and transcripts, `RewindStats.keyWords` with `Insights.STOP`, the top
-three cream; on the phone, never sent). The numbers are `RewindStats` (logic/RewindStats.kt, pure, tested): counts only, **no averaged
+three cream; no divider or tint since 0.94.75; on the phone, never sent). The numbers are `RewindStats` (logic/RewindStats.kt, pure, tested): counts only, **no averaged
 score anywhere** (rule 5). `RewindData` is worked out off the main thread and cached per span (`rememberRewind`,
 `RewindCache` in InsightsUi.kt). The 0.45 insight cards, `InsightPage` and `Route.InsightDetail` are gone (0.94.51);
 `Insights.kt` keeps what the year card (`recap`) and the coming sections use: hot takes, changed your mind, words,
@@ -429,7 +429,9 @@ genre, director, runtime, decade, setups, rhythm, watchlist, voice, crowd. Each 
 line, the section's sentence in a card (since 0.94.70 with `RewindDetails.chart`: one bar per group when every group
 is titles, up to six), then groups, each showing five rows and a "Show all n" row (`RewindDetails.shown`; six show
 whole) (`GroupHeading` with a count aside such as "6 films · 4 at 8+")
-of rows: a title as a `PosterRow` with a muted line and its own `ScorePill`, or a plain label with a count on the right.
+of rows: a title as a `PosterRow` with a muted line and its own `ScorePill`, or a plain label with a count on the right. The crowd page's `Scatter` (0.94.75): guides at 7, 8 and 9, the area above the diagonal washed and labelled
+"You liked it more", below "The crowd liked it more"; tap a dot for the film and both scores under the chart, tap that
+line for its title page.
 Share in the top bar → `Route.DetailCard(id)` → `Story.detailCard`, Placard cream, no review text. **You and the crowd**
 (`RewindDetails.crowd`, 5+ rated films with IMDb ratings): "You rate above IMDb on 29 of 46 films. Your hottest take:
 Sinners." (the film's name in italic, not coral, because the scatter's one coral dot is the hottest take), a scatter

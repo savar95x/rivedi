@@ -33,7 +33,6 @@ import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Shuffle
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -146,6 +145,7 @@ fun RewindScreen(onPast: () -> Unit) {
     val pool = remember(lines, span) { RewindStats.linePool(lines, span, today.year) }
     val line = remember(pool, LinesPrefs.seed, LinesPrefs.shuffled) { LinesFeed.first(pool, LinesPrefs.seed, LinesPrefs.shuffled) }
     val data = rememberRewind(span)
+    val crowd = rememberDetail("crowd", span).second
     fun detail(id: String) = nav.open(Route.RewindDetail(id))
 
     Page("Rewind", serif = true, actions = { TabMenu(onPast) }) { pad ->
@@ -238,9 +238,10 @@ fun RewindScreen(onPast: () -> Unit) {
                 }
             }
 
-            if (data?.crowd == true && (taste != null || tiles.isNotEmpty())) {
-                // The way into You and the crowd: a quiet row at the end of Your taste (0.94.60).
-                item("crowd") { QuietRow("You and the crowd") { detail("crowd") } }
+            // You and the crowd (0.94.75, the owner's ask): a card of its own with the sentence and a small scatter.
+            if (data?.crowd == true && crowd != null && crowd.points.size >= 2) {
+                item("crowd:head") { Heading("You and the crowd") }
+                item("crowd") { CrowdCard(crowd) { detail("crowd") } }
             }
 
             data?.setups?.let { s -> item("setups") { Box(Modifier.padding(top = 8.dp)) { SetupsCard(s) { detail("setups") } } } }
@@ -294,16 +295,20 @@ private fun PhraseText(p: RewindStats.Phrase) {
 }
 
 /**
- * 1. Your year so far (0.94.70, the owner's overhaul): the sentence first, in the serif, then three big figures and the
- * months (or years) as bars with now in coral. Rewatches sit in the footer that opens the year page.
+ * 1. Your year so far (0.94.70, the owner's overhaul): the sentence first, in the serif, with a chevron (the whole card
+ * opens the year page), then three big figures and the months (or years) as bars with now in coral. 0.94.75: no
+ * divider or footer row; rewatches are on the year page.
  */
 @Composable
 private fun GlanceCard(g: RewindStats.Glance, onOpen: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     Surface(onClick = onOpen, shape = CARD, color = scheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
         Column {
-            Column(Modifier.padding(start = 24.dp, end = 20.dp, top = 24.dp, bottom = 18.dp)) {
-                Text(g.sentence ?: "Your year at a glance.", style = MaterialTheme.typography.headlineSmall.copy(fontFamily = QuoteFont))
+            Column(Modifier.padding(start = 24.dp, end = 20.dp, top = 24.dp, bottom = 22.dp)) {
+                Row(verticalAlignment = Alignment.Top) {
+                    Text(g.sentence ?: "Your year at a glance.", style = MaterialTheme.typography.headlineSmall.copy(fontFamily = QuoteFont), modifier = Modifier.weight(1f))
+                    Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = scheme.onSurfaceVariant, modifier = Modifier.padding(start = 8.dp, top = 4.dp))
+                }
                 Spacer(Modifier.height(20.dp))
                 Row(verticalAlignment = Alignment.Bottom) {
                     Figure(g.films, if (g.films == 1) "film" else "films", big = true, Modifier.weight(1f))
@@ -333,15 +338,6 @@ private fun GlanceCard(g: RewindStats.Glance, onOpen: () -> Unit) {
                         )
                     }
                 }
-            }
-            HorizontalDivider(thickness = 1.dp, color = scheme.surface)
-            Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 16.dp, top = 16.dp, bottom = 18.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("Your year in full", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-                if (g.rewatches > 0) Text(
-                    if (g.rewatches == 1) "1 rewatch" else "${g.rewatches} rewatches",
-                    style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant, modifier = Modifier.padding(end = 4.dp),
-                )
-                Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = scheme.onSurfaceVariant)
             }
         }
     }
@@ -398,14 +394,27 @@ private fun LineCard(t: Title, line: Line, today: LocalDate, onOpen: () -> Unit,
 
 @Composable
 private fun RoundButton(onClick: () -> Unit, content: @Composable () -> Unit) {
-    Surface(onClick = onClick, shape = CircleShape, color = MaterialTheme.colorScheme.surfaceContainerHigh, modifier = Modifier.size(44.dp)) {
+    // 0.94.75, the owner's ask: a see-through cream wash, not a grey disc, so the button reads on any poster's glow.
+    val scheme = MaterialTheme.colorScheme
+    Surface(onClick = onClick, shape = CircleShape, color = scheme.onSurface.copy(alpha = 0.12f), contentColor = scheme.onSurface, modifier = Modifier.size(44.dp)) {
         Box(contentAlignment = Alignment.Center) { content() }
     }
 }
 
-/** The bands from Goated down, in neutral steps: the sentence's word is the card's one coral. */
+/**
+ * The bands from Goated down (0.94.75, the owner's ask): a subtle tint each, muted so they sit quietly on ink. Goated
+ * is coral, then warm amber, sage, dusty blue, and grey for Not for me. Only the taste strip and its legend use them.
+ */
+internal val BAND_TINTS = listOf(
+    Brand.Coral,
+    androidx.compose.ui.graphics.Color(0xFFCDB487),
+    androidx.compose.ui.graphics.Color(0xFF9DB39A),
+    androidx.compose.ui.graphics.Color(0xFF8E9FB8),
+    androidx.compose.ui.graphics.Color(0xFF5E5C60),
+)
+
 @Composable
-private fun bandShade(k: Int) = MaterialTheme.colorScheme.onSurface.copy(alpha = listOf(0.8f, 0.58f, 0.4f, 0.26f, 0.16f)[k.coerceIn(0, 4)])
+private fun bandShade(k: Int) = BAND_TINTS[k.coerceIn(0, 4)].copy(alpha = 0.85f)
 
 /**
  * 4. Your taste: where your titles landed across the bands, counted, never averaged. Since 0.94.70 one bar and a
@@ -439,16 +448,12 @@ private fun TasteCard(taste: RewindStats.Taste, onOpen: () -> Unit) {
     }
 }
 
-/**
- * A taste tile: its topic, the answer, the counts; the director's tile shows a few of their posters. Since 0.94.70 a
- * soft tint from its best film's poster, so the grid reads as four films' colours rather than four grey boxes.
- */
+/** A taste tile: its topic, the answer, the counts; the director's tile shows a few of their posters. Plain (0.94.75). */
 @Composable
 private fun TasteTile(tile: RewindStats.Tile, modifier: Modifier, onOpen: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
-    val lead = remember(tile.titles) { tile.titles.firstNotNullOfOrNull { Store.title(it) } }
     Surface(onClick = onOpen, shape = RoundedCornerShape(24.dp), color = scheme.surfaceContainer, modifier = modifier.heightIn(min = 132.dp)) {
-        Column(Modifier.fillMaxSize().posterTint(lead).padding(start = 18.dp, end = 16.dp, top = 18.dp, bottom = 18.dp)) {
+        Column(Modifier.padding(start = 18.dp, end = 16.dp, top = 18.dp, bottom = 18.dp)) {
             Topic(tile.label)
             Spacer(Modifier.height(12.dp))
             if (tile.id == "director") {
@@ -515,14 +520,15 @@ private fun SetupsCard(s: RewindStats.Setups, onOpen: () -> Unit) {
 
 /**
  * 6. Your rhythm: the busiest weekday as the sentence (0.94.70: the weekday bars moved to the page), then a square for
- * each day, weeks as columns, in neutral steps; today in coral; the longest run under it.
+ * each day, weeks as columns, the days you watched in coral steps (0.94.75), today ringed in cream; the longest run under it.
  */
 @Composable
 private fun RhythmCard(r: RewindStats.Rhythm, onOpen: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val empty = scheme.surfaceContainerHighest
-    val steps = listOf(scheme.onSurface.copy(alpha = 0.3f), scheme.onSurface.copy(alpha = 0.58f), scheme.onSurface.copy(alpha = 0.9f))
-    val coral = Accent.fill
+    // 0.94.75, the owner's ask: the days you watched are coral, deeper on busier days; today is ringed in cream.
+    val steps = listOf(Accent.fill.copy(alpha = 0.38f), Accent.fill.copy(alpha = 0.68f), Accent.fill)
+    val ring = Brand.Cream
     Surface(onClick = onOpen, shape = CARD, color = scheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(start = 24.dp, end = 24.dp, top = 24.dp, bottom = 20.dp)) {
             r.sentence?.let { PhraseText(RewindStats.Phrase(it)); Spacer(Modifier.height(18.dp)) }
@@ -537,12 +543,13 @@ private fun RhythmCard(r: RewindStats.Rhythm, onOpen: () -> Unit) {
                     val d = start + col * 7 + row
                     if (d > today || d < r.from) continue
                     val n = r.counts[d] ?: 0
-                    val c = when {
-                        d == today -> coral
-                        n == 0 -> empty
-                        else -> steps[(n - 1).coerceAtMost(2)]
+                    val c = if (n == 0) empty else steps[(n - 1).coerceAtMost(2)]
+                    val at = Offset(col * (cell + gap), row * (cell + gap))
+                    drawRoundRect(c, at, Size(cell, cell), CornerRadius(cell * 0.22f))
+                    if (d == today) {
+                        val w = (cell * 0.16f).coerceAtLeast(1.5f)
+                        drawRoundRect(ring, at + Offset(w / 2, w / 2), Size(cell - w, cell - w), CornerRadius(cell * 0.2f), style = androidx.compose.ui.graphics.drawscope.Stroke(w))
                     }
-                    drawRoundRect(c, Offset(col * (cell + gap), row * (cell + gap)), Size(cell, cell), CornerRadius(cell * 0.22f))
                 }
             }
             if (r.run != null) {
@@ -564,7 +571,7 @@ private fun RhythmCard(r: RewindStats.Rhythm, onOpen: () -> Unit) {
 private fun WatchlistCard(w: RewindStats.WatchStats, onOpen: () -> Unit, onTitle: (String) -> Unit) {
     val scheme = MaterialTheme.colorScheme
     Surface(onClick = onOpen, shape = CARD, color = scheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.posterTint(w.waiting).padding(start = 24.dp, end = 20.dp, top = 22.dp, bottom = 20.dp)) {
+        Column(Modifier.padding(start = 24.dp, end = 20.dp, top = 22.dp, bottom = 16.dp)) {
             Topic("Watchlist")
             Spacer(Modifier.height(12.dp))
             Row {
@@ -573,10 +580,11 @@ private fun WatchlistCard(w: RewindStats.WatchStats, onOpen: () -> Unit, onTitle
                 if (w.medianDays != null) Stat("${w.medianDays}d", "add \u2192 watch", Modifier.weight(1.2f)) else Spacer(Modifier.weight(1.2f))
             }
             w.waiting?.let { t ->
-                Spacer(Modifier.height(18.dp))
-                Surface(onClick = { onTitle(t.id) }, shape = RoundedCornerShape(20.dp), color = scheme.surfaceContainerHigh, modifier = Modifier.fillMaxWidth()) {
-                    Row(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Poster(t, 32.dp, corner = 6.dp, showName = false)
+                Spacer(Modifier.height(14.dp))
+                // 0.94.75: a plain row, no box or tint, so nothing sits on the card in a clashing colour.
+                Surface(onClick = { onTitle(t.id) }, shape = RoundedCornerShape(16.dp), color = androidx.compose.ui.graphics.Color.Transparent, modifier = Modifier.fillMaxWidth()) {
+                    Row(Modifier.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Poster(t, 44.dp, corner = 8.dp, showName = false)
                         Spacer(Modifier.width(14.dp))
                         Column(Modifier.weight(1f)) {
                             Text(t.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -609,9 +617,8 @@ private fun Stat(value: String, label: String, modifier: Modifier) {
 @Composable
 private fun VoiceCard(v: RewindStats.Voice, onOpen: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
-    val lead = remember(v.longest) { v.longest?.let { Store.titles[it.first.titleId] } }
     Surface(onClick = onOpen, shape = CARD, color = scheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.posterTint(lead)) {
+        Column {
             Column(Modifier.padding(start = 24.dp, end = 24.dp, top = 22.dp, bottom = 20.dp)) {
                 v.phrase?.let { PhraseText(it) }
                 v.longest?.let { (w, m) ->
@@ -623,8 +630,8 @@ private fun VoiceCard(v: RewindStats.Voice, onOpen: () -> Unit) {
                 }
             }
             if (v.words.isNotEmpty()) {
-                if (v.phrase != null || v.longest != null) HorizontalDivider(thickness = 1.dp, color = scheme.surface)
-                Column(Modifier.padding(start = 24.dp, end = 24.dp, top = 18.dp, bottom = 22.dp)) {
+                // 0.94.75: space, not a divider, between the memo and the words.
+                Column(Modifier.padding(start = 24.dp, end = 24.dp, top = if (v.phrase != null || v.longest != null) 6.dp else 22.dp, bottom = 22.dp)) {
                     Topic("Words you keep coming back to")
                     Spacer(Modifier.height(12.dp))
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp), itemVerticalAlignment = Alignment.CenterVertically) {
@@ -675,30 +682,6 @@ private fun LongestMemo(t: Title, m: Memo) {
             Spacer(Modifier.height(6.dp))
             WaveBars(rememberWave(m), Modifier.fillMaxWidth().height(26.dp), progress = if (loaded) Player.progress else null, rest = scheme.onSurfaceVariant.copy(alpha = 0.45f), played = if (loaded) Brand.Coral else scheme.onSurfaceVariant)
         }
-    }
-}
-
-/**
- * A card's soft tint from one film's poster (0.94.70, the owner's overhaul): the hero glow at two thirds of its
- * strength, so a card about a film carries its colour without competing with the poster-lit heroes. Nothing without one.
- */
-@Composable
-private fun Modifier.posterTint(t: Title?): Modifier {
-    if (t == null) return this
-    val scheme = MaterialTheme.colorScheme
-    return heroGlow(t, scheme.surfaceContainer, scheme.surface, max = 0.20f)
-}
-
-/** A quiet way on: words and a chevron at the list's inset, no card (0.94.60). */
-@Composable
-private fun QuietRow(label: String, onClick: () -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().padding(top = 4.dp).clip(RoundedCornerShape(24.dp))
-            .clickable(onClick = onClick).heightIn(min = 48.dp).padding(start = CONTENT_INSET, end = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 

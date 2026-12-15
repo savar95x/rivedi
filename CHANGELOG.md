@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.94.75] - 2026-12-15
+- Rewind: Shuffle and Share on the line card are see-through round buttons that sit on any glow.
+- Rewind: the year card drops its divider and "Your year in full" row; a chevron by the sentence shows the card opens the year page.
+- Rewind: each score band has its own subtle colour in the taste strip and legend; Goated stays coral.
+- Rewind: the taste tiles, the Watchlist card and Your voice lose their poster tints and dividers; the waiting film is a plain row with a bigger poster.
+- Rewind: the rhythm grid shows every watched day in coral, darker for busier days, with today ringed.
+- Rewind: You and the crowd has its own card with the sentence and a small scatter. Its page adds guide lines at 7, 8 and 9, "You liked it more" and "The crowd liked it more" areas, and tap a dot to see the film and both scores.
+
 ## [0.94.74] - 2026-12-15
 - When a poster grows into its page or shrinks back, it now stays behind the tab bar at the bottom instead of passing in front of it. The top bar and search bar are unchanged.
 
