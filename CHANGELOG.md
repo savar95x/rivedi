@@ -1,5 +1,8 @@
 # Changelog
 
+## [0.94.43] - 2026-12-15
+- Bin: the days left read "28d" at the end of each row, so they're never cut off after a long director's name.
+
 ## [0.94.42] - 2026-12-15
 - Settings → Sync: "Space in your Drive" shows how much of your Google Drive Rivedi takes (journal and voice memos, with the memo count). It updates each time you open Settings; tap it to measure again. Only while Drive sync is on.
 - Settings → About → What's new: this changelog inside the app, newest first, with the version you have marked. It ships with the app, so it works offline.

@@ -105,7 +105,8 @@ private fun BinRow(it: Bin.Item, shape: androidx.compose.ui.graphics.Shape, modi
         is Bin.Item.TitleItem -> (year + listOfNotNull(if (it.watches > 0) "${it.watches} " + (if (it.watches == 1) "watch" else "watches") else null)).joinToString(" · ")
         is Bin.Item.Unlisted -> year.joinToString(" · ")
     }
-    val days = if (left <= 0) "goes today" else "$left " + (if (left == 1) "day" else "days") + " left"
+    // Short (0.94.43): "30 days left" was cut off after a year and a director.
+    val days = if (left <= 0) "today" else "${left}d"
     Box(modifier) {
         PosterRow(
             it.title, shape, onClick = {},
