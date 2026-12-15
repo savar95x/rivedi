@@ -1,5 +1,8 @@
 # Changelog
 
+## [0.95.6] - 2026-12-15
+- A flying poster's corners now really round off smoothly between the tile and the page. The 0.95.4 change didn't take effect; the flight is now clipped as a whole at its size as it moves.
+
 ## [0.95.5] - 2026-12-15
 - Rewind: a Rewind page now keeps what it worked out, like Rewind itself. Coming back from a title page its rows are already there, so the poster flies straight back to its row instead of jumping to the top first.
 - Rewind: opening You and the crowd, the card now grows into the page with its graph moving across, where before the page faded in once it had worked itself out.

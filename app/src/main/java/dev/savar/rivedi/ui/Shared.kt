@@ -49,7 +49,7 @@ val LocalShared = staticCompositionLocalOf<SharedTransitionScope?> { null }
 val LocalPageScope = compositionLocalOf<AnimatedVisibilityScope?> { null }
 
 @Composable
-fun Modifier.posterShared(key: String?): Modifier {
+fun Modifier.posterShared(key: String?, clip: Shape? = null): Modifier {
     if (key == null) return this
     val shared = LocalShared.current ?: return this
     val page = LocalPageScope.current ?: return this
@@ -70,6 +70,8 @@ fun Modifier.posterShared(key: String?): Modifier {
             enter = fadeIn(tween(POSTER_FADE)),
             exit = fadeOut(tween(60, delayMillis = POSTER_FADE)),
             zIndexInOverlay = if (incoming) 0.5f else 0f,
+            // The poster's corners while it flies (0.95.6, [posterShape]): one clip at its size in flight.
+            clipInOverlayDuringTransition = if (clip != null) OverlayClip(clip) else ParentClip,
         )
     }
 }
@@ -97,12 +99,14 @@ fun Modifier.entryShared(watchId: String): Modifier {
 private const val POSTER_FADE = 260
 
 /**
- * One corner for both copies of a flying poster (0.95.4, the owner: the corners "snap into more roundedness" at the
- * end). Each copy clipped to its own corner, so the page's rounder copy fading in sat over the tile's squarer one,
- * whose corners showed behind it until it went, and then the poster looked rounder all at once. Now each copy says
- * where it rests ([PosterCorners]: its width and corner), and while two copies of a key are on screen both clip to
- * the corner that goes with the poster's width right now, the tile's at the tile's size easing to the page's at
- * the page's. At rest that's the poster's own corner.
+ * One corner for both copies of a flying poster (the owner: the corners "snap into more roundedness" at the end).
+ * Each copy clipped to its own corner, so the page's rounder copy fading in sat over the tile's squarer one, whose
+ * corners showed behind it until it went, and then the poster looked rounder all at once. Each copy says where it
+ * rests ([PosterCorners]: its width and corner). 0.95.4 clipped each copy with this shape, which did nothing: the
+ * copies are scaled to the flying bounds, not laid out at them, so each only ever saw its own resting size. Since
+ * 0.95.6 the shape clips the flight itself ([posterShared]'s overlay clip, given the bounds as they move) and
+ * [Poster] drops its own corner while flying: both copies get the corner that goes with the poster's width right
+ * now, the tile's at the tile's size easing to the page's at the page's.
  */
 @Composable
 internal fun posterShape(key: String?, corner: androidx.compose.ui.unit.Dp, width: androidx.compose.ui.unit.Dp): Shape {
