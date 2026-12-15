@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.94.24] - 2026-12-15
+- Sort and view menu, leaner: sorts are plain text rows and the two views one slim row, the current choice a soft grey highlight instead of cream pills and big tiles.
+- Watchlist: Tonight is a plain text button now, no filled container.
+- Long-press: a lifted poster or row stays behind the header and the floating Log / Add button, as it already did with the tab bar. One half under the search bar slides down into view, and one under (or beside) the floating button moves up clear of it.
+
 ## [0.94.23] - 2026-12-15
 - Long-press no longer flickers: in List and Gallery, the pressed poster used to dim for a moment and come back as it lifted. It now lifts steadily. (A cached poster was fading out and back in over itself; title-page backdrops had the same dip and are fixed too.)
 

@@ -62,6 +62,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
@@ -320,7 +321,7 @@ internal fun SearchField(
                     }
                     DropdownMenu(
                         open, onDismissRequest = { open = false },
-                        shape = RoundedCornerShape(22.dp),
+                        shape = RoundedCornerShape(18.dp),
                         containerColor = scheme.surfaceContainer,
                     ) { options { open = false } }
                 }
@@ -555,10 +556,11 @@ internal fun Badge(text: String? = null, icon: ImageVector? = null, desc: String
 
 /**
  * Sort and view in one small panel (0.29: the owner found the menu of headings, ticks and icon rows cluttered).
- * Sorts are words in pills, the chosen one filled; views are three or four tiles, icon over a short name. A pick
- * applies at once and closes the panel (0.94.7, the owner; 0.35–0.94.6 kept it open until a tap outside).
+ * A pick applies at once and closes the panel (0.94.7, the owner; 0.35–0.94.6 kept it open until a tap outside).
+ * 0.94.24, leaner (the owner: 0.29's cream pills and 58 dp view tiles felt bulky once the rest of the app slimmed
+ * down): sorts are plain text rows, views one slim two-part row (icon beside its name), and the choice is a soft grey
+ * fill with the text in cream, the rest muted. No cream fills, no ticks, no headings.
  */
-@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 internal fun OptionsPanel(
     sorts: List<String>,
@@ -571,41 +573,40 @@ internal fun OptionsPanel(
     sortTrailing: (@Composable (Int) -> Unit)? = null,
 ) {
     val scheme = MaterialTheme.colorScheme
-    Column(Modifier.width(264.dp).padding(horizontal = 12.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        if (sorts.isNotEmpty()) {
-            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                sorts.forEachIndexed { i, label ->
-                    val on = i == sort
-                    Surface(
-                        onClick = { onSort(i) },
-                        shape = CircleShape,
-                        color = if (on) Accent.selected else scheme.surfaceContainerHighest,
-                        contentColor = if (on) Accent.onSelected else scheme.onSurfaceVariant,
-                        modifier = Modifier.height(34.dp),
-                    ) {
-                        Row(Modifier.padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text(label, style = MaterialTheme.typography.labelLarge, maxLines = 1)
-                            sortTrailing?.invoke(i)
-                        }
-                    }
+    val fill = scheme.surfaceContainerHighest
+    Column(Modifier.width(196.dp).padding(horizontal = 6.dp)) {
+        sorts.forEachIndexed { i, label ->
+            val on = i == sort
+            Row(
+                Modifier.fillMaxWidth().height(38.dp).clip(RoundedCornerShape(12.dp))
+                    .background(if (on) fill else androidx.compose.ui.graphics.Color.Transparent)
+                    .clickable { onSort(i) }
+                    .padding(horizontal = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides if (on) scheme.onSurface else scheme.onSurfaceVariant) {
+                    Text(label, style = MaterialTheme.typography.bodyMedium, fontWeight = if (on) FontWeight.Medium else FontWeight.Normal, maxLines = 1)
+                    sortTrailing?.invoke(i)
                 }
             }
         }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        if (sorts.isNotEmpty() && views.isNotEmpty()) {
+            Box(Modifier.padding(horizontal = 6.dp, vertical = 6.dp).fillMaxWidth().height(1.dp).background(scheme.outlineVariant.copy(alpha = 0.5f)))
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             views.forEachIndexed { i, (icon, label) ->
                 val on = i == view
-                Surface(
-                    onClick = { onView(i) },
-                    shape = RoundedCornerShape(14.dp),
-                    color = if (on) Accent.selected else scheme.surfaceContainerHighest,
-                    contentColor = if (on) Accent.onSelected else scheme.onSurfaceVariant,
-                    modifier = Modifier.weight(1f).height(58.dp),
+                val tint = if (on) scheme.onSurface else scheme.onSurfaceVariant
+                Row(
+                    Modifier.weight(1f).height(36.dp).clip(RoundedCornerShape(12.dp))
+                        .background(if (on) fill else androidx.compose.ui.graphics.Color.Transparent)
+                        .clickable { onView(i) },
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                        Icon(icon, null, Modifier.size(20.dp))
-                        Spacer(Modifier.height(4.dp))
-                        Text(label, style = MaterialTheme.typography.labelSmall, maxLines = 1)
-                    }
+                    Icon(icon, null, Modifier.size(16.dp), tint = tint)
+                    Spacer(Modifier.width(6.dp))
+                    Text(label, style = MaterialTheme.typography.labelMedium, color = tint, fontWeight = if (on) FontWeight.Medium else FontWeight.Normal, maxLines = 1)
                 }
             }
         }

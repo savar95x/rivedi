@@ -56,6 +56,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -207,6 +208,33 @@ internal fun Modifier.liftAnchor(a: LiftAnchor, lifted: Boolean): Modifier =
     onGloballyPositioned { a.rect = Rect(it.positionInRoot(), it.size.toSize()) }
         .graphicsLayer { alpha = if (lifted) 0f else 1f }
 
+/**
+ * What a lifted element must stay behind (0.94.24, the owner's call): the header (the collapsed top bar plus the
+ * floating search bar when it shows) and the floating Log / Add button, as the tab bar already was (0.94.5). Each
+ * registers its live coordinates; the layer reads them once, when an element lifts, so a detached one (another tab,
+ * no button) simply doesn't count.
+ */
+internal object PeekClear {
+    /** The floating search bar ([QuickReturnBar]), inside the page under the top bar. */
+    var header: androidx.compose.ui.layout.LayoutCoordinates? = null
+    /** The floating button ([FoldingFab]). */
+    var fab: androidx.compose.ui.layout.LayoutCoordinates? = null
+
+    /** The header's bottom edge in root px: the search bar's bottom while it shows, else the top bar's. */
+    fun headerBottom(): Float? {
+        val c = header?.takeIf { it.isAttached } ?: return null
+        val page = c.parentLayoutCoordinates?.takeIf { it.isAttached }?.positionInRoot()?.y ?: 0f
+        return maxOf(page, c.localToRoot(Offset(0f, c.size.height.toFloat())).y)
+    }
+
+    /** The floating button's rect in root px, wherever it has risen to. */
+    fun fabRect(): Rect? {
+        val c = fab?.takeIf { it.isAttached } ?: return null
+        if (c.size.width == 0) return null
+        return Rect(c.positionInRoot(), c.size.toSize())
+    }
+}
+
 /** Lifts [spec] with a haptic tick (nothing before the element has been laid out). */
 internal fun Nav.lift(haptics: HapticFeedback, spec: PeekSpec) {
     if (spec.from.width <= 0f) return
@@ -296,6 +324,8 @@ private val ACTION_PILL_GAP = 10.dp
 /** The tabs' bar at the bottom (56 dp and its hairline), and a collapsed top bar: what a lifted row must clear. */
 private val PEEK_TAB_BAR = 57.dp
 private val PEEK_TOP_BAR = 64.dp
+/** The floating button's corners (Material 3's FAB: 16 dp), for the hole it keeps in the layer. */
+private val FAB_CORNER = 16.dp
 
 @Composable
 internal fun PeekLayer(nav: Nav) {
@@ -378,25 +408,47 @@ internal fun PeekLayer(nav: Nav) {
         // bar. Planned at the window's first measure, when its height is known; nothing shows until then.
         var plan by remember(spec) { mutableStateOf<Pair<Float, Boolean>?>(null) }
         val maxH = constraints.maxHeight
-        fun planFor(wh: Float, g: Float): Pair<Float, Boolean> = with(density) {
+        // What stays in front (0.94.24): the header above, the tab bar below, and the floating button. All in this
+        // layer's coordinates, read once at the lift.
+        val tabTop = constraints.maxHeight - safe.getBottom(density) - with(density) { PEEK_TAB_BAR.toPx() }
+        val headerBottom = remember(spec) {
+            PeekClear.headerBottom()?.minus(origin.y) ?: (safe.getTop(density) + with(density) { PEEK_TOP_BAR.toPx() })
+        }
+        val fab = remember(spec) { PeekClear.fabRect()?.translate(-origin.x, -origin.y) }
+        val air = with(density) { 8.dp.toPx() }
+        val topLimit = headerBottom + air
+        val tabLimit = tabTop - air
+        // The window spans the screen, so it always keeps above the button; the element only if it's in the button's
+        // column (0.94.24: a poster half behind the button moves up clear of it, as one half under the tab bar does).
+        val winBottom = if (fab != null) minOf(tabLimit, fab.top - air) else tabLimit
+        val elemBottom = if (fab != null && a0.right + air > fab.left && a0.left - air < fab.right) winBottom else tabLimit
+        fun planFor(wh: Float, g: Float): Pair<Float, Boolean> {
             val e = a0.height * (spec.scale - 1f) / 2f
-            val topLimit = safe.getTop(density) + PEEK_TOP_BAR.toPx() + 8.dp.toPx()
-            val bottomLimit = maxH - safe.getBottom(density) - PEEK_TAB_BAR.toPx() - 8.dp.toPx()
             val h = a0.height
             fun clamp(lo: Float, hi: Float) = if (hi >= lo) a0.top.coerceIn(lo, hi) else null
-            val above = clamp(topLimit + wh + g + e, bottomLimit - h - e)
-            val below = clamp(topLimit + e, bottomLimit - h - e - g - wh)
+            val above = clamp(topLimit + wh + g + e, elemBottom - h - e)
+            val below = clamp(topLimit + e, minOf(elemBottom - h - e, winBottom - h - e - g - wh))
             val choice = listOfNotNull(above?.let { it to false }, below?.let { it to true }).minByOrNull { abs(it.first - a0.top) }
                 // Too tall for either side: at least the element itself comes fully into view.
-                ?: ((if (bottomLimit - h - e >= topLimit + e) a0.top.coerceIn(topLimit + e, bottomLimit - h - e) else a0.top) to (a0.center.y < maxH / 2f))
-            choice.first - a0.top to choice.second
+                ?: ((if (elemBottom - h - e >= topLimit + e) a0.top.coerceIn(topLimit + e, elemBottom - h - e) else a0.top) to (a0.center.y < maxH / 2f))
+            return choice.first - a0.top to choice.second
+        }
+        // Everything the layer draws stays behind the header, the tab bar and the button: an element pressed half
+        // under one slides out from behind it, never over it.
+        val fabPath = remember(fab) {
+            fab?.let { r -> androidx.compose.ui.graphics.Path().apply { addRoundRect(androidx.compose.ui.geometry.RoundRect(r, androidx.compose.ui.geometry.CornerRadius(with(density) { FAB_CORNER.toPx() }))) } }
+        }
+        fun androidx.compose.ui.graphics.drawscope.DrawScope.behindBars(draw: androidx.compose.ui.graphics.drawscope.DrawScope.() -> Unit) {
+            clipRect(top = headerBottom, bottom = tabTop) {
+                if (fabPath != null) clipPath(fabPath, androidx.compose.ui.graphics.ClipOp.Difference) { draw() } else draw()
+            }
         }
         LaunchedEffect(plan) { plan?.let { if (it.first != 0f && !closing) slide.animateTo(it.first, tween(200)) } }
         val a = a0.translate(0f, slide.value)
         // The dim, and the halo in the poster's colour behind the lifted poster.
         Canvas(Modifier.fillMaxSize()) {
             drawRect(Color.Black.copy(alpha = DIM * t))
-            if (glow != null) clipRect(bottom = size.height - safe.getBottom(density) - PEEK_TAB_BAR.toPx()) {
+            if (glow != null) behindBars {
                 val r = maxOf(a.width, a.height) * 0.85f
                 drawRect(
                     Brush.radialGradient(
@@ -408,10 +460,8 @@ internal fun PeekLayer(nav: Nav) {
                 )
             }
         }
-        // The tab bar always stays in front (0.94.5, the owner's call): the lifted element and its window are drawn only
-        // above it, so a poster or row pressed half under it slides out from behind it, never over it.
-        val tabTop = constraints.maxHeight - safe.getBottom(density) - with(density) { PEEK_TAB_BAR.toPx() }
-        Box(Modifier.fillMaxSize().drawWithContent { clipRect(bottom = tabTop) { this@drawWithContent.drawContent() } }) {
+        // The tab bar always stays in front (0.94.5), and since 0.94.24 the header and the floating button too.
+        Box(Modifier.fillMaxSize().drawWithContent { behindBars { this@drawWithContent.drawContent() } }) {
         // The lifted poster or row, where it was, a little larger: outlined in cream, or (a row with its pill) on a
         // lighter surface with a deep shadow; both keep the cream outline (0.94.2).
         val k = (1f + (spec.scale - 1f) * t) * (0.85f + 0.15f * stay.value)
@@ -432,8 +482,8 @@ internal fun PeekLayer(nav: Nav) {
             }
         }
         val gapPx = with(density) { (if (pill) ACTION_PILL_GAP else WINDOW_GAP).toPx() }
-        val top = safe.getTop(density) + with(density) { 8.dp.toPx() }
-        val bottom = maxH - safe.getBottom(density) - with(density) { 8.dp.toPx() }
+        val top = topLimit
+        val bottom = winBottom
         // Above or below, decided once (0.94.1): it never follows the finger or flips while open.
         val below = plan?.second ?: (a0.center.y < maxH / 2f)
         val w = ((t - 0.15f) / 0.85f).coerceIn(0f, 1f)

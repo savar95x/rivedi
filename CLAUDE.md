@@ -200,7 +200,11 @@ bar slides there first (200 ms) and back on close. **0.94.4: every lifted elemen
 under the tab bar slides up, its window above it): the plan is made at the window's first measure, when its height
 is known, and the window shows once the slide has arrived. **0.94.5, the tab bar is always in front:** the layer draws the lifted
 element, its window and its halo only above the tab bar (`clipRect` at its top), so an element pressed half under it
-slides out from behind it. Elements opt in
+slides out from behind it. **0.94.24, the header and the floating button too:** `PeekClear` holds the live
+coordinates of the `QuickReturnBar` and the `FoldingFab` (each registers itself); the layer reads them at the lift,
+clips everything below the header's bottom (the search bar's while it shows, else the top bar's) and cuts out the
+button's rect, and the plan keeps the element below the header and, in the button's column, above the button (the
+full-width window always above it). Elements opt in
 with `rememberLiftAnchor` + `Modifier.liftAnchor` + `Nav.lift(PeekSpec)` (the anchor keeps the *full* rect, never
 `boundsInRoot`, 0.93.8). The Watchlist's long-press `DropdownMenu` went with it. Don't bring back the grown card or the
 iOS-style menu (0.93.2–0.93.10).
@@ -233,8 +237,7 @@ the top; starting a search saves the position, clearing it restores it; Back wit
 has its own saved state (`tabSaved` in MainActivity), Rewind's insights are cached (`InsightsCache`) so the list is
 whole on return. `FastScroller` (0.51, 0.52): position estimated in pixels from measured row heights (`Extent`; item-count fractions jittered because headings and rows differ), the same estimate for dragging, gentle fades, grab without a jump, one conflated scroll.
 The **search bar** (`SearchField`): 44 dp pill, "Search N titles", and the sort/view as a plain sort icon at its end (0.94.7: `Sort`, 18 dp, 16 dp from the bar's end like the glass
-from its start; 0.94.6 had a tune icon, before that a labelled "Date ⌄" capsule) opening `OptionsPanel` (sort pills +
-view tiles; 0.94.7: a choice applies and closes it). In the Diary and
+from its start; 0.94.6 had a tune icon, before that a labelled "Date ⌄" capsule) opening `OptionsPanel` (0.94.24, leaner: sorts as plain text rows, the views one slim icon-and-name row, the choice a soft grey fill with cream text; 0.94.7: a choice applies and closes it). In the Diary and
 Watchlist it's a **`QuickReturnBar`** overlay driven by `QuickBarState` (0.73, Gmail-like, the owner's ask): it
 follows what the list actually scrolled 1:1 (`onPostScroll` consumed, so the large title collapsing doesn't move it),
 no fade, and settles to the nearer end on release (`onPostFling`, spring MediumLow); the Log/Add `FoldingFab` goes by

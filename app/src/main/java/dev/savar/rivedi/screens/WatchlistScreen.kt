@@ -38,7 +38,6 @@ import androidx.compose.material.icons.rounded.GridOn
 import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -266,10 +265,17 @@ fun WatchlistScreen(onAdd: () -> Unit, onPast: () -> Unit) {
         // Tonight opens as its own page (0.42: the List | Tonight switch is gone); back returns here.
         Page("Watchlist", serif = true, collapsedTitle = if (any) kindName(kinds[pager.currentPage]) else null, actions = {
             if (any) {
-                FilledTonalButton(onClick = { ExplorePrefs.opened(kinds[pager.currentPage]); nav.open(Route.Tonight) }, contentPadding = PaddingValues(start = 12.dp, end = 16.dp), modifier = Modifier.height(36.dp)) {
-                    Icon(Icons.Rounded.Theaters, null, Modifier.size(18.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text("Tonight")
+                // 0.94.24, leaner (the owner found the tonal button heavy): plain text and a small mark, no container,
+                // the same weight as the ⋮ beside it.
+                androidx.compose.material3.TextButton(
+                    onClick = { ExplorePrefs.opened(kinds[pager.currentPage]); nav.open(Route.Tonight) },
+                    contentPadding = PaddingValues(horizontal = 10.dp),
+                    colors = androidx.compose.material3.ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
+                    modifier = Modifier.height(36.dp),
+                ) {
+                    Icon(Icons.Rounded.Theaters, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Spacer(Modifier.width(6.dp))
+                    Text("Tonight", style = MaterialTheme.typography.labelLarge)
                 }
             }
             TabMenu(onPast)
@@ -597,11 +603,11 @@ internal fun ColumnScope.WatchlistOptions(close: () -> Unit) {
         ListView.entries.map { it.icon to it.label }, WatchlistPrefs.view.ordinal, { WatchlistPrefs.set(ctx, view = ListView.entries[it]); close() },
         sortTrailing = { i ->
             if (i == 0) {
-                Spacer(Modifier.width(6.dp))
+                Spacer(Modifier.width(4.dp))
                 Icon(
                     Icons.Rounded.ArrowDownward,
                     if (cur == ListSort.ADDED_OLD) "Oldest first" else "Newest first",
-                    Modifier.size(16.dp).graphicsLayer { rotationZ = turn },
+                    Modifier.size(14.dp).graphicsLayer { rotationZ = turn },
                 )
             }
         },

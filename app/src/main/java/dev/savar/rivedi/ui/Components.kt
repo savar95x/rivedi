@@ -77,6 +77,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -410,7 +411,7 @@ internal fun FoldingFab(expanded: Boolean, icon: ImageVector, text: String, onCl
     val motion = MaterialTheme.motionScheme
     // Rises over a message at the bottom and settles back after (0.93.1, as Gmail does), never covered by it.
     val lift by androidx.compose.animation.core.animateDpAsState(LocalNav.current.lift, motion.defaultSpatialSpec(), label = "lift")
-    androidx.compose.material3.FloatingActionButton(onClick = onClick, modifier = modifier.offset { androidx.compose.ui.unit.IntOffset(0, -lift.roundToPx()) }, containerColor = Accent.action, contentColor = Accent.onAction) {
+    androidx.compose.material3.FloatingActionButton(onClick = onClick, modifier = modifier.offset { androidx.compose.ui.unit.IntOffset(0, -lift.roundToPx()) }.onGloballyPositioned { PeekClear.fab = it }, containerColor = Accent.action, contentColor = Accent.onAction) {
         Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(icon, if (expanded) null else text)
             androidx.compose.animation.AnimatedVisibility(
@@ -665,6 +666,8 @@ internal fun androidx.compose.foundation.layout.BoxScope.QuickReturnBar(state: Q
             .align(Alignment.TopCenter)
             .onSizeChanged { state.height = it.height.toFloat() }
             .graphicsLayer { translationY = state.offset }
+            // A lifted poster stays behind it (0.94.24, [PeekClear]); after the layer, so it sees the slide.
+            .onGloballyPositioned { PeekClear.header = it }
             .fillMaxWidth()
             .background(MaterialTheme.colorScheme.surface)
             .padding(horizontal = 16.dp, vertical = 8.dp),
