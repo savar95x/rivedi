@@ -44,6 +44,22 @@ object RewindDetails {
         val hot: String? = null,
     )
 
+    /** How many groups a page's chart shows, and how many rows a group shows before "Show all" (0.94.70). */
+    const val CHART = 6
+    const val ROWS = 5
+
+    /**
+     * The bar chart a detail page leads with (0.94.70): one bar per group, its length the group's titles. Only for
+     * pages whose groups are all titles (bands, genres, directors, runtime, decades); the crowd has its scatter, and
+     * pages of counts are their own chart. Empty when there's nothing to compare.
+     */
+    fun chart(d: Detail): List<Pair<String, Int>> =
+        if (d.points.isNotEmpty() || d.groups.size < 2 || d.groups.any { g -> g.rows.any { it.titleId == null } }) emptyList()
+        else d.groups.take(CHART).map { it.heading to it.rows.size }
+
+    /** A group's rows as the page first shows them: [ROWS], unless it's open or only one more would hide. */
+    fun shown(g: Group, open: Boolean): List<Row> = if (open || g.rows.size <= ROWS + 1) g.rows else g.rows.take(ROWS)
+
     val IDS = listOf("bands", "genre", "director", "runtime", "decade", "setups", "rhythm", "watchlist", "voice", "crowd")
 
     fun title(id: String): String = when (id) {

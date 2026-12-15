@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.94.70] - 2026-12-15
+- Rewind is shorter and calmer. Your year now opens with one sentence and three big numbers (films, shows and hours), with rewatches at the foot of the card.
+- Your taste shows one bar and a one-line legend. Each band's range and its films are on the Score bands page.
+- How you watch shows your top two setups. Your rhythm leads with your busiest weekday, and the weekday breakdown moved to the rhythm page. Your voice shows your top five words.
+- Cards about a film take a soft tint from its poster: the taste tiles, the Watchlist card and Your voice.
+- Detail pages open with a chart of their groups, show five films per group, and have Show all for the rest.
+
 ## [0.94.69] - 2026-12-15
 - Settings has one Google Drive row: under the switch, your account and when it last synced, then how much space Rivedi takes there and how many voice memos. The separate "Space in your Drive" row is gone.
 

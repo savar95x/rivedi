@@ -1,12 +1,14 @@
 package dev.savar.rivedi
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -16,6 +18,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -28,6 +31,7 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.text.SpanStyle
@@ -65,6 +69,7 @@ fun RewindDetailPage(id: String) {
     val today = remember { LocalDate.now() }
     val span = InsightPrefs.span
     val (ready, d) = rememberDetail(id, span)
+    val open = remember(id, span) { androidx.compose.runtime.mutableStateMapOf<Int, Boolean>() }
     Page(RewindDetails.title(id), onBack = { nav.back() }, serif = true, actions = {
         if (d != null) IconButton(onClick = { nav.open(Route.DetailCard(id)) }) { Icon(Icons.Rounded.Share, "Share as a story card") }
     }) { pad ->
@@ -89,13 +94,21 @@ fun RewindDetailPage(id: String) {
                 }
                 return@LazyColumn
             }
-            if (d.phrase != null || d.points.isNotEmpty()) item("head") { DetailHead(d) }
+            val chart = RewindDetails.chart(d)
+            if (d.phrase != null || d.points.isNotEmpty() || chart.isNotEmpty()) item("head") { DetailHead(d, chart) }
             d.groups.forEachIndexed { gi, g ->
                 item("g$gi:head") { GroupHeading(g.heading, g.aside) }
-                g.rows.forEachIndexed { k, r ->
+                // Five rows, then "Show all" (0.94.70): the page reads as a summary first, the full list one tap on.
+                val rows = RewindDetails.shown(g, open[gi] == true)
+                val more = rows.size < g.rows.size
+                val n = rows.size + if (more) 1 else 0
+                rows.forEachIndexed { k, r ->
                     item("g$gi:$k") {
-                        Box(Modifier.padding(top = if (k == 0) 0.dp else ListGap)) { DetailRow(r, groupShape(k, g.rows.size)) }
+                        Box(Modifier.padding(top = if (k == 0) 0.dp else ListGap)) { DetailRow(r, groupShape(k, n)) }
                     }
+                }
+                if (more) item("g$gi:more") {
+                    Box(Modifier.padding(top = ListGap)) { ShowAll(g.rows.size, groupShape(n - 1, n)) { open[gi] = true } }
                 }
             }
         }
@@ -104,7 +117,7 @@ fun RewindDetailPage(id: String) {
 
 /** The sentence in the serif; one word set apart: coral, or (beside the scatter's coral dot) italic. */
 @Composable
-private fun DetailHead(d: RewindDetails.Detail) {
+private fun DetailHead(d: RewindDetails.Detail, chart: List<Pair<String, Int>>) {
     val scheme = MaterialTheme.colorScheme
     val coral = Accent.text
     val scatter = d.points.size >= 2
@@ -123,7 +136,48 @@ private fun DetailHead(d: RewindDetails.Detail) {
             if (scatter) {
                 Spacer(Modifier.height(20.dp))
                 Scatter(d.points, d.hot)
+            } else if (chart.isNotEmpty()) {
+                if (d.phrase != null) Spacer(Modifier.height(18.dp))
+                Bars(chart)
             }
+        }
+    }
+}
+
+/**
+ * The page's groups as bars (0.94.70): the name, a bar as long as its count against the biggest, the count. Neutral,
+ * the biggest a step brighter: the sentence above already holds the card's coral.
+ */
+@Composable
+private fun Bars(bars: List<Pair<String, Int>>) {
+    val scheme = MaterialTheme.colorScheme
+    val max = (bars.maxOfOrNull { it.second } ?: 0).coerceAtLeast(1)
+    val top = bars.maxOfOrNull { it.second }
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        bars.forEach { (label, n) ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(label, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(0.9f))
+                Spacer(Modifier.width(12.dp))
+                Box(Modifier.weight(1.4f).height(10.dp)) {
+                    Box(
+                        Modifier.fillMaxWidth(n.toFloat() / max).fillMaxHeight().clip(RoundedCornerShape(5.dp))
+                            .background(scheme.onSurface.copy(alpha = if (n == top) 0.8f else 0.32f)),
+                    )
+                }
+                Text(n.toString(), style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant, textAlign = androidx.compose.ui.text.style.TextAlign.End, modifier = Modifier.width(32.dp))
+            }
+        }
+    }
+}
+
+/** The last row of a cut group: "Show all 12", opening the rest in place. */
+@Composable
+private fun ShowAll(n: Int, shape: androidx.compose.ui.graphics.Shape, onClick: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    Surface(onClick = onClick, shape = shape, color = scheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
+        Row(Modifier.heightIn(min = 52.dp).padding(start = CONTENT_INSET, end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("Show all $n", style = MaterialTheme.typography.bodyLarge, color = scheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+            Icon(Icons.Rounded.ExpandMore, null, tint = scheme.onSurfaceVariant)
         }
     }
 }

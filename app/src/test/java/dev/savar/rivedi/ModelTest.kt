@@ -1425,6 +1425,23 @@ class ModelTest {
 
     // ---------- 0.94.60: detail pages ----------
 
+    @Test fun rewindDetailChartAndShowAll() {
+        // 0.94.70: a page of title groups leads with one bar per group; pages of counts and the crowd have none.
+        fun g(h: String, n: Int, titles: Boolean = true) = RewindDetails.Group(h, rows = (1..n).map { RewindDetails.Row("$h$it", titleId = if (titles) "$h$it" else null) })
+        fun page(vararg gs: RewindDetails.Group) = RewindDetails.Detail("genre", "Genres", null, gs.toList())
+        assertEquals(listOf("Drama" to 7, "Comedy" to 2), RewindDetails.chart(page(g("Drama", 7), g("Comedy", 2))))
+        assertEquals(emptyList<Pair<String, Int>>(), RewindDetails.chart(page(g("Drama", 7))))
+        assertEquals(emptyList<Pair<String, Int>>(), RewindDetails.chart(page(g("Setup", 3, titles = false), g("With", 2, titles = false))))
+        val crowd = page(g("Above", 2), g("Below", 2)).copy(points = listOf(RewindDetails.Point("a", "A", 9.0, 7.0)))
+        assertEquals(emptyList<Pair<String, Int>>(), RewindDetails.chart(crowd))
+        assertEquals(6, RewindDetails.chart(page(*(1..8).map { g("G$it", it) }.toTypedArray())).size)
+        // Five rows, then Show all; six show whole (one hidden row isn't worth a tap); opened, all of them.
+        assertEquals(5, RewindDetails.shown(g("D", 12), open = false).size)
+        assertEquals(12, RewindDetails.shown(g("D", 12), open = true).size)
+        assertEquals(6, RewindDetails.shown(g("D", 6), open = false).size)
+        assertEquals(3, RewindDetails.shown(g("D", 3), open = false).size)
+    }
+
     @Test fun rewindDetailBandsAndGroups() {
         val ts = listOf(
             film("a", "drama film", credit = "Christopher Nolan", year = 2014, runtime = 169),

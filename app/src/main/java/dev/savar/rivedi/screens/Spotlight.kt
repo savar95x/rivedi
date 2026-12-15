@@ -309,10 +309,10 @@ internal fun HeroCard(
  * the page.
  */
 @Composable
-internal fun Modifier.heroGlow(t: Title, card: Color, page: Color): Modifier {
+internal fun Modifier.heroGlow(t: Title, card: Color, page: Color, max: Float = 0.30f): Modifier {
     val colors = rememberGlow(t)
     val shown by androidx.compose.animation.core.animateFloatAsState(if (colors.isEmpty()) 0f else 1f, androidx.compose.animation.core.tween(450), label = "hero")
-    val tints = remember(colors, card, page) { colors.take(2).map { c -> c to heroAlpha(c, card, page, 0.30f) } }
+    val tints = remember(colors, card, page, max) { colors.take(2).map { c -> c to heroAlpha(c, card, page, max) } }
     return drawBehind {
         if (shown <= 0f || tints.isEmpty()) return@drawBehind
         val (main, a) = tints[0]

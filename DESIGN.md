@@ -10,7 +10,10 @@ fixed. Check every change against them. If a change needs to break one, ask the 
 ## The rules
 1. **Neutral surfaces: ink, cream, greys. Posters bring the colour.** No surface, bar, sheet or container carries a
    hue. Anything that isn't ink, cream, grey or coral is a bug, except posters and colour taken from a poster
-   (blurred backdrops, the glow). One look only: no dynamic colour, nothing takes the wallpaper's tones.
+   (blurred backdrops, the glow). One look only: no dynamic colour, nothing takes the wallpaper's tones. Since
+   0.94.70 (the owner's overhaul) a Rewind card about one film (a taste tile, the Watchlist card, Your voice) carries
+   a soft tint from that film's poster (`posterTint`: the hero glow at 0.20 instead of 0.30); cards about many films
+   stay neutral.
 2. **Coral is the one accent: Goated scores, voice and insights.** At most one coral highlight per card (an
    insight card's hot bar, lead dot, top word or key figure; the rest neutral). Coral is for: Goated scores, the mic and
    recording view, waveforms, Rewind insight highlights, the tab underline, pins, the score slider while editing, and
