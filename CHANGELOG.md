@@ -1,5 +1,8 @@
 # Changelog
 
+## [0.94.54] - 2026-12-15
+- When a poster grows into its page or shrinks back, it passes behind the top bars, the search bar, the tab bar and the floating button instead of over them.
+
 ## [0.94.53] - 2026-12-15
 - Rewind's line card always shows the day you kept the line; a long film name shortens instead.
 - A shared line sits in the middle of its story card instead of near the top.

@@ -3,14 +3,21 @@
 package dev.savar.rivedi
 
 import androidx.compose.animation.AnimatedVisibilityScope
+import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.SharedTransitionScope
+import androidx.compose.animation.core.FiniteAnimationSpec
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 
 /**
@@ -28,8 +35,13 @@ fun Modifier.posterShared(key: String?): Modifier {
     val shared = LocalShared.current ?: return this
     val page = LocalPageScope.current ?: return this
     return with(shared) {
+        val state = rememberSharedContentState("poster:$key")
+        DisposableEffect(state) {
+            PosterFlight.states += state
+            onDispose { PosterFlight.states -= state }
+        }
         this@posterShared.sharedBounds(
-            rememberSharedContentState("poster:$key"),
+            state,
             page,
             enter = fadeIn(tween(260)),
             exit = fadeOut(tween(260)),
@@ -54,5 +66,42 @@ fun Modifier.entryShared(watchId: String): Modifier {
             exit = fadeOut(tween(120)),
             clipInOverlayDuringTransition = OverlayClip(androidx.compose.foundation.shape.RoundedCornerShape(24.dp)),
         )
+    }
+}
+
+/**
+ * The pages' cross-fade while a poster flies between them (MainActivity): the old page out, then the new one in. Kept
+ * here so [aboveFlyingPoster] fades the bars it lifts out of the page exactly as the page fades.
+ */
+internal fun <T> heroIn(): FiniteAnimationSpec<T> = tween(Through.IN + 40, delayMillis = Through.OUT)
+internal fun <T> heroOut(): FiniteAnimationSpec<T> = tween(Through.OUT)
+
+/** Every poster on screen that can fly; one is flying when it and its partner on the other page are both there. */
+internal object PosterFlight {
+    val states = mutableStateListOf<SharedTransitionScope.SharedContentState>()
+    val flying: Boolean get() = states.any { it.isMatchFound }
+}
+
+/**
+ * Headers, the tab bar and the floating button stay in front of a flying poster (0.94.54, the owner: "the posters
+ * ALWAYS behind the headers and the navbar and the bottom right button"). A shared poster is drawn in the transition's
+ * overlay, above both pages; while one flies, these are drawn in the overlay too, one layer up, faded as their page
+ * fades (the overlay doesn't see the page's own fade). Not while a poster is lifted (the bars sit blurred under it)
+ * or for the entry card's container transform, whose page must stay whole.
+ */
+@Composable
+internal fun Modifier.aboveFlyingPoster(): Modifier {
+    val shared = LocalShared.current ?: return this
+    val page = LocalPageScope.current ?: return this
+    val nav = LocalNav.current
+    val fade by page.transition.animateFloat(
+        transitionSpec = { if (targetState == EnterExitState.Visible) heroIn() else heroOut() },
+        label = "aboveFlyingPoster",
+    ) { if (it == EnterExitState.Visible) 1f else 0f }
+    val lifted: () -> Boolean = { shared.isTransitionActive && PosterFlight.flying && nav.peekAmount == 0f }
+    return with(shared) {
+        this@aboveFlyingPoster
+            .renderInSharedTransitionScopeOverlay(zIndexInOverlay = 1f, renderInOverlay = lifted)
+            .graphicsLayer { if (lifted()) alpha = fade }
     }
 }
