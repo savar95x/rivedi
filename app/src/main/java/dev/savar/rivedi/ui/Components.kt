@@ -753,9 +753,7 @@ internal fun PillOn(surface: PillSurface, content: @Composable () -> Unit) =
     androidx.compose.runtime.CompositionLocalProvider(LocalPillSurface provides surface, content = content)
 
 /**
- * A score, one component everywhere: one decimal, "10" for a perfect score ([Scores.text]); no pill when unrated.
- * 0.94.67: only a Goated score (9 and up, [goatedScore]) is coral, as below; any other score is the same pill in a
- * quiet colour (10 % cream behind cream on neutral, cream behind ink when tinted, dark behind cream on a poster). Its
+ * A score, one component everywhere: one decimal, "10" for a perfect score ([Scores.text]); no pill when unrated. Its
  * style comes from where it sits ([LocalPillSurface]):
  *  - neutral: a **tonal** pill (0.86), coral at 18 % behind the number in coral, the body sans, medium, tabular, at the
  *    second line's size; 24 dp tall, at least as wide as "8.8" so pills line up down a list; [large] for the watch card.
@@ -774,40 +772,20 @@ internal fun ScorePill(text: String, modifier: Modifier = Modifier, large: Boole
         PillSurface.TINTED -> type.bodyMedium
         else -> if (large) type.labelLarge else type.labelMedium
     }.copy(fontFeatureSettings = "tnum", fontWeight = medium)
-    // 0.94.67, the owner's ask: coral only for Goated (9 and up), so the best films stand out; every other score is
-    // a quiet pill. The colours follow the surface as before.
-    val goated = goatedScore(text)
-    val fill = if (goated) Brand.Coral else when (on) {
-        PillSurface.POSTER -> Color.Black.copy(alpha = 0.62f)
-        PillSurface.TINTED -> Brand.Cream
-        PillSurface.NEUTRAL -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f)
-    }
     val box = when (on) {
         PillSurface.POSTER -> modifier.shadow(2.dp, shape, ambientColor = Color.Black.copy(alpha = 0.18f), spotColor = Color.Black.copy(alpha = 0.18f))
-            .background(fill, shape)
+            .background(Brand.Coral, shape)
             .heightIn(min = 21.dp).widthIn(min = 34.dp).padding(horizontal = 7.dp)
-        PillSurface.TINTED -> modifier.background(fill, shape)
+        PillSurface.TINTED -> modifier.background(Brand.Coral, shape)
             .widthIn(min = 38.dp).padding(horizontal = 8.dp, vertical = 4.dp)
-        PillSurface.NEUTRAL -> modifier.background(
-            if (goated) androidx.compose.ui.graphics.lerp(Brand.Coral.copy(alpha = 0.18f), Brand.Coral, solid)
-            else androidx.compose.ui.graphics.lerp(fill, Brand.Cream, solid), shape,
-        )
+        PillSurface.NEUTRAL -> modifier.background(androidx.compose.ui.graphics.lerp(Brand.Coral.copy(alpha = 0.18f), Brand.Coral, solid), shape)
             .heightIn(min = if (large) 30.dp else 24.dp).widthIn(min = if (large) 48.dp else 40.dp)
             .padding(horizontal = if (large) 10.dp else 8.dp)
     }
-    val ink = when {
-        on == PillSurface.POSTER && !goated -> Brand.Cream
-        on == PillSurface.NEUTRAL && goated -> androidx.compose.ui.graphics.lerp(Accent.text, Brand.Ink, solid)
-        on == PillSurface.NEUTRAL -> androidx.compose.ui.graphics.lerp(MaterialTheme.colorScheme.onSurface, Brand.Ink, solid)
-        else -> Brand.Ink
-    }
     Box(box, contentAlignment = Alignment.Center) {
-        Text(text, style = style, color = ink, maxLines = 1, softWrap = false)
+        Text(text, style = style, color = if (on == PillSurface.NEUTRAL) androidx.compose.ui.graphics.lerp(Accent.text, Brand.Ink, solid) else Brand.Ink, maxLines = 1, softWrap = false)
     }
 }
-
-/** Whether a score as [Scores.text] writes it ("9.5", "10") is Goated, 9 and up: the one score that's coral. */
-internal fun goatedScore(text: String): Boolean = (text.trim().toDoubleOrNull() ?: 0.0) >= 9.0
 
 /**
  * Two words as a quiet line of text (0.94.51: Rewind's "2026   All time"; the Watchlist's Films / Shows look without

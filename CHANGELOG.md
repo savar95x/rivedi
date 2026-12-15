@@ -1,5 +1,8 @@
 # Changelog
 
+## [0.94.73] - 2026-12-15
+- Every score pill is coral again, as it was before 0.94.67. The new score bands (Goated, Great, Good, Worth it, Not for me) stay.
+
 ## [0.94.72] - 2026-12-15
 - The poster animation is back to how it was in 0.94.53: when a poster grows into its page or shrinks back, the top bar, search bar, tab bar and button behave as they did before 0.94.54.
 

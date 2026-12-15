@@ -14,16 +14,13 @@ fixed. Check every change against them. If a change needs to break one, ask the 
    0.94.70 (the owner's overhaul) a Rewind card about one film (a taste tile, the Watchlist card, Your voice) carries
    a soft tint from that film's poster (`posterTint`: the hero glow at 0.20 instead of 0.30); cards about many films
    stay neutral.
-2. **Coral is the one accent: Goated scores, voice and insights.** At most one coral highlight per card (an
-   insight card's hot bar, lead dot, top word or key figure; the rest neutral). Coral is for: Goated scores, the mic and
+2. **Coral is the one accent: scores (as the pill), voice and insights.** At most one coral highlight per card (an
+   insight card's hot bar, lead dot, top word or key figure; the rest neutral). Coral is for: scores, the mic and
    recording view, waveforms, Rewind insight highlights, the tab underline, pins, the score slider while editing, and
    error text. Never on surfaces, bars or large areas.
-   **Only a Goated score (9 and up) is coral (0.94.67, the owner's bands; `goatedScore`).** Every other score is the
-   same pill in a quiet colour, so a page of scores reads calm and the 9s stand out: tonal is cream at 10 % behind
-   the number in cream, solid is cream behind ink, on posters it's black at 62 % behind cream. What follows is the
-   pill's shape and the coral it takes when Goated.
-   **Scores are a pill (`ScorePill`; 0.84's serif-and-cream was tried and reverted, 0.85's filled pill was
-   too heavy). One rule (0.93.13): tonal on neutral surfaces, solid on tinted ones or over imagery**, chosen by the
+   **Scores are a coral pill (`ScorePill`; 0.84's serif-and-cream was tried and reverted, 0.85's filled pill was
+   too heavy; 0.94.67's coral for 9+ only, grey pills for the rest, was reverted in 0.94.73 at the owner's ask).
+   One rule (0.93.13): tonal on neutral surfaces, solid on tinted ones or over imagery**, chosen by the
    container (`PillOn(PillSurface…)`), never by the screen. **Solid** (the long-press window, hero and memory cards
    with the poster glow, Rewind's glowing rows): `Brand.Coral` fill, the number in ink, bodyMedium (the size of the
    text beside it), medium, tabular, 4 dp above and below, 8 dp to the sides, no shadow. **Tonal** (neutral) in lists
@@ -210,7 +207,7 @@ fixed. Check every change against them. If a change needs to break one, ask the 
 |---|---|---|
 | Ink | `#0F0F11` | The page, bars and tab bar; the splash and window background. Text on coral and on cream. |
 | Cream | `#EEE7DC` | The primary: Log, Add, Save, selected chips/segments/tabs (never pure white). Story-card paper. Text in the recording view. |
-| Coral | `#E2957A` | The accent: fills (a Goated score's pill, pins, the mic, the score slider while editing, insight bars, the tab bar's mark), icons, and any coral text on dark. |
+| Coral | `#E2957A` | The accent: fills (the score pill, pins, the mic, the score slider while editing, insight bars, the tab bar's mark), icons, and any coral text on dark. |
 
 ### The scheme (`RivediDark` in Theme.kt, the only one since 0.93.12)
 | Role | Hex | Use |
