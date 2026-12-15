@@ -337,6 +337,28 @@ class Screenshots {
         WatchlistPrefs.set(ctx, ListSort.ADDED_NEW, ListView.LIST); WatchlistPrefs.segment = Kind.MOVIE; done()
     }
 
+    // ---------- 0.94.37: selecting several at once ----------
+
+    @Test
+    @Config(sdk = [35], qualifiers = "w411dp-h1400dp-xxhdpi")
+    fun bigDiarySelecting() {
+        big(); DiaryPrefs.set(ctx, view = DiaryView.LIST)
+        Select.start(SELECT_DIARY)
+        Store.diary().filter { !it.watching }.sortedByDescending { it.day }.take(3).forEach { Select.toggle("d:" + it.id) }
+        shot("big_diary_selecting_dark") { RivediRoot(preview = true) }
+        Select.end(); done()
+    }
+
+    @Test
+    @Config(sdk = [35], qualifiers = "w411dp-h1400dp-xxhdpi")
+    fun bigWatchlistSelectingPosters() {
+        big(); WatchlistPrefs.set(ctx, ListSort.ADDED_NEW, ListView.GALLERY)
+        Select.start(SELECT_WATCHLIST)
+        Store.watchlist().filter { it.kind == Kind.MOVIE }.take(2).forEach { Select.toggle("t:" + it.id) }
+        shot("big_watchlist_selecting_posters_dark") { RivediRoot(preview = true, startTab = Tab.WATCHLIST) }
+        Select.end(); WatchlistPrefs.set(ctx, ListSort.ADDED_NEW, ListView.LIST); done()
+    }
+
     // ---------- 0.94.9: Films | Shows as pinned tabs over a pager ----------
 
     private fun watchlistRoot() {

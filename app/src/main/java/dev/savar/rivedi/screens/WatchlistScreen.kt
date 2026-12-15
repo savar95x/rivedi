@@ -35,6 +35,7 @@ import androidx.compose.material.icons.rounded.GridOn
 import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.SelectAll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -277,7 +278,7 @@ fun WatchlistScreen(onAdd: () -> Unit, onPast: () -> Unit) {
                     }
                 }
             }
-            TabMenu(onPast)
+            TabMenu(onPast, onSelect = if (any) ({ Select.start(SELECT_WATCHLIST) }) else null)
         }) { pad ->
             Box(Modifier.fillMaxSize().padding(pad).clipToBounds()) {
                 if (!any) {
@@ -361,7 +362,8 @@ fun WatchlistScreen(onAdd: () -> Unit, onPast: () -> Unit) {
                 }
             }
         }
-        if (any) {
+        val selecting = Select.on(SELECT_WATCHLIST)
+        if (any && !selecting) {
             FoldingFab(
                 expanded = fab.fabExpanded,
                 icon = Icons.Rounded.Add,
@@ -370,7 +372,73 @@ fun WatchlistScreen(onAdd: () -> Unit, onPast: () -> Unit) {
                 modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
             )
         }
+        WatchlistSelection(selecting, kinds[pager.currentPage])
     }
+}
+
+internal const val SELECT_WATCHLIST = "watchlist"
+
+/**
+ * Selecting in the Watchlist (0.94.37): All (the list in view, Films or Shows, the search included; again to clear),
+ * then for watchlist titles Pin (Unpin when they're all pinned), Log (watched, date unknown, as Add past watches does)
+ * and Remove, and for shows you're watching Stop. Each has Undo, as one at a time does.
+ */
+@Composable
+private fun BoxScope.WatchlistSelection(selecting: Boolean, kind: Kind) {
+    val nav = LocalNav.current
+    androidx.activity.compose.BackHandler(enabled = selecting) { Select.end() }
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { if (Select.on(SELECT_WATCHLIST)) Select.end() } }
+    val keys = if (selecting) Select.keys.toList() else emptyList()
+    val titles = keys.filter { it.startsWith("t:") }.mapNotNull { Store.title(it.removePrefix("t:"))?.takeIf { t -> t.onWatchlist } }
+    val watches = keys.filter { it.startsWith("s:") }.mapNotNull { Store.watch(it.removePrefix("s:")) }
+    fun plural(n: Int, one: String) = if (n == 1) "1 $one" else "$n ${one}s"
+    val actions = buildList {
+        add(SelectAction("All", Icons.Rounded.SelectAll) { Select.all(watchlistKeys(kind)) })
+        if (titles.isNotEmpty()) {
+            val unpin = titles.all { it.pinnedAt != null }
+            add(SelectAction(if (unpin) "Unpin" else "Pin", Icons.Rounded.PushPin) {
+                val before = titles.toList()
+                before.forEach { Store.setPinned(it.id, !unpin) }
+                Select.end()
+                nav.undo((if (unpin) "Unpinned " else "Pinned ") + plural(before.size, "title")) { before.forEach { Store.restoreWatchlist(it) } }
+            })
+            add(SelectAction("Log", Icons.Rounded.Edit) {
+                val before = titles.toList()
+                // Watched, date unknown (a show: the whole thing), as Add past watches marks them; logging takes them off the watchlist.
+                val made = before.map { t -> Watch(titleId = t.id, day = 0, precision = Precision.UNKNOWN, whole = t.kind == Kind.TV).also { Store.saveWatch(it) }.id }
+                Select.end()
+                nav.undo("Logged " + plural(before.size, "title") + " as watched") {
+                    made.forEach { Store.deleteWatch(it) }
+                    before.forEach { Store.restoreWatchlist(it) }
+                }
+            })
+            add(SelectAction("Remove", Icons.Rounded.BookmarkRemove, destructive = true) {
+                val before = titles.toList()
+                before.forEach { Store.setWatchlist(it.id, false) }
+                Select.end()
+                nav.undo("Removed " + plural(before.size, "title") + " from your watchlist") { before.forEach { Store.restoreWatchlist(it) } }
+            })
+        }
+        if (watches.isNotEmpty()) {
+            add(SelectAction("Stop", Icons.Rounded.Close, destructive = true) {
+                val before = watches.toList()
+                val now = System.currentTimeMillis()
+                before.forEach { Store.saveWatch(it.copy(stoppedAt = now)) }
+                Select.end()
+                nav.undo("Stopped watching " + plural(before.size, "show")) { before.forEach { Store.saveWatch(it.copy(stoppedAt = null)) } }
+            })
+        }
+    }
+    SelectionBar(selecting, titles.size + watches.size, actions, onClose = { Select.end() })
+}
+
+/** Every selectable key in the list in view, through the search: watchlist titles of [kind], and (Shows) what you're watching. */
+private fun watchlistKeys(kind: Kind): List<String> {
+    val q = Query(WatchlistPrefs.query)
+    fun hit(t: Title) = q.blank || q.hits(haystack(titleText(t)))
+    val listed = Store.watchlist().filter { it.kind == kind && hit(it) }.map { "t:" + it.id }
+    val watching = if (kind != Kind.TV) emptyList() else Store.shelf().filter { w -> Store.title(w.titleId)?.let(::hit) == true }.map { "s:" + it.id }
+    return watching + listed
 }
 
 /**
@@ -539,7 +607,10 @@ private fun BoxScope.WatchlistList(
                 if (w != null) {
                     val nav = LocalNav.current
                     val since = Spotlight.since(java.time.Instant.ofEpochMilli(w.updatedAt).atZone(java.time.ZoneId.systemDefault()).toLocalDate(), LocalDate.now())
-                    GalleryTile(t, m, key = "watching:" + w.id, peek = { watchingPeek(nav, t, w, since) }) { nav.open(Route.Progress(w.id)) }
+                    val selected = Select.state(SELECT_WATCHLIST, "s:" + w.id)
+                    GalleryTile(t, m, key = "watching:" + w.id, peek = { watchingPeek(nav, t, w, since) }, selected = selected) {
+                        if (selected != null) Select.toggle("s:" + w.id) else nav.open(Route.Progress(w.id))
+                    }
                 } else {
                     WatchlistItem(t, view, m)
                 }
@@ -600,9 +671,12 @@ private fun WatchingRow(t: Title, w: Watch, since: String, shape: androidx.compo
     val lifted = nav.isLifted(key)
     val open = { nav.open(Route.Progress(w.id)) }
     val corners = rememberCorners(shape)
+    // 0.94.37: while selecting, a tap ticks the row; long-press still lifts it.
+    val selected = Select.state(SELECT_WATCHLIST, "s:" + w.id)
+    val tap = if (selected != null) ({ Select.toggle("s:" + w.id) }) else open
     Box(modifier) {
         // 0.94.31: the Diary's action pill, as on every List row.
-        WatchingRowContent(t, w, since, shape, Modifier.liftAnchor(anchor, lifted).liftDrag(nav, key, anchor), open, onLongClick = {
+        WatchingRowContent(t, w, since, shape, Modifier.liftAnchor(anchor, lifted).liftDrag(nav, key, anchor), tap, selected = selected, onLongClick = {
             nav.lift(haptics, PeekSpec(key, null, t, anchor.rect, LiftShape(corners, ROW_LIFT_CORNERS), 1.03f, watchingPeek(nav, t, w, since), open, PeekAnchor.PILL) { _, o ->
                 LiftedRow(t) { color, tint -> WatchingRowContent(t, w, since, androidx.compose.ui.graphics.RectangleShape, Modifier, o, null, color, tint) }
             })
@@ -611,9 +685,9 @@ private fun WatchingRow(t: Title, w: Watch, since: String, shape: androidx.compo
 }
 
 @Composable
-private fun WatchingRowContent(t: Title, w: Watch, since: String, shape: androidx.compose.ui.graphics.Shape, modifier: Modifier, onClick: () -> Unit, onLongClick: (() -> Unit)?, color: androidx.compose.ui.graphics.Color? = null, tint: androidx.compose.ui.graphics.Color? = null) {
-    Pill(onClick = onClick, modifier = modifier, shape = shape, onLongClick = onLongClick, color = color, tint = tint, padding = PaddingValues(start = CONTENT_INSET, end = 20.dp, top = ROW_PAD, bottom = ROW_PAD)) {
-        Poster(t, ROW_POSTER, corner = 10.dp, showName = false)
+private fun WatchingRowContent(t: Title, w: Watch, since: String, shape: androidx.compose.ui.graphics.Shape, modifier: Modifier, onClick: () -> Unit, onLongClick: (() -> Unit)?, color: androidx.compose.ui.graphics.Color? = null, tint: androidx.compose.ui.graphics.Color? = null, selected: Boolean? = null) {
+    Pill(onClick = onClick, modifier = modifier, shape = shape, onLongClick = onLongClick, color = color ?: selectedRow(selected), tint = tint, padding = PaddingValues(start = CONTENT_INSET, end = 20.dp, top = ROW_PAD, bottom = ROW_PAD)) {
+        RowPoster(t, null, selected)
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
             Text(t.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -716,6 +790,9 @@ private fun WatchlistItem(t: Title, view: ListView, modifier: Modifier, shape: a
     val nav = LocalNav.current
     val haptics = LocalHapticFeedback.current
     val onClick = { nav.open(Route.TitlePage(t.id, from = "w:" + t.id)) }
+    // 0.94.37: while selecting, a tap ticks it; long-press still lifts it (and a tap on the lifted copy opens its page).
+    val selected = Select.state(SELECT_WATCHLIST, "t:" + t.id)
+    val tap = if (selected != null) ({ Select.toggle("t:" + t.id) }) else onClick
     Box(modifier) {
         when (view) {
             ListView.LIST -> {
@@ -724,13 +801,13 @@ private fun WatchlistItem(t: Title, view: ListView, modifier: Modifier, shape: a
                 val lifted = nav.isLifted(key)
                 val corners = rememberCorners(shape)
                 // 0.94.31, the owner: the Diary's action pill (lighter row lit by the poster, Pin · Log · Remove over it).
-                TitleRow(t, shape, if (lifted) null else key, onClick, Modifier.liftAnchor(anchor, lifted).liftDrag(nav, key, anchor), onLongClick = {
+                TitleRow(t, shape, if (lifted) null else key, tap, Modifier.liftAnchor(anchor, lifted).liftDrag(nav, key, anchor), selected = selected, onLongClick = {
                     nav.lift(haptics, PeekSpec(key, key, t, anchor.rect, LiftShape(corners, ROW_LIFT_CORNERS), 1.03f, watchlistPeek(nav, t), onClick, PeekAnchor.PILL) { sh, open ->
                         LiftedRow(t) { color, tint -> TitleRow(t, androidx.compose.ui.graphics.RectangleShape, sh, open, Modifier, null, color, tint) }
                     })
                 })
             }
-            ListView.GALLERY -> GalleryTile(t, Modifier.fillMaxWidth(), shared = "w:" + t.id, peek = { watchlistPeek(nav, t) }, onClick = onClick)
+            ListView.GALLERY -> GalleryTile(t, Modifier.fillMaxWidth(), shared = "w:" + t.id, peek = { watchlistPeek(nav, t) }, selected = selected, onClick = tap)
         }
     }
 }
@@ -740,9 +817,10 @@ private fun WatchlistItem(t: Title, view: ListView, modifier: Modifier, shape: a
  * run and seasons ("2013 – 2016 · 4 seasons"). Director, runtime and when you added it live on the title page.
  */
 @Composable
-private fun TitleRow(t: Title, shape: androidx.compose.ui.graphics.Shape, shared: String?, onClick: () -> Unit, modifier: Modifier, onLongClick: (() -> Unit)?, color: androidx.compose.ui.graphics.Color? = null, tint: androidx.compose.ui.graphics.Color? = null) {
+private fun TitleRow(t: Title, shape: androidx.compose.ui.graphics.Shape, shared: String?, onClick: () -> Unit, modifier: Modifier, onLongClick: (() -> Unit)?, color: androidx.compose.ui.graphics.Color? = null, tint: androidx.compose.ui.graphics.Color? = null, selected: Boolean? = null) {
     PosterRow(
         t, shape, onClick, onLongClick = onLongClick,
+        selected = selected,
         shared = shared,
         modifier = modifier,
         color = color,

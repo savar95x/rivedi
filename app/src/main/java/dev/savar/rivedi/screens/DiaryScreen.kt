@@ -32,6 +32,8 @@ import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.Tv
 import androidx.compose.material.icons.rounded.Replay
 import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.SelectAll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
@@ -209,7 +211,8 @@ private fun DiaryBody(
     val films = Store.countThisYear(Kind.MOVIE, year)
     val shows = Store.countThisYear(Kind.TV, year) // shows as shows (0.81), as the year line says
     Box(Modifier.fillMaxSize().nestedScroll(fab.connection)) {
-        Page("Diary", serif = true, actions = { TabMenu(onPast) }) { pad ->
+        val selecting = Select.on(SELECT_DIARY)
+        Page("Diary", serif = true, actions = { TabMenu(onPast, onSelect = if (diary.isEmpty()) null else ({ Select.start(SELECT_DIARY) })) }) { pad ->
             Box(Modifier.fillMaxSize().padding(pad)) {
                 val list = rememberKeptListState("diary")
                 // Posters a screen ahead (0.81), at the grid's size: three across (0.90), 16 dp margins.
@@ -284,7 +287,10 @@ private fun DiaryBody(
                             ix.item("galleryTop") { Spacer(Modifier.height(8.dp)) }
                             ix.grid(rows, 3, { "g:" + it.second.id }, gap = GALLERY_GAP, mark = { it.third }) { (t, w), m ->
                                 val nav = LocalNav.current
-                                GalleryTile(t, m, shared = "d:" + w.id, peek = { diaryPeek(nav, t, w) }) { nav.open(Route.TitlePage(t.id, from = "d:" + w.id)) }
+                                val selected = Select.state(SELECT_DIARY, "d:" + w.id)
+                                GalleryTile(t, m, shared = "d:" + w.id, peek = { diaryPeek(nav, t, w) }, selected = selected) {
+                                    if (selected != null) Select.toggle("d:" + w.id) else nav.open(Route.TitlePage(t.id, from = "d:" + w.id))
+                                }
                             }
                         }
                     } else if (sort == DiarySort.DATE) {
@@ -313,7 +319,7 @@ private fun DiaryBody(
                 }
             }
         }
-        if (diary.isNotEmpty()) {
+        if (diary.isNotEmpty() && !selecting) {
             FoldingFab(
                 expanded = fab.fabExpanded,
                 icon = Icons.Rounded.Edit,
@@ -322,6 +328,47 @@ private fun DiaryBody(
                 modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
             )
         }
+        DiarySelection(selecting, shown)
+    }
+}
+
+internal const val SELECT_DIARY = "diary"
+
+/**
+ * Selecting in the Diary (0.94.37): All (what's showing, the search included; again to clear) and Delete, which asks
+ * first, as deleting one watch does: the thoughts and voice memos go with them, so there's no Undo.
+ */
+@androidx.compose.runtime.Composable
+private fun androidx.compose.foundation.layout.BoxScope.DiarySelection(selecting: Boolean, shown: List<Watch>) {
+    var confirm by remember { mutableStateOf(false) }
+    // Back, or leaving the tab, ends it.
+    androidx.activity.compose.BackHandler(enabled = selecting) { Select.end() }
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { if (Select.on(SELECT_DIARY)) Select.end() } }
+    val ids = if (selecting) Select.keys.filter { it.startsWith("d:") }.map { it.removePrefix("d:") } else emptyList()
+    SelectionBar(
+        selecting,
+        ids.size,
+        listOfNotNull(
+            SelectAction("All", Icons.Rounded.SelectAll) { Select.all(shown.map { "d:" + it.id }) },
+            SelectAction("Delete", Icons.Rounded.Delete, destructive = true) { confirm = true }.takeIf { ids.isNotEmpty() },
+        ),
+        onClose = { Select.end() },
+    )
+    if (confirm) {
+        val n = ids.size
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { confirm = false },
+            title = { Text(if (n == 1) "Delete this watch?" else "Delete $n watches?") },
+            text = { Text("Their scores, thoughts and voice memos go too. This can't be undone.") },
+            confirmButton = {
+                androidx.compose.material3.TextButton(onClick = {
+                    confirm = false
+                    ids.forEach { Store.deleteWatch(it) }
+                    Select.end()
+                }) { Text("Delete") }
+            },
+            dismissButton = { androidx.compose.material3.TextButton(onClick = { confirm = false }) { Text("Cancel") } },
+        )
     }
 }
 
@@ -385,19 +432,22 @@ private fun ListRow(t: Title, w: Watch, byDate: Boolean, shape: androidx.compose
     val key = "d:" + w.id
     val lifted = nav.isLifted(key)
     val corners = rememberCorners(shape)
+    // 0.94.37: while selecting, a tap ticks the row; long-press still lifts it, as ever.
+    val selected = Select.state(SELECT_DIARY, "d:" + w.id)
+    val tap = if (selected != null) ({ Select.toggle("d:" + w.id) }) else onClick
     // 0.94.1: the action pill instead of the window, the row lifted on a lighter surface; the press drags onto it.
-    ListRowContent(t, w, byDate, shape, if (lifted) null else key, onClick, Modifier.liftAnchor(anchor, lifted).liftDrag(nav, key, anchor), onLongClick = {
+    ListRowContent(t, w, byDate, shape, if (lifted) null else key, tap, Modifier.liftAnchor(anchor, lifted).liftDrag(nav, key, anchor), onLongClick = {
         nav.lift(haptics, PeekSpec(key, key, t, anchor.rect, LiftShape(corners, ROW_LIFT_CORNERS), 1.03f, diaryPeek(nav, t, w), onClick, PeekAnchor.PILL) { sh, open ->
             // Square: the layer clips the copy to the animated corners; lighter, lit from the poster's side ([LiftedRow]).
             LiftedRow(t) { color, tint ->
                 ListRowContent(t, w, byDate, androidx.compose.ui.graphics.RectangleShape, sh, open, Modifier, null, color = color, tint = tint)
             }
         })
-    })
+    }, selected = selected)
 }
 
 @androidx.compose.runtime.Composable
-private fun ListRowContent(t: Title, w: Watch, byDate: Boolean, shape: androidx.compose.ui.graphics.Shape, shared: String?, onClick: () -> Unit, modifier: Modifier, onLongClick: (() -> Unit)?, color: androidx.compose.ui.graphics.Color? = null, tint: androidx.compose.ui.graphics.Color? = null) {
+private fun ListRowContent(t: Title, w: Watch, byDate: Boolean, shape: androidx.compose.ui.graphics.Shape, shared: String?, onClick: () -> Unit, modifier: Modifier, onLongClick: (() -> Unit)?, color: androidx.compose.ui.graphics.Color? = null, tint: androidx.compose.ui.graphics.Color? = null, selected: Boolean? = null) {
     val v = scoreLine(w)
     val part = if (t.kind == Kind.TV) Shows.part(w, t).ifBlank { null } else null
     // Poster · title + the day · score (0.89: the day back, muted; no review text): "Fri 11" under its month
@@ -409,6 +459,7 @@ private fun ListRowContent(t: Title, w: Watch, byDate: Boolean, shape: androidx.
         modifier = modifier,
         color = color,
         tint = tint,
+        selected = selected,
         title = t.name + if (w.id in Store.rewatchIds()) " ↺" else "",
         titleLines = 1,
         line = day?.let { d -> { Text(d, style = rowSub(), color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis) } },

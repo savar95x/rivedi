@@ -217,6 +217,12 @@ the window it had just opened. Elements opt in
 with `rememberLiftAnchor` + `Modifier.liftAnchor` + `Nav.lift(PeekSpec)` (the anchor keeps the *full* rect, never
 `boundsInRoot`, 0.93.8). The Watchlist's long-press `DropdownMenu` went with it. Don't bring back the grown card or the
 iOS-style menu (0.93.2–0.93.10).
+**Selecting several (0.94.37, `Select.kt`, the owner's ask):** ⋮ (`TabMenu(onSelect = …)`) → Select, in the Diary and the
+Watchlist, both views; **never from a long-press** (the owner: long-press stays the lift and its menu, unchanged, also
+while selecting). `object Select` holds the scope and keys (`d:` watch, `t:` watchlist title, `s:` a watching show's
+watch); a tap ticks (`SelectMark` on the poster, the row a step lighter), and `SelectionBar` replaces the floating button:
+All · Delete (Diary, confirm dialog, no Undo: memos go) or All · Pin/Unpin · Log (date unknown, like Add past watches) ·
+Remove · Stop (Watchlist, Undo each). ×, Back or leaving the tab ends it.
 **No bottom sheets at all (0.81)** (the owner finds them jittery even at 120 Hz): "What did you watch?" is
 `SearchPage`, the story card `StoryPage`, Share with friends `InvitePage` (all full-screen layers in `RivediRoot`,
 `Nav.storyFor` / `Nav.inviteFor`), "When did you watch it?" `WhenPage` over the log; the sort/view menu is an

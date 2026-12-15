@@ -40,6 +40,7 @@ import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.automirrored.rounded.Sort
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Movie
@@ -444,11 +445,13 @@ internal fun PosterRow(
     modifier: Modifier = Modifier,
     color: androidx.compose.ui.graphics.Color? = null,
     tint: androidx.compose.ui.graphics.Color? = null,
+    /** While selecting (0.94.37): whether this row is ticked; null when not selecting. */
+    selected: Boolean? = null,
 ) {
     // Leaner since 0.93.11 (the owner: the List is for reading and scrolling, the Gallery shows the posters): a 44 dp
     // poster (was 52) and 10 dp above and below (was 12), 86 dp a row instead of 102.
-    Pill(onClick = onClick, modifier = modifier, shape = shape, onLongClick = onLongClick, color = color, tint = tint, padding = androidx.compose.foundation.layout.PaddingValues(start = CONTENT_INSET, end = 16.dp, top = ROW_PAD, bottom = ROW_PAD)) {
-        Poster(t, ROW_POSTER, corner = 10.dp, showName = false, shared = shared)
+    Pill(onClick = onClick, modifier = modifier, shape = shape, onLongClick = onLongClick, color = color ?: selectedRow(selected), tint = tint, padding = androidx.compose.foundation.layout.PaddingValues(start = CONTENT_INSET, end = 16.dp, top = ROW_PAD, bottom = ROW_PAD)) {
+        RowPoster(t, shared, selected)
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -466,6 +469,20 @@ internal fun PosterRow(
         }
     }
 }
+
+/** A row's small poster, with the selection tick over it while selecting (0.94.37). */
+@Composable
+internal fun RowPoster(t: Title, shared: String?, selected: Boolean?) {
+    Box(if (selected != null) Modifier.clip(RoundedCornerShape(10.dp)) else Modifier) {
+        Poster(t, ROW_POSTER, corner = 10.dp, showName = false, shared = shared)
+        if (selected != null) SelectMark(selected, corner = false)
+    }
+}
+
+/** A ticked row is a step lighter (0.94.37); otherwise the row's usual surface. */
+@Composable
+internal fun selectedRow(selected: Boolean?): androidx.compose.ui.graphics.Color? =
+    if (selected == true) MaterialTheme.colorScheme.surfaceContainerHigh else null
 
 /** A list row's poster width and its padding above and below (0.93.11: leaner rows). */
 internal val ROW_POSTER = 44.dp
@@ -490,6 +507,8 @@ internal fun GalleryTile(
     key: String = shared ?: t.id,
     /** The window's content; null, no long-press. */
     peek: (() -> PeekContent)? = null,
+    /** While selecting (0.94.37): whether this tile is ticked; null when not selecting. */
+    selected: Boolean? = null,
     onClick: () -> Unit,
 ) {
     val nav = LocalNav.current
@@ -514,6 +533,7 @@ internal fun GalleryTile(
             ),
     ) {
         Poster(t, maxWidth, corner = GALLERY_CORNER, showName = true, shared = shared.takeIf { !lifted })
+        if (selected != null && !lifted) SelectMark(selected, corner = true)
     }
 }
 
@@ -635,12 +655,14 @@ internal fun MenuChoice(text: String, selected: Boolean, icon: ImageVector? = nu
 
 /** The ⋮ at the top of each tab: add past watches, and Settings. */
 @Composable
-internal fun TabMenu(onPast: () -> Unit) {
+internal fun TabMenu(onPast: () -> Unit, onSelect: (() -> Unit)? = null) {
     val nav = LocalNav.current
     var open by remember { mutableStateOf(false) }
     Box {
         IconButton(onClick = { open = true }) { Icon(Icons.Rounded.MoreVert, "More") }
         DropdownMenu(open, onDismissRequest = { open = false }) {
+            // 0.94.37: picking several at once starts here, so long-press stays the lift and its window.
+            if (onSelect != null) DropdownMenuItem(text = { Text("Select") }, leadingIcon = { Icon(Icons.Rounded.CheckCircle, null) }, onClick = { open = false; onSelect() })
             DropdownMenuItem(text = { Text("Add past watches") }, leadingIcon = { Icon(Icons.Rounded.History, null) }, onClick = { open = false; onPast() })
             DropdownMenuItem(text = { Text("Settings") }, leadingIcon = { Icon(Icons.Rounded.Settings, null) }, onClick = { open = false; nav.open(Route.SettingsPage) })
         }

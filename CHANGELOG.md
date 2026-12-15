@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.94.37] - 2026-12-15
+- Select several at once, in the Diary and the Watchlist, List and Gallery: ⋮ → Select. Taps then tick and untick (a coral check on the poster); long-press still lifts the row or poster with its usual menu. ×, Back or leaving the tab stops selecting.
+  - A bar at the bottom, where the Log / Add button was, shows how many are ticked and what you can do: **All** (everything showing, search included; tap again to clear).
+  - Diary: **Delete**, after asking (thoughts and voice memos go too, so there's no Undo).
+  - Watchlist: **Pin** (Unpin when they're all pinned), **Log** (watched, date unknown, as Add past watches does), **Remove**, and **Stop** for shows you're watching. Each with Undo.
+
 ## [0.94.36] - 2026-12-15
 - Voice memos in Hindi (or any language your phone hasn't downloaded for offline speech) now transcribe. Rivedi used to ask only the phone's offline recognizer, which knew just the downloaded languages and gave up with "isn't downloaded". It now goes straight to Google's online recognizer for those, and if the offline one refuses a language at the start it switches over without losing the first words. Online languages need a connection.
 - Settings → Transcription language says how each language works on this phone: "Works offline", "Downloading for offline" or "Uses the internet". Picking one the phone can download asks it to download it for offline use.
