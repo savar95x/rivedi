@@ -1,5 +1,8 @@
 # Changelog
 
+## [0.94.74] - 2026-12-15
+- When a poster grows into its page or shrinks back, it now stays behind the tab bar at the bottom instead of passing in front of it. The top bar and search bar are unchanged.
+
 ## [0.94.73] - 2026-12-15
 - Every score pill is coral again, as it was before 0.94.67. The new score bands (Goated, Great, Good, Worth it, Not for me) stay.
 
