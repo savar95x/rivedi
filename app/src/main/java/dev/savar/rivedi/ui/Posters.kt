@@ -32,6 +32,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -188,8 +189,9 @@ private fun rememberBlurred(url: String, width: Int, radius: Int): ImageBitmap? 
     val ctx = LocalContext.current
     val inPreview = LocalInspectionMode.current
     val image by produceState(Images.cachedBlur(url, width, radius)?.asImageBitmap(), url, width, radius) {
-        value = Images.cachedBlur(url, width, radius)?.asImageBitmap()
-        if (value == null && !inPreview && url.isNotBlank()) value = Images.blurred(ctx, url, width, radius)?.asImageBitmap()
+        // Same rule as [rememberImage]: keep the wrapper it started with, or Crossfade dips the backdrop.
+        val hit = Images.cachedBlur(url, width, radius) ?: if (!inPreview && url.isNotBlank()) Images.blurred(ctx, url, width, radius) else null
+        if (value?.asAndroidBitmap() !== hit) value = hit?.asImageBitmap()
     }
     return image
 }
@@ -198,9 +200,12 @@ private fun rememberBlurred(url: String, width: Int, radius: Int): ImageBitmap? 
 private fun rememberImage(url: String, px: Int): ImageBitmap? {
     val ctx = LocalContext.current
     val inPreview = LocalInspectionMode.current
+    // A cached poster must reach the tile as the SAME ImageBitmap it started with (0.94.23): a fresh wrapper of the
+    // same bitmap is a new state to Crossfade, which then fades the poster out and back in over itself, and the
+    // tile's dark background shows through mid-fade (the long-press flicker: the lifted copy is a new Poster).
     val image by produceState(Images.cached(url, px)?.asImageBitmap(), url, px) {
-        value = Images.cached(url, px)?.asImageBitmap()
-        if (value == null && !inPreview && url.isNotBlank()) value = Images.load(ctx, url, px)?.asImageBitmap()
+        val hit = Images.cached(url, px) ?: if (!inPreview && url.isNotBlank()) Images.load(ctx, url, px) else null
+        if (value?.asAndroidBitmap() !== hit) value = hit?.asImageBitmap()
     }
     return image
 }

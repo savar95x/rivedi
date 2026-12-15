@@ -1,5 +1,8 @@
 # Changelog
 
+## [0.94.23] - 2026-12-15
+- Long-press no longer flickers: in List and Gallery, the pressed poster used to dim for a moment and come back as it lifted. It now lifts steadily. (A cached poster was fading out and back in over itself; title-page backdrops had the same dip and are fixed too.)
+
 ## [0.94.22] - 2026-12-15
 - Under the hood: about 800 lines of unused code removed and the source sorted into folders. Nothing you can see or use has changed, and your journal, memos and Drive sync are untouched.
 
