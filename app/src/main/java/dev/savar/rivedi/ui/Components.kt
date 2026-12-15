@@ -334,7 +334,7 @@ internal fun Page(
                     scrollBehavior = scroll,
                     windowInsets = TopAppBarDefaults.windowInsets,
                     colors = colors,
-                    modifier = Modifier.aboveFlyingPoster(solid = if (backdrop == null) scheme.surface else null),
+                    modifier = Modifier.aboveFlyingPoster(chrome = backdrop == null),
                 )
             } else if (subtitle != null) {
                 LargeFlexibleTopAppBar(
@@ -352,7 +352,7 @@ internal fun Page(
                     scrollBehavior = scroll,
                     windowInsets = TopAppBarDefaults.windowInsets,
                     colors = colors,
-                    modifier = Modifier.aboveFlyingPoster(solid = if (backdrop == null) scheme.surface else null),
+                    modifier = Modifier.aboveFlyingPoster(chrome = backdrop == null),
                 )
             } else {
                 LargeTopAppBar(
@@ -372,7 +372,7 @@ internal fun Page(
                     // The bar reaches up behind the status bar, so its colour (black, or the scrolled tint) fills it too.
                     windowInsets = TopAppBarDefaults.windowInsets,
                     colors = colors,
-                    modifier = Modifier.aboveFlyingPoster(solid = if (backdrop == null) scheme.surface else null),
+                    modifier = Modifier.aboveFlyingPoster(chrome = backdrop == null),
                 )
             }
         } },
@@ -694,7 +694,7 @@ internal fun androidx.compose.foundation.layout.BoxScope.QuickReturnBar(state: Q
             // A lifted poster stays behind it (0.94.24, [PeekClear]); after the layer, so it sees the slide.
             .onGloballyPositioned { PeekClear.header = it }
             // A flying poster passes behind it too (0.94.54).
-            .aboveFlyingPoster(solid = MaterialTheme.colorScheme.surface)
+            .aboveFlyingPoster()
             .fillMaxWidth()
             .background(MaterialTheme.colorScheme.surface)
             .padding(horizontal = 16.dp, vertical = 8.dp),

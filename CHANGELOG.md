@@ -1,5 +1,8 @@
 # Changelog
 
+## [0.94.61] - 2026-12-15
+- When a poster grows into its page or shrinks back, the top bar, search bar, tab bar and button stay solid while it passes under them, then fade as the other page comes in. The dark bands from 0.94.58 are gone.
+
 ## [0.94.60] - 2026-12-15
 - Every Rewind section and taste tile opens a page of its own, with the year and All time switch at the top and a Share button that makes a story card. Score bands, genres, directors, runtime and decades list their films with your score; How you watch, your rhythm, your watchlist and your voice show the full counts behind each card.
 - You and the crowd: a new page that shows how your scores compare with IMDb's, as a chart and as two lists, films you rated higher than the crowd and films you rated lower, with your hottest take marked. Open it from "You and the crowd" under Your taste.

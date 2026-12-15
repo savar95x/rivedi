@@ -256,7 +256,7 @@ fun TitleScreen(id: String, from: String? = null) {
         Column(
             Modifier.fillMaxWidth()
                 // Back from a scrolled page, the poster shrinks home behind the bar (0.94.54).
-                .aboveFlyingPoster()
+                .aboveFlyingPoster(chrome = false)
                 .drawBehind {
                     val band = if (scrolled) 0.85f else 0f
                     drawRect(Brush.verticalGradient(0f to surface.copy(alpha = maxOf(band, fill)), 1f to surface.copy(alpha = fill)))

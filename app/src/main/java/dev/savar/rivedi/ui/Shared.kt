@@ -17,8 +17,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 
@@ -87,34 +85,31 @@ internal object PosterFlight {
 /**
  * Headers, the tab bar and the floating button stay in front of a flying poster (0.94.54, the owner: "the posters
  * ALWAYS behind the headers and the navbar and the bottom right button"). A shared poster is drawn in the transition's
- * overlay, above both pages; while one flies, these are drawn in the overlay too, one layer up, faded as their page
- * fades (the overlay doesn't see the page's own fade). Not while a poster is lifted (the bars sit blurred under it)
- * or for the entry card's container transform, whose page must stay whole.
+ * overlay, above both pages; while one flies, these are drawn in the overlay too, one layer up. Not while a poster is
+ * lifted (the bars sit blurred under it) or for the entry card's container transform, whose page must stay whole.
  *
- * [solid] (0.94.58): an opaque bar (a page's top bar, the search bar, the tab bar) also covers the poster with the
- * page's colour while it fades, or the poster showed through the half-faded bar (0.94.54 on the owner's phone). The
- * cover comes in while the other page fades out (the page goes to that colour anyway) and goes while the other page
- * fades in, so it never changes in one frame.
+ * How they fade (0.94.61). 0.94.54 faded them with their page, which fades through the page colour, so mid-flight they
+ * were half see-through and the poster showed through them; 0.94.58 put a box of the page colour behind them, which on
+ * the owner's phone read as black bands over the other page. Now a [chrome] bar cross-fades instead: coming in, it
+ * fades in while the old page fades out (heroOut), so it's whole by the time the poster travels under it; going, it
+ * stays whole and fades out as the new page fades in (heroIn). A clear bar (the title page's) keeps its page's fade.
  */
 @Composable
-internal fun Modifier.aboveFlyingPoster(solid: Color? = null): Modifier {
+internal fun Modifier.aboveFlyingPoster(chrome: Boolean = true): Modifier {
     val shared = LocalShared.current ?: return this
     val page = LocalPageScope.current ?: return this
     val nav = LocalNav.current
     val fade by page.transition.animateFloat(
-        transitionSpec = { if (targetState == EnterExitState.Visible) heroIn() else heroOut() },
+        transitionSpec = {
+            val coming = targetState == EnterExitState.Visible
+            if (chrome) { if (coming) heroOut() else heroIn() } else { if (coming) heroIn() else heroOut() }
+        },
         label = "aboveFlyingPoster",
-    ) { if (it == EnterExitState.Visible) 1f else 0f }
-    // Coming in: full while the old page goes (heroOut). Going: held until the new page starts, then gone with it (heroIn).
-    val cover by page.transition.animateFloat(
-        transitionSpec = { if (targetState == EnterExitState.Visible) heroOut() else heroIn() },
-        label = "aboveFlyingPosterCover",
     ) { if (it == EnterExitState.Visible) 1f else 0f }
     val lifted: () -> Boolean = { shared.isTransitionActive && PosterFlight.flying && nav.peekAmount == 0f }
     return with(shared) {
         this@aboveFlyingPoster
             .renderInSharedTransitionScopeOverlay(zIndexInOverlay = 1f, renderInOverlay = lifted)
-            .then(if (solid == null) Modifier else Modifier.drawBehind { if (lifted()) drawRect(solid, alpha = cover) })
             .graphicsLayer { if (lifted()) alpha = fade }
     }
 }
