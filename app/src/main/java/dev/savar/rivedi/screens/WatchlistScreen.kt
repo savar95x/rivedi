@@ -31,7 +31,6 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.rounded.BookmarkAdd
 import androidx.compose.material.icons.rounded.BookmarkRemove
-import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.GridOn
 import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.material.icons.rounded.Edit
@@ -70,21 +69,12 @@ import kotlin.math.roundToInt
  */
 /** [short] is what the search bar's capsule says. */
 enum class ListSort(val label: String, val short: String) {
-    // 0.93.1: one word each, "Added" and "Rating"; the arrow beside Added says the direction (no label changes).
-    ADDED_NEW("Added", "Added"),
-    ADDED_OLD("Added", "Added"),
+    // 0.94.30, the owner: three plain rows that say what they do. 0.93.1–0.94.29 had one "Added" row whose arrow
+    // flipped on a second tap, which read as a puzzle.
+    ADDED_NEW("Newest added", "Newest added"),
+    ADDED_OLD("Oldest added", "Oldest added"),
     /** IMDb only; titles without a rating go last. */
-    IMDB("Rating", "Rating"),
-}
-
-/** The panel's two pills: added (either direction) and IMDb rating. */
-internal fun listSortPill(s: ListSort): Int = if (s == ListSort.IMDB) 1 else 0
-
-/** Tapping pill [i]: the added pill flips direction when it's already the sort; the IMDb pill just picks. */
-internal fun nextListSort(current: ListSort, i: Int): ListSort = when {
-    i == 1 -> ListSort.IMDB
-    current == ListSort.ADDED_NEW -> ListSort.ADDED_OLD
-    else -> ListSort.ADDED_NEW
+    IMDB("IMDb rating", "IMDb rating"),
 }
 
 
@@ -304,11 +294,13 @@ fun WatchlistScreen(onAdd: () -> Unit, onPast: () -> Unit) {
                     // place follows the page in view, blended between the two pages mid-swipe.
                     val scrolled = { k: Kind ->
                         val l = lists[k]
-                        when {
-                            l == null -> 0f
-                            l.firstVisibleItemIndex > 0 -> Float.MAX_VALUE
-                            else -> l.firstVisibleItemScrollOffset.toFloat()
-                        }
+                        // How far the page has scrolled, in pixels (0.94.30). 0.94.19 read "past the first item" as
+                        // "the line is gone", but the first item (a heading, ~42 dp) is shorter than the room above it:
+                        // a page lined up under the top bar by a swipe (0.94.14, ~60 dp) counted as gone and the line
+                        // vanished from a page still near its top, until a touch re-laid it out. The first item stays
+                        // in visibleItemsInfo while it's anywhere in the padded room, so its offset is the scroll.
+                        if (l == null) 0f
+                        else l.layoutInfo.visibleItemsInfo.firstOrNull { it.index == 0 }?.let { -it.offset.toFloat() } ?: Float.MAX_VALUE
                     }
                     KindSwitch(
                         pager, kinds, counts,
@@ -617,25 +609,12 @@ internal fun rememberWatchlistSearch(segment: Kind = WatchlistPrefs.segment): Wa
 @Composable
 internal fun ColumnScope.WatchlistOptions(close: () -> Unit) {
     val ctx = LocalContext.current
-    val cur = WatchlistPrefs.sort
-    // The arrow turns rather than the label changing (0.93.1: "Recently added ↓" / "Oldest added ↑" jumped in width).
-    val turn by androidx.compose.animation.core.animateFloatAsState(if (cur == ListSort.ADDED_OLD) 180f else 0f, label = "added")
     OptionsPanel(
-        listOf(ListSort.ADDED_NEW.label, ListSort.IMDB.label),
-        listSortPill(cur),
+        ListSort.entries.map { it.label },
+        WatchlistPrefs.sort.ordinal,
         // 0.94.7, the owner: a choice closes the menu.
-        { WatchlistPrefs.set(ctx, sort = nextListSort(WatchlistPrefs.sort, it)); close() },
+        { WatchlistPrefs.set(ctx, sort = ListSort.entries[it]); close() },
         ListView.entries.map { it.icon to it.label }, WatchlistPrefs.view.ordinal, { WatchlistPrefs.set(ctx, view = ListView.entries[it]); close() },
-        sortTrailing = { i ->
-            if (i == 0) {
-                Spacer(Modifier.width(4.dp))
-                Icon(
-                    Icons.Rounded.ArrowDownward,
-                    if (cur == ListSort.ADDED_OLD) "Oldest first" else "Newest first",
-                    Modifier.size(14.dp).graphicsLayer { rotationZ = turn },
-                )
-            }
-        },
     )
 }
 

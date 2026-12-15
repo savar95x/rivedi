@@ -935,12 +935,9 @@ class ModelTest {
         val ia = a.copy(imdb = "tt1"); val ib = b.copy(imdb = "tt2")
         assertEquals(listOf("a", "b", "c"), sorted(listOf(c, ib, ia), ListSort.IMDB).map { it.id })
         Imdb.seed(emptyMap())
-        // 0.93: two pills; Recently added flips to oldest first and back, IMDb just picks.
-        assertEquals(ListSort.ADDED_OLD, nextListSort(ListSort.ADDED_NEW, 0))
-        assertEquals(ListSort.ADDED_NEW, nextListSort(ListSort.ADDED_OLD, 0))
-        assertEquals(ListSort.ADDED_NEW, nextListSort(ListSort.IMDB, 0))
-        assertEquals(ListSort.IMDB, nextListSort(ListSort.ADDED_OLD, 1))
-        assertEquals(1, listSortPill(ListSort.IMDB)); assertEquals(0, listSortPill(ListSort.ADDED_OLD))
+        // 0.94.30: three plain rows, in this order; saved names never change.
+        assertEquals(listOf("ADDED_NEW", "ADDED_OLD", "IMDB"), ListSort.entries.map { it.name })
+        assertEquals(listOf("Newest added", "Oldest added", "IMDb rating"), ListSort.entries.map { it.label })
         assertEquals(null, ListSort.entries.firstOrNull { it.name == "YEAR_NEW" })
         // IMDb bands, as the Diary's (0.94.15: 8.6 Great, 7.0 Good).
         Imdb.seed(mapOf("tt1" to "8.6", "tt2" to "7.0"))

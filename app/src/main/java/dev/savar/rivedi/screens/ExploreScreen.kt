@@ -121,7 +121,8 @@ enum class TimeFit(val label: String) {
  * runtime drops out once you pick, as a film does.
  */
 enum class EpisodeFit(val label: String) {
-    ANY("Any length"), HALF("About 30m episodes"), HOUR("About 1h episodes");
+    // 0.94.30, the owner: "~30m" / "~1h" say "about" without the words.
+    ANY("Any length"), HALF("~30m"), HOUR("~1h");
 
     fun fits(minutes: Int?): Boolean = when (this) {
         ANY -> true

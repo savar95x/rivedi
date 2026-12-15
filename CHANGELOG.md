@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.94.30] - 2026-12-15
+- Watchlist: swiping to the other list after scrolling a little no longer hides Films / Shows until you touch the screen (the line was counted as scrolled away while it was still in view).
+- Watchlist sort menu: three plain rows, Newest added, Oldest added and IMDb rating. No more arrow that flips on a second tap.
+- Diary: the same 16 dp between the card and the first heading (December, Goated…) as between the search bar, the year line and the card. It was 12.
+- Tonight, shows: the time choices read "~30m" and "~1h" instead of "About 30m episodes".
+
 ## [0.94.29] - 2026-12-15
 - Long-press:
   - The window no longer moves under your finger at all. Tap outside it or press Back to close it, as with a system menu.

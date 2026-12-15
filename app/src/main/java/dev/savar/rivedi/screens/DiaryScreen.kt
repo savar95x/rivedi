@@ -260,14 +260,15 @@ private fun DiaryBody(
                             }
                         }
                         // One card slot: something pending, else a memory, else nothing (0.41).
-                        // No space under it (0.79): measured on the render, card → next heading read 8 dp wider than
-                        // every other gap; the next heading's own 12 dp top makes it even.
-                        ix.item("spotlight") { SpotlightCard(Modifier.padding(top = 12.dp)) }
+                        // 4 dp under it (0.94.30; none since 0.79): with the next heading's own 12 dp top, card → heading is
+                        // 16, as search bar → year line → card.
+                        ix.item("spotlight") { SpotlightCard(Modifier.padding(top = 12.dp, bottom = 4.dp)) }
                     }
                     if (searching) ix.item("result") { ResultLine(shown.size, diary.size, if (diary.size == 1) "watch" else "watches") }
                     if (shown.isEmpty()) return@LazyColumn
                     // Spacing at the top (0.94.28): search field → year line → card or first heading 16 dp, edge to the text's line box
-                    // (the year line pads 8 above, 4 below; the card and first heading add 12). 20 above a heading after rows.
+                    // (the year line pads 8 above, 4 below; the card 12 above, 4 below; the first heading 12 above), so card → first
+                    // heading is 16 too (0.94.30, the owner; was 12). 20 above a heading after rows.
                     var first = !searching
                     fun group(label: String, mark: String, ws: List<Watch>, byDate: Boolean = true) {
                         if (diaryGroup(ix, label, mark, ws, view, byDate, first)) first = false

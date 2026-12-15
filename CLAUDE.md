@@ -294,7 +294,7 @@ and left the title bar in 0.42 so it scrolls away), then **one card slot** (`Spo
 searching): an action first (`StillWithYou` = Memorable 2–14 days on, for any watch with its headline score (0.93.16: no Advanced switch); `Unrated` = finished in the
 last 14 days without a headline score), else a
 memory (`Memory`: Rewind's on-this-day, one with a memo first, memo playable on the card; or `KeptLine`, the line of
-the day), else nothing (an empty diary never shows it). **Even spacing (0.67):** search bar → year line → card 16 dp apart (0.94.28, matching the Watchlist's line; was 20), card → first heading 20 dp (0.68; 16 felt cramped there; the first heading's top is 12 dp, later ones 20). Only action cards have × (`SpotPrefs.dismiss`, per watch);
+the day), else nothing (an empty diary never shows it). **Even spacing (0.67):** search bar → year line → card → first heading all 16 dp apart (0.94.28 / 0.94.30, matching the Watchlist's line; was 20, card → heading 12; the card pads 4 dp below, the first heading's top is 12 dp, later ones 20). Only action cards have × (`SpotPrefs.dismiss`, per watch);
 memories rotate daily. **The card slot is a `HeroCard` (0.89, Spotlight.kt; `SpotCard` per kind, `MemoryHero` also
 for Rewind's on-this-day):** one shell, fixed `HERO_HEIGHT` 152 dp for every kind (the page never jumps), the card
 surface with `heroGlow` (poster glow colour from the left, capped by `heroAlpha` so it's never darker than the page;
@@ -342,9 +342,8 @@ both pages; no auto-switch to the page with matches. Films and Shows share one s
 Views: **List** (default: notification-style row with a small poster, title, `YearLine`) and **Gallery** (0.93;
 it replaced Posters in 0.93.5, a saved `LARGE` reads as Gallery: Watching then
 the watchlist as one poster grid, no headings or captions, `GALLERY_TOP` under the header; long-press opens the window, as everywhere).
-**Sorts (0.93, the owner's call: two pills; 0.93.1 labels):** **Added** (the default; tapping it again flips to
-oldest first, `ADDED_OLD`; the label never changes, a 16 dp `ArrowDownward` beside it turns 180°, so the pill doesn't
-shift; `nextListSort`) and **Rating** (IMDb, in the Diary's `Band`s on IMDb's score:
+**Sorts (0.94.30, the owner: three plain rows, no arrows or tap-again flips):** **Newest added** (the default,
+`ADDED_NEW`), **Oldest added** (`ADDED_OLD`) and **IMDb rating** (`IMDB`; in the Diary's `Band`s on IMDb's score:
 Goated, Great, Good, Decent, "Below 6" (never "Not my type": it's IMDb's score), then "No IMDb rating"; Metascore and Tomatoes fill in late and sort badly). **The Pinned
 section shows on Added, newest and oldest first** (0.94.28, the owner's ask; before, newest only); by IMDb, pinned titles sit in their place.
 Month headings are the Diary's (`Fmt.month`: "December", "October 2025"; "This month"/"Last month" went in 0.93).
@@ -361,7 +360,7 @@ revolver cylinder (neighbours rotated/scaled), the faintest tick per step (`Tick
 per 90 ms; stronger ticks were rejected), fast scrubbing by a sideways slide on the title (one title per 6 dp; no
 visible scrubber: capsule, dots and rolling dots were all rejected), flings up to 12 titles, two titles don't loop.
 **Shuffle** spins it. Choices: a **Time** chip (films `TimeFit`: Under 2h, 2–3h, Over 3h; shows, 0.94.18, `EpisodeFit`
-by the average episode: About 30m (under 40) or About 1h), a **Films | Shows** chip (0.94.18, the owner's call: Tonight
+by the average episode: "~30m" (under 40) or "~1h", 0.94.30: no "About … episodes"), a **Films | Shows** chip (0.94.18, the owner's call: Tonight
 opens on the Watchlist's active list, `ExplorePrefs.opened(kind)`, and Reset goes back to it; with Shows, what you're
 watching comes first at its next episode, "Up next · S2 E6", tapping it opens the progress page; then unstarted shows;
 nothing that isn't out yet, films or shows, `Title.isOut`), the **Mood** tiles (multi-select, animated), Reset. **No search** (removed in 0.51:
