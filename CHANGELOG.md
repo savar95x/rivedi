@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.95.0] - 2026-12-15
+- A short overview of everything in 0.94. Each 0.94.x release below has the details.
+- Title page: redesigned around a centred poster, with one ratings strip, the top-billed cast, and a page of its own for each entry.
+- Rewind: one new page with a year / All time switch: your year, your taste in score bands, how and when you watch, your rhythm, your watchlist, your voice, and You and the crowd. Each section opens its own page with a story card to share.
+- Lines: a feed of every line you kept, with stars for favourites, and a Keep a line page you can open from Rivedi's icon while the film plays.
+- Scores: one set of bands everywhere: Goated, Great, Good, Worth it, Not for me.
+- Diary and Watchlist: swipeable Films / Shows, select several at once, steadier long-press menus, a leaner sort and view menu, and a bin that keeps what you delete for 30 days.
+- Posters: they grow into their page smoothly, scroll into view first and stay behind the tab bar; the poster cache stays under 100 MB.
+- Search forgives typos and half-typed titles.
+- Voice memos take about 40% less space, and languages your phone can't do offline now transcribe online.
+- Settings: a cleaner layout, one Google Drive row with the last sync and the space used, and What's new inside the app.
+
 ## [0.94.82] - 2026-12-15
 - Rewind: the line card no longer shows the day a line was kept. A film's lines page shows it next to each line instead.
 - Rewind: the rhythm grid shows the whole year, January to December, with the days still to come drawn faint.
