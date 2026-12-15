@@ -565,17 +565,18 @@ private fun WatchingRow(t: Title, w: Watch, since: String, shape: androidx.compo
     val open = { nav.open(Route.Progress(w.id)) }
     val corners = rememberCorners(shape)
     Box(modifier) {
-        WatchingRowContent(t, w, since, shape, Modifier.liftAnchor(anchor, lifted), open) {
-            nav.lift(haptics, PeekSpec(key, null, t, anchor.rect, LiftShape(corners, ROW_LIFT_CORNERS), 1.03f, watchingPeek(nav, t, w, since), open, PeekAnchor.ROW) { _, o ->
-                WatchingRowContent(t, w, since, androidx.compose.ui.graphics.RectangleShape, Modifier, o, null)
+        // 0.94.31: the Diary's action pill, as on every List row.
+        WatchingRowContent(t, w, since, shape, Modifier.liftAnchor(anchor, lifted).liftDrag(nav, key, anchor), open) {
+            nav.lift(haptics, PeekSpec(key, null, t, anchor.rect, LiftShape(corners, ROW_LIFT_CORNERS), 1.03f, watchingPeek(nav, t, w, since), open, PeekAnchor.PILL) { _, o ->
+                LiftedRow(t) { color, tint -> WatchingRowContent(t, w, since, androidx.compose.ui.graphics.RectangleShape, Modifier, o, null, color, tint) }
             })
         }
     }
 }
 
 @Composable
-private fun WatchingRowContent(t: Title, w: Watch, since: String, shape: androidx.compose.ui.graphics.Shape, modifier: Modifier, onClick: () -> Unit, onLongClick: (() -> Unit)?) {
-    Pill(onClick = onClick, modifier = modifier, shape = shape, onLongClick = onLongClick, padding = PaddingValues(start = CONTENT_INSET, end = 20.dp, top = ROW_PAD, bottom = ROW_PAD)) {
+private fun WatchingRowContent(t: Title, w: Watch, since: String, shape: androidx.compose.ui.graphics.Shape, modifier: Modifier, onClick: () -> Unit, onLongClick: (() -> Unit)?, color: androidx.compose.ui.graphics.Color? = null, tint: androidx.compose.ui.graphics.Color? = null) {
+    Pill(onClick = onClick, modifier = modifier, shape = shape, onLongClick = onLongClick, color = color, tint = tint, padding = PaddingValues(start = CONTENT_INSET, end = 20.dp, top = ROW_PAD, bottom = ROW_PAD)) {
         Poster(t, ROW_POSTER, corner = 10.dp, showName = false)
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
@@ -686,9 +687,10 @@ private fun WatchlistItem(t: Title, view: ListView, modifier: Modifier, shape: a
                 val key = "w:" + t.id
                 val lifted = nav.isLifted(key)
                 val corners = rememberCorners(shape)
-                TitleRow(t, shape, if (lifted) null else key, onClick, Modifier.liftAnchor(anchor, lifted)) {
-                    nav.lift(haptics, PeekSpec(key, key, t, anchor.rect, LiftShape(corners, ROW_LIFT_CORNERS), 1.03f, watchlistPeek(nav, t), onClick, PeekAnchor.ROW) { sh, open ->
-                        TitleRow(t, androidx.compose.ui.graphics.RectangleShape, sh, open, Modifier, null)
+                // 0.94.31, the owner: the Diary's action pill (lighter row lit by the poster, Pin · Log · Remove over it).
+                TitleRow(t, shape, if (lifted) null else key, onClick, Modifier.liftAnchor(anchor, lifted).liftDrag(nav, key, anchor)) {
+                    nav.lift(haptics, PeekSpec(key, key, t, anchor.rect, LiftShape(corners, ROW_LIFT_CORNERS), 1.03f, watchlistPeek(nav, t), onClick, PeekAnchor.PILL) { sh, open ->
+                        LiftedRow(t) { color, tint -> TitleRow(t, androidx.compose.ui.graphics.RectangleShape, sh, open, Modifier, null, color, tint) }
                     })
                 }
             }
@@ -702,11 +704,13 @@ private fun WatchlistItem(t: Title, view: ListView, modifier: Modifier, shape: a
  * run and seasons ("2013 – 2016 · 4 seasons"). Director, runtime and when you added it live on the title page.
  */
 @Composable
-private fun TitleRow(t: Title, shape: androidx.compose.ui.graphics.Shape, shared: String?, onClick: () -> Unit, modifier: Modifier, onLongClick: (() -> Unit)?) {
+private fun TitleRow(t: Title, shape: androidx.compose.ui.graphics.Shape, shared: String?, onClick: () -> Unit, modifier: Modifier, onLongClick: (() -> Unit)?, color: androidx.compose.ui.graphics.Color? = null, tint: androidx.compose.ui.graphics.Color? = null) {
     PosterRow(
         t, shape, onClick, onLongClick = onLongClick,
         shared = shared,
         modifier = modifier,
+        color = color,
+        tint = tint,
         title = t.name,
         line = { YearLine(t, extra = if (t.kind == Kind.TV) t.seasons?.let { "$it season" + if (it == 1) "" else "s" } else null, mark = false, style = rowSub()) },
         trailing = if (t.pinnedAt != null) ({ Badge(icon = Icons.Rounded.PushPin, desc = "Pinned", accent = true) }) else null,

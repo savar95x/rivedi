@@ -144,6 +144,26 @@ enum class PeekAnchor { POSTER, ROW, PILL }
  */
 internal val LocalLiftProgress = androidx.compose.runtime.compositionLocalOf { 1f }
 
+/** A lifted List row's surface (0.94.1): a step lighter than the row in place. */
+internal val LIFTED_ROW = Color(0xFF232327)
+
+/**
+ * A List row's lifted copy (0.94.1 for the Diary; 0.94.31 the Watchlist's rows and Watching too, the owner: one
+ * look): [row] gets the lighter surface and the wash of the poster's colour from its side, both blending in with the
+ * lift (0.94.13), and its score pill turns solid on the way ([LocalPillLift]), as on every tinted surface.
+ */
+@Composable
+internal fun LiftedRow(t: Title, row: @Composable (color: Color, tint: Color?) -> Unit) {
+    val g = rememberGlow(t).firstOrNull()
+    val page = MaterialTheme.colorScheme.surface
+    val tint = remember(g, page) { g?.let { it.copy(alpha = heroAlpha(it, LIFTED_ROW, page, 0.30f)) } }
+    val lift = LocalLiftProgress.current
+    val rest = MaterialTheme.colorScheme.surfaceContainer
+    CompositionLocalProvider(LocalPillLift provides lift) {
+        row(androidx.compose.ui.graphics.lerp(rest, LIFTED_ROW, lift), tint?.let { it.copy(alpha = it.alpha * lift) })
+    }
+}
+
 class PeekSpec(
     val key: String,
     val shared: String?,
@@ -245,11 +265,12 @@ internal fun Nav.isLifted(key: String): Boolean = peek?.key == key
 
 private const val DIM = 0.58f
 private val WINDOW_MARGIN = 16.dp
-private val WINDOW_GAP = 14.dp
+/** 0.94.31: 10 dp, the same as the List's action pill (14 dp left a gap that read as a separate card). */
+private val WINDOW_GAP = 10.dp
 private val WINDOW_CORNER = 28.dp
 private val WINDOW_PAD = 20.dp
-private val BUTTON_HEIGHT = 54.dp
-private val BUTTON_CORNER = 16.dp
+/** The action buttons, the same in the pill and the window (0.94.31). */
+private val ACTION_HEIGHT = 44.dp
 private val SLIDE = 8.dp
 
 /** How far the backdrop blurs at full lift (0.93.11: 10 dp). */
@@ -579,25 +600,34 @@ private fun ActionPill(actions: List<PeekAction>, glow: Color?, below: Boolean, 
             verticalAlignment = Alignment.CenterVertically,
         ) {
             actions.forEachIndexed { i, a ->
-                val ink = when (a.style) {
-                    PeekStyle.DESTRUCTIVE -> scheme.error
-                    else -> scheme.onSurface
-                }
-                Surface(
-                    onClick = { act(a) },
-                    enabled = !closing,
-                    shape = CircleShape,
-                    color = if (hot == i) Color.White.copy(alpha = 0.12f) else Color.Transparent,
-                    contentColor = ink,
-                    modifier = Modifier.height(44.dp).onGloballyPositioned { onRect(i, it.boundsInRoot()) },
-                ) {
-                    Row(Modifier.padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(a.icon, null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(8.dp))
-                        Text(a.label, style = MaterialTheme.typography.labelLarge, maxLines = 1, softWrap = false)
-                    }
-                }
+                PeekChip(a, enabled = !closing, hot = hot == i, modifier = Modifier.onGloballyPositioned { onRect(i, it.boundsInRoot()) }) { act(a) }
             }
+        }
+    }
+}
+
+/**
+ * One action, the same in the List's pill and the Gallery's window (0.94.31, the owner: one family): a round button,
+ * icon beside its label. Plain is clear (lit white 12 % under a held finger), the main action filled cream with ink,
+ * destructive in coral. [fill] spreads it to an equal share of the row (the window's three).
+ */
+@Composable
+private fun PeekChip(a: PeekAction, enabled: Boolean, hot: Boolean, modifier: Modifier, fill: Boolean = false, onClick: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    val (bg, ink) = when (a.style) {
+        PeekStyle.PRIMARY -> (if (hot) scheme.primary.copy(alpha = 0.82f) else scheme.primary) to scheme.onPrimary
+        PeekStyle.DESTRUCTIVE -> (if (hot) Color.White.copy(alpha = 0.12f) else Color.Transparent) to scheme.error
+        PeekStyle.PLAIN -> (if (hot) Color.White.copy(alpha = 0.12f) else Color.Transparent) to scheme.onSurface
+    }
+    Surface(onClick = onClick, enabled = enabled, shape = CircleShape, color = bg, contentColor = ink, modifier = modifier.height(ACTION_HEIGHT)) {
+        Row(
+            Modifier.padding(horizontal = if (fill) 8.dp else 14.dp),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(a.icon, null, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(if (fill) 6.dp else 8.dp))
+            Text(a.label, style = MaterialTheme.typography.labelLarge, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
         }
     }
 }
@@ -655,34 +685,21 @@ private fun Window(content: PeekContent, anchor: PeekAnchor, glow: Color?, below
             }
           }
             if (content.actions.isNotEmpty()) {
-                val gap = if (anchor == PeekAnchor.ROW && content.rowLine.isNullOrBlank()) 0.dp else if (anchor == PeekAnchor.ROW) 16.dp else 20.dp
-                Row(Modifier.fillMaxWidth().padding(top = gap), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                val gap = if (anchor == PeekAnchor.ROW && content.rowLine.isNullOrBlank()) 0.dp else if (anchor == PeekAnchor.ROW) 16.dp else 18.dp
+                // 0.94.31: the List's action pill, set into the window (a faint round track, the same buttons), so a
+                // poster's window and a row's pill read as one family.
+                Row(
+                    Modifier.fillMaxWidth().padding(top = gap)
+                        .clip(CircleShape)
+                        .background(Color.White.copy(alpha = 0.05f))
+                        .padding(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
                     content.actions.forEachIndexed { i, a ->
-                        WindowButton(a, enabled = !closing, hot = hot == i, modifier = Modifier.weight(1f).onGloballyPositioned { onRect(i, it.boundsInRoot()) }) { act(a) }
+                        PeekChip(a, enabled = !closing, hot = hot == i, fill = true, modifier = Modifier.weight(1f).onGloballyPositioned { onRect(i, it.boundsInRoot()) }) { act(a) }
                     }
                 }
             }
-        }
-    }
-}
-
-/** A window button: icon over label, 54 dp tall, 16 dp corners. */
-@Composable
-private fun WindowButton(a: PeekAction, enabled: Boolean, hot: Boolean, modifier: Modifier, onClick: () -> Unit) {
-    val scheme = MaterialTheme.colorScheme
-    // Lit while a held finger is over it (0.94.1).
-    val plain = Color.White.copy(alpha = if (hot) 0.16f else 0.07f)
-    val (fill, ink) = when (a.style) {
-        // Filled cream, ink on it.
-        PeekStyle.PRIMARY -> (if (hot) scheme.primary.copy(alpha = 0.82f) else scheme.primary) to scheme.onPrimary
-        PeekStyle.DESTRUCTIVE -> plain to scheme.error
-        PeekStyle.PLAIN -> plain to scheme.onSurface
-    }
-    Surface(onClick = onClick, enabled = enabled, shape = RoundedCornerShape(BUTTON_CORNER), color = fill, contentColor = ink, modifier = modifier.height(BUTTON_HEIGHT)) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-            Icon(a.icon, null, modifier = Modifier.size(20.dp))
-            Spacer(Modifier.height(3.dp))
-            Text(a.label, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
         }
     }
 }

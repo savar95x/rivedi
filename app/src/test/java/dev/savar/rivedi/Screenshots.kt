@@ -612,6 +612,22 @@ class Screenshots {
         DiaryPrefs.set(ctx, DiarySort.DATE, DiaryView.LIST); done()
     }
 
+    /** 0.94.31: long-press on a Watchlist List row gets the Diary's action pill (Pin · Log · Remove). */
+    @Test
+    fun watchlistRowPeek() {
+        big(); WatchlistPrefs.set(ctx, ListSort.ADDED_NEW, ListView.LIST)
+        ThemePrefs.force(false)
+        compose.mainClock.autoAdvance = false
+        compose.setContent { RivediTheme { RivediRoot(preview = true, startTab = Tab.WATCHLIST) } }
+        compose.mainClock.advanceTimeBy(1_000)
+        val d = ctx.resources.displayMetrics.density
+        compose.onRoot().performTouchInput { longClick(androidx.compose.ui.geometry.Offset(200f * d, 450f * d)) }
+        compose.mainClock.advanceTimeBy(1_200)
+        compose.onNode(androidx.compose.ui.test.hasText("Remove")).assertExists()
+        compose.onRoot().captureToImage().asAndroidBitmap().let { b -> File(out, "watchlist_row_peek_dark.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) } }
+        done()
+    }
+
     /** The Watchlist's lifted card (0.93.6): details in the card, Pin / Remove in the menu under it. */
     @Test
     fun watchlistPeek() {

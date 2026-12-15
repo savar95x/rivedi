@@ -367,9 +367,6 @@ private fun GroupHeading(label: String, top: Dp = 20.dp, start: Dp = 16.dp) {
 @Composable
 private fun scoreLine(w: Watch): String = Store.settings.headlineOf(w)?.let(Scores::text).orEmpty()
 
-/** A lifted Diary row's surface (0.94.1): a step lighter than the row in place. */
-private val LIFTED_ROW = androidx.compose.ui.graphics.Color(0xFF232327)
-
 /** The score slot on the right of a Diary List row: fixed, so every score ends in the same place. */
 private val SCORE_SLOT = 44.dp
 
@@ -391,19 +388,10 @@ private fun ListRow(t: Title, w: Watch, byDate: Boolean, shape: androidx.compose
     // 0.94.1: the action pill instead of the window, the row lifted on a lighter surface; the press drags onto it.
     ListRowContent(t, w, byDate, shape, if (lifted) null else key, onClick, Modifier.liftAnchor(anchor, lifted).liftDrag(nav, key, anchor), onLongClick = {
         nav.lift(haptics, PeekSpec(key, key, t, anchor.rect, LiftShape(corners, ROW_LIFT_CORNERS), 1.03f, diaryPeek(nav, t, w), onClick, PeekAnchor.PILL) { sh, open ->
-            // Square: the layer clips the copy to the animated corners.
-            // Lit from the poster's side in its colour, as the Gallery's window is (0.94.3); text and score untouched.
-            val g = rememberGlow(t).firstOrNull()
-            val page = MaterialTheme.colorScheme.surface
-            val tint = androidx.compose.runtime.remember(g, page) { g?.let { it.copy(alpha = heroAlpha(it, LIFTED_ROW, page, 0.30f)) } }
-            // From the row's own surface to the lifted one and back with the lift (0.94.13): no snap when it settles.
-            val lift = LocalLiftProgress.current
-            val rest = MaterialTheme.colorScheme.surfaceContainer
-            ListRowContent(
-                t, w, byDate, androidx.compose.ui.graphics.RectangleShape, sh, open, Modifier, null,
-                color = androidx.compose.ui.graphics.lerp(rest, LIFTED_ROW, lift),
-                tint = tint?.let { it.copy(alpha = it.alpha * lift) },
-            )
+            // Square: the layer clips the copy to the animated corners; lighter, lit from the poster's side ([LiftedRow]).
+            LiftedRow(t) { color, tint ->
+                ListRowContent(t, w, byDate, androidx.compose.ui.graphics.RectangleShape, sh, open, Modifier, null, color = color, tint = tint)
+            }
         })
     })
 }

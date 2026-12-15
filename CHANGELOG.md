@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.94.31] - 2026-12-15
+- Long-press, one family:
+  - Watchlist List rows (and shows you're watching) now lift like the Diary's: the row on a lighter surface lit by its poster, with a round pill of Pin · Log · Remove over or under it, instead of the window.
+  - A lifted row's score turns from the soft coral pill into the solid one as it lifts, so it no longer goes muddy over a blue or green poster's glow. Same as the Gallery window's score.
+  - The Gallery window's buttons are now the pill's: round, icon beside the label, set in a faint round track inside the window.
+  - The Gallery window sits 10 dp from the poster, the same as the pill from a row (was 14).
+
 ## [0.94.30] - 2026-12-15
 - Watchlist: swiping to the other list after scrolling a little no longer hides Films / Shows until you touch the screen (the line was counted as scrolled away while it was still in view).
 - Watchlist sort menu: three plain rows, Newest added, Oldest added and IMDb rating. No more arrow that flips on a second tap.

@@ -739,6 +739,13 @@ enum class PillSurface { NEUTRAL, TINTED, POSTER }
 
 internal val LocalPillSurface = androidx.compose.runtime.staticCompositionLocalOf { PillSurface.NEUTRAL }
 
+/**
+ * How far a neutral pill has turned solid (0.94.31): 0 in place, 1 on a lifted row ([LiftedRow]). The lifted row is
+ * washed in the poster's colour, and the tonal pill (18 % coral) mixed with it: a blue or green poster turned it a
+ * muddy mauve. It now becomes the solid coral pill with the lift, at the same size, so nothing jumps.
+ */
+internal val LocalPillLift = androidx.compose.runtime.compositionLocalOf { 0f }
+
 /** Marks [content] as sitting on [surface], for the score pills in it. */
 @Composable
 internal fun PillOn(surface: PillSurface, content: @Composable () -> Unit) =
@@ -758,6 +765,7 @@ internal fun ScorePill(text: String, modifier: Modifier = Modifier, large: Boole
     val shape = CircleShape
     val type = MaterialTheme.typography
     val on = LocalPillSurface.current
+    val solid = if (on == PillSurface.NEUTRAL) LocalPillLift.current else 0f
     val medium = androidx.compose.ui.text.font.FontWeight.Medium
     val style = when (on) {
         PillSurface.TINTED -> type.bodyMedium
@@ -769,11 +777,11 @@ internal fun ScorePill(text: String, modifier: Modifier = Modifier, large: Boole
             .heightIn(min = 21.dp).widthIn(min = 34.dp).padding(horizontal = 7.dp)
         PillSurface.TINTED -> modifier.background(Brand.Coral, shape)
             .widthIn(min = 38.dp).padding(horizontal = 8.dp, vertical = 4.dp)
-        PillSurface.NEUTRAL -> modifier.background(Brand.Coral.copy(alpha = 0.18f), shape)
+        PillSurface.NEUTRAL -> modifier.background(androidx.compose.ui.graphics.lerp(Brand.Coral.copy(alpha = 0.18f), Brand.Coral, solid), shape)
             .heightIn(min = if (large) 30.dp else 24.dp).widthIn(min = if (large) 48.dp else 40.dp)
             .padding(horizontal = if (large) 10.dp else 8.dp)
     }
     Box(box, contentAlignment = Alignment.Center) {
-        Text(text, style = style, color = if (on == PillSurface.NEUTRAL) Accent.text else Brand.Ink, maxLines = 1, softWrap = false)
+        Text(text, style = style, color = if (on == PillSurface.NEUTRAL) androidx.compose.ui.graphics.lerp(Accent.text, Brand.Ink, solid) else Brand.Ink, maxLines = 1, softWrap = false)
     }
 }

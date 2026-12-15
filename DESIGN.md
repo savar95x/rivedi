@@ -242,6 +242,11 @@ coral stays `Brand.Coral` / `CoralDeep`, the one accent, never a large area.
   Someone · Group) as one row of chips each, optional, tap again to clear. Nothing else: no extra scores or what it asks.
 
 ## Long-press window (0.93.11)
+**One family (0.94.31, the owner):** every List row (Diary, Watchlist, Watching) lifts with the action pill
+(`PeekAnchor.PILL`, `LiftedRow`); Gallery posters get the window, whose buttons are the pill's (`PeekChip`: round,
+44 dp, icon 18 dp beside a labelLarge label; plain clear, primary cream with ink, destructive coral) in a white 5 %
+round track; 10 dp from the poster, as the pill from its row. A lifted row's tonal score pill turns solid with the lift
+(`LocalPillLift`), like every pill on a tinted surface. The button notes below (54 dp, icon over label) are history.
 **The window adds only what the anchor doesn't show (0.93.14).** One component; its `PeekAnchor` decides the
 header. A lifted **poster** (Gallery): the name, the meta line, your part (solid score pill + "Watched 10 Dec 2026",
 or "IMDb 7.7"), then the buttons. A lifted **row** (List): it already shows the name, date and score, so the window is
