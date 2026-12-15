@@ -1,6 +1,7 @@
 package dev.savar.rivedi
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.runtime.setValue
@@ -244,7 +245,7 @@ internal fun Scatter(points: List<RewindDetails.Point>, hot: String?, height: an
             val clip = androidx.compose.ui.graphics.Path().apply {
                 addRoundRect(androidx.compose.ui.geometry.RoundRect(left, 0f, size.width, ph, corner))
             }
-            androidx.compose.ui.graphics.drawscope.clipPath(clip) {
+            clipPath(clip) {
                 drawPath(androidx.compose.ui.graphics.Path().apply {
                     moveTo(x(lo), y(lo)); lineTo(x(lo), y(hi)); lineTo(x(hi), y(hi)); close()
                 }, wash)
