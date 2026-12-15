@@ -1,5 +1,8 @@
 # Changelog
 
+## [0.95.4] - 2026-12-15
+- A poster's corners now round off smoothly as it flies to its page and back, instead of snapping rounder at the end.
+
 ## [0.95.3] - 2026-12-15
 - Rewind: fixes the Your voice page, which could hang when a film had several memos on it, from the poster changes in 0.95.2.
 

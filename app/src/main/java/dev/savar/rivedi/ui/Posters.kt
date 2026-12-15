@@ -418,8 +418,10 @@ fun Poster(title: Title?, width: Dp, modifier: Modifier = Modifier, corner: Dp =
     val url = title?.poster.orEmpty()
     key(url) {
         val img = rememberImage(url, px, persist)
+        // The corners ease between the tile's and the page's while the poster flies (0.95.4, [posterShape]).
+        val clipShape = posterShape(shared, corner, width)
         Box(
-            modifier.posterShared(shared).size(width, height).clip(RoundedCornerShape(corner)).background(MaterialTheme.colorScheme.surfaceContainerHighest),
+            modifier.posterShared(shared).size(width, height).clip(clipShape).background(MaterialTheme.colorScheme.surfaceContainerHighest),
             contentAlignment = Alignment.Center,
         ) {
             // Fades only from the empty tile to a picture (0.94.81): the stand-in giving way to the sharp copy is

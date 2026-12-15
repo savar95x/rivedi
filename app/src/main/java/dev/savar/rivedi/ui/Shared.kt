@@ -11,6 +11,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Stable
@@ -21,12 +22,19 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -87,6 +95,54 @@ fun Modifier.entryShared(watchId: String): Modifier {
 }
 
 private const val POSTER_FADE = 260
+
+/**
+ * One corner for both copies of a flying poster (0.95.4, the owner: the corners "snap into more roundedness" at the
+ * end). Each copy clipped to its own corner, so the page's rounder copy fading in sat over the tile's squarer one,
+ * whose corners showed behind it until it went, and then the poster looked rounder all at once. Now each copy says
+ * where it rests ([PosterCorners]: its width and corner), and while two copies of a key are on screen both clip to
+ * the corner that goes with the poster's width right now, the tile's at the tile's size easing to the page's at
+ * the page's. At rest that's the poster's own corner.
+ */
+@Composable
+internal fun posterShape(key: String?, corner: androidx.compose.ui.unit.Dp, width: androidx.compose.ui.unit.Dp): Shape {
+    if (key == null || LocalShared.current == null) return RoundedCornerShape(corner)
+    val d = LocalDensity.current
+    val k = "poster:$key"
+    val end = remember(k, corner, width, d) { with(d) { floatArrayOf(width.toPx(), corner.toPx()) } }
+    DisposableEffect(k, end) {
+        PosterCorners.add(k, end)
+        onDispose { PosterCorners.remove(k, end) }
+    }
+    return remember(k, end) { FlightCorners(k, end[1]) }
+}
+
+/** Where each copy of a poster rests, by key: its width and corner in px (see [posterShape]). Main thread only. */
+internal object PosterCorners {
+    private val ends = HashMap<String, MutableList<FloatArray>>()
+    fun add(key: String, end: FloatArray) { ends.getOrPut(key) { mutableListOf() } += end }
+    fun remove(key: String, end: FloatArray) {
+        val l = ends[key] ?: return
+        l.remove(end)
+        if (l.isEmpty()) ends.remove(key)
+    }
+    /** The corner at [width]: [own] unless two copies are on screen, then eased between theirs by width. */
+    fun at(key: String, width: Float, own: Float): Float {
+        val l = ends[key] ?: return own
+        if (l.size < 2) return own
+        val a = l[0]
+        val b = l[1]
+        val span = b[0] - a[0]
+        if (kotlin.math.abs(span) < 1f) return own
+        val t = ((width - a[0]) / span).coerceIn(0f, 1f)
+        return a[1] + (b[1] - a[1]) * t
+    }
+}
+
+private class FlightCorners(private val key: String, private val own: Float) : Shape {
+    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline =
+        Outline.Rounded(RoundRect(Rect(0f, 0f, size.width, size.height), CornerRadius(PosterCorners.at(key, size.width, own))))
+}
 
 /** Every poster on screen that can fly; one is flying when it and its partner on the other page are both there. */
 internal object PosterFlight {
