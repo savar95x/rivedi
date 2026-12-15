@@ -1,5 +1,8 @@
 # Changelog
 
+## [0.94.68] - 2026-12-15
+- When a poster grows into its page or shrinks back, the bars on the page you land on come back as the poster lands, instead of staying away for half a second after it.
+
 ## [0.94.67] - 2026-12-15
 - One set of words for scores everywhere in the app: Goated is 9 and up, Great is 8 and up, Good is 7.5 and up, Worth it is 7 and up, and Not for me is under 7. The Diary's rating groups, its filter, the Watchlist's IMDb groups and Rewind all use them.
 - Counts now say "3 at 8+" instead of "3 Great or better", and the Rewind legend shows 9+, 8+, 7.5+, 7+ and under 7.

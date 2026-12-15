@@ -97,7 +97,7 @@ internal enum class BarEdge { Top, Bottom }
  * in the top half has to cross the header and search bar to reach its page, so it can't stay behind them: it flies on
  * top (the transition's overlay, above both pages) and Page's top bars, the QuickReturnBar and the title page's bar
  * slide up off the screen while [BarEdge.Bottom] ones (TabBar, FoldingFab) slide down. Leaving, a page's bars slide out as
- * it fades; coming in, they start off the screen and slide back once the poster has landed. Not while a poster is
+ * it fades; coming in, they start off the screen and slide back as the poster lands ([ARRIVE]). Not while a poster is
  * lifted (the bars sit blurred under it) or for the entry card's container transform, whose page must stay whole.
  *
  * 0.94.54–0.94.61 drew these bars above the poster instead; on the owner's phone the poster showed through them
@@ -116,7 +116,9 @@ internal fun Modifier.clearOfFlyingPoster(edge: BarEdge): Modifier {
     LaunchedEffect(flying, leaving) {
         when {
             flying && leaving -> away.animateTo(1f, tween(SLIDE_OUT, easing = FastOutLinearInEasing))
-            flying -> away.snapTo(1f)
+            // Coming in: off the screen at once, then back as the poster lands (0.94.68). Waiting for the transition to
+            // end (0.94.65) kept the bars gone for half a second after the poster had landed (the owner: "bonkers").
+            flying -> { away.snapTo(1f); away.animateTo(0f, tween(SLIDE_IN, delayMillis = ARRIVE, easing = LinearOutSlowInEasing)) }
             else -> away.animateTo(0f, tween(SLIDE_IN, easing = LinearOutSlowInEasing))
         }
     }
@@ -135,4 +137,7 @@ internal fun Modifier.clearOfFlyingPoster(edge: BarEdge): Modifier {
 }
 
 private const val SLIDE_OUT = 160
-private const val SLIDE_IN = 240
+private const val SLIDE_IN = 220
+
+/** When the coming page's bars start back: the poster lands about 200 ms after the tap (the owner's 60 fps recording). */
+private const val ARRIVE = 100
