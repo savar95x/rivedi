@@ -249,7 +249,7 @@ private fun DiaryBody(
                             ix.item("year") {
                                 Text(
                                     "$line  ›",
-                                    style = MaterialTheme.typography.titleSmall,
+                                    style = SubtextStyle,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     // The text starts at CONTENT_INSET (0.77); its tap target reaches 8 dp either side.
                                     modifier = Modifier.padding(start = CONTENT_INSET - 8.dp, top = 4.dp).clip(RoundedCornerShape(12.dp)).clickable { nav.open(Route.YearPage(year)) }

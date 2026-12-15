@@ -567,6 +567,21 @@ internal val CONTENT_INSET = 20.dp
  */
 internal val GRID_INSET = 2.dp
 
+/**
+ * The one line of subtext under a page's search bar (0.94.26, the owner's ask for uniformity): the Diary's year line
+ * and the Watchlist's Films / Shows words. 13.5 sp Medium, between the Diary's old 14 sp (felt big) and the
+ * Watchlist's old 13 sp (felt small), on a 20 sp line so both rows measure the same. Placed the same way on both
+ * tabs: the text's line box starts 20 dp under the search field and whatever comes next starts 20 dp under it.
+ */
+internal val SubtextStyle: androidx.compose.ui.text.TextStyle
+    @Composable @androidx.compose.runtime.ReadOnlyComposable
+    get() = MaterialTheme.typography.titleSmall.copy(fontSize = 13.5.sp, lineHeight = 20.sp, fontWeight = FontWeight.Medium)
+
+/** A count beside a [SubtextStyle] word ("Films 36"): regular, tabular figures, a step smaller. */
+internal val SubtextCountStyle: androidx.compose.ui.text.TextStyle
+    @Composable @androidx.compose.runtime.ReadOnlyComposable
+    get() = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp, lineHeight = 20.sp, fontWeight = FontWeight.Normal, fontFeatureSettings = "tnum")
+
 /** Room the quick-return bar takes at the top of a list: its 44 dp field with 8 dp above and below. */
 internal val QuickBarSpace = 60.dp
 

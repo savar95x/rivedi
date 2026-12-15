@@ -5,8 +5,6 @@ package dev.savar.rivedi
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.runtime.derivedStateOf
@@ -312,7 +310,7 @@ fun WatchlistScreen(onAdd: () -> Unit, onPast: () -> Unit) {
                     }
                     KindSwitch(
                         pager, kinds, counts,
-                        Modifier.align(Alignment.TopStart).padding(top = QuickBarSpace, start = 16.dp)
+                        Modifier.align(Alignment.TopStart).padding(top = QuickBarSpace + SWITCH_GAP, start = 16.dp)
                             .graphicsLayer {
                                 val f = pager.currentPageOffsetFraction
                                 val here = scrolled(kinds[pager.currentPage])
@@ -345,21 +343,25 @@ fun WatchlistScreen(onAdd: () -> Unit, onPast: () -> Unit) {
     }
 }
 
-/** The Films / Shows line under the search bar (0.94.19: smaller, a 32 dp row right under the bar's room). */
-internal val SWITCH_HEIGHT = 32.dp
+/**
+ * The Films / Shows line under the search bar (0.94.26): a 36 dp row [SWITCH_GAP] under the bar's room, so its 20 sp
+ * text sits 20 dp under the search field, as the Diary's year line does.
+ */
+internal val SWITCH_HEIGHT = 36.dp
+internal val SWITCH_GAP = 4.dp
 
 /** What the pages pad their tops by: the search bar and the Films / Shows line under it. */
-internal val WatchlistTop = QuickBarSpace + SWITCH_HEIGHT
+internal val WatchlistTop = QuickBarSpace + SWITCH_GAP + SWITCH_HEIGHT
 
-/** The Gallery's room under the header (0.94.17). */
-internal val GALLERY_TOP = 4.dp
+/** The Gallery's room under the header (0.94.26: 12 dp, so the posters start 20 dp under the line's text, as the headings do). */
+internal val GALLERY_TOP = 12.dp
 
 /** "Films" or "Shows": the line's words, and the collapsed top bar's title. */
 internal fun kindName(k: Kind) = if (k == Kind.TV) "Shows" else "Films"
 
 /**
  * Films / Shows as a quiet line of text (0.94.17, the owner's spec; it replaced 0.94.9–0.94.16's underlined tabs;
- * 0.94.19: secondary subtext, 13 sp, and it scrolls with the page instead of returning with the search bar):
+ * 0.94.19: secondary subtext that scrolls with the page instead of returning with the search bar):
  * "Films 79   Shows 15", left-aligned with the list headings ([CONTENT_INSET]). The active word is cream, the other
  * muted, the counts dimmer still; while the pages are swiped the two words cross-fade with the finger, so the text
  * itself says where you are. No underline, pill, indicator or background, no ripple and never focusable: nothing is
@@ -394,14 +396,14 @@ private fun KindSwitch(
             ) {
                 Text(
                     kindName(k),
-                    style = MaterialTheme.typography.titleSmall.copy(fontSize = 13.sp, lineHeight = 18.sp, fontWeight = FontWeight.Medium),
+                    style = SubtextStyle,
                     color = androidx.compose.ui.graphics.lerp(scheme.onSurface, scheme.onSurfaceVariant, away()),
                     maxLines = 1,
                 )
                 Spacer(Modifier.width(5.dp))
                 Text(
                     (counts[k] ?: 0).toString(),
-                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.5.sp, fontWeight = FontWeight.Normal, fontFeatureSettings = "tnum"),
+                    style = SubtextCountStyle,
                     color = scheme.onSurfaceVariant.copy(alpha = 0.75f - 0.2f * away()),
                     maxLines = 1,
                 )

@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.94.26] - 2026-12-15
+- The line under the search bar now looks the same on both tabs: the Diary's year line and the Watchlist's Films / Shows share one size (13.5 sp, between the Diary's old 14 and the Watchlist's old 13), and the Watchlist's counts are a touch bigger.
+- Same spacing on both tabs: 20 dp from the search bar to the line, and 20 dp from the line to what comes next. On the Watchlist the line used to sit closer to the posters than to the search bar.
+
 ## [0.94.25] - 2026-12-15
 - Long-press in the Gallery: the poster lifts a little bigger (1.10, was 1.06) with rounder corners, still short of where low-resolution posters look soft.
 - The window keeps the same gap from the lifted poster at any size (it was measured from the unscaled poster).

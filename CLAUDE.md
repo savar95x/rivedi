@@ -315,7 +315,7 @@ hours, top rated with poster, hot take, grew on me, most-used word. No review te
 
 **Watchlist** (`WatchlistScreen.kt`) = a herd that only grows. Pinned titles first (long-press: the window's Pin / Log / Remove).
 **Films / Shows as a quiet line of text (0.94.17, the owner's spec; 0.94.9–0.94.16 had underlined pinned tabs,
-0.76–0.94.8 a `SlidePill`).** `KindSwitch` (0.94.19, the owner's call: secondary subtext, words 13 sp, counts 11.5 sp, a 32 dp row) under the search
+0.76–0.94.8 a `SlidePill`).** `KindSwitch` (0.94.19, the owner's call: secondary subtext; 0.94.26: `SubtextStyle` 13.5 sp words / `SubtextCountStyle` 12 sp counts, shared with the Diary's year line, 20 dp above and below its text like the year line) under the search
 bar's resting place; it scrolls with the page (its place follows the list in view, blended mid-swipe) and never comes
 back with the search bar, which alone returns on a scroll up, as in the Diary: "Films 79   Shows 15", left-aligned at `CONTENT_INSET`, the active word
 cream, the other muted, counts dimmer still (while searching, the matching counts); the words cross-fade with the
