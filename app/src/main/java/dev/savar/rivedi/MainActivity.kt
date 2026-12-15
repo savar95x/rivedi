@@ -297,7 +297,12 @@ fun RivediRoot(
         // Every poster's colours, worked out once and kept, so a film's page opens already lit (0.50).
         Bg.scope.launch(kotlinx.coroutines.Dispatchers.IO) { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) { Store.sharpenPosters() }; Glow.sweep(ctx) }
         // Voice memos from before 0.8 (AAC .m4a) move to today's Opus .ogg, one at a time (0.94.50).
-        Bg.scope.launch(kotlinx.coroutines.Dispatchers.IO) { kotlinx.coroutines.delay(8000); runCatching { OldMemos.run(ctx) } }
+        // It says what it did once (0.94.52), so you can tell it ran.
+        Bg.scope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            kotlinx.coroutines.delay(3000)
+            val msg = runCatching { OldMemos.runAndTell(ctx) }.getOrNull()
+            if (msg != null) kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) { nav.toast(msg) }
+        }
     }
 
     BackHandler(enabled = stack.isEmpty() && tab != Tab.DIARY) { tab = Tab.DIARY }

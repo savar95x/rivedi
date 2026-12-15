@@ -356,6 +356,11 @@ object Drive {
                 ix.files[name] = upload(token, name, f.readBytes(), if (f.extension == "ogg") "audio/ogg" else "audio/mp4", null, -1)
             }
         }
+        // An old .m4a moved to .ogg on this phone (OldMemos): gone from Drive as soon as its twin is there (0.94.52).
+        ix.files.values.filter { it.name.endsWith(".m4a") && it.name !in referenced && OldMemos.twin(it.name).let { t -> t in referenced && t in ix.files } }.toList().forEach {
+            delete(token, it.id)
+            ix.files.remove(it.name)
+        }
         if (full) {
             ix.files.values.filter { isAudio(it.name) && it.name !in referenced && now - it.created > ORPHAN_MS }.toList().forEach {
                 delete(token, it.id)

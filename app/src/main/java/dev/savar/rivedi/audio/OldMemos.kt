@@ -13,12 +13,12 @@ import java.io.File
  * twice the size of today's 16 kbps Opus .ogg. Once per start, each such memo on this phone is decoded and encoded
  * again as Opus into its twin `<same name>.ogg`; the new file is decoded back and must last as long as the old one
  * before it is kept. The watch then points at the twin (no other field changes: wave, transcript, length and date
- * stay), and only then is the .m4a deleted here. Drive uploads the twin at the next sync and clears the .m4a as an
- * orphan at the next full listing (after the upload, never before). A memo that fails is remembered and left alone.
+ * stay), and only then is the .m4a deleted here. Drive uploads the twin at the next sync and deletes the .m4a in the
+ * same sync once the twin is there (Drive.kt, 0.94.52), never before. A memo that fails is remembered and left alone.
  *
  * The rule "an .m4a whose .ogg twin exists is the twin" ([upgrade], [tidy]) is applied wherever memos come in
  * (load, save, merge), so a log opened before a memo was moved, or a copy from another phone, never brings the .m4a
- * back. Remove this file once the owner's memos are all .ogg.
+ * back. Remove this file once the owner's memos are all .ogg (he asked to drop it in a later version).
  */
 object OldMemos {
     internal fun twin(name: String) = name.substringBeforeLast('.') + ".ogg"
@@ -43,27 +43,66 @@ object OldMemos {
 
     private fun prefs(ctx: Context) = ctx.getSharedPreferences("old_memos", Context.MODE_PRIVATE)
 
+    /** What a run did, for the one message it leaves (0.94.52): moved here, space saved, failed, still elsewhere. */
+    data class Report(val moved: Int, val saved: Long, val failed: Int, val elsewhere: Int)
+
     /** Moves every old memo on this phone. Call off the main thread; Store changes go to the main thread. */
-    suspend fun run(ctx: Context) {
-        if (Recorder.extension != "ogg") return // no Opus encoder: nothing to move to
+    suspend fun run(ctx: Context): Report {
+        if (Recorder.extension != "ogg") return Report(0, 0, 0, 0) // no Opus encoder: nothing to move to
         val dir = Store.memoDir(ctx)
         val failed = prefs(ctx).getStringSet("failed", emptySet()) ?: emptySet()
-        val todo = withContext(Dispatchers.Main) { Store.watches.flatMap { it.memos } }.map { it.file }.distinct()
-            .filter { old(it) && it !in failed }
+        val olds = withContext(Dispatchers.Main) { Store.watches.flatMap { it.memos } }.map { it.file }.distinct().filter { old(it) }
         var moved = 0
-        for (name in todo) {
+        var saved = 0L
+        var fails = olds.count { it in failed }
+        var elsewhere = 0
+        var twins = false
+        for (name in olds.filter { it !in failed }) {
             val src = File(dir, name)
             val dest = File(dir, twin(name))
-            if (dest.isFile && dest.length() > 0) { moved++; continue } // moved before; the journal follows below
-            if (!src.isFile || src.length() == 0L) continue // recorded on another phone and not downloaded here
-            if (convert(src, dest)) moved++ else prefs(ctx).edit().putStringSet("failed", (prefs(ctx).getStringSet("failed", emptySet()) ?: emptySet()) + name).apply()
+            if (dest.isFile && dest.length() > 0) { twins = true; continue } // moved before; the journal follows below
+            if (!src.isFile || src.length() == 0L) { elsewhere++; continue } // recorded on another phone, not downloaded here
+            val before = src.length()
+            if (convert(src, dest)) {
+                moved++
+                saved += before - dest.length()
+            } else {
+                fails++
+                prefs(ctx).edit().putStringSet("failed", (prefs(ctx).getStringSet("failed", emptySet()) ?: emptySet()) + name).apply()
+            }
         }
-        if (moved == 0) return
-        withContext(Dispatchers.Main) { Store.followTwins(ctx) }
-        // The journal now names the twins: the .m4a files are no longer used by any watch.
-        val used = withContext(Dispatchers.Main) { Store.watches.flatMap { it.memos }.map { it.file }.toSet() }
-        dir.listFiles()?.filter { it.isFile && old(it.name) && it.name !in used && File(dir, twin(it.name)).let { t -> t.isFile && t.length() > 0 } }
-            ?.forEach { it.delete() }
+        if (moved > 0 || twins) {
+            withContext(Dispatchers.Main) { Store.followTwins(ctx) }
+            // The journal now names the twins: the .m4a files are no longer used by any watch.
+            val used = withContext(Dispatchers.Main) { Store.watches.flatMap { it.memos }.map { it.file }.toSet() }
+            dir.listFiles()?.filter { it.isFile && old(it.name) && it.name !in used && File(dir, twin(it.name)).let { t -> t.isFile && t.length() > 0 } }
+                ?.forEach { it.delete() }
+        }
+        return Report(moved, saved, fails, elsewhere)
+    }
+
+    /** The line a run leaves: what moved and the space saved, what couldn't be moved, or that nothing was left. */
+    internal fun message(r: Report): String {
+        fun memos(n: Int) = if (n == 1) "1 old memo" else "$n old memos"
+        val parts = buildList {
+            if (r.moved > 0) add("Converted ${memos(r.moved)} to the new format, saved ${mb(r.saved)}")
+            if (r.failed > 0) add(if (r.failed == 1) "1 old memo couldn't be converted and stays as it was" else "${r.failed} old memos couldn't be converted and stay as they were")
+            if (r.elsewhere > 0) add(if (r.elsewhere == 1) "1 old memo isn't on this phone, so it wasn't converted" else "${r.elsewhere} old memos aren't on this phone, so they weren't converted")
+        }
+        return if (parts.isEmpty()) "No old memos to convert: they're all in the new format" else parts.joinToString(". ")
+    }
+
+    internal fun mb(bytes: Long): String =
+        if (bytes < 100_000) "${(bytes / 1000).coerceAtLeast(1)} KB" else "%.1f MB".format(java.util.Locale.US, bytes / 1_000_000.0)
+
+    /** Runs [run] and returns its message: always after a conversion, otherwise only when it differs from the last. */
+    suspend fun runAndTell(ctx: Context): String? {
+        val r = run(ctx)
+        val msg = message(r)
+        val p = prefs(ctx)
+        if (r.moved == 0 && p.getString("last_message", null) == msg) return null
+        p.edit().putString("last_message", msg).apply()
+        return msg
     }
 
     /** [src] → Opus [dest], kept only if it decodes back to the same length; false leaves nothing behind. */
