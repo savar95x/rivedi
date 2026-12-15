@@ -1,5 +1,8 @@
 # Changelog
 
+## [0.94.44] - 2026-12-15
+- What's new has the Diary's scrollbar: drag it to move through every release quickly, with a bubble naming the version you're at.
+
 ## [0.94.43] - 2026-12-15
 - Bin: the days left read "28d" at the end of each row, so they're never cut off after a long director's name.
 

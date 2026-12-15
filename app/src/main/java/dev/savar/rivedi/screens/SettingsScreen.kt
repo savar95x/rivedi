@@ -379,9 +379,13 @@ fun ChangelogPage() {
     val nav = LocalNav.current
     val releases = remember { Changelog.load(ctx) }
     val current = remember { runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull().orEmpty() }
+    // A long list (every release since 0.1): the same fast scrollbar as the Diary, its bubble naming the version.
+    val list = androidx.compose.foundation.lazy.rememberLazyListState()
     Page("What's new", onBack = { nav.back() }, serif = true) { pad ->
+        androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().padding(pad)) {
         androidx.compose.foundation.lazy.LazyColumn(
-            Modifier.fillMaxSize().padding(pad),
+            Modifier.fillMaxSize(),
+            state = list,
             contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 16.dp, end = 16.dp, bottom = 40.dp),
         ) {
             if (releases.isEmpty()) {
@@ -426,6 +430,9 @@ fun ChangelogPage() {
                     }
                 }
             }
+        }
+        // Two list items per release (heading, card): item i belongs to release i / 2.
+        FastScroller(list, { releases.getOrNull(it / 2)?.version }, clearBottom = 16.dp)
         }
     }
 }
