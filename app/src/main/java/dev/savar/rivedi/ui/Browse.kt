@@ -454,7 +454,10 @@ internal fun PosterRow(
 ) {
     // Leaner since 0.93.11 (the owner: the List is for reading and scrolling, the Gallery shows the posters): a 44 dp
     // poster (was 52) and 10 dp above and below (was 12), 86 dp a row instead of 102.
-    Pill(onClick = onClick, modifier = modifier, shape = shape, onLongClick = onLongClick, color = color ?: selectedRow(selected), tint = tint, padding = androidx.compose.foundation.layout.PaddingValues(start = CONTENT_INSET, end = 16.dp, top = ROW_PAD, bottom = ROW_PAD)) {
+    // Out from under the search bar before it flies (0.94.78, [Reveal]); not while selecting, where a tap ticks.
+    val reveal = rememberReveal()
+    val tap = if (shared != null && selected == null) ({ reveal.revealThen(onClick) }) else onClick
+    Pill(onClick = tap, modifier = modifier.reveal(reveal), shape = shape, onLongClick = onLongClick, color = color ?: selectedRow(selected), tint = tint, padding = androidx.compose.foundation.layout.PaddingValues(start = CONTENT_INSET, end = 16.dp, top = ROW_PAD, bottom = ROW_PAD)) {
         RowPoster(t, shared, selected)
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
@@ -520,14 +523,18 @@ internal fun GalleryTile(
     val density = androidx.compose.ui.platform.LocalDensity.current
     val anchor = rememberLiftAnchor()
     val lifted = nav.isLifted(key)
+    // Out from under the search bar before it flies (0.94.78, [Reveal]); not while selecting, where a tap ticks.
+    val reveal = rememberReveal()
+    val tap = if (shared != null && selected == null) ({ reveal.revealThen(onClick) }) else onClick
     BoxWithConstraints(
         modifier
+            .reveal(reveal)
             .liftAnchor(anchor, lifted)
             // Once lifted, the rest of the press belongs to the window: no scrolling, press-drag-release (0.94.1).
             .liftDrag(nav, key, anchor)
             .clip(RoundedCornerShape(GALLERY_CORNER)).focusProperties { canFocus = false }
             .combinedClickable(
-                onClick = onClick,
+                onClick = tap,
                 onLongClick = if (peek == null) null else ({
                     val w = with(density) { anchor.rect.width.toDp() }
                     nav.lift(haptics, PeekSpec(key, shared, t, anchor.rect, LiftShape(Corners.all(GALLERY_CORNER), Corners.all(GALLERY_LIFT_CORNER)), GALLERY_LIFT_SCALE, peek(), onClick) { sh, open ->

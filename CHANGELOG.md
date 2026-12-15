@@ -1,5 +1,8 @@
 # Changelog
 
+## [0.94.78] - 2026-12-15
+- Tapping a poster that sits partly under the search bar first scrolls it fully into view, then opens it, so it no longer jumps from behind the search bar to in front of it. Going back, it lands in view.
+
 ## [0.94.77] - 2026-12-15
 - Rewind: You and the crowd now counts shows as well as films, so a top-rated show like Arcane appears there.
 - Rewind: the crowd graph is calmer. It has no words inside the plot, softer dotted guides with their numbers outside, ringed dots, and a coral hot take with a halo. On its page, the film sits under the chart with both scores.

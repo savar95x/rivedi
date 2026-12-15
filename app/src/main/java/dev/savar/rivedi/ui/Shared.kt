@@ -9,15 +9,27 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 
 /**
  * Poster-to-page (0.50): the poster you tap grows into the title page's header, and Back shrinks it home. The route
@@ -100,3 +112,42 @@ internal fun Modifier.aboveFlyingPoster(): Modifier {
             .graphicsLayer { if (lifted()) alpha = fade }
     }
 }
+
+/**
+ * A poster half under the search bar comes fully into view before it flies (0.94.78, the owner's pick, "Scroll it into
+ * view first"). The title page's poster sits where the header and search bar are, so a flying poster has to cross
+ * them; what read as a jump was a tile that started (or landed back) partly hidden under the search bar and so passed
+ * from behind it to in front. [revealThen] scrolls the list just enough that the tile sits below the search bar as it
+ * shows, then opens. On Back the list comes back where it was, with the search bar shown, so the tile lands in view.
+ */
+@Stable
+internal class Reveal(val requester: BringIntoViewRequester, private val scope: CoroutineScope, private val margin: Float) {
+    var coords: LayoutCoordinates? = null
+
+    fun revealThen(open: () -> Unit) {
+        val tile = coords?.takeIf { it.isAttached }
+        val bar = PeekClear.header?.takeIf { it.isAttached }
+        val barTop = bar?.parentLayoutCoordinates?.takeIf { it.isAttached }?.positionInRoot()?.y
+        if (tile == null || bar == null || barTop == null) return open()
+        // The search bar's bottom while it shows (it may be scrolled away now, but it shows again on Back).
+        val shown = barTop + bar.size.height
+        if (tile.positionInRoot().y >= shown + margin) return open()
+        scope.launch {
+            // Room above the tile for the bar: the list scrolls until this taller rect starts at its top edge.
+            val above = bar.size.height + margin
+            runCatching { requester.bringIntoView(Rect(0f, -above, tile.size.width.toFloat(), tile.size.height.toFloat())) }
+            open()
+        }
+    }
+}
+
+@Composable
+internal fun rememberReveal(): Reveal {
+    val requester = remember { BringIntoViewRequester() }
+    val scope = rememberCoroutineScope()
+    val margin = with(LocalDensity.current) { 8.dp.toPx() }
+    return remember(requester, scope, margin) { Reveal(requester, scope, margin) }
+}
+
+internal fun Modifier.reveal(r: Reveal): Modifier =
+    bringIntoViewRequester(r.requester).onGloballyPositioned { r.coords = it }
