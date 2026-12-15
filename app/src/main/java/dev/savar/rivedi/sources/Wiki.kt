@@ -38,6 +38,7 @@ object Wiki {
         val endYear: Int? = null,
         val ongoing: Boolean = false,
         val runtime: Int? = null, // a show's average episode, from TVmaze (0.93.3)
+        val views: Int? = null, // the article's views over the last 30 days, for ranking only (0.94.46); null = not known yet
     ) {
         // A show only TVmaze knows has no Wikidata id: it's kept as a hand-added title (linkable later).
         val id get() = if (qid.isNotBlank()) idFor(qid) else "custom:tvmaze-$maze"
@@ -49,40 +50,70 @@ object Wiki {
 
     // ---------- search ----------
 
-    private const val PAGE_PROPS = "&prop=pageimages%7Cpageprops%7Cdescription&ppprop=wikibase_item" +
-        "&piprop=thumbnail&pithumbsize=1000&pilicense=any&pilimit=20"
+    private const val PAGE_PROPS = "&prop=pageimages%7Cpageprops%7Cdescription%7Cpageviews&ppprop=wikibase_item" +
+        "&piprop=thumbnail&pithumbsize=1000&pilicense=any&pilimit=20&pvipdays=30"
+
+    /** Film and TV pages in one full-text search (the template list is an OR). */
+    private const val FILM_OR_TV = " hastemplate:\"Infobox film|Infobox television\""
 
     /**
      * Films and shows for what you typed, best first. Asks in parallel and merges:
      * - full-text search on pages with a film or a TV infobox ("pianist" → The Pianist, not the people);
-     * - Wikipedia's title completion with typo tolerance and mid-title matches ("eternal sun", "pianst");
+     * - Wikipedia's title completion, typo-tolerant ("eternal sun", "past liv");
+     * - always (0.94.46), film and TV pages forgiving a typo or two in each word ("interstelar", "past lifes"), and
+     *   with the last word as a prefix, for a word still being typed ("interst" → Interstellar);
+     * - Wikipedia's own "did you mean" ("la la lnd" → la la land), searched as a second round when it differs;
      * - for one long word, the same with a space at each point ("spiderverse" → "spider verse");
      * - TVmaze for shows: its posters replace Wikipedia's title cards, and it adds series Wikipedia lacks.
-     * If that finds little, a typo-tolerant full-text round follows. Ranked by how the title matches the query
-     * (exact, then starts with, then contains, ignoring case, punctuation, accents and a leading "the"), then by how
-     * high the sources put it.
+     * Ranked by how close the title is to what you typed (typos count as near misses, see [similarity]), then by how
+     * much the article is read ([Hit.views]), so the Godfather everyone means beats a 2022 film of the same name.
+     * Adult films are left out ([ADULT]).
      */
     suspend fun search(query: String): List<Hit> = coroutineScope {
         val q = query.trim()
         fun <T> ask(block: () -> List<T>) = async(Dispatchers.IO) { runCatching(block) }
-        val film = ask { fullText("$q hastemplate:\"Infobox film\"", Kind.MOVIE) }
-        val tv = ask { fullText("$q hastemplate:\"Infobox television\"", Kind.TV) }
-        val titles = ask { completion(q) }
-        val respaced = respaced(q)?.let { r -> ask { fullText(r, null) } }
+        val asks = listOfNotNull(
+            ask { fullText("$q hastemplate:\"Infobox film\"", Kind.MOVIE) },
+            ask { fullText("$q hastemplate:\"Infobox television\"", Kind.TV) },
+            ask { completion(q) },
+            fuzzy(q)?.let { f -> ask { fullText(f + FILM_OR_TV, null) } },
+            prefixed(q)?.let { p -> ask { fullText(p + FILM_OR_TV, null) } },
+            respaced(q)?.let { r -> ask { fullText(r, null) } },
+        )
+        val suggestion = async(Dispatchers.IO) { runCatching { suggestion(q) }.getOrNull() }
         val maze = ask { Maze.search(q) }
-        var wiki = listOfNotNull(film, tv, titles, respaced).map { it.await() }
+        var wiki = asks.map { it.await() }
         val shows = maze.await()
         if (wiki.all { it.isFailure } && shows.isFailure) throw wiki.first().exceptionOrNull()!!
-        var merged = merge(q, wiki.map { it.getOrDefault(emptyList()) }, shows.getOrDefault(emptyList()))
-        if (merged.size < 3) {
-            // Few hits: try again forgiving typos in each word ("interstelar", "shawshenk").
-            fuzzy(q)?.let { f ->
-                val more = listOf(ask { fullText("$f hastemplate:\"Infobox film\"", Kind.MOVIE) }, ask { fullText("$f hastemplate:\"Infobox television\"", Kind.TV) })
-                wiki = wiki + more.map { it.await() }
-                merged = merge(q, wiki.map { it.getOrDefault(emptyList()) }, shows.getOrDefault(emptyList()))
-            }
-        }
-        merged
+        val meant = suggestion.await()?.takeIf { squash(it) != squash(q) }
+        if (meant != null) wiki = wiki + runCatching { fullText(meant + FILM_OR_TV, null) }
+        val lists = wiki.map { it.getOrDefault(emptyList()) }
+        // A batch sometimes comes back with views for only some of its pages: ask once more for the likely ones.
+        val unknown = lists.flatten().filter { it.views == null }.distinctBy { it.qid }
+            .sortedByDescending { similarity(it.name, q, meant) }.take(MAX_VIEW_TITLES)
+        val views = runCatching { views(unknown.map { it.wiki }) }.getOrDefault(emptyMap())
+        merge(q, lists.map { l -> l.map { h -> if (h.views == null) h.copy(views = views[h.wiki]) else h } }, shows.getOrDefault(emptyList()), meant)
+    }
+
+    private const val MAX_VIEW_TITLES = 30
+
+    /** Wikipedia's spelling suggestion for [q], or null when it has none. */
+    private fun suggestion(q: String): String? =
+        JSONObject(Http.get("$WP?action=query&format=json&list=search&srlimit=1&srprop=&srinfo=suggestion&srsearch=${enc(q)}"))
+            .optJSONObject("query")?.optJSONObject("searchinfo")?.optString("suggestion")?.takeIf { it.isNotBlank() }
+
+    /** Views over the last 30 days for each page title (as Wikipedia names it). */
+    private fun views(titles: List<String>): Map<String, Int> {
+        if (titles.isEmpty()) return emptyMap()
+        val o = JSONObject(Http.get("$WP?action=query&format=json&formatversion=2&redirects=1&prop=pageviews&pvipdays=30&titles=${enc(titles.joinToString("|"))}"))
+        val pages = o.optJSONObject("query")?.optJSONArray("pages") ?: return emptyMap()
+        return (0 until pages.length()).map { pages.getJSONObject(it) }
+            .mapNotNull { p -> pageViews(p)?.let { p.optString("title") to it } }.toMap()
+    }
+
+    private fun pageViews(p: JSONObject): Int? {
+        val v = p.optJSONObject("pageviews") ?: return null
+        return v.keys().asSequence().sumOf { if (v.isNull(it)) 0 else v.optInt(it) }
     }
 
     private fun fullText(search: String, kind: Kind?): List<Hit> = parseSearch(
@@ -90,9 +121,9 @@ object Wiki {
         kind,
     )
 
-    // "fuzzy-subphrases": typo-tolerant, and matches from any word of a title, not only the first.
+    // "fuzzy": typo-tolerant. (Until 0.94.46 this asked for "fuzzy-subphrases", which Wikipedia rejects, so it found nothing.)
     private fun completion(q: String): List<Hit> = parseSearch(
-        JSONObject(Http.get("$WP?action=query&format=json&formatversion=2&redirects=1&generator=prefixsearch&gpsnamespace=0&gpslimit=20&gpsprofile=fuzzy-subphrases&gpssearch=${enc(q)}$PAGE_PROPS")),
+        JSONObject(Http.get("$WP?action=query&format=json&formatversion=2&redirects=1&generator=prefixsearch&gpsnamespace=0&gpslimit=20&gpsprofile=fuzzy&gpssearch=${enc(q)}$PAGE_PROPS")),
         null,
     )
 
@@ -100,6 +131,14 @@ object Wiki {
     internal fun respaced(q: String): String? {
         if (q.contains(' ') || q.length < 6 || !q.all { it.isLetterOrDigit() }) return null
         return (3..q.length - 3).joinToString(" OR ") { "\"${q.take(it)} ${q.drop(it)}\"" }
+    }
+
+    /** The last word as a prefix ("interst" → "interst*"), for a word still being typed; null when it's under 3 letters. */
+    internal fun prefixed(q: String): String? {
+        val words = q.split(Regex("""\s+""")).filter { it.isNotBlank() }
+        val last = words.lastOrNull() ?: return null
+        if (last.length < 3 || !last.all(Char::isLetterOrDigit)) return null
+        return (words.dropLast(1) + "$last*").joinToString(" ")
     }
 
     /** Each word of four or more letters with Lucene's "~" (one or two typos), or null when that changes nothing. */
@@ -115,30 +154,57 @@ object Wiki {
 
     private val ARTICLE = Regex("""^\s*(the|a|an)\s+""", RegexOption.IGNORE_CASE)
 
-    /** 3 exact, 2 starts with, 1 contains, 0 neither; a leading "the", "a" or "an" on either side doesn't count. */
-    internal fun matchScore(name: String, q: String): Int {
-        val n = listOf(squash(name), squash(name.replace(ARTICLE, "")))
-        val w = listOf(squash(q), squash(q.replace(ARTICLE, ""))).filter { it.isNotEmpty() }
-        if (w.isEmpty()) return 0
-        return when {
-            n.any { a -> w.any { a == it } } -> 3
-            n.any { a -> w.any { a.startsWith(it) } } -> 2
-            n.any { a -> w.any { a.contains(it) } } -> 1
-            else -> 0
+    /** Typos allowed: edits to turn one string into the other. */
+    private fun distance(a: String, b: String): Int {
+        var prev = IntArray(b.length + 1) { it }
+        for (i in 1..a.length) {
+            val cur = IntArray(b.length + 1)
+            cur[0] = i
+            for (j in 1..b.length) cur[j] = minOf(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + if (a[i - 1] == b[j - 1]) 0 else 1)
+            prev = cur
         }
+        return prev[b.length]
+    }
+
+    private fun closeness(name: String, typed: String): Double {
+        val whole = 1.0 - distance(name, typed).toDouble() / maxOf(name.length, typed.length)
+        // Still typing: how well what you typed matches the title's start, a little below a whole match.
+        val start = if (name.length > typed.length) (1.0 - distance(name.take(typed.length), typed).toDouble() / typed.length) * 0.9 else 0.0
+        return maxOf(whole, start)
     }
 
     /**
-     * One list from all the answers: the same page once (by Wikidata id), TVmaze's poster on the matching Wikipedia
-     * show (same name, years within one), TVmaze-only shows added after, then ranked by [matchScore] and by the best
-     * place any source gave it.
+     * 0 to 1: how close a title is to what you typed, ignoring case, punctuation, accents and a leading article, with
+     * typos as near misses ("interstelar" ≈ Interstellar) and a partly typed title scoring by its start. A sequel's
+     * series name ("Black Panther: Wakanda Forever") counts a little less than the title itself. [meant], Wikipedia's
+     * spelling suggestion, counts nearly as much as what you typed.
      */
-    internal fun merge(q: String, lists: List<List<Hit>>, shows: List<Maze.Show>): List<Hit> {
+    internal fun similarity(name: String, q: String, meant: String? = null): Double {
+        val typed = listOfNotNull(q, meant).flatMap { listOf(squash(it), squash(it.replace(ARTICLE, ""))) }.filter { it.isNotEmpty() }.distinct()
+        if (typed.isEmpty()) return 0.0
+        fun best(of: String, weight: Double) = listOf(squash(of), squash(of.replace(ARTICLE, ""))).filter { it.isNotEmpty() }
+            .maxOfOrNull { n -> typed.maxOf { t -> closeness(n, t) * if (meant != null && t !in setOf(squash(q), squash(q.replace(ARTICLE, "")))) 0.97 else 1.0 } * weight } ?: 0.0
+        val head = name.split(':', '–').first()
+        return maxOf(best(name, 1.0), if (head != name) best(head, 0.93) else 0.0)
+    }
+
+    /** How much a page is read, as a small bonus: a tie-breaker between near-equal matches, never above a clearly better one. */
+    private fun popularity(views: Int?) = 0.1 * kotlin.math.log10((views ?: 0) + 10.0)
+
+    /**
+     * One list from all the answers: the same page once (by Wikidata id, keeping its best place and the views any
+     * answer knew), TVmaze's poster on the matching Wikipedia show (same name, years within one), TVmaze-only shows
+     * added after, then ranked by [similarity], plus [popularity], minus a little for a low place in the sources.
+     */
+    internal fun merge(q: String, lists: List<List<Hit>>, shows: List<Maze.Show>, meant: String? = null): List<Hit> {
         val best = LinkedHashMap<String, Pair<Hit, Int>>()
         lists.forEach { list ->
             list.forEachIndexed { i, h ->
                 val old = best[h.qid]
-                if (old == null || i < old.second) best[h.qid] = (old?.first ?: h) to i
+                best[h.qid] = when {
+                    old == null -> h to i
+                    else -> old.first.copy(views = listOfNotNull(old.first.views, h.views).maxOrNull()) to minOf(old.second, i)
+                }
             }
         }
         val used = HashSet<Int>()
@@ -159,18 +225,28 @@ object Wiki {
         shows.filter { it.id !in used }.take(6).forEachIndexed { i, s ->
             out += Hit(Kind.TV, "", "", s.name, s.year, s.poster, s.description, maze = s.id, imdb = s.imdb, genres = s.genres, endYear = s.endYear, ongoing = s.ongoing, runtime = s.runtime) to i + 2
         }
-        return out.sortedWith(compareByDescending<Pair<Hit, Int>> { matchScore(it.first.name, q) }.thenBy { it.second })
+        return out.sortedByDescending { (h, i) -> similarity(h.name, q, meant) + popularity(h.views) - 0.004 * i }
             .map { it.first }.take(20)
     }
 
-    /** [limited]: what the search was limited to (a film or TV infobox), used when the description doesn't say. */
+    /** Adult films (0.94.46): Wikipedia lists them with a film infobox, so a common word could turn them up. Adult *animation* stays. */
+    private val ADULT = Regex("""\b(pornographic|porn|xxx|hardcore|softcore|sexploitation|pink film|hentai|adult film|erotica)\b""", RegexOption.IGNORE_CASE)
+    private val TV_PAGE = Regex("""\((.*\b)?(TV|television|web|mini) ?series\)$""", RegexOption.IGNORE_CASE)
+    private val FILM_PAGE = Regex("""\((\d{4} )?film\)$""", RegexOption.IGNORE_CASE)
+
+    /**
+     * [limited]: what the search was limited to (a film or TV infobox), used when the description doesn't say. A search
+     * over both ([FILM_OR_TV]) passes null, and the page's name decides instead ("… (TV series)", "… (2019 film)").
+     */
     internal fun parseSearch(o: JSONObject, limited: Kind? = null): List<Hit> {
         val pages = o.optJSONObject("query")?.optJSONArray("pages") ?: return emptyList()
         return (0 until pages.length()).map { pages.getJSONObject(it) }
             .sortedBy { it.optInt("index", Int.MAX_VALUE) }
             .mapNotNull { p ->
                 val desc = p.optString("description")
-                val kind = kindOf(desc) ?: limited?.takeUnless { notATitle(desc) } ?: return@mapNotNull null
+                if (ADULT.containsMatchIn(desc)) return@mapNotNull null
+                val guess = limited ?: p.optString("title").let { t -> if (TV_PAGE.containsMatchIn(t)) Kind.TV else if (FILM_PAGE.containsMatchIn(t)) Kind.MOVIE else null }
+                val kind = kindOf(desc) ?: guess?.takeUnless { notATitle(desc) } ?: return@mapNotNull null
                 val qid = p.optJSONObject("pageprops")?.optString("wikibase_item").orEmpty()
                 if (qid.isBlank()) return@mapNotNull null
                 val wiki = p.optString("title")
@@ -182,6 +258,7 @@ object Wiki {
                     year = yearOf(desc),
                     poster = original(p.optJSONObject("thumbnail")?.optString("source").orEmpty()),
                     description = desc,
+                    views = pageViews(p),
                 )
             }
     }

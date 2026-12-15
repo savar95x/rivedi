@@ -141,18 +141,21 @@ class ModelTest {
             """{"query":{"pages":[
               {"pageid":2,"title":"Interstellar","index":1,"description":"Hypothetical travel between stars","pageprops":{"wikibase_item":"Q1"}},
               {"pageid":1,"title":"Interstellar (film)","index":2,"description":"2014 film by Christopher Nolan",
-               "thumbnail":{"source":"https://upload.wikimedia.org/x.jpg","width":250,"height":370},"pageprops":{"wikibase_item":"Q13417189"}},
-              {"pageid":3,"title":"Interstellar (soundtrack)","index":3,"description":"2014 film score by Hans Zimmer","pageprops":{"wikibase_item":"Q3"}}
+               "thumbnail":{"source":"https://upload.wikimedia.org/x.jpg","width":250,"height":370},"pageprops":{"wikibase_item":"Q13417189"},
+               "pageviews":{"2026-12-01":5000,"2026-12-02":null,"2026-12-03":7000}},
+              {"pageid":3,"title":"Interstellar (soundtrack)","index":3,"description":"2014 film score by Hans Zimmer","pageprops":{"wikibase_item":"Q3"}},
+              {"pageid":4,"title":"Deep Throat","index":4,"description":"1972 pornographic film by Gerard Damiano","pageprops":{"wikibase_item":"Q4"}}
             ]}}""",
         )
         val hits = Wiki.parseSearch(json)
-        assertEquals(1, hits.size)
+        assertEquals(1, hits.size) // not the topic, not the score, not the adult film
         val h = hits[0]
         assertEquals("wd:Q13417189", h.id)
         assertEquals("Interstellar", h.name)
         assertEquals(2014, h.year)
         assertEquals(Kind.MOVIE, h.kind)
         assertEquals("https://upload.wikimedia.org/x.jpg", h.poster)
+        assertEquals(12000, h.views)
     }
 
     @Test fun wikidataFacts() {
@@ -424,12 +427,22 @@ class ModelTest {
 
     @Test fun searchMatching() {
         // Case, punctuation, spacing and a leading article don't matter.
-        assertEquals(3, Wiki.matchScore("The Pianist", "pianist"))
-        assertEquals(3, Wiki.matchScore("Banshee", "banshee"))
-        assertEquals(2, Wiki.matchScore("Eternal Sunshine of the Spotless Mind", "eternal sun"))
-        assertEquals(1, Wiki.matchScore("Spider-Man: Into the Spider-Verse", "spiderverse"))
-        assertEquals(3, Wiki.matchScore("Amélie", "amelie"))
-        assertEquals(0, Wiki.matchScore("Gattaca", "pianist"))
+        assertEquals(1.0, Wiki.similarity("The Pianist", "pianist"), 1e-9)
+        assertEquals(1.0, Wiki.similarity("Banshee", "banshee"), 1e-9)
+        assertEquals(1.0, Wiki.similarity("Amélie", "amelie"), 1e-9)
+        assertTrue(Wiki.similarity("Gattaca", "pianist") < 0.5)
+        // A typo or a missing letter is a near miss, not a miss (0.94.46).
+        assertTrue(Wiki.similarity("Interstellar", "interstelar") > Wiki.similarity("Interster", "interstelar"))
+        assertTrue(Wiki.similarity("Past Lives", "past lifes") > 0.85)
+        // A title still being typed scores by its start.
+        assertTrue(Wiki.similarity("Eternal Sunshine of the Spotless Mind", "eternal sun") > 0.85)
+        assertTrue(Wiki.similarity("Interstellar", "interst") > Wiki.similarity("Internet Famous", "interst"))
+        // The film itself beats its sequel; Wikipedia's suggestion counts nearly as much as what was typed.
+        assertTrue(Wiki.similarity("Black Panther", "black panther") > Wiki.similarity("Black Panther: Wakanda Forever", "black panther"))
+        assertTrue(Wiki.similarity("La La Land", "la la lnd", meant = "la la land") > 0.95)
+        assertEquals("interst*", Wiki.prefixed("interst"))
+        assertEquals("past liv*", Wiki.prefixed("past liv"))
+        assertEquals(null, Wiki.prefixed("up"))
         assertEquals(Kind.TV, Wiki.kindOf("2026 British documentary series"))
         assertEquals(Kind.TV, Wiki.kindOf("Netflix docuseries"))
         assertEquals(Kind.MOVIE, Wiki.kindOf("2019 documentary film"))
@@ -458,6 +471,9 @@ class ModelTest {
         val banshee = out.first { it.qid == "Q3" }
         assertEquals("maze-poster", banshee.poster) // TVmaze's poster replaces the title card
         assertEquals("tt2017109", banshee.imdb)
+        // Same name: the one people read about first, whatever order the sources gave.
+        val godfathers = listOf(hit("Q10", "Godfather", year = 2022).copy(views = 900), hit("Q11", "The Godfather", year = 1972).copy(views = 400_000))
+        assertEquals("Q11", Wiki.merge("godfathr", listOf(godfathers), emptyList(), meant = "godfather").first().qid)
         val m = Wiki.merge("mourinho", emptyList(), maze).first()
         assertEquals("Mourinho", m.name); assertEquals("custom:tvmaze-2", m.id); assertEquals("2026 documentary series · Netflix", m.description)
     }
