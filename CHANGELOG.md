@@ -1,5 +1,8 @@
 # Changelog
 
+## [0.95.8] - 2026-12-15
+- Rewind: the rhythm grid has no month names over it any more, so it reads cleaner.
+
 ## [0.95.7] - 2026-12-15
 - Rewind: opening You and the crowd, the sentence and the You and IMDb labels now move across with the graph, instead of fading out and back in.
 

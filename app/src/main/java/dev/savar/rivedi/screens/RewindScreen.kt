@@ -59,9 +59,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.rememberTextMeasurer
-import androidx.compose.ui.text.drawText
 import java.time.Instant
 import java.time.LocalDate
 import java.time.YearMonth
@@ -505,40 +502,27 @@ private fun RhythmCard(r: RewindStats.Rhythm, onOpen: () -> Unit) {
     Surface(onClick = onOpen, shape = CARD, color = scheme.surfaceContainer, modifier = Modifier.rewindShared("rhythm").fillMaxWidth()) {
         Column(Modifier.padding(start = 24.dp, end = 24.dp, top = 24.dp, bottom = 20.dp)) {
             r.sentence?.let { PhraseText(RewindStats.Phrase(it)); Spacer(Modifier.height(18.dp)) }
-            // Seven rows, Monday at the top, under the month names. 0.94.77 wrapped the weeks into blocks of 13 to
+            // Seven rows, Monday at the top. 0.94.77 wrapped the weeks into blocks of 13 to
             // draw them bigger; 0.94.79 went back to one row at the owner's ask.
-            // 0.94.79, the owner's ask: back to one row, the whole span at once; the month names stay. Since 0.94.82
+            // 0.94.79, the owner's ask: back to one row, the whole span at once. Since 0.94.82
             // this year is all of it, January to December.
             val per = r.weeks
             val blocks = (r.weeks + per - 1) / per
             val gapK = 0.22f
-            val labelK = 2.8f
+            // No month names over the grid (0.95.7, the owner: they made it too cluttered).
+            val labelK = 0f
             val blockGapK = 1.0f
             val unitsW = per + (per - 1) * gapK
             val unitsH = blocks * (labelK + 7 + 6 * gapK) + (blocks - 1) * blockGapK
-            val measurer = rememberTextMeasurer()
-            val monthStyle = TextStyle(fontSize = 10.sp, color = scheme.onSurfaceVariant)
             Canvas(Modifier.fillMaxWidth().aspectRatio(unitsW / unitsH)) {
                 val cell = minOf(size.width / unitsW, size.height / unitsH)
                 val gap = cell * gapK
                 val start = r.start.toEpochDay()
                 val today = r.today.toEpochDay()
-                // A month's name sits over the first week that is mostly in it (its Thursday), and only where the one
-                // before it has room (0.95.2: with the whole year, "Dec" and "Jan" ran into each other).
-                var labelEnd = Float.NEGATIVE_INFINITY
                 for (col in 0 until r.weeks) {
                     val block = col / per
                     val bx = (col % per) * (cell + gap)
                     val top = block * (labelK + 7 + 6 * gapK + blockGapK) * cell
-                    val mid = r.start.plusWeeks(col.toLong()).plusDays(3)
-                    if (col == 0 || mid.month != mid.minusWeeks(1).month) {
-                        val name = mid.month.getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.getDefault())
-                        val m = measurer.measure(name, monthStyle)
-                        if (bx >= labelEnd) {
-                            drawText(m, topLeft = Offset(bx, top))
-                            labelEnd = bx + m.size.width + cell
-                        }
-                    }
                     for (row in 0 until 7) {
                         val d = start + col * 7 + row
                         if (d > r.to || d < r.from) continue
