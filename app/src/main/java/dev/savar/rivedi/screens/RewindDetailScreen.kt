@@ -95,11 +95,24 @@ private fun Modifier.graphShared(): Modifier {
 /** A detail page worked out off the main thread for [span]; `first` is false while it's still working. */
 @Composable
 internal fun rememberDetail(id: String, span: Span): Pair<Boolean, RewindDetails.Detail?> {
-    val state by produceState<Pair<Boolean, RewindDetails.Detail?>>(false to null, id, span, Store.watches, Store.titles, Store.settings) {
+    // Kept like Rewind's own result (0.95.5): coming back to a page, or opening one whose card already worked it out,
+    // its rows are there on the first frame, so a poster or card flying back has somewhere to land.
+    val key = DetailCache.Key(id, Store.watches, Store.titles, Store.settings, span)
+    val state by produceState(DetailCache.get(key), id, span, Store.watches, Store.titles, Store.settings) {
+        DetailCache.get(key)?.let { value = it; return@produceState }
         val input = insightInput(span)
-        value = true to withContext(Dispatchers.Default) { RewindDetails.of(input, id) }
+        value = (true to withContext(Dispatchers.Default) { RewindDetails.of(input, id) }).also { DetailCache.put(key, it) }
     }
-    return state
+    return state ?: (false to null)
+}
+
+private object DetailCache {
+    data class Key(val id: String, val watches: Any, val titles: Any, val settings: Any, val span: Span)
+    private val values = HashMap<Pair<String, Span>, Pair<Key, Pair<Boolean, RewindDetails.Detail?>>>()
+    // Identity, as in RewindCache: the store replaces its lists and maps on every change.
+    fun get(k: Key): Pair<Boolean, RewindDetails.Detail?>? = values[k.id to k.span]
+        ?.takeIf { (key, _) -> key.watches === k.watches && key.titles === k.titles && key.settings === k.settings }?.second
+    fun put(k: Key, v: Pair<Boolean, RewindDetails.Detail?>) { values[k.id to k.span] = k to v }
 }
 
 /**

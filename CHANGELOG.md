@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.95.5] - 2026-12-15
+- Rewind: a Rewind page now keeps what it worked out, like Rewind itself. Coming back from a title page its rows are already there, so the poster flies straight back to its row instead of jumping to the top first.
+- Rewind: opening You and the crowd, the card now grows into the page with its graph moving across, where before the page faded in once it had worked itself out.
+
 ## [0.95.4] - 2026-12-15
 - A poster's corners now round off smoothly as it flies to its page and back, instead of snapping rounder at the end.
 
