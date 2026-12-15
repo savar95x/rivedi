@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.94.32] - 2026-12-15
+- Watchlist: Films / Shows is already in place on the list you swipe to, instead of appearing once the swipe settles. Each list carries its own copy of the line; when both lists are at their tops it still reads as one line that stays put.
+- Watchlist: no "Pinned" or "Watching" heading. Pinned rows (with their pin) and the shows you're watching sit right under Films / Shows, as the Diary's card does; month and IMDb headings stay.
+
 ## [0.94.31] - 2026-12-15
 - Long-press, one family:
   - Watchlist List rows (and shows you're watching) now lift like the Diary's: the row on a lighter surface lit by its poster, with a round pill of Pin · Log · Remove over or under it, instead of the window.

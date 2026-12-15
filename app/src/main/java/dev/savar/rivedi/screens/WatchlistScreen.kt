@@ -46,6 +46,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.foundation.layout.offset
@@ -148,13 +150,16 @@ internal fun titleText(t: Title): List<String> = listOf(t.name, t.credit) + t.ge
  * on top) when sorted by when added, newest or oldest first (0.93; oldest first too since 0.94.28, the owner's ask);
  * by IMDb they sit in their place like any other title.
  */
+/** The pinned group's label: its scrollbar mark; the group itself shows no heading (0.94.32). */
+internal const val PINNED = "Pinned"
+
 internal fun sections(all: List<Title>, sort: ListSort, today: LocalDate = LocalDate.now()): List<Pair<String?, List<Title>>> {
     if (sort == ListSort.IMDB) return grouped(all, sort, today)
     val pinned = all.filter { it.pinnedAt != null }.sortedByDescending { it.pinnedAt }
     val rest = grouped(all.filter { it.pinnedAt == null }, sort, today)
     if (pinned.isEmpty()) return rest
     // An unheaded rest would read as part of the pinned group.
-    return listOf("Pinned" to pinned) + rest.map { (h, list) -> (h ?: "Everything else") to list }
+    return listOf(PINNED to pinned) + rest.map { (h, list) -> (h ?: "Everything else") to list }
 }
 
 internal fun sorted(titles: List<Title>, sort: ListSort): List<Title> {
@@ -302,23 +307,42 @@ fun WatchlistScreen(onAdd: () -> Unit, onPast: () -> Unit) {
                         if (l == null) 0f
                         else l.layoutInfo.visibleItemsInfo.firstOrNull { it.index == 0 }?.let { -it.offset.toFloat() } ?: Float.MAX_VALUE
                     }
-                    KindSwitch(
-                        pager, kinds, counts,
-                        Modifier.align(Alignment.TopStart).padding(top = QuickBarSpace + SWITCH_GAP, start = 16.dp)
-                            .graphicsLayer {
-                                val f = pager.currentPageOffsetFraction
-                                val here = scrolled(kinds[pager.currentPage])
-                                val other = kinds.getOrNull(pager.currentPage + if (f > 0f) 1 else -1)?.let(scrolled) ?: here
-                                // Hidden only once it has scrolled fully off the top (0.94.28). 0.94.19 hid it after its
-                                // own height, but it starts [SWITCH_GAP] + the search bar's room down: a page lined up
-                                // under the top bar by a swipe (0.94.14) left an empty band where the line belonged.
-                                // Under the search bar it needs nothing: the bar is opaque and drawn over it.
-                                val off = (QuickBarSpace + SWITCH_GAP).toPx() + size.height
-                                val y = (here + (other - here) * kotlin.math.abs(f)).coerceAtMost(off + 1f)
-                                translationY = -y
-                                alpha = if (y >= off) 0f else 1f
-                            },
-                    ) { i -> scope.launch { pager.animateScrollToPage(i) } }
+                    // Each page carries its own copy of the line (0.94.32, the owner: swiping from a scrolled list to one
+                    // at its top showed the line only once the swipe had settled, "spawning" in front of him). A copy sits
+                    // where its own page has it and is drawn only over the part of the screen that page covers, so the
+                    // incoming page brings its line already in place. When both pages are at the same height the two
+                    // copies meet edge to edge and read as one line that stays put, as before. Only the settled page's
+                    // copy is composed when nothing is moving, so a hidden copy never catches a tap.
+                    val showing by remember {
+                        derivedStateOf {
+                            val f = pager.currentPageOffsetFraction
+                            val c = pager.currentPage
+                            if (f == 0f) listOf(c) else listOf(c, c + if (f > 0f) 1 else -1).filter { it in kinds.indices }
+                        }
+                    }
+                    showing.forEach { i ->
+                        androidx.compose.runtime.key(i) {
+                            Box(
+                                Modifier.align(Alignment.TopStart).fillMaxWidth().padding(top = QuickBarSpace + SWITCH_GAP)
+                                    .graphicsLayer {
+                                        // Hidden only once it has scrolled fully off the top (0.94.28); under the search
+                                        // bar it needs nothing, the bar is opaque and drawn over it.
+                                        val off = (QuickBarSpace + SWITCH_GAP).toPx() + size.height
+                                        val y = scrolled(kinds[i]).coerceAtMost(off + 1f)
+                                        translationY = -y
+                                        alpha = if (y >= off) 0f else 1f
+                                    }
+                                    .drawWithContent {
+                                        val left = (i - (pager.currentPage + pager.currentPageOffsetFraction)) * size.width
+                                        clipRect(left = left, right = left + size.width) { this@drawWithContent.drawContent() }
+                                    },
+                            ) {
+                                KindSwitch(pager, kinds, counts, Modifier.padding(start = 16.dp), active = i == pager.currentPage) { j ->
+                                    scope.launch { pager.animateScrollToPage(j) }
+                                }
+                            }
+                        }
+                    }
                     // One scrollbar for the page in view, over the pager (0.94.28): drawn inside a page it never showed.
                     val shownKind = kinds[pager.currentPage]
                     lists[shownKind]?.let { l ->
@@ -380,6 +404,7 @@ private fun KindSwitch(
     kinds: List<Kind>,
     counts: Map<Kind, Int>,
     modifier: Modifier,
+    active: Boolean = true,
     onTap: (Int) -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
@@ -395,6 +420,7 @@ private fun KindSwitch(
                     .clickable(
                         interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
                         indication = null,
+                        enabled = active,
                         onClickLabel = kindName(k),
                     ) { onTap(i) }
                     // 8 dp either side widens the tap target; the first word's text still starts at CONTENT_INSET.
@@ -521,8 +547,19 @@ private fun BoxScope.WatchlistList(
             if (!searching) ix.item("end") { if (seg == Kind.TV) EndCount(0, cells.size, GRID_INSET) else EndCount(cells.size, 0, GRID_INSET) }
             return@LazyColumn
         }
+        // Groups whose rows say what they are go unheaded (0.94.32, the owner: "Films 36" over "Pinned" read as two
+        // lines of text stacked; the Diary has its card between). Watching rows carry "S2 · E3" and when you moved on,
+        // pinned rows their coral pin, so they sit right under Films / Shows like the Diary's card: 16 dp under the
+        // line's text (it ends 4 dp above the list's padded top, so 12 here), 16 dp between two such groups. Their
+        // scrollbar marks stay. Month and IMDb headings stay: they're what those sorts tell you.
+        var lead = true
+        fun gap(key: String, mark: String?) {
+            val h = if (lead) 12.dp else 16.dp
+            lead = false
+            ix.header(key, mark) { Spacer(Modifier.height(h)) }
+        }
         if (watching.isNotEmpty()) {
-            ix.header("h:watching", "Watching") { heading("Watching") }
+            gap("h:watching", "Watching")
             val today = LocalDate.now()
             fun since(w: Watch) = Spotlight.since(java.time.Instant.ofEpochMilli(w.updatedAt).atZone(java.time.ZoneId.systemDefault()).toLocalDate(), today)
             watching.forEachIndexed { i, (w, t) ->
@@ -532,10 +569,9 @@ private fun BoxScope.WatchlistList(
             }
         }
         groups.forEach { (label, titles) ->
-            if (label != null) {
-                ix.header("h:$label", label) { heading(label) }
-            } else {
-                ix.item("pad:$label") { Spacer(Modifier.height(8.dp)) }
+            when (label) {
+                PINNED, null -> gap("h:$label", label)
+                else -> { lead = false; ix.header("h:$label", label) { heading(label) } }
             }
             // Rows sit in one Material list group (big corners at its ends, small between, 2 dp apart).
             titles.forEachIndexed { i, t ->
