@@ -41,12 +41,12 @@ class OldMemosTest {
     }
 
     @Test fun messageSaysWhatHappened() {
-        assertEquals("Converted 12 old memos to the new format, saved 3.1 MB", OldMemos.message(OldMemos.Report(12, 3_140_000, 0, 0)))
-        assertEquals("Converted 1 old memo to the new format, saved 40 KB", OldMemos.message(OldMemos.Report(1, 40_500, 0, 0)))
+        assertEquals("Converted 12 old memos to the new format, saved 3.1 MB.", OldMemos.message(OldMemos.Report(12, 3_140_000, 0, 0)))
+        assertEquals("Converted 1 old memo to the new format, saved 40 KB. Google Drive has the new files.", OldMemos.message(OldMemos.Report(1, 40_500, 0, 0, OldMemos.InDrive.UPLOADED)))
         assertEquals("No old memos to convert: they're all in the new format", OldMemos.message(OldMemos.Report(0, 0, 0, 0)))
         assertEquals(
-            "Converted 2 old memos to the new format, saved 1.0 MB. 1 old memo couldn't be converted and stays as it was",
-            OldMemos.message(OldMemos.Report(2, 1_000_000, 1, 0)),
+            "Converted 2 old memos to the new format, saved 1.0 MB. 1 old memo couldn't be converted and stays as it was. Google Drive will get the new files at its next sync.",
+            OldMemos.message(OldMemos.Report(2, 1_000_000, 1, 0, OldMemos.InDrive.LATER)),
         )
     }
 }

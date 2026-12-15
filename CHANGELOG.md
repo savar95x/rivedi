@@ -1,5 +1,8 @@
 # Changelog
 
+## [0.94.56] - 2026-12-15
+- Force migration v1: when you open Rivedi, every old voice memo is converted to the new format, including memos that are only in your Google Drive, which are downloaded first. A big banner at the top shows each step (downloading, converting, uploading to Drive) with a progress bar, then says what it did, for example "Converted 12 old memos to the new format, saved 3.1 MB. Google Drive has the new files." Tap Close to hide it. It replaces 0.94.52's short message at the bottom, and a later version removes it.
+
 ## [0.94.55] - 2026-12-15
 - Rewind adds your rhythm: a square for each day you watched over the last six months (the last year for All time), today in coral, your longest run of days in a row, and the weekday you watch most.
 - Watchlist on Rewind: how many you added, how many you watched from it, how long a film usually waits before you watch it, and the title that has waited longest (tap it to open it).

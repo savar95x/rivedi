@@ -296,13 +296,9 @@ fun RivediRoot(
         Bg.scope.launch { kotlinx.coroutines.delay(4000); Shows.fillRuntimes(Store.titles.values.toList()) }
         // Every poster's colours, worked out once and kept, so a film's page opens already lit (0.50).
         Bg.scope.launch(kotlinx.coroutines.Dispatchers.IO) { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) { Store.sharpenPosters() }; Glow.sweep(ctx) }
-        // Voice memos from before 0.8 (AAC .m4a) move to today's Opus .ogg, one at a time (0.94.50).
-        // It says what it did once (0.94.52), so you can tell it ran.
-        Bg.scope.launch(kotlinx.coroutines.Dispatchers.IO) {
-            kotlinx.coroutines.delay(3000)
-            val msg = runCatching { OldMemos.runAndTell(ctx) }.getOrNull()
-            if (msg != null) kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) { nav.toast(msg) }
-        }
+        // Force migration v1 (0.94.56, temporary): every voice memo from before 0.8 (AAC .m4a), on this phone or only in
+        // Drive, moves to today's Opus .ogg, with a big banner at the top (MigrationBanner) saying how it's going.
+        Bg.scope.launch(kotlinx.coroutines.Dispatchers.IO) { runCatching { OldMemos.force(ctx) } }
     }
 
     BackHandler(enabled = stack.isEmpty() && tab != Tab.DIARY) { tab = Tab.DIARY }
@@ -458,6 +454,8 @@ fun RivediRoot(
                 }
             }
         }
+        // Force migration v1 (0.94.56, temporary): over every screen and layer.
+        if (!preview) MigrationBanner()
     }
 }
 

@@ -258,6 +258,10 @@ object Drive {
         }
     }
 
+    /** True when Drive holds every one of [names] (as this phone last saw it), for force migration v1 (OldMemos). */
+    internal fun uploaded(ctx: Context, names: Collection<String>): Boolean =
+        runCatching { loadIndex(ctx).files.keys.containsAll(names) }.getOrDefault(false)
+
     /** A memo removed on this phone: its copy in Drive goes at the next sync. */
     fun forget(names: Collection<String>) {
         val c = app ?: return
