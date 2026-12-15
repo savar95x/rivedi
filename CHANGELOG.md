@@ -1,5 +1,8 @@
 # Changelog
 
+## [0.94.76] - 2026-12-15
+- Tap the Google Drive row in Settings to sync now; the space it takes is measured again once the sync is done. The switch, after a thin line, still turns Google Drive on or off.
+
 ## [0.94.75] - 2026-12-15
 - Rewind: Shuffle and Share on the line card are see-through round buttons that sit on any glow.
 - Rewind: the year card drops its divider and "Your year in full" row; a chevron by the sentence shows the card opens the year page.

@@ -7,6 +7,9 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -113,7 +116,8 @@ fun SettingsScreen(onBack: (() -> Unit)? = null) {
     }
     LaunchedEffect(Unit) { if (!SpeechSupport.checked) SpeechSupport.refresh(ctx) }
     // How much of the user's Drive Rivedi takes: the last figure shows at once, a fresh one replaces it.
-    LaunchedEffect(Drive.on) { if (Drive.on) Drive.measure(ctx) }
+    // 0.94.76: and again after every sync, so a tap on the Google Drive row shows the new figure when it's done.
+    LaunchedEffect(Drive.on, Drive.lastSync) { if (Drive.on) Drive.measure(ctx) }
 
     Page("Settings", onBack = onBack, serif = true) { pad ->
     Column(Modifier.fillMaxSize().padding(pad).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 40.dp)) {
@@ -151,6 +155,8 @@ fun SettingsScreen(onBack: (() -> Unit)? = null) {
                         else -> listOf(Drive.email, "Synced ${Fmt.ago(Drive.lastSync)}").filter { it.isNotBlank() }.joinToString("\n")
                     }, space(ctx).takeIf { Drive.on }).joinToString("\n"),
                     Drive.on,
+                    // 0.94.76, the owner's ask: a tap on the row syncs now (and measures again); the switch turns it on or off.
+                    onTap = { if (Drive.on) { driveMessage = null; Drive.syncSoon(ctx) } else connectDrive() },
                 ) { want ->
                     driveMessage = null
                     if (!want) Drive.disconnect(ctx) else connectDrive()
@@ -320,7 +326,36 @@ private fun SettingRow(icon: ImageVector, title: String, line: String?, onClick:
 
 /** A row with a switch; the whole row toggles. */
 @Composable
-private fun SettingSwitch(icon: ImageVector, title: String, line: String?, checked: Boolean, onChange: (Boolean) -> Unit) {
+private fun SettingSwitch(
+    icon: ImageVector, title: String, line: String?, checked: Boolean,
+    onTap: (() -> Unit)? = null, onChange: (Boolean) -> Unit,
+) {
+    if (onTap != null) {
+        // Android's split switch: the row does its own thing, a hairline, then the switch on its own.
+        Row(Modifier.fillMaxWidth().heightIn(min = 68.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                Modifier.weight(1f).clickable(onClick = onTap)
+                    .padding(start = CONTENT_INSET, end = 12.dp, top = 12.dp, bottom = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                SettingIcon(icon)
+                Spacer(Modifier.width(18.dp))
+                SettingText(title, line)
+            }
+            Box(Modifier.width(1.dp).height(32.dp).background(MaterialTheme.colorScheme.outlineVariant))
+            Box(
+                Modifier.toggleable(value = checked, role = Role.Switch, onValueChange = onChange)
+                    .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 12.dp),
+            ) {
+                Switch(
+                    checked = checked,
+                    onCheckedChange = null,
+                    thumbContent = if (checked) ({ Icon(Icons.Rounded.Check, contentDescription = null, modifier = Modifier.size(SwitchDefaults.IconSize)) }) else null,
+                )
+            }
+        }
+        return
+    }
     Row(
         Modifier.fillMaxWidth().heightIn(min = 68.dp)
             .toggleable(value = checked, role = Role.Switch, onValueChange = onChange)
