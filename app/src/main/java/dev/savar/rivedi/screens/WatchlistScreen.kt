@@ -566,11 +566,11 @@ private fun WatchingRow(t: Title, w: Watch, since: String, shape: androidx.compo
     val corners = rememberCorners(shape)
     Box(modifier) {
         // 0.94.31: the Diary's action pill, as on every List row.
-        WatchingRowContent(t, w, since, shape, Modifier.liftAnchor(anchor, lifted).liftDrag(nav, key, anchor), open) {
+        WatchingRowContent(t, w, since, shape, Modifier.liftAnchor(anchor, lifted).liftDrag(nav, key, anchor), open, onLongClick = {
             nav.lift(haptics, PeekSpec(key, null, t, anchor.rect, LiftShape(corners, ROW_LIFT_CORNERS), 1.03f, watchingPeek(nav, t, w, since), open, PeekAnchor.PILL) { _, o ->
                 LiftedRow(t) { color, tint -> WatchingRowContent(t, w, since, androidx.compose.ui.graphics.RectangleShape, Modifier, o, null, color, tint) }
             })
-        }
+        })
     }
 }
 
@@ -688,11 +688,11 @@ private fun WatchlistItem(t: Title, view: ListView, modifier: Modifier, shape: a
                 val lifted = nav.isLifted(key)
                 val corners = rememberCorners(shape)
                 // 0.94.31, the owner: the Diary's action pill (lighter row lit by the poster, Pin · Log · Remove over it).
-                TitleRow(t, shape, if (lifted) null else key, onClick, Modifier.liftAnchor(anchor, lifted).liftDrag(nav, key, anchor)) {
+                TitleRow(t, shape, if (lifted) null else key, onClick, Modifier.liftAnchor(anchor, lifted).liftDrag(nav, key, anchor), onLongClick = {
                     nav.lift(haptics, PeekSpec(key, key, t, anchor.rect, LiftShape(corners, ROW_LIFT_CORNERS), 1.03f, watchlistPeek(nav, t), onClick, PeekAnchor.PILL) { sh, open ->
                         LiftedRow(t) { color, tint -> TitleRow(t, androidx.compose.ui.graphics.RectangleShape, sh, open, Modifier, null, color, tint) }
                     })
-                }
+                })
             }
             ListView.GALLERY -> GalleryTile(t, Modifier.fillMaxWidth(), shared = "w:" + t.id, peek = { watchlistPeek(nav, t) }, onClick = onClick)
         }
