@@ -5,7 +5,8 @@ import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 
-class HttpStatusException(val code: Int, val body: String = "") : IOException("HTTP $code")
+/** [retryAfter]: seconds from a 429 / 503's Retry-After header, when it gives a number. */
+class HttpStatusException(val code: Int, val body: String = "", val retryAfter: Long? = null) : IOException("HTTP $code")
 
 /** Plain HttpURLConnection: a few small JSON calls and poster downloads, no need for a client library. */
 object Http {
@@ -59,7 +60,7 @@ object Http {
     fun bytes(url: String): ByteArray {
         val c = open(url, emptyMap())
         try {
-            if (c.responseCode != 200) throw HttpStatusException(c.responseCode)
+            if (c.responseCode != 200) throw HttpStatusException(c.responseCode, retryAfter = c.getHeaderField("Retry-After")?.trim()?.toLongOrNull())
             return c.inputStream.use { it.readBytes() }
         } finally {
             c.disconnect()
@@ -69,7 +70,7 @@ object Http {
     fun download(url: String, dest: File) {
         val c = open(url, emptyMap())
         try {
-            if (c.responseCode != 200) throw HttpStatusException(c.responseCode)
+            if (c.responseCode != 200) throw HttpStatusException(c.responseCode, retryAfter = c.getHeaderField("Retry-After")?.trim()?.toLongOrNull())
             val tmp = File(dest.parentFile, dest.name + ".part")
             c.inputStream.use { input -> tmp.outputStream().use { input.copyTo(it) } }
             if (!tmp.renameTo(dest)) {

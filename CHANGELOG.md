@@ -1,5 +1,8 @@
 # Changelog
 
+## [0.94.49] - 2026-12-15
+- Posters that stayed blank after 0.94.48 load again. When Wikipedia's image server asks Rivedi to slow down, Rivedi now waits and tries again instead of giving up on the poster for ten minutes.
+
 ## [0.94.48] - 2026-12-15
 - Posters take far less space; the cache never grows past 100 MB.
 

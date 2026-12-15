@@ -122,7 +122,7 @@ object Images {
         }
         PosterDisk.remove(f)
         val raw = File(f.parentFile, f.name + ".raw")
-        gate.withPermit { runCatching { Http.download(url, raw) } }
+        fetch { Http.download(url, raw) }
         val ok = raw.exists() && runCatching { shrink(raw, f) }.getOrDefault(false)
         raw.delete()
         if (!ok) {
@@ -134,11 +134,38 @@ object Images {
     }
 
     private suspend fun fresh(f: File, url: String, px: Int): Bitmap? {
-        val bytes = gate.withPermit { runCatching { Http.bytes(url) }.getOrNull() }
+        val bytes = fetch { Http.bytes(url) }
         if (bytes != null) runCatching { decode(bytes, px) }.getOrNull()?.let { return it }
         // Offline or a hiccup: the stored copy, if there is one, beats no poster. Read only, nothing written.
         return if (f.exists() && f.length() > 0) runCatching { decode(f, px) }.getOrNull() else null
     }
+
+    // Until when every poster download waits (0.94.49): set by a "slow down" reply (429 / 503) from the image host.
+    @Volatile private var pausedUntil = 0L
+
+    /**
+     * One download, at most four at a time. Wikimedia answers an app that asks for many images quickly with 429
+     * ("too many requests"): then every download pauses for the time it asks (or a few seconds) and this one tries
+     * again, up to [TRIES] times, instead of counting the poster as failed for ten minutes (0.94.48's missing posters).
+     */
+    private suspend fun <T : Any> fetch(get: () -> T): T? {
+        repeat(TRIES) { attempt ->
+            val wait = pausedUntil - System.currentTimeMillis()
+            if (wait > 0) kotlinx.coroutines.delay(wait)
+            val r = gate.withPermit { runCatching { get() } }
+            r.getOrNull()?.let { return it }
+            val e = r.exceptionOrNull() as? HttpStatusException ?: return null
+            if (e.code != 429 && e.code != 503) return null
+            pausedUntil = maxOf(pausedUntil, System.currentTimeMillis() + backoffMs(e.retryAfter, attempt))
+        }
+        return null
+    }
+
+    private const val TRIES = 5
+
+    /** Pure (tested): the wait after a slow-down reply: the host's Retry-After, else 2, 4, 8… s; 1 to 30 s. */
+    internal fun backoffMs(retryAfter: Long?, attempt: Int): Long =
+        ((retryAfter ?: (2L shl attempt.coerceIn(0, 4))) * 1000).coerceIn(1_000L, 30_000L)
 
     /** The raw download → [STORED_PX] wide (never upscaled) WebP at [dest]. */
     private fun shrink(raw: File, dest: File): Boolean {

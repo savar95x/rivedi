@@ -2,8 +2,11 @@ package dev.savar.rivedi
 
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
 
 /** The poster cache's trim order (0.94.48): files of no journal title first, then journal posters, oldest used first. */
+@RunWith(RobolectricTestRunner::class) // Images (backoffMs) holds Android caches
 class PosterDiskTest {
     private val mb = 1_000_000L
     private fun e(name: String, size: Long, used: Long) = PosterDisk.Entry(name, size * mb, used)
@@ -40,5 +43,13 @@ class PosterDiskTest {
     @Test fun fileNamesMatchTheCache() {
         val url = "https://upload.wikimedia.org/wikipedia/en/b/bc/Interstellar_film_poster.jpg"
         assertEquals("${url.hashCode().toUInt()}.img", PosterDisk.name(url))
+    }
+
+    @Test fun slowDownWaits() {
+        // The host's Retry-After wins; without one, 2, 4, 8, 16 s; always within 1 to 30 s.
+        assertEquals(11_000L, Images.backoffMs(11, 0))
+        assertEquals(listOf(2_000L, 4_000L, 8_000L, 16_000L, 30_000L), (0..4).map { Images.backoffMs(null, it) })
+        assertEquals(1_000L, Images.backoffMs(0, 0))
+        assertEquals(30_000L, Images.backoffMs(600, 0))
     }
 }
