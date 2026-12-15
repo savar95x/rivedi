@@ -1,5 +1,8 @@
 # Changelog
 
+## [0.94.80] - 2026-12-15
+- Settings: the Google Drive row is one line again, your account, like every other row. Under it, a slim strip shows when it last synced on the left and the space it takes in your Drive on the right. Tap the row or the strip to sync now; the sync icon turns while it runs.
+
 ## [0.94.79] - 2026-12-15
 - Rewind: the line card gives the film its own line and puts the day it was kept under it, with room before Shuffle.
 - Rewind: the taste stats and the Watchlist's longest-waiting title are laid out like Diary rows: one poster, the answer, one muted line.

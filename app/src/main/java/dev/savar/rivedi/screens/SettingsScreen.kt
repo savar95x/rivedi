@@ -7,6 +7,13 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.material.icons.rounded.Sync
+import androidx.compose.ui.draw.rotate
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.height
@@ -140,23 +147,22 @@ fun SettingsScreen(onBack: (() -> Unit)? = null) {
         SettingsHeading("Sync")
         Group {
             item {
-                SettingSwitch(
-                    Icons.Rounded.CloudSync,
-                    "Google Drive",
-                    // 0.94.69, the owner's ask: one row. The account, then when it synced, then the space Rivedi takes there, each on its own line.
-                    listOfNotNull(when {
-                        driveMessage != null -> driveMessage
-                        !Drive.on -> "Off · everything stays on this phone"
+                // 0.94.80, the owner's ask: the row read as three stacked lines. Now the row says who it syncs as, one
+                // line like every other row, and a slim strip under it says how sync stands and what it takes in Drive.
+                DriveRow(
+                    line = if (!Drive.on) driveMessage ?: "Off · everything stays on this phone" else Drive.email.ifBlank { "Connected" },
+                    status = when {
+                        driveMessage != null -> driveMessage!!
                         Drive.needsConsent -> "Paused · approve again"
                         Drive.waitingForWifi -> "Waiting for Wi-Fi"
                         Drive.busy -> "Syncing…"
-                        Drive.error != null -> Drive.error
-                        Drive.lastSync == 0L -> listOf(Drive.email, "Starting").filter { it.isNotBlank() }.joinToString("\n")
-                        else -> listOf(Drive.email, "Synced ${Fmt.ago(Drive.lastSync)}").filter { it.isNotBlank() }.joinToString("\n")
-                    }, space(ctx).takeIf { Drive.on }).joinToString("\n"),
-                    Drive.on,
-                    // 0.94.76, the owner's ask: a tap on the row syncs now (and measures again); the switch turns it on or off.
-                    onTap = { if (Drive.on) { driveMessage = null; Drive.syncSoon(ctx) } else connectDrive() },
+                        Drive.error != null -> Drive.error!!
+                        Drive.lastSync == 0L -> "Starting"
+                        else -> "Synced ${Fmt.ago(Drive.lastSync)}"
+                    },
+                    space = space(ctx),
+                    // 0.94.76: a tap on the row (or the strip) syncs now and measures again; the switch turns it on or off.
+                    onSync = { if (Drive.on) { driveMessage = null; Drive.syncSoon(ctx) } else connectDrive() },
                 ) { want ->
                     driveMessage = null
                     if (!want) Drive.disconnect(ctx) else connectDrive()
@@ -306,7 +312,7 @@ private fun RowScope.SettingText(title: String, line: String?) {
     Column(Modifier.weight(1f)) {
         Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
         if (!line.isNullOrBlank()) {
-            Text(line, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 3, overflow = TextOverflow.Ellipsis)
+            Text(line, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
     }
 }
@@ -328,34 +334,8 @@ private fun SettingRow(icon: ImageVector, title: String, line: String?, onClick:
 @Composable
 private fun SettingSwitch(
     icon: ImageVector, title: String, line: String?, checked: Boolean,
-    onTap: (() -> Unit)? = null, onChange: (Boolean) -> Unit,
+    onChange: (Boolean) -> Unit,
 ) {
-    if (onTap != null) {
-        // Android's split switch: the row does its own thing, a hairline, then the switch on its own.
-        Row(Modifier.fillMaxWidth().heightIn(min = 68.dp), verticalAlignment = Alignment.CenterVertically) {
-            Row(
-                Modifier.weight(1f).clickable(onClick = onTap)
-                    .padding(start = CONTENT_INSET, end = 12.dp, top = 12.dp, bottom = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                SettingIcon(icon)
-                Spacer(Modifier.width(18.dp))
-                SettingText(title, line)
-            }
-            Box(Modifier.width(1.dp).height(32.dp).background(MaterialTheme.colorScheme.outlineVariant))
-            Box(
-                Modifier.toggleable(value = checked, role = Role.Switch, onValueChange = onChange)
-                    .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 12.dp),
-            ) {
-                Switch(
-                    checked = checked,
-                    onCheckedChange = null,
-                    thumbContent = if (checked) ({ Icon(Icons.Rounded.Check, contentDescription = null, modifier = Modifier.size(SwitchDefaults.IconSize)) }) else null,
-                )
-            }
-        }
-        return
-    }
     Row(
         Modifier.fillMaxWidth().heightIn(min = 68.dp)
             .toggleable(value = checked, role = Role.Switch, onValueChange = onChange)
@@ -371,6 +351,67 @@ private fun SettingSwitch(
             onCheckedChange = null,
             thumbContent = if (checked) ({ Icon(Icons.Rounded.Check, contentDescription = null, modifier = Modifier.size(SwitchDefaults.IconSize)) }) else null,
         )
+    }
+}
+
+/**
+ * The Google Drive row (0.94.80): the account on one line like every other row, the split switch, and, while it's
+ * on, a slim strip under it aligned with the text: how sync stands on the left (the sync icon turns while it runs),
+ * what Rivedi takes in Drive on the right. The row and the strip both sync now; the switch turns sync on or off.
+ */
+@Composable
+private fun DriveRow(line: String, status: String, space: String?, onSync: () -> Unit, onChange: (Boolean) -> Unit) {
+    val on = Drive.on
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    Column(Modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 68.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                Modifier.weight(1f).clickable(onClick = onSync)
+                    .padding(start = CONTENT_INSET, end = 12.dp, top = 12.dp, bottom = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                SettingIcon(Icons.Rounded.CloudSync)
+                Spacer(Modifier.width(18.dp))
+                SettingText("Google Drive", line)
+            }
+            Box(Modifier.width(1.dp).height(32.dp).background(MaterialTheme.colorScheme.outlineVariant))
+            Box(
+                Modifier.toggleable(value = on, role = Role.Switch, onValueChange = onChange)
+                    .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 12.dp),
+            ) {
+                Switch(
+                    checked = on,
+                    onCheckedChange = null,
+                    thumbContent = if (on) ({ Icon(Icons.Rounded.Check, contentDescription = null, modifier = Modifier.size(SwitchDefaults.IconSize)) }) else null,
+                )
+            }
+        }
+        if (!on) return@Column
+        val textStart = CONTENT_INSET + 22.dp + 18.dp
+        Box(
+            Modifier.padding(start = textStart, end = 20.dp).fillMaxWidth().height(1.dp)
+                .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+        )
+        Row(
+            Modifier.fillMaxWidth().clickable(onClick = onSync)
+                .padding(start = textStart, end = 20.dp, top = 11.dp, bottom = 13.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            val turn = if (Drive.busy) {
+                val spin = rememberInfiniteTransition(label = "sync")
+                spin.animateFloat(0f, -360f, infiniteRepeatable(tween(1100, easing = LinearEasing)), label = "turn").value
+            } else 0f
+            Icon(Icons.Rounded.Sync, contentDescription = null, tint = muted, modifier = Modifier.size(16.dp).rotate(turn))
+            Spacer(Modifier.width(8.dp))
+            Text(
+                status, style = MaterialTheme.typography.bodySmall, color = muted,
+                maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
+            )
+            if (space != null) {
+                Spacer(Modifier.width(12.dp))
+                Text(space, style = MaterialTheme.typography.bodySmall, color = muted, maxLines = 1, softWrap = false)
+            }
+        }
     }
 }
 
