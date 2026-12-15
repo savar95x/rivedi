@@ -25,7 +25,6 @@ data class Settings(
     /** Saved setups. */
     val presets: List<Preset> = emptyList(),
 ) {
-    val dimensions: List<Dimension> get() = Watching.DIMENSIONS.map { d -> options[d.id]?.let { d.copy(options = it) } ?: d }
     val activeAxes: List<AxisDef> get() = axes.filter { it.on }
     /** The headline score: the first one in your list (Engagement unless you move another up). */
     val headline: AxisDef? get() = activeAxes.firstOrNull()
@@ -308,13 +307,6 @@ object Store {
     /** Every line you've kept, newest first, with its title. */
     fun lines(): List<Pair<Title, Line>> =
         titles.values.filter { !it.deleted }.flatMap { t -> t.lines.map { t to it } }.sortedByDescending { it.second.createdAt }
-
-    fun setNote(id: String, note: String) {
-        val t = titles[id] ?: return
-        if (t.note == note) return
-        titles = titles + (id to t.copy(note = note, updatedAt = System.currentTimeMillis()))
-        changed()
-    }
 
     fun saveWatch(w: Watch) {
         val now = System.currentTimeMillis()

@@ -292,8 +292,6 @@ private class Placement {
     var edge: Float? = null
 }
 
-/** The action pill (0.94.1, list rows): fully round, 6 dp inside, 44 dp buttons, so 56 dp tall. */
-private val ACTION_PILL_HEIGHT = 56.dp
 private val ACTION_PILL_GAP = 10.dp
 /** The tabs' bar at the bottom (56 dp and its hairline), and a collapsed top bar: what a lifted row must clear. */
 private val PEEK_TAB_BAR = 57.dp

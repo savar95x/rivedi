@@ -4,7 +4,6 @@ import android.content.Context
 import android.graphics.Bitmap
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -98,20 +97,6 @@ fun rememberGlow(t: Title?): List<Color> {
     val raw = Glow.now(t)
     if (raw.isEmpty() && t != null && !preview) LaunchedEffect(t.id, t.poster) { Glow.ensure(ctx, t) }
     return raw.map { Glow.tone(it) }
-}
-
-/**
- * The glow, drawn behind a page or a card: the film's colour from the top, fading into the page by [reach] of the
- * height (then holding at [floor] of its strength, for a page lit faintly all the way down), and its second colour
- * from the top right. Only gradients, so it costs nothing per frame.
- */
-@Composable
-fun FilmGlow(colors: List<Color>, modifier: Modifier = Modifier, strength: Float = 1f, reach: Float = 0.7f, floor: Float = 0f) {
-    val shown by animateFloatAsState(if (colors.isEmpty()) 0f else 1f, tween(450), label = "glow")
-    val a = GLOW_DARK * strength
-    val main = colors.firstOrNull() ?: Color.Transparent
-    val second = colors.getOrNull(1) ?: main
-    Box(modifier.drawBehind { if (shown > 0f) drawGlow(main, second, a * shown, reach, floor) })
 }
 
 /** The same, as a modifier: the glow drawn behind whatever this modifies, fixed to its bounds (a list scrolls over it). */

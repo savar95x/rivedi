@@ -594,9 +594,6 @@ object Player {
         progress = fraction.coerceIn(0f, 1f)
     }
 
-    /** Back or forward by [deltaMs]. */
-    fun skip(deltaMs: Int) = seek((positionMs + deltaMs).toFloat() / durationMs)
-
     fun stop() {
         queue = emptyList()
         playingAll = null

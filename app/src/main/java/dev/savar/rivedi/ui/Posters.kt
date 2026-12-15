@@ -5,7 +5,6 @@ package dev.savar.rivedi
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
-import android.os.Build
 import android.util.LruCache
 import kotlin.math.roundToInt
 import androidx.compose.animation.Crossfade

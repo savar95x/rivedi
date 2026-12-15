@@ -1,5 +1,8 @@
 # Changelog
 
+## [0.94.22] - 2026-12-15
+- Under the hood: about 800 lines of unused code removed and the source sorted into folders. Nothing you can see or use has changed, and your journal, memos and Drive sync are untouched.
+
 ## [0.94.21] - 2026-12-15
 - Back to 0.94.19's sizes and spacing in the Diary and Watchlist: 0.94.20's type pass made everything too small.
 

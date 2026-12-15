@@ -14,7 +14,6 @@ import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.text.withLink
-import androidx.compose.ui.text.withStyle
 import androidx.compose.material.icons.rounded.Replay
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.ui.graphics.graphicsLayer
@@ -25,65 +24,30 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.material.icons.rounded.ExpandMore
-import androidx.compose.material.icons.rounded.ExpandLess
-import androidx.compose.material3.LocalContentColor
-import androidx.compose.material3.Slider
-import androidx.compose.material.icons.rounded.CloudDownload
-import androidx.compose.material.icons.rounded.Forward10
-import androidx.compose.material.icons.rounded.Replay10
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.draw.alpha
-import androidx.compose.material3.VerticalDivider
 import androidx.compose.foundation.layout.IntrinsicSize
-import kotlinx.coroutines.delay
-import androidx.compose.material.icons.rounded.AutoAwesome
 import android.content.Context
 import android.net.Uri
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
-import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
-import androidx.compose.material.icons.automirrored.rounded.StickyNote2
-import androidx.compose.material.icons.rounded.DataObject
-import androidx.compose.material.icons.rounded.Movie
-import androidx.compose.material.icons.rounded.PlayCircle
-import androidx.compose.material.icons.rounded.Theaters
-import androidx.compose.material3.FilledTonalIconButton
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
-import androidx.compose.material3.LoadingIndicator
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.runtime.produceState
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -92,7 +56,6 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -104,7 +67,6 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.MoreVert
-import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Link
@@ -121,7 +83,6 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -137,10 +98,8 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.text.font.FontStyle
-import androidx.compose.material.icons.rounded.LiveTv
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -572,15 +531,17 @@ private fun PrimaryAction(t: Title, watches: List<Watch>, modifier: Modifier = M
     }
 }
 
+/** "Fri 11 Dec 2026", "Watching since …" or "Stopped at …": when a watch was, alone. */
+private fun watchWhen(w: Watch): String = when {
+    w.watching && w.stoppedAt != null -> "Stopped at " + Shows.progress(w).label
+    w.watching -> "Watching since " + (if (w.dated) Fmt.day(w.date) else Fmt.watched(w, long = false))
+    w.dated -> CARD_DAY.format(w.date)
+    else -> Fmt.watched(w, long = false)
+}
+
 /** When a watch was, for its card or row: "Fri 11 Dec 2026", "Watching since …", with the part of a show and Rewatch. */
 internal fun entryDate(t: Title, w: Watch): String {
-    val date = when {
-        w.watching && w.stoppedAt != null -> "Stopped at " + Shows.progress(w).label
-        w.watching -> "Watching since " + (if (w.dated) Fmt.day(w.date) else Fmt.watched(w, long = false))
-        w.dated -> CARD_DAY.format(w.date)
-        else -> Fmt.watched(w, long = false)
-    }
-    return listOfNotNull(date, Shows.part(w, t).takeIf { t.kind == Kind.TV && it.isNotBlank() }, "Rewatch".takeIf { Store.isRewatch(w) }).joinToString(" · ")
+    return listOfNotNull(watchWhen(w), Shows.part(w, t).takeIf { t.kind == Kind.TV && it.isNotBlank() }, "Rewatch".takeIf { Store.isRewatch(w) }).joinToString(" · ")
 }
 
 /** The latest entry: score and date, a share button, what you said, the memos. Tap for the whole entry. */
@@ -902,14 +863,8 @@ fun WatchCard(
                         }
                     }
                     // When, small and muted ("Tue 24 Nov 2026"), with what part of a show and whether it was a rewatch.
-                    val date = when {
-                        w.watching && w.stoppedAt != null -> "Stopped at " + Shows.progress(w).label
-                        w.watching -> "Watching since " + (if (w.dated) Fmt.day(w.date) else Fmt.watched(w, long = false))
-                        w.dated -> CARD_DAY.format(w.date)
-                        else -> Fmt.watched(w, long = false)
-                    }
                     Text(
-                        listOfNotNull(date, Shows.partWithEpisodes(w, t).takeIf { t.kind == Kind.TV && it.isNotBlank() }, "Rewatch".takeIf { Store.isRewatch(w) }).joinToString(" · "),
+                        listOfNotNull(watchWhen(w), Shows.partWithEpisodes(w, t).takeIf { t.kind == Kind.TV && it.isNotBlank() }, "Rewatch".takeIf { Store.isRewatch(w) }).joinToString(" · "),
                         style = if (head == null) MaterialTheme.typography.titleSmall else MaterialTheme.typography.labelLarge,
                         color = if (head == null) scheme.onSurface else scheme.onSurfaceVariant,
                     )
@@ -1057,116 +1012,6 @@ internal fun play(ctx: android.content.Context, nav: Nav, scope: kotlinx.corouti
     } else {
         scope.launch {
             if (Drive.fetch(ctx, m)) { onHere(); Player.toggle(ctx, m) } else nav.toast(Drive.error ?: "Couldn't get it from Drive")
-        }
-    }
-}
-
-/** A memo row for the log screen: play / pause, its length, and a scrubber while it's loaded. */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-fun MemoRow(m: Memo, number: Int? = null, onDelete: (() -> Unit)? = null, trailing: (@Composable () -> Unit)? = null) {
-    val ctx = LocalContext.current
-    val nav = LocalNav.current
-    val scope = rememberCoroutineScope()
-    var here by remember(m.file) { mutableStateOf(Store.memoFile(ctx, m).exists()) }
-    val loaded = Player.playing == m.file
-    val playing = loaded && !Player.paused
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh).animateContentSize()) {
-        Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 8.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (Drive.downloading == m.file) {
-                LoadingIndicator(Modifier.size(48.dp))
-            } else {
-                IconButton(onClick = { play(ctx, nav, scope, m, here) { here = true } }, enabled = here || Drive.on) {
-                    Icon(if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, if (playing) "Pause" else "Play")
-                }
-            }
-            Text(
-                (if (number != null) "Memo $number" else "Voice memo") + " · " + when {
-                    here -> Fmt.duration(m.durationMs)
-                    Drive.on -> Fmt.duration(m.durationMs) + " · in Drive"
-                    else -> "on another phone"
-                },
-                style = MaterialTheme.typography.bodyMedium,
-                color = if (here || Drive.on) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.weight(1f),
-            )
-            trailing?.invoke()
-            if (onDelete != null) IconButton(onClick = onDelete) { Icon(Icons.Rounded.Delete, "Delete memo") }
-        }
-        if (loaded) MemoScrubber(Modifier.padding(bottom = 4.dp))
-    }
-}
-
-/**
- * The memos of a watch, compact: one pill each ("▶ 1 · 3:49"), and one scrubber under them for whichever is
- * loaded, with 10-second jumps either side.
- */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalLayoutApi::class)
-@Composable
-fun Memos(memos: List<Memo>) {
-    val ctx = LocalContext.current
-    val nav = LocalNav.current
-    val scope = rememberCoroutineScope()
-    val scheme = MaterialTheme.colorScheme
-    Column(Modifier.animateContentSize(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            memos.forEachIndexed { i, m ->
-                var here by remember(m.file) { mutableStateOf(Store.memoFile(ctx, m).exists()) }
-                val loaded = Player.playing == m.file
-                val playing = loaded && !Player.paused
-                val enabled = here || Drive.on
-                Surface(
-                    onClick = { play(ctx, nav, scope, m, here) { here = true } },
-                    enabled = enabled,
-                    shape = RoundedCornerShape(50),
-                    color = if (loaded) scheme.secondaryContainer else scheme.surfaceContainerHigh,
-                    contentColor = if (loaded) scheme.onSecondaryContainer else scheme.onSurface,
-                ) {
-                    Row(Modifier.heightIn(min = 40.dp).padding(start = 10.dp, end = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                        if (Drive.downloading == m.file) {
-                            LoadingIndicator(Modifier.size(20.dp))
-                        } else {
-                            Icon(if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, if (playing) "Pause" else "Play", Modifier.size(20.dp))
-                        }
-                        Spacer(Modifier.width(6.dp))
-                        Text(
-                            listOfNotNull((i + 1).toString().takeIf { memos.size > 1 }, if (enabled) Fmt.duration(m.durationMs) else "on another phone").joinToString(" · "),
-                            style = MaterialTheme.typography.labelLarge,
-                            color = if (enabled) LocalContentColor.current else scheme.onSurfaceVariant,
-                        )
-                        if (!here && Drive.on && Drive.downloading != m.file) {
-                            Spacer(Modifier.width(6.dp))
-                            Icon(Icons.Rounded.CloudDownload, "In Drive", Modifier.size(16.dp), tint = scheme.onSurfaceVariant)
-                        }
-                    }
-                }
-            }
-        }
-        if (memos.any { it.file == Player.playing }) MemoScrubber()
-    }
-}
-
-/** Drag anywhere in the loaded memo, or jump 10 seconds back or forward. */
-@Composable
-fun MemoScrubber(modifier: Modifier = Modifier) {
-    var drag by remember { mutableStateOf<Float?>(null) }
-    val scheme = MaterialTheme.colorScheme
-    Column(modifier.fillMaxWidth()) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = { Player.skip(-10_000) }) { Icon(Icons.Rounded.Replay10, "Back 10 seconds") }
-            Slider(
-                value = drag ?: Player.progress,
-                onValueChange = { drag = it },
-                onValueChangeFinished = { drag?.let(Player::seek); drag = null },
-                modifier = Modifier.weight(1f),
-            )
-            IconButton(onClick = { Player.skip(10_000) }) { Icon(Icons.Rounded.Forward10, "Forward 10 seconds") }
-        }
-        Row(Modifier.fillMaxWidth().padding(horizontal = 52.dp)) {
-            val at = drag?.let { (it * Player.durationMs).toLong() } ?: Player.positionMs.toLong()
-            Text(Fmt.duration(at), style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant)
-            Spacer(Modifier.weight(1f))
-            Text(Fmt.duration(Player.durationMs.toLong()), style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant)
         }
     }
 }

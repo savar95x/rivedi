@@ -52,19 +52,19 @@ jobs:
           set -o pipefail
           gradle :app:assembleRelease --stacktrace 2>&1 | tee /tmp/build.log
 
-      # gh needs a token to read Actions logs; git doesn't. On failure, publish the log as branch "ci-log".
+      # gh needs a token to read Actions logs; git doesn't. On failure, publish the log as tag "ci-log" (not a branch).
       - name: Publish failure log
         if: failure()
         run: |
           mkdir -p /tmp/log && cp /tmp/build.log /tmp/log/build.log 2>/dev/null || true
           cd /tmp/log
           echo "${{ github.sha }}" > SHA
-          git init -q -b ci-log
+          git init -q -b out
           git config user.name "github-actions"
           git config user.email "github-actions@users.noreply.github.com"
           git add -A
           git commit -qm "Build log for ${{ github.sha }}"
-          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" ci-log
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" HEAD:refs/tags/ci-log
 
       - name: Name APK
         run: cp app/build/outputs/apk/release/app-release.apk "Rivedi-${{ steps.version.outputs.name }}.apk"

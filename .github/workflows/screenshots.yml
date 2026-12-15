@@ -1,11 +1,12 @@
 name: Screenshots
 
 # Runs the unit tests and renders the main screens to PNG (Robolectric, native graphics) so changes can be
-# reviewed without a phone. Runs on branches other than main. PNGs and the Gradle log go to the orphan branch
-# "shots" (force-pushed): git can reach it from any review environment, unlike Actions logs and artifacts.
+# reviewed without a phone. Runs on every branch push, main included. PNGs and the Gradle log go to the tag
+# "shots" (force-pushed onto an orphan commit, so the repo keeps one branch): git can reach it from any review
+# environment, unlike Actions logs and artifacts.
 on:
   push:
-    branches-ignore: [main, shots, ci-log]
+    branches: ["**"] # branch pushes only: tags (shots, ci-log, v*) don't start it
     paths-ignore:
       - "**.md"
       - "scripts/**"
@@ -34,7 +35,7 @@ jobs:
           set -o pipefail
           gradle :app:testDebugUnitTest --stacktrace 2>&1 | tee /tmp/gradle.log
 
-      - name: Publish to shots branch
+      - name: Publish to shots tag
         if: always()
         run: |
           mkdir -p /tmp/shots && cp app/build/shots/*.png /tmp/shots/ 2>/dev/null || true
@@ -42,9 +43,9 @@ jobs:
           mkdir -p /tmp/shots/tests && cp app/build/test-results/testDebugUnitTest/*.xml /tmp/shots/tests/ 2>/dev/null || true
           cd /tmp/shots
           echo "${{ github.sha }}" > SHA
-          git init -q -b shots
+          git init -q -b out
           git config user.name "github-actions"
           git config user.email "github-actions@users.noreply.github.com"
           git add -A
           git commit -qm "Screenshots for ${{ github.sha }}"
-          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" shots
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" HEAD:refs/tags/shots

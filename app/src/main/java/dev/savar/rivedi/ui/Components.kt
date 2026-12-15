@@ -10,16 +10,13 @@ import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.offset
@@ -35,7 +32,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.border
 import androidx.compose.ui.draw.shadow
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -245,119 +241,6 @@ internal fun <T> Segmented(
     }
 }
 
-/**
- * Where a [SlidePill]'s thumb is, kept above whatever list holds the pill (0.79): the Watchlist keeps one list per
- * segment, so a pill inside a list is a new pill after every switch and its thumb would jump, not slide.
- */
-/** The pill's height: a small chip. */
-internal val PILL_HEIGHT = 32.dp
-
-@androidx.compose.runtime.Stable
-internal class SlidePillState {
-    val x = androidx.compose.animation.core.Animatable(0f)
-    val w = androidx.compose.animation.core.Animatable(0f)
-}
-
-@Composable
-internal fun rememberSlidePillState() = remember { SlidePillState() }
-
-/**
- * A compact two-way choice (0.78, the Watchlist's Films | Shows): a quiet track as wide as its labels, the selected
- * one on a thumb in the selected colour (cream) that slides and resizes on the Expressive spatial
- * spring (0.79); each label's colour follows how much of it the thumb covers, so the two cross over as it moves; a
- * light segment tick on change. [label] gives each option's name and an optional muted count. Small-chip height.
- */
-@Composable
-internal fun <T> SlidePill(
-    state: SlidePillState,
-    options: List<T>,
-    selected: T,
-    label: (T) -> Pair<String, String?>,
-    modifier: Modifier = Modifier,
-    onSelect: (T) -> Unit,
-) {
-    val scheme = MaterialTheme.colorScheme
-    val density = androidx.compose.ui.platform.LocalDensity.current
-    val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
-    val widths = remember(options) { androidx.compose.runtime.mutableStateListOf<Int>().apply { repeat(options.size) { add(0) } } }
-    val i = options.indexOf(selected).coerceAtLeast(0)
-    val measured = widths.all { it > 0 }
-    val x = widths.take(i).sum().toFloat()
-    val w = widths.getOrElse(i) { 0 }.toFloat()
-    val spec = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
-    androidx.compose.runtime.LaunchedEffect(x, w, measured) {
-        if (!measured) return@LaunchedEffect
-        // The first time it's placed it snaps; after that a change of choice slides. Two pills on screen at once (the
-        // lists crossfading) share the state and the target, so neither restarts the other's spring.
-        if (state.w.value == 0f) { state.x.snapTo(x); state.w.snapTo(w) } else {
-            kotlinx.coroutines.coroutineScope {
-                if (state.x.targetValue != x) launch { state.x.animateTo(x, spec) }
-                if (state.w.targetValue != w) launch { state.w.animateTo(w, spec) }
-            }
-        }
-    }
-    val muted = scheme.onSurfaceVariant
-    val on = Accent.onSelected
-    Box(modifier.height(PILL_HEIGHT).clip(CircleShape).background(scheme.surfaceContainerHighest).padding(2.dp)) {
-        if (measured && state.w.value > 0f) {
-            Box(
-                Modifier.fillMaxHeight().width(with(density) { state.w.value.toDp() })
-                    .graphicsLayer { translationX = state.x.value }.clip(CircleShape).background(Accent.selected),
-            )
-        }
-        Row(Modifier.fillMaxHeight()) {
-            options.forEachIndexed { k, o ->
-                // How much of this label the thumb covers right now, 0..1: its colour goes muted → selected with it.
-                val cover = if (!measured || state.w.value <= 0f) (if (k == i) 1f else 0f) else {
-                    val left = widths.take(k).sum().toFloat()
-                    val right = left + widths[k]
-                    val tl = state.x.value
-                    val tr = tl + state.w.value
-                    ((minOf(right, tr) - maxOf(left, tl)) / widths[k]).coerceIn(0f, 1f)
-                }
-                val c = androidx.compose.ui.graphics.lerp(muted, on, cover)
-                val (name, count) = label(o)
-                Box(
-                    Modifier.fillMaxHeight().onSizeChanged { if (widths[k] != it.width) widths[k] = it.width }
-                        .clip(CircleShape)
-                        .clickable {
-                            if (k != i) haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.SegmentTick)
-                            onSelect(o)
-                        }
-                        .padding(horizontal = 14.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        androidx.compose.ui.text.buildAnnotatedString {
-                            append(name)
-                            if (count != null) {
-                                pushStyle(androidx.compose.ui.text.SpanStyle(color = c.copy(alpha = 0.6f)))
-                                append("  $count")
-                                pop()
-                            }
-                        },
-                        style = MaterialTheme.typography.labelLarge,
-                        color = c,
-                        maxLines = 1,
-                    )
-                }
-            }
-        }
-    }
-}
-
-/** Things that come and go expand + fade instead of popping in. */
-@Composable
-internal fun Reveal(visible: Boolean, content: @Composable () -> Unit) {
-    AnimatedVisibility(
-        visible = visible,
-        enter = fadeIn(tween(220, delayMillis = 40)) + expandVertically(spring(stiffness = Spring.StiffnessMediumLow)),
-        exit = fadeOut(tween(140)) + shrinkVertically(spring(stiffness = Spring.StiffnessMediumLow)),
-    ) {
-        Column { content() }
-    }
-}
-
 /** Material filter chip: selected chips show a leading check. */
 @Composable
 internal fun Chip(selected: Boolean, onClick: () -> Unit, label: @Composable () -> Unit) {
@@ -489,17 +372,6 @@ internal fun Page(
             }
         } },
         content = content,
-    )
-}
-
-/** Big page title used at the top of each tab. */
-@Composable
-internal fun PageTitle(text: String, modifier: Modifier = Modifier) {
-    Text(
-        text,
-        style = MaterialTheme.typography.displaySmall,
-        color = MaterialTheme.colorScheme.onSurface,
-        modifier = modifier.padding(start = 24.dp, end = 24.dp, top = 24.dp, bottom = 16.dp),
     )
 }
 

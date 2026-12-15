@@ -63,15 +63,21 @@ Sibling projects with the same conventions: `savar95x/regista` (template for thi
 8. **Don't claim it works on a phone.** You can't run it. Ask for screenshots.
 
 ## Working loop (no Android SDK locally, gh may be unauthenticated)
-GitHub Actions is the compiler. **Since Dec 2026 the owner wants every change on `main`** (each push with a new
-version publishes an APK he installs to test): check it on a branch first if you like (e.g. `redesign`), then push
-the same commit to `main` in the same turn. Branch pushes: `screenshots.yml` runs all unit tests + renders
-screens and force-pushes PNGs, `gradle.log` and test XML to the orphan branch `shots`; `scripts/shots.sh` waits
-for it via git and prints compile errors / failing tests. Merge to `main` to release; if the release build fails,
-`build.yml` pushes its log to branch `ci-log`. Toolchain copied from Regista: AGP 9.5.1, Compose compiler plugin
+GitHub Actions is the compiler. **The repo has one branch, `main` (since 0.94.22); keep it that way.** Commit
+and push straight to `main` (each push with a new version publishes an APK he installs to test). Don't create
+branches; if one is truly needed for a risky experiment, delete it (`git push origin --delete <name>`) as soon as
+it is merged or dropped. Every push: `screenshots.yml` runs all unit tests + renders screens and force-pushes
+PNGs, `gradle.log` and test XML to the tag `shots` (a tag, not a branch); `scripts/shots.sh` waits for it via git
+and prints compile errors / failing tests. If the release build fails, `build.yml` pushes its log to the tag
+`ci-log` (`git fetch origin refs/tags/ci-log`). Toolchain copied from Regista: AGP 9.5.1, Compose compiler plugin
 2.4.21, BOM 2026.09.00, material3 pinned to 1.5.0-alpha27 for the Expressive APIs.
 
 ## Architecture (`app/src/main/java/dev/savar/rivedi`)
+Files sit in folders by area (all still `package dev.savar.rivedi`, so moving one never changes a class name):
+`data/` (model, store, backup, export, Drive sync), `sources/` (Wikipedia/Wikidata, TVmaze, IMDb, HTTP),
+`logic/` (pure helpers: insights, ladder, tidy, formatting), `audio/`, `story/`, `ui/` (shared components, theme,
+glow, posters, peek, list helpers) and `screens/`; `MainActivity.kt` and `Updater.kt` at the top.
+
 | File | What it does |
 |---|---|
 | `Model.kt` | `Title` (id `wd:<QID>` / `custom:<uuid>`, `qid`, `imdb`, poster = image URL; `countries`/`languages`/`people` QIDs stored for analysis, never shown), `Watch` (one sitting; rewatches are new watches; `precision` DAY/YEAR/UNKNOWN, shows: `seasons`/`whole`/`episodes`/`watching`, and since 0.76 `progressSeason`/`progressEpisode` (where you are,
@@ -97,7 +103,7 @@ names) and `stoppedAt` (Stop watching: off the shelf, nothing lost); `scores` ax
 | `Insights.kt`, `InsightsUi.kt` | Rewind's insights (0.45): pure engine with thresholds, cards and charts, `InsightPage`. |
 | `Spotlight.kt` | The Diary's card slot (`Spotlight.pick`, pure and tested; `SpotlightCard`; `SpotPrefs`) and `YearPage`. See **Screens today**. |
 | `DiaryScreen.kt`, `WatchlistScreen.kt`, `ExploreScreen.kt`, `TitleScreen.kt`, `LogScreen.kt`, `LinesScreen.kt`, `Search.kt`, `SettingsScreen.kt` | Screens; see **Screens today** below. `MainActivity.kt` holds the tabs + a small route stack (`Route`, `Nav`, `LocalNav`). |
-| `Browse.kt` | Long-list helpers. `FilterPage`/`ActiveFilters`/facets are unused leftovers from 0.21–0.24; don't put filters back on the Diary or Watchlist (the only choosing is Tonight's chips and moods). `Genres.of` folds Wikidata genres into ~19 plain ones for display (compounds split, styles like "Flashback" dropped; stored data untouched). `narrow`/`facetOf` pure and tested (OR within a facet, AND across). Headings scroll with the list (`Indexer.header`; sticky headers were removed in 0.22: pinned under the collapsed bar they read as a second bar); `FastScroller` bubble labels from `Marks` (`Indexer.grid(mark = …)` marks rows, e.g. A–Z). `YearLine`: the same film/TV mark + year for both kinds. **Scale:** `Store.rewatchIds()` (one pass, cached), search haystacks prebuilt (the Diary's off the main thread, only while searching), names folded once for sorting; `ModelTest.scalesToThousands` (3,000 titles, 6,000 watches) guards it. |
+| `Browse.kt` | Long-list helpers. The old `FilterPage`/`ActiveFilters` (0.21–0.24) were removed in the 0.94.22 cleanup; don't put filters back on the Diary or Watchlist (the only choosing is Tonight's chips and moods). `Genres.of` folds Wikidata genres into ~19 plain ones for display (compounds split, styles like "Flashback" dropped; stored data untouched). `narrow`/`facetOf` pure and tested (OR within a facet, AND across). Headings scroll with the list (`Indexer.header`; sticky headers were removed in 0.22: pinned under the collapsed bar they read as a second bar); `FastScroller` bubble labels from `Marks` (`Indexer.grid(mark = …)` marks rows, e.g. A–Z). `YearLine`: the same film/TV mark + year for both kinds. **Scale:** `Store.rewatchIds()` (one pass, cached), search haystacks prebuilt (the Diary's off the main thread, only while searching), names folded once for sorting; `ModelTest.scalesToThousands` (3,000 titles, 6,000 watches) guards it. |
 | Launcher icon | One icon, the ticket (`ic_launcher_ticket`), on MainActivity itself. The owner removed the icon picker in 0.10.2: don't add switchable icons back. **Rivedi's own mark since 0.53, not the family palette:** a solid cream ticket with small notches and a three-dash perforation, tilted −12°, on a tonal gradient tile, coral-red `#FF6A55` → `#E23E4A` (0.66, the owner's pick t2; 0.55's coral → magenta felt cheap, its deep notches read as a camera); see **App icon** in `DESIGN.md`. The tile is a gradient vector background layer (`ic_bg_ticket`), not a colour. The bolder colours are for the icon only: in-app coral stays `Brand.Coral`. Drawables from `docs/icon/make.py --write` (`SHAPE_PICK` + `TILE_PICK` = the chosen mark and tile; ~80 px on OxygenOS + 10%, optically centred, safe-zone checked); never hand-edit them. `docs/icon/rivedi-512.png` is the 512 px Play Store/README icon. |
 | `Theme.kt`, `Fonts.kt`, `Components.kt`, `Updater.kt`, `Posters.kt`, `Fmt.kt`, `Http.kt` | Shared with the siblings: theme, the fixed DM Sans (`Fonts.kt`), Group/NavRow/Page, GitHub Releases updater; poster cache (+ `PosterBackdrop` and `Blur`: pre-blurred, cached poster backdrops). |
 

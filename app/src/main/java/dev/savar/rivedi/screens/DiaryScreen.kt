@@ -2,60 +2,44 @@
 
 package dev.savar.rivedi
 
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.foundation.layout.ColumnScope
 import android.content.Context
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ViewList
-import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.GridOn
 import androidx.compose.material.icons.rounded.AutoStories
-import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.Tv
 import androidx.compose.material.icons.rounded.Replay
 import androidx.compose.material.icons.rounded.Share
-import androidx.compose.material.icons.rounded.ViewAgenda
-import androidx.compose.material.icons.rounded.ViewHeadline
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -65,7 +49,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -74,14 +57,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import java.time.DayOfWeek
 import java.time.LocalDate
-import java.time.YearMonth
 import java.time.format.TextStyle
-import java.time.temporal.WeekFields
 import java.util.Locale
 
 /** Diary order: by when you watched (months), or by your verdict and headline score (a ranking). Names are saved. */
@@ -146,16 +125,6 @@ internal fun diaryFacetKeys(ws: List<Watch>, title: (String) -> Title?, headline
 internal fun diaryText(w: Watch, t: Title?): List<String> = listOfNotNull(
     t?.name, t?.credit, w.mood, w.thoughts, w.why, w.line, w.episodes,
 ) + t?.genres.orEmpty() + listOfNotNull(HowWatched.place(w)?.label, HowWatched.attention(w)?.label, HowWatched.company(w)?.label)
-
-/** The few filters worth a tap: what it is, how you rated it, its genre, the year you saw it. */
-internal fun <T> diaryFacets(items: List<T>, picks: Picks, keys: (T, String) -> Collection<String>): List<Facet> {
-    return listOf(
-        facetOf("kind", "Show", items, picks, keys, { k -> Kind.entries.firstOrNull { it.name == k }?.plural ?: k }, compareBy<Facet.Option> { it.key }),
-        facetOf("rating", "Rating", items, picks, keys, { k -> Band.entries.firstOrNull { it.name == k }?.label ?: k }, compareBy<Facet.Option> { o -> Band.entries.indexOfFirst { it.name == o.key } }),
-        facetOf("genre", "Genre", items, picks, keys),
-        facetOf("year", "Year watched", items, picks, keys, { if (it == "?") "Date unknown" else it }, compareByDescending<Facet.Option> { it.key.toIntOrNull() ?: Int.MIN_VALUE }),
-    )
-}
 
 @Composable
 fun DiaryScreen(onLog: () -> Unit, onPast: () -> Unit) {
@@ -402,9 +371,6 @@ private val LIFTED_ROW = androidx.compose.ui.graphics.Color(0xFF232327)
 /** The score slot on the right of a Diary List row: fixed, so every score ends in the same place. */
 private val SCORE_SLOT = 44.dp
 
-/** Tabular figures, so 6.5, 7.1 and 10.0 line up. */
-private const val TNUM = "tnum"
-
 /**
  * The Diary's List row (0.82; 0.83: as clean as the Watchlist's, the same [PosterRow]): poster, the title over a short
  * muted line, the score on the right. The line is only the day the month heading doesn't already say ("Fri 11");
@@ -508,13 +474,6 @@ private val FULL_DATE = java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy
 internal fun whenOf(w: Watch, byDate: Boolean): String? = when {
     w.dated -> (if (byDate) DAY_IN_MONTH else FULL_DATE).format(w.date)
     !byDate && w.precision == Precision.YEAR -> w.date.year.toString()
-    else -> null
-}
-
-/** "Apr 2025" for a dated watch, "2025" when only the year is known, nothing otherwise. */
-internal fun monthOf(w: Watch): String? = when {
-    w.dated -> w.date.month.getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.getDefault()) + " " + w.date.year
-    w.precision == Precision.YEAR -> w.date.year.toString()
     else -> null
 }
 
