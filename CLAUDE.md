@@ -192,7 +192,7 @@ follows the finger or flips; **press-drag-release** (`Modifier.liftDrag` on the 
 lifted it consumes the rest of the gesture, so the list never scrolls, and reports the finger to `PeekTouch`; the
 button under it is lit, release on it runs it, release after a drag elsewhere closes, release without a drag leaves it
 open). On the Gallery tiles and the Diary's rows. **Every List row uses the action pill instead (0.94.31: the Watchlist's and Watching too, `LiftedRow`; the
-window's buttons are the pill's `PeekChip`; a lifted row's score pill turns solid with the lift, `LocalPillLift`)
+window's buttons are the pill's `PeekChip`, the main one a soft white 12 % fill since 0.94.33, not solid cream; a lifted row's score pill turns solid with the lift, `LocalPillLift`)
 (`PeekAnchor.PILL`, `ActionPill`):** the row lifted on `#232327` with the cream outline (0.94.2; `Pill` sets its
 content colour to cream, so the copy's text is never dark), lit from the poster's side in its glow colour (0.94.3,
 `Pill(tint = …)`; 0.94.13: the surface and the glow blend from the row surface by `LocalLiftProgress`, out and back, so letting go never snaps), a round pill of Story · Edit · Log again 10 dp above (or below) it, styled like the Gallery's
