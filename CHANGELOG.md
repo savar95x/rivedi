@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.94.42] - 2026-12-15
+- Settings → Sync: "Space in your Drive" shows how much of your Google Drive Rivedi takes (journal and voice memos, with the memo count). It updates each time you open Settings; tap it to measure again. Only while Drive sync is on.
+- Settings → About → What's new: this changelog inside the app, newest first, with the version you have marked. It ships with the app, so it works offline.
+
 ## [0.94.41] - 2026-12-15
 - Long-press in the Diary (List and Gallery): Story · Edit · **Delete**. Delete moves the entry to the bin, with Undo. Log again is gone from here; a rewatch is still logged from the title page. It also no longer gets cut off in the Gallery window.
 - Bin: simpler rows. No more "Diary entry" or "Off your watchlist"; each row says what helps you place it: when you watched it and your score, or the year and director, then how many days it has left.

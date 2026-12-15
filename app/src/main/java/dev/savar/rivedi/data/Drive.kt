@@ -72,6 +72,14 @@ object Drive {
      */
     var needsConsent by mutableStateOf(false)
         private set
+    /** Space Rivedi takes in the user's Drive (its app folder: journal files and memos); -1 until first measured. */
+    var usedBytes by mutableLongStateOf(-1L)
+        private set
+    /** Voice memos counted in that space. */
+    var usedMemos by mutableIntStateOf(0)
+        private set
+    var measuring by mutableStateOf(false)
+        private set
     /** The memo file being downloaded for playback. */
     var downloading by mutableStateOf<String?>(null)
         private set
@@ -89,6 +97,42 @@ object Drive {
         email = p.getString("email", "") ?: ""
         lastSync = p.getLong("lastSync", 0)
         inDrive = p.getInt("inDrive", 0)
+        usedBytes = p.getLong("usedBytes", -1L)
+        usedMemos = p.getInt("usedMemos", 0)
+    }
+
+    /**
+     * Adds up the app folder's files (0.94.42, Settings → Sync). Drive counts this space against the user's own
+     * storage. Remembered, so Settings shows the last figure at once and refreshes it in the background.
+     */
+    suspend fun measure(ctx: Context) {
+        if (!on || measuring || seeded) return
+        measuring = true
+        try {
+            withContext(Dispatchers.IO) {
+                val token = token(ctx) ?: return@withContext
+                var bytes = 0L
+                var memos = 0
+                var page = ""
+                do {
+                    val url = "$API/files?spaces=appDataFolder&pageSize=1000&fields=nextPageToken,files(name,size)" +
+                        if (page.isNotBlank()) "&pageToken=" + URLEncoder.encode(page, "UTF-8") else ""
+                    val o = JSONObject(retrying { Http.get(url, auth(token)) })
+                    o.optJSONArray("files").mapObjects { f -> f }.forEach { f ->
+                        bytes += f.optString("size").toLongOrNull() ?: 0L
+                        if (isAudio(f.optString("name"))) memos++
+                    }
+                    page = o.optString("nextPageToken")
+                } while (page.isNotBlank())
+                usedBytes = bytes
+                usedMemos = memos
+                prefs(ctx).edit().putLong("usedBytes", bytes).putInt("usedMemos", memos).apply()
+            }
+        } catch (e: Exception) {
+            // Keep the last figure; the row says nothing new.
+        } finally {
+            measuring = false
+        }
     }
 
     // ---------- access ----------
@@ -474,7 +518,13 @@ object Drive {
     }
 
     /** Screenshot tests. */
-    internal fun seed(on: Boolean, email: String = "", inDrive: Int = 0, lastSync: Long = 0) {
+    /** Screenshot tests: never reach Google. */
+    private var seeded = false
+
+    internal fun seed(on: Boolean, email: String = "", inDrive: Int = 0, lastSync: Long = 0, usedBytes: Long = -1L, usedMemos: Int = 0) {
+        seeded = true
+        this.usedBytes = usedBytes
+        this.usedMemos = usedMemos
         this.on = on
         this.email = email
         this.inDrive = inDrive

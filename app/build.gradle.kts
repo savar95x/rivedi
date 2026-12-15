@@ -16,6 +16,28 @@ val appVersionCode: Int = appVersionName.split(".").map { it.toInt() }.let { (ma
     major * 10_000 + minor * 100 + patch
 }
 
+// The changelog inside the app (Settings → About → What's new): CHANGELOG.md copied into the APK's assets.
+abstract class ChangelogAsset : DefaultTask() {
+    @get:InputFile abstract val source: RegularFileProperty
+    @get:OutputDirectory abstract val outputDir: DirectoryProperty
+
+    @TaskAction fun copy() {
+        val dir = outputDir.get().asFile
+        dir.mkdirs()
+        source.get().asFile.copyTo(File(dir, "CHANGELOG.md"), overwrite = true)
+    }
+}
+
+val changelogAsset = tasks.register<ChangelogAsset>("changelogAsset") {
+    source.set(rootProject.layout.projectDirectory.file("CHANGELOG.md"))
+}
+
+androidComponents {
+    onVariants { variant ->
+        variant.sources.assets?.addGeneratedSourceDirectory(changelogAsset, ChangelogAsset::outputDir)
+    }
+}
+
 android {
     namespace = "dev.savar.rivedi"
     compileSdk = 37

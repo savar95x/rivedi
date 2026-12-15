@@ -32,6 +32,8 @@ import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Restore
 import androidx.compose.material.icons.rounded.SystemUpdate
+import androidx.compose.material.icons.rounded.Storage
+import androidx.compose.material.icons.rounded.NewReleases
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
@@ -49,6 +51,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
@@ -110,6 +113,8 @@ fun SettingsScreen(onBack: (() -> Unit)? = null) {
         }
     }
     LaunchedEffect(Unit) { if (!SpeechSupport.checked) SpeechSupport.refresh(ctx) }
+    // How much of the user's Drive Rivedi takes: the last figure shows at once, a fresh one replaces it.
+    LaunchedEffect(Drive.on) { if (Drive.on) Drive.measure(ctx) }
 
     Page("Settings", onBack = onBack, serif = true) { pad ->
     Column(Modifier.fillMaxSize().padding(pad).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 40.dp)) {
@@ -149,6 +154,23 @@ fun SettingsScreen(onBack: (() -> Unit)? = null) {
                 ) { want ->
                     driveMessage = null
                     if (!want) Drive.disconnect(ctx) else connectDrive()
+                }
+            }
+            if (Drive.on) {
+                item {
+                    val used = Drive.usedBytes
+                    SettingRow(
+                        Icons.Rounded.Storage,
+                        "Space in your Drive",
+                        when {
+                            used < 0 && Drive.measuring -> "Measuring…"
+                            used < 0 -> "Tap to measure"
+                            else -> listOfNotNull(
+                                android.text.format.Formatter.formatShortFileSize(ctx, used),
+                                when (Drive.usedMemos) { 0 -> null; 1 -> "1 voice memo"; else -> "${Drive.usedMemos} voice memos" },
+                            ).joinToString(" · ") + if (Drive.measuring) " · updating…" else ""
+                        },
+                    ) { driveScope.launch { Drive.measure(ctx) } }
                 }
             }
             if (Drive.on && Drive.needsConsent) {
@@ -208,6 +230,7 @@ fun SettingsScreen(onBack: (() -> Unit)? = null) {
                     }
                 }
             }
+            item { SettingRow(Icons.Rounded.NewReleases, "What's new", "Every change, version by version") { nav.open(Route.ChangelogPage) } }
             item {
                 SettingRow(Icons.Rounded.Code, "Source code", "github.com/savar95x/rivedi") { openUrl(ctx, "https://github.com/savar95x/rivedi") }
             }
@@ -343,5 +366,84 @@ private fun ChoiceRow(label: String, line: String?, selected: Boolean, onClick: 
     ) {
         SettingText(label, line)
         if (selected) Icon(Icons.Rounded.Check, contentDescription = "Selected", tint = MaterialTheme.colorScheme.onSurface)
+    }
+}
+
+/**
+ * Settings → About → What's new (0.94.42): the changelog shipped in the APK, newest first. Each release as a Diary
+ * heading (version, then the day, muted; "This version" on the installed one) over one plain card of its changes.
+ */
+@Composable
+fun ChangelogPage() {
+    val ctx = LocalContext.current
+    val nav = LocalNav.current
+    val releases = remember { Changelog.load(ctx) }
+    val current = remember { runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull().orEmpty() }
+    Page("What's new", onBack = { nav.back() }, serif = true) { pad ->
+        androidx.compose.foundation.lazy.LazyColumn(
+            Modifier.fillMaxSize().padding(pad),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 16.dp, end = 16.dp, bottom = 40.dp),
+        ) {
+            if (releases.isEmpty()) {
+                item {
+                    Text(
+                        "The changelog isn't in this build.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(start = CONTENT_INSET, top = 8.dp),
+                    )
+                }
+            }
+            releases.forEachIndexed { i, r ->
+                item(key = "h:${r.version}") {
+                    Row(
+                        Modifier.fillMaxWidth().padding(start = CONTENT_INSET, end = CONTENT_INSET, top = if (i == 0) 8.dp else 28.dp, bottom = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(r.version, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                        val tail = listOfNotNull(Changelog.day(r.date).ifBlank { null }, if (r.version == current) "This version" else null).joinToString(" · ")
+                        if (tail.isNotEmpty()) {
+                            Text(
+                                "  ·  $tail",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+                item(key = "b:${r.version}") {
+                    androidx.compose.material3.Surface(
+                        color = MaterialTheme.colorScheme.surfaceContainer,
+                        shape = RoundedCornerShape(24.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Column(
+                            Modifier.padding(start = CONTENT_INSET, end = 20.dp, top = 16.dp, bottom = 16.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            r.items.forEach { item -> ChangeLine(item) }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ChangeLine(item: Changelog.Item) {
+    val sub = item.depth > 0
+    Row(Modifier.padding(start = if (sub) 16.dp else 0.dp)) {
+        Text(
+            if (sub) "–" else "•",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.width(14.dp),
+        )
+        Text(
+            item.text,
+            style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 21.sp),
+            color = if (sub) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+        )
     }
 }

@@ -1105,7 +1105,7 @@ class Screenshots {
 
     @Test fun settingsDrive() {
         Fixtures.seed()
-        Drive.seed(on = true, email = "savar@gmail.com", inDrive = 23, lastSync = System.currentTimeMillis() - 120_000)
+        Drive.seed(on = true, email = "savar@gmail.com", inDrive = 23, lastSync = System.currentTimeMillis() - 120_000, usedBytes = 48_300_000, usedMemos = 23)
         shot("settings_drive_dark", black = true) { RivediRoot(preview = true, startRoute = Route.SettingsPage) }
         Drive.seed(on = false)
     }
@@ -1118,6 +1118,8 @@ class Screenshots {
     fun settingsTall() { Fixtures.seed(); shot("settings_tall_dark") { RivediRoot(preview = true, startRoute = Route.SettingsPage) } }
 
 
+
+    @Test fun changelogPage() { Fixtures.seed(); shot("changelog_page_dark") { RivediRoot(preview = true, startRoute = Route.ChangelogPage) } }
 
     @Test fun languagePage() { Fixtures.seed(); shot("language_page_dark") { RivediRoot(preview = true, startRoute = Route.LanguagePage) } }
 
