@@ -407,6 +407,7 @@ internal fun PeekLayer(nav: Nav) {
         // bar. Planned at the window's first measure, when its height is known; nothing shows until then.
         var plan by remember(spec) { mutableStateOf<Pair<Float, Boolean>?>(null) }
         val maxH = constraints.maxHeight
+        val maxW = constraints.maxWidth
         // What stays in front (0.94.24): the header above, the tab bar below, and the floating button. All in this
         // layer's coordinates, read once at the lift.
         val tabTop = constraints.maxHeight - safe.getBottom(density) - with(density) { PEEK_TAB_BAR.toPx() }
@@ -481,8 +482,8 @@ internal fun PeekLayer(nav: Nav) {
         // lighter surface with a deep shadow; both keep the cream outline (0.94.2).
         val k = (1f + (spec.scale - 1f) * t) * (0.85f + 0.15f * stay.value)
         val growX = if (spec.anchor != PeekAnchor.POSTER) 0.5f else when {
-            a0.left < constraints.maxWidth * 0.2f -> 0f
-            a0.right > constraints.maxWidth * 0.8f -> 1f
+            a0.left < maxW * 0.2f -> 0f
+            a0.right > maxW * 0.8f -> 1f
             else -> 0.5f
         }
         val shapeNow = spec.shape.at(t)
