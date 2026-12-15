@@ -423,7 +423,7 @@ private fun KindSwitch(
                     ) { onTap(i) }
                     // 8 dp either side widens the tap target (the gap between the two reads 16 dp).
                     .padding(start = 8.dp, end = 8.dp, top = SUBLINE_TOP - 8.dp),
-                verticalAlignment = Alignment.Bottom,
+                verticalAlignment = Alignment.Top,
             ) {
                 // Active Medium, the other Regular (0.94.20), the weight following the swipe.
                 Text(
@@ -432,6 +432,7 @@ private fun KindSwitch(
                         fontSize = SUBLINE_SP.sp, lineHeight = 16.sp,
                         fontWeight = if (pager.currentPage == i) FontWeight.Medium else FontWeight.Normal,
                     ),
+                    modifier = Modifier.alignByBaseline(),
                     color = androidx.compose.ui.graphics.lerp(scheme.onSurface, scheme.onSurfaceVariant, away()),
                     maxLines = 1,
                 )
@@ -441,6 +442,7 @@ private fun KindSwitch(
                     style = MaterialTheme.typography.bodySmall.copy(fontSize = 10.sp, lineHeight = 16.sp, fontWeight = FontWeight.Normal, fontFeatureSettings = "tnum"),
                     color = scheme.onSurfaceVariant.copy(alpha = 0.75f - 0.2f * away()),
                     maxLines = 1,
+                    modifier = Modifier.alignByBaseline(),
                 )
             }
         }
