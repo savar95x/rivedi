@@ -196,6 +196,9 @@ fun LogScreen(titleId: String, watchId: String?, finish: Boolean = false, previe
         draft = draft.copy(thoughts = joined)
     }
 
+    // Which languages the phone has offline, so the first memo goes to the right recognizer (0.94.36).
+    LaunchedEffect(Unit) { if (!SpeechSupport.checked) SpeechSupport.refresh(ctx) }
+
     // What each memo said (0.44): its own transcript, kept on the memo, as well as landing in Thoughts. Segments can
     // arrive after stop, so they're added to the memo in the draft whenever they come.
     val memoText = remember { androidx.compose.runtime.mutableStateMapOf<String, String>().apply { if (previewRecording) put("preview", "The docking scene is still the best thing Nolan has shot. I'd forgotten how much the silence in space does.") } }

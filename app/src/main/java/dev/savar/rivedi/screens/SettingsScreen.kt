@@ -35,7 +35,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -49,6 +48,16 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.style.TextOverflow
 import kotlinx.coroutines.launch
 
 val SPEECH_LANGS = listOf(
@@ -60,9 +69,9 @@ val SPEECH_LANGS = listOf(
 )
 
 /**
- * Settings (0.52): trimmed and in the identity. A big serif title, grouped pills, small grey-caps headers, no coral
- * (switches are cream). No sheets: the transcription language opens as a page.
- * Look · Journal · Sync and backup · About. IMDb ratings and TVmaze have no switches; they're just on.
+ * Settings (0.94.36, in the Diary's look): the serif title, sentence-case cream headings at [CONTENT_INSET] like the
+ * Diary's months, rows as the Diary's grouped pills (title over a muted line, the icon plain and muted beside it, no
+ * tinted circle). No coral, no sheets. Look · Voice memos · Sync · Your data · About.
  */
 @Composable
 fun SettingsScreen(onBack: (() -> Unit)? = null) {
@@ -99,138 +108,154 @@ fun SettingsScreen(onBack: (() -> Unit)? = null) {
             }
         }
     }
+    LaunchedEffect(Unit) { if (!SpeechSupport.checked) SpeechSupport.refresh(ctx) }
 
     Page("Settings", onBack = onBack, serif = true) { pad ->
-    Column(Modifier.fillMaxSize().padding(pad).verticalScroll(rememberScrollState()).padding(bottom = 32.dp)) {
-        Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(28.dp)) {
-            Group("Look") {
-                // Dark only since 0.93.12: Pure black is the one choice left.
-                item {
-                    SwitchRow("Pure black", ThemePrefs.pureBlack, icon = Icons.Rounded.Contrast) { ThemePrefs.setPureBlack(ctx, it) }
-                }
-            }
+    Column(Modifier.fillMaxSize().padding(pad).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 40.dp)) {
+        SettingsHeading("Look", first = true)
+        Group {
+            // Dark only since 0.93.12: Pure black is the one choice left.
+            item { SettingSwitch(Icons.Rounded.Contrast, "Pure black", "For OLED screens", ThemePrefs.pureBlack) { ThemePrefs.setPureBlack(ctx, it) } }
+        }
 
-            Group("Journal") {
-                // Lighter logging (0.93.16): nothing to configure. The Advanced switch, Scores and How you watch went.
-                item {
-                    NavRow(
-                        Icons.Rounded.Language,
-                        "Transcription language",
-                        SPEECH_LANGS.firstOrNull { it.first == s.speechLang }?.second ?: s.speechLang,
-                    ) { nav.open(Route.LanguagePage) }
+        SettingsHeading("Voice memos")
+        Group {
+            item {
+                val label = SPEECH_LANGS.firstOrNull { it.first == s.speechLang }?.second ?: s.speechLang
+                SettingRow(Icons.Rounded.Language, "Transcription language", listOfNotNull(label, statusText(SpeechSupport.status(s.speechLang))).joinToString(" · ")) {
+                    nav.open(Route.LanguagePage)
                 }
             }
+        }
 
-            Group("Sync and backup") {
-                item {
-                    SwitchRow(
-                        "Sync with Google Drive",
-                        Drive.on,
-                        icon = Icons.Rounded.CloudSync,
-                        summary = when {
-                            driveMessage != null -> driveMessage
-                            !Drive.on -> "Off · everything stays on this phone"
-                            Drive.needsConsent -> "Paused · approve again"
-                            Drive.waitingForWifi -> "Waiting for Wi-Fi"
-                            Drive.busy -> "Syncing…"
-                            Drive.error != null -> Drive.error
-                            Drive.lastSync == 0L -> listOf(Drive.email, "starting").filter { it.isNotBlank() }.joinToString(" · ")
-                            else -> listOf(Drive.email, "synced ${Fmt.ago(Drive.lastSync)}").filter { it.isNotBlank() }.joinToString(" · ")
-                        },
-                    ) { want ->
-                        driveMessage = null
-                        if (!want) Drive.disconnect(ctx) else connectDrive()
-                    }
+        SettingsHeading("Sync")
+        Group {
+            item {
+                SettingSwitch(
+                    Icons.Rounded.CloudSync,
+                    "Google Drive",
+                    when {
+                        driveMessage != null -> driveMessage
+                        !Drive.on -> "Off · everything stays on this phone"
+                        Drive.needsConsent -> "Paused · approve again"
+                        Drive.waitingForWifi -> "Waiting for Wi-Fi"
+                        Drive.busy -> "Syncing…"
+                        Drive.error != null -> Drive.error
+                        Drive.lastSync == 0L -> listOf(Drive.email, "starting").filter { it.isNotBlank() }.joinToString(" · ")
+                        else -> listOf(Drive.email, "synced ${Fmt.ago(Drive.lastSync)}").filter { it.isNotBlank() }.joinToString(" · ")
+                    },
+                    Drive.on,
+                ) { want ->
+                    driveMessage = null
+                    if (!want) Drive.disconnect(ctx) else connectDrive()
                 }
-                if (Drive.on && Drive.needsConsent) {
-                    item { NavRow(Icons.Rounded.Refresh, "Reconnect Google Drive", "") { connectDrive() } }
-                }
-                item {
-                    SwitchRow(
-                        "Use mobile data for sync",
-                        Net.mobileData,
-                        icon = Icons.Rounded.SignalCellularAlt,
-                        summary = if (Net.mobileData) null else "Waits for Wi-Fi",
-                    ) { Net.setMobileData(ctx, it) }
-                }
-                item { NavRow(Icons.Rounded.Backup, "Back up everything", "") { exporter.launch(Backup.fileName()) } }
-                item {
-                    NavRow(Icons.Rounded.Restore, "Restore from backup", "Merges in; nothing is wiped") {
-                        importer.launch(arrayOf("application/zip", "application/octet-stream"))
-                    }
-                }
-                // For a notebook: plain JSON, documented in docs/export-schema.md. Save it to Drive from the picker.
-                item { NavRow(Icons.Rounded.DataObject, "Export for analysis", "") { analysis.launch(Export.fileName()) } }
             }
+            if (Drive.on && Drive.needsConsent) {
+                item { SettingRow(Icons.Rounded.Refresh, "Reconnect Google Drive", "Google's approval ran out") { connectDrive() } }
+            }
+            item {
+                SettingSwitch(
+                    Icons.Rounded.SignalCellularAlt,
+                    "Use mobile data",
+                    if (Net.mobileData) "Syncs anywhere" else "Waits for Wi-Fi",
+                    Net.mobileData,
+                ) { Net.setMobileData(ctx, it) }
+            }
+        }
 
-            Group("About") {
-                item {
-                    val version = remember {
-                        runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull() ?: ""
-                    }
-                    val u = Updater.state
-                    NavRow(
-                        Icons.Rounded.SystemUpdate,
-                        "Rivedi $version",
-                        when (u) {
-                            is Updater.State.Available -> "Update available: ${u.release.version}"
-                            is Updater.State.Ready -> "${u.release.version} ready · tap to install"
-                            is Updater.State.Downloading -> "Downloading ${u.release.version}… ${(u.progress * 100).toInt()}%"
-                            is Updater.State.Installing -> "Installing ${u.release.version}…"
-                            is Updater.State.Failed -> "Update failed: ${u.message}"
-                            Updater.State.UpToDate -> Updater.checkError?.let { "Couldn't check: $it" } ?: "Up to date"
-                            Updater.State.Idle -> Updater.checkError?.let { "Couldn't check · tap to retry" } ?: "Tap to check for updates"
-                        },
-                    ) {
-                        when (u) {
-                            is Updater.State.Available, is Updater.State.Ready, is Updater.State.Failed -> Updater.update(ctx)
-                            is Updater.State.Downloading, is Updater.State.Installing -> Unit
-                            else -> Updater.check(ctx)
-                        }
-                    }
-                }
-                item {
-                    NavRow(Icons.Rounded.Code, "Source code", "github.com/savar95x/rivedi") { openUrl(ctx, "https://github.com/savar95x/rivedi") }
+        SettingsHeading("Your data")
+        Group {
+            item { SettingRow(Icons.Rounded.Backup, "Back up everything", "Journal and voice memos, one .zip") { exporter.launch(Backup.fileName()) } }
+            item {
+                SettingRow(Icons.Rounded.Restore, "Restore from backup", "Merges in; nothing is wiped") {
+                    importer.launch(arrayOf("application/zip", "application/octet-stream"))
                 }
             }
-            Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(
-                    "Your reviews stay on your phone and in your own Google Drive.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                // The data's licences ask for credit, and TVmaze's for a link back: kept, small.
-                Text(
-                    "Film details from Wikidata and Wikipedia. Show data from TVmaze (CC BY-SA).",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-                    modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable { openUrl(ctx, "https://www.tvmaze.com") },
-                )
+            // For a notebook: plain JSON, documented in docs/export-schema.md. Never read back in.
+            item { SettingRow(Icons.Rounded.DataObject, "Export for analysis", "Scores and notes as plain JSON · no audio") { analysis.launch(Export.fileName()) } }
+        }
+
+        SettingsHeading("About")
+        Group {
+            item {
+                val version = remember {
+                    runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull() ?: ""
+                }
+                val u = Updater.state
+                SettingRow(
+                    Icons.Rounded.SystemUpdate,
+                    "Rivedi $version",
+                    when (u) {
+                        is Updater.State.Available -> "Update available: ${u.release.version}"
+                        is Updater.State.Ready -> "${u.release.version} ready · tap to install"
+                        is Updater.State.Downloading -> "Downloading ${u.release.version}… ${(u.progress * 100).toInt()}%"
+                        is Updater.State.Installing -> "Installing ${u.release.version}…"
+                        is Updater.State.Failed -> "Update failed: ${u.message}"
+                        Updater.State.UpToDate -> Updater.checkError?.let { "Couldn't check: $it" } ?: "Up to date"
+                        Updater.State.Idle -> Updater.checkError?.let { "Couldn't check · tap to retry" } ?: "Tap to check for updates"
+                    },
+                ) {
+                    when (u) {
+                        is Updater.State.Available, is Updater.State.Ready, is Updater.State.Failed -> Updater.update(ctx)
+                        is Updater.State.Downloading, is Updater.State.Installing -> Unit
+                        else -> Updater.check(ctx)
+                    }
+                }
             }
+            item {
+                SettingRow(Icons.Rounded.Code, "Source code", "github.com/savar95x/rivedi") { openUrl(ctx, "https://github.com/savar95x/rivedi") }
+            }
+        }
+        Column(Modifier.padding(start = CONTENT_INSET, end = CONTENT_INSET, top = 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+                "Your reviews stay on your phone and in your own Google Drive.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            // The data's licences ask for credit, and TVmaze's for a link back: kept, small.
+            Text(
+                "Film details from Wikidata and Wikipedia. Show data from TVmaze (CC BY-SA).",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable { openUrl(ctx, "https://www.tvmaze.com") },
+            )
         }
     }
     }
 }
 
-/** Settings → Transcription language, as a page (0.52; was a dialog). */
+/** How a speech language works on this phone, in a few words; null when we can't tell. */
+private fun statusText(st: SpeechSupport.Status): String? = when (st) {
+    SpeechSupport.Status.OFFLINE -> "Works offline"
+    SpeechSupport.Status.DOWNLOADING -> "Downloading for offline"
+    SpeechSupport.Status.CAN_DOWNLOAD, SpeechSupport.Status.ONLINE -> "Uses the internet"
+    SpeechSupport.Status.UNKNOWN -> null
+}
+
+/** Settings → Transcription language, as a page (0.52; 0.94.36: says what works offline, and fetches it). */
 @Composable
 fun LanguagePage() {
     val ctx = LocalContext.current
     val nav = LocalNav.current
     val s = Store.settings
-    Page("Transcription language", onBack = { nav.back() }) { pad ->
-        Column(Modifier.fillMaxSize().padding(pad).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 32.dp)) {
+    LaunchedEffect(Unit) { SpeechSupport.refresh(ctx) }
+    Page("Transcription language", onBack = { nav.back() }, serif = true) { pad ->
+        Column(Modifier.fillMaxSize().padding(pad).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 40.dp)) {
             Text(
-                "What you speak in. Offline transcription needs the language downloaded in your phone's speech settings.",
+                "What you speak in. Languages your phone hasn't downloaded go through Google's speech service, so they need the internet.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
+                modifier = Modifier.padding(start = CONTENT_INSET, end = CONTENT_INSET, top = 4.dp, bottom = 20.dp),
             )
             Group {
                 SPEECH_LANGS.forEach { (tag, label) ->
                     item {
-                        ChoiceRow(label, selected = s.speechLang == tag) {
+                        val st = SpeechSupport.status(tag)
+                        ChoiceRow(label, statusText(st), selected = s.speechLang == tag) {
                             Store.updateSettings(ctx) { it.copy(speechLang = tag) }
+                            if (st == SpeechSupport.Status.CAN_DOWNLOAD && SpeechSupport.download(ctx, tag)) {
+                                nav.toast("Downloading $label for offline use. Until then it uses the internet.")
+                            }
                             nav.back()
                         }
                     }
@@ -240,15 +265,77 @@ fun LanguagePage() {
     }
 }
 
-/** A row in a single-choice list: the label, and a check on the chosen one (no coral). */
+/** A section heading, the Diary's month heading: sentence case, cream, labelLarge, at [CONTENT_INSET]. */
 @Composable
-private fun ChoiceRow(label: String, selected: Boolean, onClick: () -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().heightIn(min = 56.dp).selectable(selected = selected, role = Role.RadioButton, onClick = onClick).padding(horizontal = 20.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-        if (selected) Icon(Icons.Rounded.Check, contentDescription = "Selected", tint = MaterialTheme.colorScheme.onSurface)
+private fun SettingsHeading(label: String, first: Boolean = false) {
+    Text(
+        label,
+        style = MaterialTheme.typography.labelLarge,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.padding(start = CONTENT_INSET, top = if (first) 8.dp else 28.dp, bottom = 8.dp),
+    )
+}
+
+/** A row's leading icon: plain and muted, no tinted circle (the Diary's rows lead with a poster, not a badge). */
+@Composable
+private fun SettingIcon(icon: ImageVector) {
+    Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(22.dp))
+}
+
+/** The two lines of a row: the Diary row's title (titleMedium) over its muted line (bodyMedium). */
+@Composable
+private fun RowScope.SettingText(title: String, line: String?) {
+    Column(Modifier.weight(1f)) {
+        Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (!line.isNullOrBlank()) {
+            Text(line, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        }
     }
 }
 
+/** A row that opens or does something. No chevron: the Diary's rows don't need one to be tapped. */
+@Composable
+private fun SettingRow(icon: ImageVector, title: String, line: String?, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 68.dp).clickable(onClick = onClick).padding(start = CONTENT_INSET, end = 20.dp, top = 12.dp, bottom = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        SettingIcon(icon)
+        Spacer(Modifier.width(18.dp))
+        SettingText(title, line)
+    }
+}
+
+/** A row with a switch; the whole row toggles. */
+@Composable
+private fun SettingSwitch(icon: ImageVector, title: String, line: String?, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 68.dp)
+            .toggleable(value = checked, role = Role.Switch, onValueChange = onChange)
+            .padding(start = CONTENT_INSET, end = 16.dp, top = 12.dp, bottom = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        SettingIcon(icon)
+        Spacer(Modifier.width(18.dp))
+        SettingText(title, line)
+        Spacer(Modifier.width(12.dp))
+        Switch(
+            checked = checked,
+            onCheckedChange = null,
+            thumbContent = if (checked) ({ Icon(Icons.Rounded.Check, contentDescription = null, modifier = Modifier.size(SwitchDefaults.IconSize)) }) else null,
+        )
+    }
+}
+
+/** A row in a single-choice list: the label over how it works here, and a check on the chosen one (no coral). */
+@Composable
+private fun ChoiceRow(label: String, line: String?, selected: Boolean, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 64.dp).selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
+            .padding(start = CONTENT_INSET, end = 20.dp, top = 12.dp, bottom = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        SettingText(label, line)
+        if (selected) Icon(Icons.Rounded.Check, contentDescription = "Selected", tint = MaterialTheme.colorScheme.onSurface)
+    }
+}

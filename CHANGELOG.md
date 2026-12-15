@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.94.36] - 2026-12-15
+- Voice memos in Hindi (or any language your phone hasn't downloaded for offline speech) now transcribe. Rivedi used to ask only the phone's offline recognizer, which knew just the downloaded languages and gave up with "isn't downloaded". It now goes straight to Google's online recognizer for those, and if the offline one refuses a language at the start it switches over without losing the first words. Online languages need a connection.
+- Settings → Transcription language says how each language works on this phone: "Works offline", "Downloading for offline" or "Uses the internet". Picking one the phone can download asks it to download it for offline use.
+- Settings in the Diary's look: sentence-case headings like the months, rows with the Diary's title over a muted line, plain muted icons (no grey circles), no chevrons.
+  - Groups: Look · Voice memos · Sync · Your data · About. Backup, Restore and Export moved into Your data, apart from sync.
+  - Each data row says what it makes: Back up everything is "Journal and voice memos, one .zip"; Export for analysis is "Scores and notes as plain JSON · no audio".
+
 ## [0.94.35] - 2026-12-15
 - An entry's own page (tap an entry under Your entries) is redesigned to match the title page:
   - No card inside a page and no serif bar: the title page's top bar (back and ⋮, the name settling in as you scroll), then a small centred poster, the name in the serif and the day as the title page's date line ("Tue 15 Dec 2026 · Rewatch").

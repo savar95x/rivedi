@@ -258,9 +258,87 @@ class Recorder {
 }
 
 /**
- * Speech to text on the phone (Android 13+), fed with our own audio through a pipe instead of letting the
- * recognizer open the mic, so recording and transcribing happen together. Uses the on-device recognizer when the
- * phone has one, else the default one. Results come back in segments, each a finished sentence or two.
+ * Which speech languages this phone can transcribe without the internet (0.94.36). The on-device recognizer only
+ * knows the languages downloaded in the phone's speech settings; everything else needs Google's online recognizer.
+ * Asked once per app run ([refresh]) and remembered here, so [Transcriber] picks the right recognizer up front.
+ */
+object SpeechSupport {
+    var checked by mutableStateOf(false); private set
+    private var installed by mutableStateOf<Set<String>>(emptySet())
+    private var pending by mutableStateOf<Set<String>>(emptySet())
+    private var downloadable by mutableStateOf<Set<String>>(emptySet())
+    /** Languages the on-device recognizer refused this run, whatever it claimed. */
+    private val refused = mutableSetOf<String>()
+
+    enum class Status { OFFLINE, DOWNLOADING, CAN_DOWNLOAD, ONLINE, UNKNOWN }
+
+    /** "" (the phone's language) → its tag, e.g. "en-IN". */
+    fun resolve(tag: String): String = tag.ifBlank { java.util.Locale.getDefault().toLanguageTag() }
+
+    private fun Set<String>.has(tag: String): Boolean =
+        any { it.equals(tag, ignoreCase = true) } || (tag.contains('-') && any { it.equals(tag.substringBefore('-'), ignoreCase = true) })
+
+    fun status(tag: String): Status {
+        val t = resolve(tag)
+        return when {
+            !checked -> Status.UNKNOWN
+            t in refused -> Status.ONLINE
+            installed.has(t) -> Status.OFFLINE
+            pending.has(t) -> Status.DOWNLOADING
+            downloadable.has(t) -> Status.CAN_DOWNLOAD
+            else -> Status.ONLINE
+        }
+    }
+
+    /** false when the on-device recognizer is known not to have [tag]; null when we don't know yet. */
+    fun onDevice(tag: String): Boolean? = when (status(tag)) {
+        Status.OFFLINE -> true
+        Status.UNKNOWN -> null
+        else -> false
+    }
+
+    fun refused(tag: String) { refused += resolve(tag) }
+
+    /** Ask the on-device recognizer what it has. Main thread; answers arrive a moment later. */
+    fun refresh(ctx: Context) {
+        if (Build.VERSION.SDK_INT < 33 || !SpeechRecognizer.isOnDeviceRecognitionAvailable(ctx)) return
+        val r = runCatching { SpeechRecognizer.createOnDeviceSpeechRecognizer(ctx) }.getOrNull() ?: return
+        runCatching {
+            r.checkRecognitionSupport(
+                Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH),
+                ctx.mainExecutor,
+                object : android.speech.RecognitionSupportCallback {
+                    override fun onSupportResult(s: android.speech.RecognitionSupport) {
+                        installed = s.installedOnDeviceLanguages.toSet()
+                        pending = s.pendingOnDeviceLanguages.toSet()
+                        downloadable = s.supportedOnDeviceLanguages.toSet()
+                        checked = true
+                        r.destroy()
+                    }
+                    override fun onError(error: Int) { r.destroy() }
+                },
+            )
+        }.onFailure { r.destroy() }
+    }
+
+    /** Ask the phone to download [tag] for offline speech (it shows its own progress). Until then: online. */
+    fun download(ctx: Context, tag: String): Boolean {
+        if (Build.VERSION.SDK_INT < 33 || !SpeechRecognizer.isOnDeviceRecognitionAvailable(ctx)) return false
+        val r = runCatching { SpeechRecognizer.createOnDeviceSpeechRecognizer(ctx) }.getOrNull() ?: return false
+        val ok = runCatching {
+            r.triggerModelDownload(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).putExtra(RecognizerIntent.EXTRA_LANGUAGE, resolve(tag)))
+        }.isSuccess
+        r.destroy()
+        if (ok) pending = pending + resolve(tag)
+        return ok
+    }
+}
+
+/**
+ * Live speech to text from our own PCM, through a pipe ([RecognizerIntent.EXTRA_AUDIO_SOURCE]). On-device first when
+ * the phone has the language; otherwise, and whenever the on-device recognizer refuses the language at the start,
+ * Google's online recognizer (0.94.36: Hindi failed with "isn't downloaded" because nothing fell back). Audio fed
+ * before the switch is replayed, so the first words aren't lost.
  *
  * Create, [start] and destroy on the main thread; [feed] from any thread (it never blocks the recorder).
  */
@@ -273,32 +351,56 @@ class Transcriber(
 ) {
     private var recognizer: SpeechRecognizer? = null
     private var readEnd: ParcelFileDescriptor? = null
-    private var out: OutputStream? = null
+    private var firstOut: OutputStream? = null
     private val queue = LinkedBlockingQueue<ByteArray>()
     @Volatile private var alive = false
     @Volatile private var finished = false
+    /** Words came back: from here on there's no switching recognizers, and no need to keep audio for a replay. */
+    @Volatile private var heard = false
+    /** A new pipe's write end, set on the main thread when falling back; the pump thread takes it. */
+    @Volatile private var swapTo: OutputStream? = null
+    private var onDeviceNow = false
+    private var fellBack = false
     private var done = false
 
     companion object {
+        /** ~15 s of 16 kHz 16-bit mono: plenty for the on-device recognizer to refuse a language. */
+        private const val REPLAY_CAP = SAMPLE_RATE * 2 * 15
+
         fun supported(ctx: Context): Boolean =
             Build.VERSION.SDK_INT >= 33 && (SpeechRecognizer.isOnDeviceRecognitionAvailable(ctx) || SpeechRecognizer.isRecognitionAvailable(ctx))
     }
 
     fun start(): Boolean {
         if (Build.VERSION.SDK_INT < 33) return false
-        val r = when {
-            SpeechRecognizer.isOnDeviceRecognitionAvailable(ctx) -> SpeechRecognizer.createOnDeviceSpeechRecognizer(ctx)
-            SpeechRecognizer.isRecognitionAvailable(ctx) -> SpeechRecognizer.createSpeechRecognizer(ctx)
-            else -> return false
-        }
-        val pipe = runCatching { ParcelFileDescriptor.createPipe() }.getOrNull() ?: run { r.destroy(); return false }
+        if (!SpeechSupport.checked) SpeechSupport.refresh(ctx) // for next time
+        val device = SpeechRecognizer.isOnDeviceRecognitionAvailable(ctx) && SpeechSupport.onDevice(lang) != false
+        val cloud = SpeechRecognizer.isRecognitionAvailable(ctx)
+        val out = when {
+            device -> listen(onDevice = true)
+            cloud -> listen(onDevice = false)
+            else -> null
+        } ?: return false
+        firstOut = out
+        alive = true
+        Thread({ pump() }, "rivedi-transcriber").apply { isDaemon = true; start() }
+        return true
+    }
+
+    /** A recognizer reading a new pipe; returns the pipe's write end. */
+    private fun listen(onDevice: Boolean): OutputStream? {
+        val r = runCatching {
+            if (onDevice) SpeechRecognizer.createOnDeviceSpeechRecognizer(ctx) else SpeechRecognizer.createSpeechRecognizer(ctx)
+        }.getOrNull() ?: return null
+        val pipe = runCatching { ParcelFileDescriptor.createPipe() }.getOrNull() ?: run { r.destroy(); return null }
         readEnd = pipe[0]
-        out = ParcelFileDescriptor.AutoCloseOutputStream(pipe[1])
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             if (lang.isNotBlank()) putExtra(RecognizerIntent.EXTRA_LANGUAGE, lang)
             putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
-            putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
+            // Only when the phone has the language: asking the online recognizer to prefer offline for a language
+            // it hasn't downloaded fails the same way.
+            if (onDevice) putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
             putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE, pipe[0])
             putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_CHANNEL_COUNT, 1)
             putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_ENCODING, AudioFormat.ENCODING_PCM_16BIT)
@@ -307,10 +409,9 @@ class Transcriber(
         }
         r.setRecognitionListener(listener)
         recognizer = r
-        alive = true
-        Thread({ pump() }, "mise-transcriber").apply { isDaemon = true; start() }
+        onDeviceNow = onDevice
         r.startListening(intent)
-        return true
+        return ParcelFileDescriptor.AutoCloseOutputStream(pipe[1])
     }
 
     fun feed(buf: ByteArray, n: Int) {
@@ -331,16 +432,31 @@ class Transcriber(
     }
 
     private fun pump() {
+        var sink = firstOut
+        val replay = java.io.ByteArrayOutputStream()
         try {
             while (alive) {
+                swapTo?.let { next ->
+                    swapTo = null
+                    runCatching { sink?.close() }
+                    sink = next
+                    if (replay.size() > 0) runCatching { next.write(replay.toByteArray()) }
+                }
                 val b = queue.poll(200, TimeUnit.MILLISECONDS) ?: continue
                 if (b.isEmpty()) break
-                out?.write(b)
+                if (!heard) { if (replay.size() < REPLAY_CAP) replay.write(b) } else if (replay.size() > 0) replay.reset()
+                try {
+                    sink?.write(b)
+                } catch (e: IOException) {
+                    // The recognizer stopped reading: either it's done, or we're switching to the online one.
+                    var waited = 0
+                    while (alive && swapTo == null && waited < 2000) { Thread.sleep(20); waited += 20 }
+                    if (swapTo == null) break
+                }
             }
-        } catch (e: IOException) {
-            // the recognizer stopped reading
         } finally {
-            runCatching { out?.close() }
+            runCatching { sink?.close() }
+            swapTo?.let { runCatching { it.close() } }
         }
     }
 
@@ -353,11 +469,11 @@ class Transcriber(
         override fun onEvent(eventType: Int, params: Bundle?) {}
 
         override fun onPartialResults(partialResults: Bundle?) {
-            first(partialResults)?.let(onPartial)
+            first(partialResults)?.let { if (it.isNotBlank()) heard = true; onPartial(it) }
         }
 
         override fun onSegmentResults(segmentResults: Bundle) {
-            first(segmentResults)?.takeIf { it.isNotBlank() }?.let(onSegment)
+            first(segmentResults)?.takeIf { it.isNotBlank() }?.let { heard = true; onSegment(it) }
             onPartial("")
         }
 
@@ -369,13 +485,27 @@ class Transcriber(
         override fun onEndOfSegmentedSession() = end(null)
 
         override fun onError(error: Int) {
+            val language = error == SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED || error == SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE
+            if (language && onDeviceNow && !heard && !fellBack && alive && !done && SpeechRecognizer.isRecognitionAvailable(ctx)) {
+                // The phone doesn't have this language offline: carry on with the online recognizer.
+                fellBack = true
+                SpeechSupport.refused(lang)
+                runCatching { recognizer?.destroy() }
+                recognizer = null
+                runCatching { readEnd?.close() }
+                val next = listen(onDevice = false)
+                if (next != null) { swapTo = next; return }
+            }
+            val name = SPEECH_LANGS.firstOrNull { it.first == lang && lang.isNotBlank() }?.second ?: "This language"
             end(
                 when (error) {
                     SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> null
                     SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED, SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE ->
-                        "That language isn't downloaded for offline speech"
+                        "$name isn't available for speech on this phone. Your memo is still saved."
                     SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> "Microphone permission needed"
-                    SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT -> "Speech service needs a connection"
+                    SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT ->
+                        if (onDeviceNow) "Speech service needs a connection"
+                        else "$name needs the internet until it's downloaded for offline use. Your memo is still saved."
                     SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> "Speech service is busy"
                     else -> "Live transcript stopped (error $error)"
                 },
