@@ -175,7 +175,7 @@ below, 14 dp away, inside the safe area; tinted with the poster's glow (~30 %, `
 the poster. Content: the name in the serif (26 sp, 2 lines), `peekMeta` (year · director · runtime; shows: run ·
 creators · "8 seasons · 22m"), your part (Diary: tonal `ScorePill` + "Watched 8 Dec 2026" / "Rewatched …"; Watchlist:
 `PeekImdb` "IMDb 7.7", the number in cream; Watching: "At S2 · E3 · moved on 3d ago"), then three equal buttons
-(`PeekAction`, 54 dp, 16 dp corners, white 7 %, icon over label): **Diary** Story · Edit · Log again; **Watchlist**
+(`PeekAction`, 54 dp, 16 dp corners, white 7 %, icon over label): **Diary** Story · Edit · Delete (0.94.41, the owner: into the bin with Undo; Log again went, it didn't fit the window); **Watchlist**
 Pin/Unpin · **Log** (`PeekStyle.PRIMARY`: cream fill, ink) · Remove (`DESTRUCTIVE`: coral); **Watching** +1 episode
 (`Shows.plusOne`, Undo) · Log (finish) · Remove (stop watching, Undo). **The window adds only what the anchor doesn't show (0.93.14, `PeekAnchor`):** a lifted **poster** (Gallery) gets the
 full header above; a lifted **row** (List) already shows the name, date and score, so its window is compact: one muted
@@ -228,7 +228,7 @@ bin) · Stop (Watchlist, Undo each). **No All (0.94.39, the owner).** ×, Back o
 read hides `gone` (`Store.title/diary/watchlist/watch/lines`, Export, Ladder, Tonight's library). `Store.binWatches`,
 `binTitle` (its watches binned at the same instant, restored with it), `unlist`; `restoreWatch/Title/Unlisted`;
 `Store.bin()` lists `Bin.Item`s; `purgeBin` at load deletes for good after `Bin.DAYS` (30); memos stay on disk and in
-Drive while binned. Settings → Your data → Bin (`BinScreen.kt`): Restore, Delete for good and Empty bin (both confirm).
+Drive while binned. Settings → Your data → Bin (`BinScreen.kt`): Restore, Delete for good and Empty bin (both confirm). Rows say only what helps you remember the thing (0.94.41, the owner): a watch's date and score, a title's year and director (+ watches), then days left; no "Diary entry" / "Off your watchlist" labels. ⋮ → Select's icon is `Checklist`.
 Screens never call `deleteWatch` / `deleteTitle` / `setWatchlist(false)` for a user's delete or remove: those are the
 bin's own "for good" and internal undo paths only. Logging or re-adding a binned title takes it out of the bin.
 **No bottom sheets at all (0.81)** (the owner finds them jittery even at 120 Hz): "What did you watch?" is

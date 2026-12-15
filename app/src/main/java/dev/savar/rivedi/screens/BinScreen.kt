@@ -94,22 +94,23 @@ private fun key(it: Bin.Item): String = when (it) {
 @Composable
 private fun BinRow(it: Bin.Item, shape: androidx.compose.ui.graphics.Shape, modifier: Modifier, onRestore: () -> Unit, onForever: () -> Unit) {
     val left = Bin.daysLeft(it.at)
+    // 0.94.41, the owner: no "Diary entry" / "Off your watchlist" labels; just what helps you remember it. A watch:
+    // when you watched it and your score. A title: its year and director (or creator), and how many watches went with it.
+    val year = listOfNotNull(it.title.year?.toString(), it.title.credit.ifBlank { null })
     val what = when (it) {
         is Bin.Item.WatchItem -> listOfNotNull(
-            "Diary entry",
-            heroDate(it.watch),
+            heroDate(it.watch)?.let { d -> "Watched $d" },
             Store.settings.headlineOf(it.watch)?.let(Scores::text),
-        ).joinToString(" · ")
-        is Bin.Item.TitleItem -> (if (it.title.kind == Kind.TV) "Show" else "Film") +
-            if (it.watches > 0) " · with ${it.watches} " + (if (it.watches == 1) "watch" else "watches") else ""
-        is Bin.Item.Unlisted -> "Off your watchlist"
+        ).ifEmpty { year }.joinToString(" · ")
+        is Bin.Item.TitleItem -> (year + listOfNotNull(if (it.watches > 0) "${it.watches} " + (if (it.watches == 1) "watch" else "watches") else null)).joinToString(" · ")
+        is Bin.Item.Unlisted -> year.joinToString(" · ")
     }
     val days = if (left <= 0) "goes today" else "$left " + (if (left == 1) "day" else "days") + " left"
     Box(modifier) {
         PosterRow(
             it.title, shape, onClick = {},
-            title = it.title.name,
-            line = { Text("$what · $days", style = rowSub(), color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+            title = it.title.name + (if (it is Bin.Item.WatchItem && it.title.kind == Kind.TV) Shows.part(it.watch, it.title).ifBlank { null }?.let { p -> " · $p" } ?: "" else ""),
+            line = { Text(listOf(what, days).filter { s -> s.isNotBlank() }.joinToString(" · "), style = rowSub(), color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis) },
             trailing = {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     IconButton(onClick = onRestore) { Icon(Icons.Rounded.RestoreFromTrash, "Restore") }

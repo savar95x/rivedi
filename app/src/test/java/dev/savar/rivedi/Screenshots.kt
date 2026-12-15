@@ -337,6 +337,18 @@ class Screenshots {
         WatchlistPrefs.set(ctx, ListSort.ADDED_NEW, ListView.LIST); WatchlistPrefs.segment = Kind.MOVIE; done()
     }
 
+    /** Settings → Bin (0.94.39–41): a watch, a title with its watches, and a watchlist removal. */
+    @Test
+    fun binPage() {
+        big()
+        val w = Store.diary().first { !it.watching }
+        Store.binWatches(listOf(w.id))
+        Store.diary().map { it.titleId }.distinct().firstOrNull { it != w.titleId }?.let { Store.binTitle(it) }
+        Store.watchlist().firstOrNull()?.let { Store.unlist(listOf(it.id)) }
+        shot("bin_dark") { RivediRoot(preview = true, startRoute = Route.BinPage) }
+        Store.emptyBin(); done()
+    }
+
     // ---------- 0.94.37: selecting several at once ----------
 
     @Test

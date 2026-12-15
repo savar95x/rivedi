@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.94.41] - 2026-12-15
+- Long-press in the Diary (List and Gallery): Story · Edit · **Delete**. Delete moves the entry to the bin, with Undo. Log again is gone from here; a rewatch is still logged from the title page. It also no longer gets cut off in the Gallery window.
+- Bin: simpler rows. No more "Diary entry" or "Off your watchlist"; each row says what helps you place it: when you watched it and your score, or the year and director, then how many days it has left.
+- ⋮ → Select has a checklist icon, in line with Add past watches and Settings.
+
 ## [0.94.40] - 2026-12-15
 - Title page → entry: the entry card (or older entry row) you tap under Your entries now grows into the entry's page, and Back shrinks the page back into it. Before, the title page faded out and the entry page faded in, with nothing connecting them.
 

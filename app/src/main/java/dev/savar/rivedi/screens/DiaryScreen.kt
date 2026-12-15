@@ -30,7 +30,6 @@ import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.Tv
-import androidx.compose.material.icons.rounded.Replay
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material3.Button
@@ -480,7 +479,7 @@ private fun ListRowContent(t: Title, w: Watch, byDate: Boolean, shape: androidx.
 
 /**
  * The Diary's long-press window (0.93.11): the name (part of a show with it), year · director · runtime, your score
- * and when you watched it, then Story · Edit · Log again.
+ * and when you watched it, then Story · Edit · Delete (0.94.41; Log again until then).
  */
 private fun diaryPeek(nav: Nav, t: Title, w: Watch): PeekContent {
     val part = if (t.kind == Kind.TV) Shows.part(w, t).ifBlank { null } else null
@@ -500,7 +499,12 @@ private fun diaryPeek(nav: Nav, t: Title, w: Watch): PeekContent {
         actions = listOf(
             PeekAction("Story", Icons.Rounded.Share) { nav.storyFor = w.id },
             PeekAction("Edit", Icons.Rounded.Edit) { nav.open(Route.Log(t.id, w.id)) },
-            PeekAction("Log again", Icons.Rounded.Replay) { nav.open(Route.Log(t.id)) },
+            // 0.94.41, the owner: Delete in place of Log again (which didn't fit the Gallery window; a rewatch is
+            // logged from the title page). Into the bin, with Undo.
+            PeekAction("Delete", Icons.Rounded.Delete, PeekStyle.DESTRUCTIVE, collapses = true) {
+                Store.binWatches(listOf(w.id))
+                nav.undo("Moved to the bin") { Store.restoreWatch(w.id) }
+            },
         ),
     )
 }

@@ -40,7 +40,7 @@ import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Checklist
 import androidx.compose.material.icons.automirrored.rounded.Sort
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Movie
@@ -662,7 +662,7 @@ internal fun TabMenu(onPast: () -> Unit, onSelect: (() -> Unit)? = null) {
         IconButton(onClick = { open = true }) { Icon(Icons.Rounded.MoreVert, "More") }
         DropdownMenu(open, onDismissRequest = { open = false }) {
             // 0.94.37: picking several at once starts here, so long-press stays the lift and its window.
-            if (onSelect != null) DropdownMenuItem(text = { Text("Select") }, leadingIcon = { Icon(Icons.Rounded.CheckCircle, null) }, onClick = { open = false; onSelect() })
+            if (onSelect != null) DropdownMenuItem(text = { Text("Select") }, leadingIcon = { Icon(Icons.Rounded.Checklist, null) }, onClick = { open = false; onSelect() })
             DropdownMenuItem(text = { Text("Add past watches") }, leadingIcon = { Icon(Icons.Rounded.History, null) }, onClick = { open = false; onPast() })
             DropdownMenuItem(text = { Text("Settings") }, leadingIcon = { Icon(Icons.Rounded.Settings, null) }, onClick = { open = false; nav.open(Route.SettingsPage) })
         }
