@@ -1,5 +1,8 @@
 # Changelog
 
+## [0.95.3] - 2026-12-15
+- Rewind: fixes the Your voice page, which could hang when a film had several memos on it, from the poster changes in 0.95.2.
+
 ## [0.95.2] - 2026-12-15
 - Rewind: each card grows into its page when you tap it, and shrinks back when you go back. The crowd graph moves whole from the card into its page, since both now draw it the same.
 - Rewind: posters grow into their title page from the Watchlist card, the film under the crowd graph and the rows on each Rewind page.

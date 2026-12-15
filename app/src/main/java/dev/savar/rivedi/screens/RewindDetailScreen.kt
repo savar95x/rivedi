@@ -150,7 +150,7 @@ fun RewindDetailPage(id: String) {
                 val n = rows.size + if (more) 1 else 0
                 rows.forEachIndexed { k, r ->
                     item("g$gi:$k") {
-                        Box(Modifier.padding(top = if (k == 0) 0.dp else ListGap)) { DetailRow(r, groupShape(k, n), "rd$gi:") }
+                        Box(Modifier.padding(top = if (k == 0) 0.dp else ListGap)) { DetailRow(r, groupShape(k, n), "rd$gi:$k:") }
                     }
                 }
                 if (more) item("g$gi:more") {
@@ -402,7 +402,9 @@ private fun DetailRow(r: RewindDetails.Row, shape: androidx.compose.ui.graphics.
     val t = r.titleId?.let { Store.titles[it] }
     if (t != null) {
         PosterRow(
-            // The poster grows into the title page (0.95.2); a title can sit in two groups, so the group is in its key.
+            // The poster grows into the title page (0.95.2). A title can sit in two groups, and twice in one (your voice
+            // lists memos, a film can have several), so the group and the row are in its key: two posters on a page
+            // with one key never settled (0.95.3).
             t, shape, onClick = { nav.open(Route.TitlePage(t.id, from = keyPrefix + t.id)) }, shared = keyPrefix + t.id, title = r.label,
             line = if (r.sub.isEmpty()) null else ({ Text(r.sub, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis) }),
             trailing = if (r.score == null && r.delta == null) null else ({
