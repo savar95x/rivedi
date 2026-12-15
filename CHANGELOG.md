@@ -1,5 +1,8 @@
 # Changelog
 
+## [0.95.1] - 2026-12-15
+- Settings: the Google Drive strip stays on one line. "Synced just now" no longer breaks in two, and the space reads "4.6 MB · 26 memos".
+
 ## [0.95.0] - 2026-12-15
 - A short overview of everything in 0.94. Each 0.94.x release below has the details.
 - Title page: redesigned around a centred poster, with one ratings strip, the top-billed cast, and a page of its own for each entry.

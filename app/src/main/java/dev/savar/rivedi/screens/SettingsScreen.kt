@@ -405,7 +405,9 @@ private fun DriveRow(line: String, status: String, space: String?, onSync: () ->
             Spacer(Modifier.width(8.dp))
             Text(
                 status, style = MaterialTheme.typography.bodySmall, color = muted,
-                maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
+                // 0.95.x: one line, never wrapped ("Synced just now" broke in two on the owner's phone); only an error may take two.
+                maxLines = if (Drive.error != null) 2 else 1, softWrap = Drive.error != null,
+                overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
             )
             if (space != null) {
                 Spacer(Modifier.width(12.dp))
@@ -514,12 +516,12 @@ private fun ChangeLine(item: Changelog.Item) {
     }
 }
 
-/** How much of the user's Drive Rivedi takes, "4.6 MB · 26 voice memos", or null before the first measure. */
+/** How much of the user's Drive Rivedi takes, "4.6 MB · 26 memos", or null before the first measure. */
 private fun space(ctx: android.content.Context): String? {
     val used = Drive.usedBytes
     if (used < 0) return if (Drive.measuring) "Measuring space…" else null
     return listOfNotNull(
         android.text.format.Formatter.formatShortFileSize(ctx, used),
-        when (Drive.usedMemos) { 0 -> null; 1 -> "1 voice memo"; else -> "${Drive.usedMemos} voice memos" },
+        when (Drive.usedMemos) { 0 -> null; 1 -> "1 memo"; else -> "${Drive.usedMemos} memos" },
     ).joinToString(" · ")
 }
