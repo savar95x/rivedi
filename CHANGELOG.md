@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.94.20] - 2026-12-15
+- Type and spacing pass on the Diary and Watchlist, sized to look right on the owner's phone:
+  - One left edge: the Watchlist's Films / Shows line, the Diary's year line and its month headers start where the large title does.
+  - Films / Shows: smaller, the active word medium and the other regular, closer together, evenly spaced between the search bar and the grid.
+  - The Diary's year line matches it.
+  - Diary rows: smaller titles and dates, and shorter rows (poster, score and gaps unchanged).
+  - Month headers: a little smaller, grouped with the entries under them.
+
 ## [0.94.19] - 2026-12-14
 - Watchlist: the Films / Shows line stays at the top of the page and scrolls away with it; scrolling up brings back only the search bar, as in the Diary.
 - The line is smaller, as secondary text.
