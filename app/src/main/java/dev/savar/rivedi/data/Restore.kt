@@ -5,7 +5,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 
 /**
- * The first restore from Drive (0.95.30, the owner's ask): after a fresh install and turning sync on, the journal
+ * The first restore from Drive (0.95.31, the owner's ask): after a fresh install and turning sync on, the journal
  * arrives in one go at the end of the first sync, so Diary, Watchlist and Rewind looked empty while Settings
  * already counted the memos in Drive. While it runs, those screens show "Restoring your journal" in place of their
  * empty state.

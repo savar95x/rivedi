@@ -616,7 +616,7 @@ fun Empty(
 }
 
 /**
- * The first restore from Drive (0.95.30, the owner's ask), in place of a tab's empty state: [Empty]'s layout, a
+ * The first restore from Drive (0.95.31, the owner's ask), in place of a tab's empty state: [Empty]'s layout, a
  * progress bar while the journal files download, and Try again if the restore stopped. Shows only while
  * [Drive.restore] says a restore is really under way or failed (see [RestoreTracker]).
  */

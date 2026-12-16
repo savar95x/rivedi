@@ -1139,7 +1139,7 @@ class Screenshots {
         shot("diary_empty", black = true) { RivediRoot(preview = true) }
     }
 
-    /** 0.95.30: the first restore from Drive, in place of the empty Diary, and its failure on the Watchlist. */
+    /** 0.95.31: the first restore from Drive, in place of the empty Diary, and its failure on the Watchlist. */
     @Test fun diaryRestoring() {
         Images.offline = true
         Store.seed(emptyList(), emptyList())

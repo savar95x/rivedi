@@ -5,7 +5,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
-/** When the first-restore state may show (0.95.30): only for a real restore, never a stuck or false "restoring". */
+/** When the first-restore state may show (0.95.31): only for a real restore, never a stuck or false "restoring". */
 class RestoreTest {
     @Test fun nothingInDriveNeverShows() {
         val r = RestoreTracker()

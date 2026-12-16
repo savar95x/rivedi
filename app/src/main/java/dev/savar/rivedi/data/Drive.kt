@@ -81,7 +81,7 @@ object Drive {
     var measuring by mutableStateOf(false)
         private set
     /**
-     * The first restore after a fresh install (0.95.30): Diary, Watchlist and Rewind show it in place of their
+     * The first restore after a fresh install (0.95.31): Diary, Watchlist and Rewind show it in place of their
      * empty state. See [RestoreTracker] for when it may show (never without journal files in Drive to download).
      */
     val restore = RestoreTracker()
