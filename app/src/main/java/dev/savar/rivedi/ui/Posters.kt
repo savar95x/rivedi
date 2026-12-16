@@ -10,6 +10,7 @@ import kotlin.math.roundToInt
 import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.Box
@@ -411,10 +412,22 @@ private fun rememberImage(url: String, px: Int, persist: Boolean = true): ImageB
  * [shared]: a key for the poster-to-page transition (see Shared.kt); null when this poster doesn't open a page.
  * [persist] = false: kept in memory only, never on disk (search results, 0.94.48).
  */
-fun Poster(title: Title?, width: Dp, modifier: Modifier = Modifier, corner: Dp = 10.dp, showName: Boolean = true, shared: String? = null, persist: Boolean = true) {
+fun Poster(
+    title: Title?,
+    width: Dp,
+    modifier: Modifier = Modifier,
+    corner: Dp = 10.dp,
+    showName: Boolean = true,
+    shared: String? = null,
+    persist: Boolean = true,
+    /** The width the picture is loaded at, if not [width] (0.95.11: a lifted Gallery poster, laid out as it grows). */
+    loadWidth: Dp = width,
+    /** An outline drawn on the poster itself, so it flies with it (0.95.11: a lifted Gallery poster's cream edge). */
+    edge: androidx.compose.foundation.BorderStroke? = null,
+) {
     val height = width * 1.5f
     val density = androidx.compose.ui.platform.LocalDensity.current
-    val px = with(density) { width.roundToPx() }
+    val px = with(density) { loadWidth.roundToPx() }
     val url = title?.poster.orEmpty()
     key(url) {
         val img = rememberImage(url, px, persist)
@@ -424,7 +437,9 @@ fun Poster(title: Title?, width: Dp, modifier: Modifier = Modifier, corner: Dp =
         val inFlight = shared != null && LocalShared.current?.isTransitionActive == true && PosterFlight.flying
         Box(
             modifier.posterShared(shared, flightShape).size(width, height)
-                .clip(if (inFlight) androidx.compose.ui.graphics.RectangleShape else RoundedCornerShape(corner)).background(MaterialTheme.colorScheme.surfaceContainerHighest),
+                .clip(if (inFlight) androidx.compose.ui.graphics.RectangleShape else RoundedCornerShape(corner)).background(MaterialTheme.colorScheme.surfaceContainerHighest)
+                // Over the picture, inside the flight's clip: it leaves with the poster and fades with this copy.
+                .then(if (edge != null) Modifier.border(edge, if (inFlight) flightShape else RoundedCornerShape(corner)) else Modifier),
             contentAlignment = Alignment.Center,
         ) {
             // Fades only from the empty tile to a picture (0.94.81): the stand-in giving way to the sharp copy is

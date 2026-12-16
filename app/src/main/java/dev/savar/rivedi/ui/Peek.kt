@@ -191,11 +191,11 @@ class Corners(val ts: Dp, val te: Dp, val be: Dp, val bs: Dp) {
  * single frame, out or back.
  */
 class LiftShape(val from: Corners, val to: Corners) {
-    fun at(t: Float): Shape = RoundedCornerShape(
-        topStart = androidx.compose.ui.unit.lerp(from.ts, to.ts, t),
-        topEnd = androidx.compose.ui.unit.lerp(from.te, to.te, t),
-        bottomEnd = androidx.compose.ui.unit.lerp(from.be, to.be, t),
-        bottomStart = androidx.compose.ui.unit.lerp(from.bs, to.bs, t),
+    fun at(t: Float, grow: Float = 1f): Shape = RoundedCornerShape(
+        topStart = androidx.compose.ui.unit.lerp(from.ts, to.ts, t) * grow,
+        topEnd = androidx.compose.ui.unit.lerp(from.te, to.te, t) * grow,
+        bottomEnd = androidx.compose.ui.unit.lerp(from.be, to.be, t) * grow,
+        bottomStart = androidx.compose.ui.unit.lerp(from.bs, to.bs, t) * grow,
     )
 
     companion object {
@@ -501,24 +501,38 @@ internal fun PeekLayer(nav: Nav) {
         Box(Modifier.fillMaxSize().drawWithContent { aboveTabs { this@drawWithContent.drawContent() } }) {
         // The lifted poster or row, where it was, a little larger: outlined in cream, or (a row with its pill) on a
         // lighter surface with a deep shadow; both keep the cream outline (0.94.2).
-        val k = (1f + (spec.scale - 1f) * t) * (0.85f + 0.15f * stay.value)
-        val growX = if (spec.anchor != PeekAnchor.POSTER) 0.5f else when {
+        val poster = spec.anchor == PeekAnchor.POSTER
+        val lift = 1f + (spec.scale - 1f) * t
+        val k = (if (poster) 1f else lift) * (0.85f + 0.15f * stay.value)
+        val growX = if (!poster) 0.5f else when {
             a0.left < maxW * 0.2f -> 0f
             a0.right > maxW * 0.8f -> 1f
             else -> 0.5f
         }
-        val shapeNow = spec.shape.at(t)
+        // A poster is laid out at its lifted size rather than scaled up to it (0.95.11, the owner: opening a lifted
+        // Gallery poster, its cream edge went and it snapped smaller before growing into the page). The flight starts
+        // from the poster's laid-out bounds, which a scale doesn't change, so it set off from the tile's size; and the
+        // edge was drawn here, where the poster leaves. Now the copy is as big as it looks, draws its own edge
+        // ([PeekSpec.lifted], [Poster]'s edge) and its corners scale with it, so the flight starts where it is.
+        val grow = if (poster) lift else 1f
+        val shapeNow = spec.shape.at(t, grow)
+        val e = Rect(
+            a.left - a.width * (grow - 1f) * growX,
+            a.top - a.height * (grow - 1f) * 0.5f,
+            a.right + a.width * (grow - 1f) * (1f - growX),
+            a.bottom + a.height * (grow - 1f) * 0.5f,
+        )
         Box(Modifier.fillMaxSize().drawWithContent { behindBars { this@drawWithContent.drawContent() } }) {
         Box(
             Modifier
-                .offset { IntOffset(a.left.roundToInt(), a.top.roundToInt()) }
-                .size(with(density) { a.width.toDp() }, with(density) { a.height.toDp() })
+                .offset { IntOffset(e.left.roundToInt(), e.top.roundToInt()) }
+                .size(with(density) { e.width.toDp() }, with(density) { e.height.toDp() })
                 // A poster in the first or last column grows inwards from its outer edge, so that edge stays in line
                 // with the window's (0.94.29, the owner); the middle column and rows grow from the centre.
                 .graphicsLayer { scaleX = k; scaleY = k; alpha = stay.value; transformOrigin = androidx.compose.ui.graphics.TransformOrigin(growX, 0.5f) }
                 .shadow((if (pill) 24.dp else 16.dp) * t, shapeNow, ambientColor = Color.Black, spotColor = Color.Black)
-                // The cream outline, on a lifted row with its pill too (0.94.2, the owner's call).
-                .border(1.5.dp, Brand.Cream.copy(alpha = 0.85f * t), shapeNow)
+                // The cream outline, on a lifted row with its pill too (0.94.2, the owner's call). A poster draws its own.
+                .then(if (poster) Modifier else Modifier.border(1.5.dp, Brand.Cream.copy(alpha = 0.85f * t), shapeNow))
                 .clip(shapeNow),
         ) {
             // The copy can follow the lift (0.94.13): its surface and glow blend in and out with it, never snapping.

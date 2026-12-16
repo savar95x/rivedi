@@ -538,7 +538,17 @@ internal fun GalleryTile(
                 onLongClick = if (peek == null) null else ({
                     val w = with(density) { anchor.rect.width.toDp() }
                     nav.lift(haptics, PeekSpec(key, shared, t, anchor.rect, LiftShape(Corners.all(GALLERY_CORNER), Corners.all(GALLERY_LIFT_CORNER)), GALLERY_LIFT_SCALE, peek(), onClick) { sh, open ->
-                        Box(Modifier.fillMaxSize().clickable(onClick = open)) { Poster(t, w, corner = 0.dp, showName = true, shared = sh) }
+                        // Laid out at the size it's lifted to (0.95.11, [PeekLayer]), still loaded at the tile's width,
+                        // with its corners and cream edge on the poster itself, so they leave with it when it opens.
+                        val l = LocalLiftProgress.current
+                        val grow = 1f + (GALLERY_LIFT_SCALE - 1f) * l
+                        BoxWithConstraints(Modifier.fillMaxSize().clickable(onClick = open)) {
+                            Poster(
+                                t, maxWidth, corner = androidx.compose.ui.unit.lerp(GALLERY_CORNER, GALLERY_LIFT_CORNER, l) * grow,
+                                showName = true, shared = sh, loadWidth = w,
+                                edge = androidx.compose.foundation.BorderStroke(1.5.dp * grow, Brand.Cream.copy(alpha = 0.85f * l)),
+                            )
+                        }
                     })
                 }),
             ),

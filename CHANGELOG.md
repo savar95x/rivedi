@@ -1,5 +1,8 @@
 # Changelog
 
+## [0.95.11] - 2026-12-16
+- Gallery: opening a poster you've long-pressed now carries its cream edge and its lifted size into the flight to the film's page, so it no longer loses the edge and snaps smaller before growing. The edge fades as the page's poster arrives.
+
 ## [0.95.10] - 2026-12-16
 - Tab bar: the coral mark under the open tab no longer glides across. It's under the new tab the moment you tap, growing out from the middle, so it changes as quickly as the screen does.
 - Rewind: going back from a page (Score bands, Your rhythm and the rest) now closes cleanly into its card. Before, the page's heading sat squeezed in the card's place for a moment before the card came back.
