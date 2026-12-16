@@ -347,8 +347,8 @@ hours, top rated with poster, hot take, grew on me, most-used word. No review te
 swipe; back in 0.95.25 after the owner tried it floating over the lists in 0.95.22–0.95.24, with no band, a
 see-through band, then a 4 dp gap, and asked for this one again: don't float it).** `KindPill` sits under the search field inside the `QuickReturnBar` (`KIND_PILL_GAP` 8 dp under it,
 `KIND_PILL_HEIGHT` 32 dp), so both pages share one copy: it comes back with the bar on a scroll up and hides with it.
-Hugging its words, left under the field's start: a `surfaceContainer` track (a step darker than the field, so it reads
-light), two equal halves "Films 79" / "Shows 15" (`SubtextStyle` words, `SubtextCountStyle` counts; while searching,
+Hugging its words, left under the field's start: no track since 0.95.26 (the owner picked "highlight only"; 0.95.17's
+`surfaceContainer` track read about as heavy as the field above), two equal halves "Films 79" / "Shows 15" (`SubtextStyle` words, `SubtextCountStyle` counts; while searching,
 the matching counts), and a soft grey `surfaceContainerHighest` thumb that follows the pager pixel for pixel
 (`currentPage + currentPageOffsetFraction`), the words cross-fading cream / muted with it. No coral, no ripple, never
 focusable. **0.94.17–0.95.16 drew a quiet line of text per page that scrolled with each list (0.94.32's per-page

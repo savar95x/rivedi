@@ -417,10 +417,10 @@ internal val GALLERY_TOP = 12.dp
 internal fun kindName(k: Kind) = if (k == Kind.TV) "Shows" else "Films"
 
 /**
- * Films | Shows as one light segmented pill (0.95.17, the owner's idea; 0.94.17–0.95.16 a quiet line of text per
- * page, 0.76–0.94.8 a `SlidePill`): hugging its words, left-aligned under the search field, on the search bar's
- * neighbour step (`surfaceContainer`, a step darker than the field, so it reads lighter), with a soft grey thumb
- * (`surfaceContainerHighest`) under the active word. The thumb follows the pager pixel for pixel
+ * Films | Shows as one light segmented switch (0.95.17, the owner's idea; 0.94.17–0.95.16 a quiet line of text per
+ * page, 0.76–0.94.8 a `SlidePill`): hugging its words, left-aligned under the search field, with no track (0.95.26;
+ * 0.95.17–0.95.25 had a `surfaceContainer` one), only a soft grey thumb (`surfaceContainerHighest`) under the active
+ * word. The thumb follows the pager pixel for pixel
  * (`currentPage + currentPageOffsetFraction`), so a swipe visibly moves it, and the words cross-fade cream / muted with
  * it. Both halves are the same width. No coral (that stays on the tab bar), no ripple (the thumb is the feedback), never
  * focusable. Tap a word or swipe the pages.
@@ -438,7 +438,8 @@ private fun KindPill(
     Row(
         Modifier.height(KIND_PILL_HEIGHT)
             .width(androidx.compose.foundation.layout.IntrinsicSize.Max)
-            .background(scheme.surfaceContainer, androidx.compose.foundation.shape.CircleShape)
+            // 0.95.26 (the owner picked "highlight only"): no track behind the two words, only the sliding thumb, so
+            // it sits lighter under the search field (0.95.17's darker track read about as heavy as the field above).
             .padding(inset)
             .drawBehind {
                 // One segment's width; the thumb slides by it as the pages move.
