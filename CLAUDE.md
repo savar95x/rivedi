@@ -343,14 +343,15 @@ the insights) → `Story.yearCard`, a 1080×1920 placard-style card in bundled N
 hours, top rated with poster, hot take, grew on me, most-used word. No review text.
 
 **Watchlist** (`WatchlistScreen.kt`) = a herd that only grows. Pinned titles first (long-press: the window's Pin / Log / Remove).
-**Films | Shows is one light pill in the search bar (0.95.17, the owner's idea: "a pill that is just there", tap or
-swipe).** `KindPill` sits under the search field inside the `QuickReturnBar` (`KIND_PILL_GAP` 8 dp under it,
-`KIND_PILL_HEIGHT` 32 dp), so both pages share one copy: it comes back with the bar on a scroll up and hides with it.
-Hugging its words, left under the field's start: a `surfaceContainer` track (a step darker than the field, so it reads
-light), two equal halves "Films 79" / "Shows 15" (`SubtextStyle` words, `SubtextCountStyle` counts; while searching,
-the matching counts), and a soft grey `surfaceContainerHighest` thumb that follows the pager pixel for pixel
-(`currentPage + currentPageOffsetFraction`), the words cross-fading cream / muted with it. No coral, no ripple, never
-focusable. **0.94.17–0.95.16 drew a quiet line of text per page that scrolled with each list (0.94.32's per-page
+**Films | Shows is one floating pill (0.95.22, the owner's idea; 0.95.17 had it inside the search bar's band, which
+the owner liked and keeps as the fallback).** `KindPill` floats on its own over both pages, no band behind it: it rests
+8 dp under the search field (where `QuickBarSpace` ends), rides up with the bar as it slides away, and stops
+`KIND_PILL_FLOAT` (8 dp) under the top bar, so it's always there and the lists scroll under it. Solid so it reads
+over posters: `surfaceContainerHigh` (the field's) with a very soft 6 dp shadow, `KIND_PILL_HEIGHT` 32 dp, hugging
+its words, left under the field's start; two equal halves "Films 79" / "Shows 15" (`SubtextStyle` words,
+`SubtextCountStyle` counts; while searching, the matching counts), and a thumb of white at 9 % that follows the
+pager pixel for pixel (`currentPage + currentPageOffsetFraction`), the words cross-fading cream / muted with it. No
+coral, no ripple, never focusable. **0.94.17–0.95.16 drew a quiet line of text per page that scrolled with each list (0.94.32's per-page
 copies):** swiping from a scrolled page to one at its top, the other's line slid in at another height, from behind the
 posters (the owner, 0.95.17); don't put the switch back into the pages. (0.94.9–0.94.16 underlined pinned tabs,
 0.76–0.94.8 a `SlidePill`.) **The collapsed top bar names the

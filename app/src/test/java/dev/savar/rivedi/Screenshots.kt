@@ -445,7 +445,7 @@ class Screenshots {
     }
 
     /**
-     * 0.95.17: the Films | Shows pill rides in the search bar. Frames at 60 fps (16 ms apart) of a finger dragging from
+     * 0.95.17, floating since 0.95.22: the Films | Shows pill, shared by both pages. Frames at 60 fps (16 ms apart) of a finger dragging from
      * Films, scrolled down with the bar brought back, to Shows at its top, then letting go; and of a tap on Shows from
      * the top. The pill stays put while its thumb follows the finger; the lists move under it.
      */
@@ -461,6 +461,12 @@ class Screenshots {
         compose.onRoot().performTouchInput { swipeDown(startY = 400f * d, endY = 520f * d, durationMillis = 600) }
         compose.mainClock.advanceTimeBy(2_000)
         capture("watchlist_pill_midlist_dark")
+        // 0.95.22: scrolled on down, the search bar slides away and the pill stays, floating under the top bar.
+        compose.onRoot().performTouchInput { swipeUp(startY = 700f * d, endY = 500f * d, durationMillis = 400) }
+        compose.mainClock.advanceTimeBy(2_000)
+        capture("watchlist_pill_floating_dark")
+        compose.onRoot().performTouchInput { swipeDown(startY = 400f * d, endY = 520f * d, durationMillis = 600) }
+        compose.mainClock.advanceTimeBy(2_000)
         val frames = mutableListOf<Pair<String, Bitmap>>()
         fun grab(label: String) { frames += label to compose.onRoot().captureToImage().asAndroidBitmap() }
         grab("0")

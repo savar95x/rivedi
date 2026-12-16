@@ -49,6 +49,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.focus.focusProperties
@@ -309,20 +310,25 @@ fun WatchlistScreen(onAdd: () -> Unit, onPast: () -> Unit) {
                         }
                     }
                     // The search bar alone rides over the pages, moving with the list 1:1 (0.73), as in the Diary.
-                    // 0.95.17, the owner's idea: Films | Shows is one light pill under the search field, in the bar, so
-                    // both pages share it. It comes back with the bar on a scroll up and never sits at a page's own
-                    // height (0.94.19–0.95.16 drew a line per page, which slid in at another offset mid-swipe).
                     QuickReturnBar(fab, pinned = atTop || searching) {
-                        Column {
-                            SearchField(
-                                WatchlistPrefs.query, { WatchlistPrefs.query = it }, "Search watchlist",
-                                options = { close -> WatchlistOptions(close) },
-                                optionsLabel = WatchlistPrefs.sort.short,
-                            )
-                            Spacer(Modifier.height(KIND_PILL_GAP))
-                            KindPill(pager, kinds, counts) { j -> scope.launch { pager.animateScrollToPage(j) } }
-                        }
+                        SearchField(
+                            WatchlistPrefs.query, { WatchlistPrefs.query = it }, "Search watchlist",
+                            options = { close -> WatchlistOptions(close) },
+                            optionsLabel = WatchlistPrefs.sort.short,
+                        )
                     }
+                    // Films | Shows floats on its own (0.95.22, the owner's idea; 0.95.17 had it inside the search bar's
+                    // band): one pill shared by both pages, with no band behind it. It rides just under the search bar
+                    // while the bar shows and stops [KIND_PILL_FLOAT] under the top bar once the bar has slid away, so it
+                    // is always there; the lists scroll under it. It never sits at a page's own height (0.94.19–0.95.16
+                    // drew a line per page, which slid in at another offset mid-swipe).
+                    KindPill(
+                        pager, kinds, counts,
+                        Modifier.align(Alignment.TopStart).padding(start = 16.dp).offset {
+                            val rest = QuickBarSpace.toPx() + fab.offset
+                            androidx.compose.ui.unit.IntOffset(0, rest.coerceAtLeast(KIND_PILL_FLOAT.toPx()).roundToInt())
+                        },
+                    ) { j -> scope.launch { pager.animateScrollToPage(j) } }
                 }
             }
         }
@@ -400,14 +406,15 @@ private fun BoxScope.WatchlistSelection(selecting: Boolean) {
 internal val SWITCH_HEIGHT = 28.dp
 
 /**
- * The Films | Shows pill (0.95.17) under the search field, inside the quick-return bar: [KIND_PILL_GAP] under the
- * field, [KIND_PILL_HEIGHT] tall. The pages pad their tops by [WatchlistTop], so the first heading's text (12 dp top)
- * or the Gallery ([GALLERY_TOP]) starts 16 dp under the pill.
+ * The floating Films | Shows pill (0.95.22): [KIND_PILL_HEIGHT] tall, resting 8 dp under the search field (where the
+ * bar's room ends), and [KIND_PILL_FLOAT] under the top bar once the search bar has slid away. The pages pad their
+ * tops by [WatchlistTop], so at the top the first heading's text (12 dp top) or the Gallery ([GALLERY_TOP]) starts
+ * 16 dp under the pill and nothing is covered.
  */
 internal val KIND_PILL_HEIGHT = 32.dp
-internal val KIND_PILL_GAP = 8.dp
+internal val KIND_PILL_FLOAT = 8.dp
 
-/** What the pages pad their tops by: the bar (search field + pill), less the bar's own 8 dp bottom margin, + 4. */
+/** What the pages pad their tops by: the search bar's room and the pill, + 4. */
 internal val WatchlistTop = QuickBarSpace + KIND_PILL_HEIGHT + 4.dp
 
 /** The Gallery's room under the header (12 dp, so the posters start 16 dp under the pill, as the headings do). */
@@ -417,10 +424,10 @@ internal val GALLERY_TOP = 12.dp
 internal fun kindName(k: Kind) = if (k == Kind.TV) "Shows" else "Films"
 
 /**
- * Films | Shows as one light segmented pill (0.95.17, the owner's idea; 0.94.17–0.95.16 a quiet line of text per
- * page, 0.76–0.94.8 a `SlidePill`): hugging its words, left-aligned under the search field, on the search bar's
- * neighbour step (`surfaceContainer`, a step darker than the field, so it reads lighter), with a soft grey thumb
- * (`surfaceContainerHighest`) under the active word. The thumb follows the pager pixel for pixel
+ * Films | Shows as one light segmented pill (0.95.17, the owner's idea; floating since 0.95.22; 0.94.17–0.95.16 a
+ * quiet line of text per page, 0.76–0.94.8 a `SlidePill`): hugging its words, left-aligned under the search field.
+ * It floats over the lists, so it is solid: the search field's `surfaceContainerHigh` with a very soft shadow, and a
+ * thumb of white at 9 % over it under the active word. The thumb follows the pager pixel for pixel
  * (`currentPage + currentPageOffsetFraction`), so a swipe visibly moves it, and the words cross-fade cream / muted with
  * it. Both halves are the same width. No coral (that stays on the tab bar), no ripple (the thumb is the feedback), never
  * focusable. Tap a word or swipe the pages.
@@ -430,15 +437,19 @@ private fun KindPill(
     pager: androidx.compose.foundation.pager.PagerState,
     kinds: List<Kind>,
     counts: Map<Kind, Int>,
+    modifier: Modifier,
     onTap: (Int) -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
-    val thumb = scheme.surfaceContainerHighest
+    val thumb = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.09f)
     val inset = 3.dp
+    val round = androidx.compose.foundation.shape.CircleShape
+    val shade = androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.45f)
     Row(
-        Modifier.height(KIND_PILL_HEIGHT)
+        modifier.height(KIND_PILL_HEIGHT)
             .width(androidx.compose.foundation.layout.IntrinsicSize.Max)
-            .background(scheme.surfaceContainer, androidx.compose.foundation.shape.CircleShape)
+            .shadow(6.dp, round, ambientColor = shade, spotColor = shade)
+            .background(scheme.surfaceContainerHigh, round)
             .padding(inset)
             .drawBehind {
                 // One segment's width; the thumb slides by it as the pages move.
