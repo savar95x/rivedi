@@ -1,5 +1,8 @@
 # Changelog
 
+## [1.0.0] - 2026-12-17
+- Rivedi 1.0. The first full release: everything from 0.95.32 is here, unchanged, now as version one.
+
 ## [0.95.32] - 2026-12-17
 - Watchlist: the soft grey highlight behind Films or Shows is back in place of the thin line, and the word for the list you're on is a little less bright, so it no longer outshines the search bar.
 
