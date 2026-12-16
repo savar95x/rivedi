@@ -1526,22 +1526,10 @@ class Screenshots {
         val spec = nav().peek!!
         // The same open a tap on the lifted poster runs.
         frameSheets("gallery_lift_open", spec.from) { spec.onOpen() }
+        // And Back home from its page (0.95.13, the owner: a Gallery poster's corners snapped on the way back).
+        compose.waitForIdle()
+        frameSheets("gallery_back", spec.from) { nav().back() }
         done()
     }
 
-    /** A Gallery poster opened and Back home (0.95.13, the owner: its corners snapped on the way back). */
-    @Test
-    fun galleryOpenBack() {
-        big(); WatchlistPrefs.set(ctx, ListSort.ADDED_NEW, ListView.GALLERY)
-        shot("gallery_open_back_start_dark") { RivediRoot(preview = true, startTab = Tab.WATCHLIST) }
-        val d = ctx.resources.displayMetrics.density
-        compose.onRoot().performTouchInput { longClick(androidx.compose.ui.geometry.Offset(80f * d, 350f * d)) }
-        compose.mainClock.advanceTimeBy(1_000)
-        val spec = nav().peek!!
-        val tile = spec.from
-        spec.onOpen()
-        compose.mainClock.advanceTimeBy(2_000)
-        frameSheets("gallery_back", tile) { nav().back() }
-        done()
-    }
 }
