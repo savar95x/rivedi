@@ -410,8 +410,8 @@ internal val KIND_PILL_GAP = 8.dp
 /** What the pages pad their tops by: the bar (search field + pill), less the bar's own 8 dp bottom margin, + 4. */
 internal val WatchlistTop = QuickBarSpace + KIND_PILL_HEIGHT + 4.dp
 
-/** How much of `surfaceContainerHighest` the switch's sliding highlight shows (0.95.27, the owner: fainter). */
-internal const val KIND_THUMB_ALPHA = 0.6f
+/** How much of `surfaceContainerHighest` the switch's sliding highlight shows (0.95.27 at 60 % was too faint, 0.95.28 at 80 %). */
+internal const val KIND_THUMB_ALPHA = 0.8f
 
 /** The Gallery's room under the header (12 dp, so the posters start 16 dp under the pill, as the headings do). */
 internal val GALLERY_TOP = 12.dp
@@ -422,7 +422,7 @@ internal fun kindName(k: Kind) = if (k == Kind.TV) "Shows" else "Films"
 /**
  * Films | Shows as one light segmented switch (0.95.17, the owner's idea; 0.94.17–0.95.16 a quiet line of text per
  * page, 0.76–0.94.8 a `SlidePill`): hugging its words, left-aligned under the search field, with no track (0.95.26;
- * 0.95.17–0.95.25 had a `surfaceContainer` one), only a soft grey thumb (`surfaceContainerHighest` at [KIND_THUMB_ALPHA], 0.95.27) under the active
+ * 0.95.17–0.95.25 had a `surfaceContainer` one), only a soft grey thumb (`surfaceContainerHighest` at [KIND_THUMB_ALPHA], 0.95.28) under the active
  * word. The thumb follows the pager pixel for pixel
  * (`currentPage + currentPageOffsetFraction`), so a swipe visibly moves it, and the words cross-fade cream / muted with
  * it. Both halves are the same width. No coral (that stays on the tab bar), no ripple (the thumb is the feedback), never
@@ -436,7 +436,7 @@ private fun KindPill(
     onTap: (Int) -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
-    // 0.95.27 (the owner): fainter, at 60 %, so the active word leads and the highlight only backs it.
+    // 0.95.28 (the owner): at 80 %. 0.95.27's 60 % read as just another dark shape on black.
     val thumb = scheme.surfaceContainerHighest.copy(alpha = KIND_THUMB_ALPHA)
     val inset = 3.dp
     Row(
