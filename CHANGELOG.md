@@ -1,5 +1,8 @@
 # Changelog
 
+## [0.95.28] - 2026-12-16
+- Watchlist: the highlight behind the Films or Shows list you're on is a little brighter again, so it clearly marks the list without looking heavy.
+
 ## [0.95.27] - 2026-12-16
 - Watchlist: the highlight behind the Films or Shows list you're on is fainter, so the word itself stands out more.
 
