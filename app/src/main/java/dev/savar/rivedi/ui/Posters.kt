@@ -434,7 +434,10 @@ fun Poster(
         // The corners ease between the tile's and the page's while the poster flies (0.95.6, [posterShape]): the
         // flight is clipped as a whole, so this copy's own corner steps aside meanwhile.
         val flightShape = posterShape(shared, corner, width)
-        val inFlight = shared != null && LocalShared.current?.isTransitionActive == true && PosterFlight.flying
+        // Only once the flight's own clip is on (0.95.13, [FlightClip]): before that, dropping this corner showed a
+        // square-cornered poster for a frame as Back began.
+        val inFlight = shared != null && LocalShared.current?.isTransitionActive == true && PosterFlight.flying &&
+            "poster:$shared" in PosterCorners.clipped
         Box(
             modifier.posterShared(shared, flightShape).size(width, height)
                 .clip(if (inFlight) androidx.compose.ui.graphics.RectangleShape else RoundedCornerShape(corner)).background(MaterialTheme.colorScheme.surfaceContainerHighest)

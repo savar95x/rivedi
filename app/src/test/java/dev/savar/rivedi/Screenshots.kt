@@ -1527,7 +1527,9 @@ class Screenshots {
         // The same open a tap on the lifted poster runs.
         frameSheets("gallery_lift_open", spec.from) { spec.onOpen() }
         // And Back home from its page (0.95.13, the owner: a Gallery poster's corners snapped on the way back).
-        compose.waitForIdle()
+        // The lift lets go once the page is there (PeekLayer's open(); onOpen alone leaves it up).
+        nav().peek = null
+        compose.mainClock.advanceTimeBy(1_000)
         frameSheets("gallery_back", spec.from) { nav().back() }
         done()
     }

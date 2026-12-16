@@ -59,6 +59,8 @@ fun Modifier.posterShared(key: String?, clip: Shape? = null): Modifier {
             PosterFlight.states += state
             onDispose { PosterFlight.states -= state }
         }
+        val active = isTransitionActive
+        androidx.compose.runtime.LaunchedEffect(active) { if (!active) PosterCorners.clipped -= "poster:$key" }
         // No dip mid-flight (0.94.81, the owner: the poster "fades a bit and comes back, like darkens a bit"). Both
         // copies used to fade at once, so halfway each was half see-through and the dark page showed through them.
         // Now the poster arriving is drawn on top and fades in over the one leaving, which stays solid until the
@@ -71,7 +73,7 @@ fun Modifier.posterShared(key: String?, clip: Shape? = null): Modifier {
             exit = fadeOut(tween(60, delayMillis = POSTER_FADE)),
             zIndexInOverlay = if (incoming) 0.5f else 0f,
             // The poster's corners while it flies (0.95.6, [posterShape]): one clip at its size in flight.
-            clipInOverlayDuringTransition = OverlayClip(clip ?: androidx.compose.ui.graphics.RectangleShape),
+            clipInOverlayDuringTransition = remember(key, clip) { FlightClip("poster:$key", clip ?: androidx.compose.ui.graphics.RectangleShape) },
         )
     }
 }
@@ -124,6 +126,8 @@ internal fun posterShape(key: String?, corner: androidx.compose.ui.unit.Dp, widt
 /** Where each copy of a poster rests, by key: its width and corner in px (see [posterShape]). Main thread only. */
 internal object PosterCorners {
     private val ends = HashMap<String, MutableList<FloatArray>>()
+    /** Keys whose flight's clip has been used since this flight began ([FlightClip]); cleared when it lands. */
+    val clipped = androidx.compose.runtime.mutableStateListOf<String>()
     fun add(key: String, end: FloatArray) { ends.getOrPut(key) { mutableListOf() } += end }
     fun remove(key: String, end: FloatArray) {
         val l = ends[key] ?: return
@@ -146,6 +150,28 @@ internal object PosterCorners {
 private class FlightCorners(private val key: String, private val own: Float) : Shape {
     override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline =
         Outline.Rounded(RoundRect(Rect(0f, 0f, size.width, size.height), CornerRadius(PosterCorners.at(key, size.width, own))))
+}
+
+/**
+ * The flight's clip, which also says when it is first asked for (0.95.13, the owner: a Gallery poster's corners
+ * snapped on the way back). On a flight's first frame the copies are already drawn without their own corners
+ * ([Poster]'s `inFlight`) but this clip isn't applied yet, so for one frame the poster had square corners. Each copy
+ * now keeps its own corner until this clip has been used ([PosterCorners.clipped]).
+ */
+private class FlightClip(private val key: String, private val shape: Shape) : SharedTransitionScope.OverlayClip {
+    private val path = androidx.compose.ui.graphics.Path()
+    override fun getClipPath(
+        sharedContentState: SharedTransitionScope.SharedContentState,
+        bounds: Rect,
+        layoutDirection: LayoutDirection,
+        density: Density,
+    ): androidx.compose.ui.graphics.Path {
+        if (key !in PosterCorners.clipped) PosterCorners.clipped += key
+        path.reset()
+        path.addOutline(shape.createOutline(bounds.size, layoutDirection, density))
+        path.translate(bounds.topLeft)
+        return path
+    }
 }
 
 /** Every poster on screen that can fly; one is flying when it and its partner on the other page are both there. */

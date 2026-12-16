@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.95.13] - 2026-12-16
+- A film's page: the thin highlight around its poster now flies in with the poster and fades in as the page opens, from the Gallery and the List alike, instead of popping in after the poster lands. From a long-pressed Gallery poster, the cream edge fades into that highlight as it flies.
+- Gallery: going back from a film's page, the poster no longer shows square corners for a moment as it starts to shrink home.
+
 ## [0.95.12] - 2026-12-16
 - Rewind: every page now slides in from the right, the way Your year so far opens its page, and slides away on Back. You and the crowd still moves its graph into its page, and A line you kept still flies its poster to the film's lines.
 
