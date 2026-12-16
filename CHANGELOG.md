@@ -1,5 +1,8 @@
 # Changelog
 
+## [0.95.17] - 2026-12-16
+- Watchlist: Films and Shows are now one light pill right under the search bar, shared by both lists. Tap a side or swipe the lists; a soft highlight slides with your finger. It comes back with the search bar when you scroll up, so swiping between a scrolled list and one at its top no longer shows the words slide in from behind the posters at a different height.
+
 ## [0.95.16] - 2026-12-16
 - Tonight: the poster in the spotlight is now smaller and sharp, with a soft shadow, and a blurred copy of it fills the top of the page as soft light, fading into the page and changing to the next poster as you swipe. The film's name is in the serif, larger, with up to two genres under it. The posters on either side are smaller and dimmer.
 
