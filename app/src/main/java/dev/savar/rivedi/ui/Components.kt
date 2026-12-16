@@ -413,12 +413,13 @@ internal fun FoldingFab(expanded: Boolean, icon: ImageVector, text: String, onCl
     // Rises over a message at the bottom and settles back after (0.93.1, as Gmail does), never covered by it.
     val lift by androidx.compose.animation.core.animateDpAsState(LocalNav.current.lift, motion.defaultSpatialSpec(), label = "lift")
     // Behind a lifted poster the screen blurs, and the button's shadow blurred into a dark ring around it (0.94.25,
-    // the owner): the shadow fades out as the lift comes in, and back after.
+    // the owner): the shadow fades out as the lift comes in, and back after. In front of a flying poster, like the
+    // tab bar (0.95.19, the owner: a Gallery poster under the button "morphs in front of it" as it opens).
     val flat = 1f - LocalNav.current.peekAmount
     val elevation = androidx.compose.material3.FloatingActionButtonDefaults.elevation(
         defaultElevation = 6.dp * flat, pressedElevation = 6.dp * flat, focusedElevation = 6.dp * flat, hoveredElevation = 8.dp * flat,
     )
-    androidx.compose.material3.FloatingActionButton(onClick = onClick, elevation = elevation, modifier = modifier.offset { androidx.compose.ui.unit.IntOffset(0, -lift.roundToPx()) }.onGloballyPositioned { PeekClear.fab = it }, containerColor = Accent.action, contentColor = Accent.onAction) {
+    androidx.compose.material3.FloatingActionButton(onClick = onClick, elevation = elevation, modifier = modifier.offset { androidx.compose.ui.unit.IntOffset(0, -lift.roundToPx()) }.onGloballyPositioned { PeekClear.fab = it }.aboveFlyingPoster(), containerColor = Accent.action, contentColor = Accent.onAction) {
         Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(icon, if (expanded) null else text)
             androidx.compose.animation.AnimatedVisibility(

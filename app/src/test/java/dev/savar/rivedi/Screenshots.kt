@@ -1685,4 +1685,27 @@ class Screenshots {
         done()
     }
 
+
+    /**
+     * Opening a Gallery poster that sits under the floating button and the tab bar (0.95.19, the owner: it "morphs in
+     * front of it before it starts to do the animation"; the bar and the button should always stay in front). Taps the
+     * third column's tile half under the button, then the one under the bar, 60 fps frames of each open.
+     */
+    @Test
+    fun galleryOpenUnderBars() {
+        big(); WatchlistPrefs.set(ctx, ListSort.ADDED_NEW, ListView.GALLERY)
+        shot("gallery_under_bars_start_dark") { RivediRoot(preview = true, startTab = Tab.WATCHLIST) }
+        val size = compose.onRoot().fetchSemanticsNode().size
+        val w = size.width.toFloat(); val h = size.height.toFloat()
+        val corner = androidx.compose.ui.geometry.Rect(w * 0.45f, h * 0.68f, w, h)
+        frameSheets("gallery_under_fab", corner) {
+            compose.onRoot().performTouchInput { click(androidx.compose.ui.geometry.Offset(w * 0.69f, h * 0.75f)) }
+        }
+        nav().back()
+        compose.mainClock.advanceTimeBy(1_000)
+        frameSheets("gallery_under_bar", corner) {
+            compose.onRoot().performTouchInput { click(androidx.compose.ui.geometry.Offset(w * 0.69f, h * 0.93f)) }
+        }
+        done()
+    }
 }
