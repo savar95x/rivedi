@@ -47,10 +47,42 @@ jobs:
         with:
           gradle-version: current
 
+      # The release key lives only in the repo's Actions secrets (never in the repo). Stop if any is missing, so a
+      # release can never go out signed with the debug key.
+      - name: Write signing key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.RIVEDI_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.RIVEDI_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.RIVEDI_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.RIVEDI_KEY_PASSWORD }}
+        run: |
+          for n in KEYSTORE_BASE64 KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD; do
+            if [ -z "${!n}" ]; then echo "::error::Actions secret RIVEDI_$n is missing" | tee -a /tmp/build.log; exit 1; fi
+          done
+          printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/rivedi-release.jks"
+          echo "RIVEDI_KEYSTORE_FILE=$RUNNER_TEMP/rivedi-release.jks" >> "$GITHUB_ENV"
+
       - name: Build release APK
+        env:
+          RIVEDI_KEYSTORE_PASSWORD: ${{ secrets.RIVEDI_KEYSTORE_PASSWORD }}
+          RIVEDI_KEY_ALIAS: ${{ secrets.RIVEDI_KEY_ALIAS }}
+          RIVEDI_KEY_PASSWORD: ${{ secrets.RIVEDI_KEY_PASSWORD }}
         run: |
           set -o pipefail
           gradle :app:assembleRelease --stacktrace 2>&1 | tee /tmp/build.log
+
+      # Every APK must carry the release key's certificate (SHA-1 is public; it's also in Google Cloud).
+      - name: Check APK signature
+        run: |
+          set -o pipefail
+          want="93:36:A0:CC:FF:6C:49:78:22:9B:F2:17:D5:3A:2D:F5:7E:15:DD:FF"
+          signer=$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -1)
+          got=$("$signer" verify --print-certs app/build/outputs/apk/release/app-release.apk | grep -i 'SHA-1 digest' | head -1 | awk '{print $NF}' | tr 'a-f' 'A-F' | sed 's/../&:/g; s/:$//')
+          echo "APK certificate SHA-1: $got" | tee -a /tmp/build.log
+          if [ "$got" != "$want" ]; then echo "::error::APK isn't signed with the release key (want $want)" | tee -a /tmp/build.log; exit 1; fi
+      - name: Remove signing key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/rivedi-release.jks"
 
       # gh needs a token to read Actions logs; git doesn't. On failure, publish the log as tag "ci-log" (not a branch).
       - name: Publish failure log

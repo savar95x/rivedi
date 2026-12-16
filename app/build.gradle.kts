@@ -50,12 +50,18 @@ android {
         versionName = appVersionName
     }
 
+    // The release key is never in the repo (the old one, app/release.jks, was public and retired in 0.95.29).
+    // CI writes it from the RIVEDI_KEYSTORE_* secrets and points RIVEDI_KEYSTORE_FILE at it. Without it (a local
+    // build) the release build is signed with the debug key, which can't update a real install.
+    val releaseKeystore = System.getenv("RIVEDI_KEYSTORE_FILE")?.takeIf { it.isNotBlank() }
     signingConfigs {
-        create("release") {
-            storeFile = file("release.jks")
-            storePassword = "mise1234"
-            keyAlias = "mise"
-            keyPassword = "mise1234"
+        if (releaseKeystore != null) {
+            create("release") {
+                storeFile = file(releaseKeystore)
+                storePassword = System.getenv("RIVEDI_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("RIVEDI_KEY_ALIAS")
+                keyPassword = System.getenv("RIVEDI_KEY_PASSWORD")
+            }
         }
     }
 
@@ -64,7 +70,7 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
-            signingConfig = signingConfigs.getByName("release")
+            signingConfig = signingConfigs.getByName(if (releaseKeystore != null) "release" else "debug")
         }
     }
 

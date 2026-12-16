@@ -1,5 +1,8 @@
 # Changelog
 
+## [0.95.29] - 2026-12-16
+- Rivedi is now signed with a new, private key. The old one was public, so anyone could have made a fake update. This version can't install over an older Rivedi: sync to Google Drive or save a backup first, uninstall Rivedi, install this version, then sign in to Drive again (or restore the backup). Updates after this one install as usual.
+
 ## [0.95.28] - 2026-12-16
 - Watchlist: the highlight behind the Films or Shows list you're on is a little brighter again, so it clearly marks the list without looking heavy.
 

@@ -8,10 +8,13 @@ Sibling projects with the same conventions: `savar95x/regista` (template for thi
 `savar95x/minutia`, `savar95x/aria-player`.
 
 ## Golden rules
-1. **Never change the signing key (`app/release.jks`, alias `mise`, password `mise1234`) or `applicationId`
-   (`dev.savar.rivedi`).** Installed copies couldn't update. The app was called Mise (`dev.savar.mise`) until 0.8.0;
-   the owner renamed it once, in 0.9.0, knowing it meant a fresh install (data moves by backup zip). The key and its
-   `mise` alias/password were kept on purpose: same signature, nothing to gain from changing them.
+1. **Never change the signing key or `applicationId` (`dev.savar.rivedi`).** Installed copies couldn't update.
+   The key is **not in the repo**: the owner retired the old public one (`app/release.jks`, alias `mise`) in 0.95.29
+   because anyone could sign a fake update with it, which meant one fresh install. The new key (alias `rivedi`,
+   SHA-1 `93:36:A0:CC:FF:6C:49:78:22:9B:F2:17:D5:3A:2D:F5:7E:15:DD:FF`) lives only with the owner and in the Actions
+   secrets `RIVEDI_KEYSTORE_BASE64`, `RIVEDI_KEYSTORE_PASSWORD`, `RIVEDI_KEY_ALIAS`, `RIVEDI_KEY_PASSWORD`;
+   `build.yml` writes it to a temp file, and fails a build whose APK isn't signed with that SHA-1. Never commit a
+   keystore or a password. The app was called Mise (`dev.savar.mise`) until 0.8.0; renamed in 0.9.0 (fresh install).
 2. **Every shipped change = version bump (`version.properties`) + `CHANGELOG.md` entry in the same push.**
    CI publishes `Rivedi X.Y.Z` with `Rivedi-X.Y.Z.apk` when the tag doesn't exist yet; otherwise it only build-checks.
    **Bump conservatively (the owner's rule, 0.93): PATCH for every ordinary release (0.93.0 → 0.93.1 → 0.93.2 …);
@@ -539,7 +542,8 @@ New logs no longer open the story by themselves; backfills still do (`nav.storyF
 Drive sync only works once Google knows this app. In console.cloud.google.com: a project → enable **Google Drive
 API** → **Google Auth Platform**: Branding (app name Rivedi, support email, developer email), Audience **External**,
 **Testing**, with the owner's Gmail as a test user → Clients → **Create client → Android**, package
-`dev.savar.rivedi`, SHA-1 of `app/release.jks`: `15:E0:C9:80:71:0E:94:C7:AC:98:7D:EA:57:1C:98:BA:93:33:28:89`.
+`dev.savar.rivedi`, SHA-1 of the release key (0.95.29 on): `93:36:A0:CC:FF:6C:49:78:22:9B:F2:17:D5:3A:2D:F5:7E:15:DD:FF`
+(the old public key's client, `15:E0:C9:…:28:89`, is to be deleted once he's on the new key).
 No client id goes in the code. Until this is done the switch shows "isn't registered" (ApiException 10).
 
 In Testing, Google ends each approval after 7 days: `Drive.needsConsent` turns on and Settings shows a one-tap
