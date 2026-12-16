@@ -2,13 +2,18 @@ package dev.savar.rivedi
 
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import org.junit.Assert.assertEquals
 import org.junit.Test
 
 /** 0.95.19: where the zoomed poster in the viewer may sit. */
 class PosterViewerTest {
     private val box = Size(1000f, 2000f)
     private val poster = Size(600f, 900f)
+
+    /** By value, so a -0.0 from coerceIn(-0, 0) counts as centred (Offset compares its packed bits). */
+    private fun assertEquals(want: Offset, got: Offset) {
+        org.junit.Assert.assertEquals(want.x, got.x, 0f)
+        org.junit.Assert.assertEquals(want.y, got.y, 0f)
+    }
 
     @Test fun centredWhileSmallerThanTheScreen() {
         assertEquals(Offset.Zero, clampPan(Offset(300f, -400f), poster, box, 1f))

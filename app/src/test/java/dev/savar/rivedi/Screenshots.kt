@@ -500,7 +500,7 @@ class Screenshots {
      * 0.95.19: pinch to zoom on the poster viewer (the title page's poster, tapped). A small poster (264 × 396 px, like
      * a Wikipedia one-sheet), frames at 60 fps (16 ms apart) of two fingers spreading above its centre, then one finger
      * panning the zoomed poster towards its top left corner, then a tap that closes it. A one-finger drag at 1× first
-     * leaves it where it is.
+     * leaves it where it is (and closes it on lifting, as before 0.95.19; the test's viewer stays open regardless).
      */
     @Test
     fun posterViewerZoomFrames() {
@@ -516,7 +516,7 @@ class Screenshots {
         fun save(name: String) = File(out, "$name.png").outputStream().use { grab().compress(Bitmap.CompressFormat.PNG, 100, it) }
         save("poster_viewer_dark")
         val d = ctx.resources.displayMetrics.density
-        // One finger at 1×: nothing moves, and lifting it doesn't close the viewer.
+        // One finger at 1×: nothing moves; lifting it closes the viewer, as a drag on it always has.
         val drag = mutableListOf<Pair<String, Bitmap>>()
         drag += "0" to grab()
         dialog.performTouchInput { down(center) }
@@ -530,6 +530,8 @@ class Screenshots {
         compose.mainClock.advanceTimeBy(500)
         drag += "up" to grab()
         sheet("poster_viewer_drag_at_1x_frames", drag)
+        org.junit.Assert.assertTrue("a drag at 1x still closes the viewer, as before", closed)
+        closed = false
         // Two fingers spreading, 110 dp above the poster's centre.
         val pinch = mutableListOf<Pair<String, Bitmap>>()
         pinch += "0" to grab()
