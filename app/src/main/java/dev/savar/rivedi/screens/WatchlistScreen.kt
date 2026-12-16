@@ -410,13 +410,14 @@ internal val KIND_PILL_GAP = 8.dp
 /** What the pages pad their tops by: the bar (search field + pill), less the bar's own 8 dp bottom margin, + 4. */
 internal val WatchlistTop = QuickBarSpace + KIND_PILL_HEIGHT + 4.dp
 
+/** How much of `surfaceContainerHighest` the switch's sliding highlight shows (0.95.27 at 60 % was too faint, 0.95.28 at 80 %). */
+internal const val KIND_THUMB_ALPHA = 0.8f
+
 /**
- * The switch's sliding line under the active word (0.95.30): 2 dp, cream at [KIND_LINE_ALPHA]. It replaced the grey
- * thumb, which was either too faint (0.95.27, 60 %) or read as heavy as the search field (0.95.28, 80 %), so the
- * small switch competed with the field above it. A line keeps the field the only grey shape.
+ * How far the active word sits from full `onSurface` toward `onSurfaceVariant` (0.95.32, the owner: at full cream it
+ * outshone the search field, so the small switch broke the hierarchy). The other word stays at `onSurfaceVariant`.
  */
-internal val KIND_LINE = 2.dp
-internal const val KIND_LINE_ALPHA = 0.7f
+internal const val KIND_WORD_DIM = 0.35f
 
 /** The Gallery's room under the header (12 dp, so the posters start 16 dp under the pill, as the headings do). */
 internal val GALLERY_TOP = 12.dp
@@ -427,10 +428,10 @@ internal fun kindName(k: Kind) = if (k == Kind.TV) "Shows" else "Films"
 /**
  * Films | Shows as one light segmented switch (0.95.17, the owner's idea; 0.94.17–0.95.16 a quiet line of text per
  * page, 0.76–0.94.8 a `SlidePill`): hugging its words, left-aligned under the search field, with no track (0.95.26;
- * 0.95.17–0.95.25 had a `surfaceContainer` one) and no fill (0.95.30; 0.95.17–0.95.29 a grey thumb), only a thin
- * cream line ([KIND_LINE]) under the active word. The line follows the pager pixel for pixel
- * (`currentPage + currentPageOffsetFraction`), so a swipe visibly moves it, and the words cross-fade cream / muted with
- * it. Both halves are the same width. No coral (that stays on the tab bar), no ripple (the line is the feedback), never
+ * 0.95.17–0.95.25 had a `surfaceContainer` one), only a soft grey thumb (`surfaceContainerHighest` at [KIND_THUMB_ALPHA], 0.95.28) under the active
+ * word. The thumb follows the pager pixel for pixel
+ * (`currentPage + currentPageOffsetFraction`), so a swipe visibly moves it, and the words cross-fade a dimmed cream ([KIND_WORD_DIM], 0.95.32) / muted with
+ * it. Both halves are the same width. No coral (that stays on the tab bar), no ripple (the thumb is the feedback), never
  * focusable. Tap a word or swipe the pages.
  */
 @Composable
@@ -441,27 +442,24 @@ private fun KindPill(
     onTap: (Int) -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
-    // 0.95.30 (the owner: the grey thumb matched the search field and broke the hierarchy): a thin cream line instead.
-    val line = scheme.onSurface.copy(alpha = KIND_LINE_ALPHA)
-    val density = androidx.compose.ui.platform.LocalDensity.current
-    val linePx = with(density) { KIND_LINE.toPx() }
-    val wordPad = with(density) { 14.dp.toPx() }
+    // 0.95.28 (the owner): at 80 %. 0.95.27's 60 % read as just another dark shape on black.
+    val thumb = scheme.surfaceContainerHighest.copy(alpha = KIND_THUMB_ALPHA)
     val inset = 3.dp
     Row(
         Modifier.height(KIND_PILL_HEIGHT)
             .width(androidx.compose.foundation.layout.IntrinsicSize.Max)
-            // 0.95.26 (the owner picked "highlight only"): no track behind the two words. 0.95.30: no thumb either,
-            // only the sliding line, so nothing here reads as heavy as the search field above.
+            // 0.95.26 (the owner picked "highlight only"): no track behind the two words, only the sliding thumb, so
+            // it sits lighter under the search field (0.95.17's darker track read about as heavy as the field above).
             .padding(inset)
             .drawBehind {
-                // One segment's width; the line slides by it as the pages move, spanning the word and its count.
+                // One segment's width; the thumb slides by it as the pages move.
                 val seg = size.width / kinds.size
                 val f = (pager.currentPage + pager.currentPageOffsetFraction).coerceIn(0f, (kinds.size - 1).toFloat())
                 drawRoundRect(
-                    line,
-                    topLeft = androidx.compose.ui.geometry.Offset(seg * f + wordPad, size.height - linePx),
-                    size = androidx.compose.ui.geometry.Size(seg - 2 * wordPad, linePx),
-                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(linePx / 2f),
+                    thumb,
+                    topLeft = androidx.compose.ui.geometry.Offset(seg * f, 0f),
+                    size = androidx.compose.ui.geometry.Size(seg, size.height),
+                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(size.height / 2f),
                 )
             },
         verticalAlignment = Alignment.CenterVertically,
@@ -486,7 +484,12 @@ private fun KindPill(
                 Text(
                     kindName(k),
                     style = SubtextStyle,
-                    color = androidx.compose.ui.graphics.lerp(scheme.onSurface, scheme.onSurfaceVariant, away()),
+                    // 0.95.32 (the owner): the active word a notch under full cream ([KIND_WORD_DIM]).
+                    color = androidx.compose.ui.graphics.lerp(
+                        androidx.compose.ui.graphics.lerp(scheme.onSurface, scheme.onSurfaceVariant, KIND_WORD_DIM),
+                        scheme.onSurfaceVariant,
+                        away(),
+                    ),
                     maxLines = 1,
                 )
                 Spacer(Modifier.width(6.dp))
