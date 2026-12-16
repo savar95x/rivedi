@@ -1,5 +1,8 @@
 # Changelog
 
+## [0.95.32] - 2026-12-17
+- Watchlist: the soft grey highlight behind Films or Shows is back in place of the thin line, and the word for the list you're on is a little less bright, so it no longer outshines the search bar.
+
 ## [0.95.31] - 2026-12-16
 - After a fresh install, when you turn on Google Drive sync and your journal is coming back, Diary, Watchlist and Rewind now say "Restoring your journal" with a progress bar, instead of looking empty. It only shows when there really is a journal in your Drive to bring back, and goes away as soon as it's in.
 - If the restore stops part way, those screens say so and offer Try again. Everything stays safe in your Drive.
