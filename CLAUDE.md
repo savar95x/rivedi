@@ -349,7 +349,7 @@ see-through band, then a 4 dp gap, and asked for this one again: don't float it)
 `KIND_PILL_HEIGHT` 32 dp), so both pages share one copy: it comes back with the bar on a scroll up and hides with it.
 Hugging its words, left under the field's start: no track since 0.95.26 (the owner picked "highlight only"; 0.95.17's
 `surfaceContainer` track read about as heavy as the field above), two equal halves "Films 79" / "Shows 15" (`SubtextStyle` words, `SubtextCountStyle` counts; while searching,
-the matching counts), and a soft grey `surfaceContainerHighest` thumb that follows the pager pixel for pixel
+the matching counts), and a soft grey `surfaceContainerHighest` thumb (at 60 % since 0.95.27, the owner) that follows the pager pixel for pixel
 (`currentPage + currentPageOffsetFraction`), the words cross-fading cream / muted with it. No coral, no ripple, never
 focusable. **0.94.17–0.95.16 drew a quiet line of text per page that scrolled with each list (0.94.32's per-page
 copies):** swiping from a scrolled page to one at its top, the other's line slid in at another height, from behind the

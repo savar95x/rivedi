@@ -102,7 +102,7 @@ fixed. Check every change against them. If a change needs to break one, ask the 
 - **Watchlist Films | Shows pill (0.95.17, the owner's idea, track dropped in 0.95.26, back in 0.95.25 after floating versions in 0.95.22–0.95.24 that he dropped; 0.94.17–0.95.16 a quiet line of text per page):** one
   light segmented pill under the search field, inside the search bar, so it returns with the bar on a scroll up and is
   shared by both pages. 32 dp, 8 dp under the field, hugging its words, left under the field's start; no track
-  (0.95.26, the owner: "highlight only"), only a thumb `surfaceContainerHighest` under the active half, sliding with the swipe; words
+  (0.95.26, the owner: "highlight only"), only a thumb `surfaceContainerHighest` at 60 % (0.95.27) under the active half, sliding with the swipe; words
   `SubtextStyle`, cream active / `onSurfaceVariant` inactive (cross-fading with the swipe), counts `SubtextCountStyle`
   at 75 % of muted (55 % inactive). No coral (it stays on the bottom nav), no ripple, never focusable. Collapsed, the
   top bar's small title reads "Films" or "Shows" (cross-fade, 180 ms).
