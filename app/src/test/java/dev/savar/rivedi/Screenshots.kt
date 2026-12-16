@@ -444,6 +444,76 @@ class Screenshots {
         WatchlistPrefs.segment = Kind.MOVIE; done()
     }
 
+    /**
+     * 0.95.17: the Films | Shows pill rides in the search bar. Frames at 60 fps (16 ms apart) of a finger dragging from
+     * Films, scrolled down with the bar brought back, to Shows at its top, then letting go; and of a tap on Shows from
+     * the top. The pill stays put while its thumb follows the finger; the lists move under it.
+     */
+    @Test
+    fun watchlistPillFrames() {
+        big(); WatchlistPrefs.set(ctx, ListSort.ADDED_NEW, ListView.LIST)
+        watchlistRoot()
+        capture("watchlist_pill_top_dark")
+        val d = ctx.resources.displayMetrics.density
+        compose.onRoot().performTouchInput { swipeUp(startY = 800f * d, endY = 250f * d, durationMillis = 500) }
+        compose.mainClock.advanceTimeBy(2_000)
+        // A slow scroll back up brings the bar (and the pill) back 1:1, the list stays mid-way.
+        compose.onRoot().performTouchInput { swipeDown(startY = 400f * d, endY = 520f * d, durationMillis = 600) }
+        compose.mainClock.advanceTimeBy(2_000)
+        capture("watchlist_pill_midlist_dark")
+        val frames = mutableListOf<Pair<String, Bitmap>>()
+        fun grab(label: String) { frames += label to compose.onRoot().captureToImage().asAndroidBitmap() }
+        grab("0")
+        compose.onRoot().performTouchInput { down(androidx.compose.ui.geometry.Offset(360f * d, 600f * d)) }
+        compose.mainClock.advanceTimeByFrame()
+        for (k in 1..12) {
+            compose.onRoot().performTouchInput { moveBy(androidx.compose.ui.geometry.Offset(-24f * d, 0f), delayMillis = 16) }
+            compose.mainClock.advanceTimeByFrame()
+            if (k % 2 == 0) grab("${k * 16}")
+        }
+        compose.onRoot().performTouchInput { up() }
+        for (k in 1..16) {
+            compose.mainClock.advanceTimeByFrame()
+            if (k % 3 == 0) grab("up+${k * 16}")
+        }
+        compose.mainClock.advanceTimeBy(1_500)
+        grab("settled")
+        org.junit.Assert.assertEquals(Kind.TV, WatchlistPrefs.segment)
+        sheet("watchlist_pill_swipe_frames", frames)
+        capture("watchlist_pill_shows_dark")
+        // Back to Films at the top, then a tap on Shows: the thumb slides with the pages.
+        compose.onNode(androidx.compose.ui.test.hasText("Films") and androidx.compose.ui.test.hasClickAction()).performTouchInput { click() }
+        compose.mainClock.advanceTimeBy(1_500)
+        compose.onRoot().performTouchInput { swipeDown(startY = 300f * d, endY = 900f * d, durationMillis = 200) }
+        compose.mainClock.advanceTimeBy(2_000)
+        val tap = mutableListOf<Pair<String, Bitmap>>()
+        compose.onNode(androidx.compose.ui.test.hasText("Shows") and androidx.compose.ui.test.hasClickAction()).performTouchInput { click() }
+        for (k in 0..10) {
+            tap += "${k * 32}" to compose.onRoot().captureToImage().asAndroidBitmap()
+            compose.mainClock.advanceTimeByFrame(); compose.mainClock.advanceTimeByFrame()
+        }
+        sheet("watchlist_pill_tap_frames", tap)
+        WatchlistPrefs.segment = Kind.MOVIE; done()
+    }
+
+    /** Frames side by side, a third of their size, each labelled. */
+    private fun sheet(name: String, frames: List<Pair<String, Bitmap>>) {
+        val w = frames.first().second.width / 3
+        val h = frames.first().second.height / 3
+        val gap = 12
+        val head = 54
+        val out = Bitmap.createBitmap(frames.size * (w + gap) + gap, h + head + gap, Bitmap.Config.ARGB_8888)
+        val c = android.graphics.Canvas(out)
+        c.drawColor(android.graphics.Color.rgb(60, 60, 60))
+        val text = android.graphics.Paint().apply { color = android.graphics.Color.WHITE; textSize = 34f; isAntiAlias = true }
+        frames.forEachIndexed { k, (t, b) ->
+            val x = gap + k * (w + gap)
+            c.drawText(t, x.toFloat(), 40f, text)
+            c.drawBitmap(Bitmap.createScaledBitmap(b, w, h, true), x.toFloat(), head.toFloat(), null)
+        }
+        File(this.out, "$name.png").outputStream().use { out.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
     /** Searching on Films for something only a show matches: the counts follow, Films stays, with its no-matches line. */
     @Test
     fun watchlistTabsSearch() {

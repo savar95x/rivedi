@@ -343,20 +343,24 @@ the insights) → `Story.yearCard`, a 1080×1920 placard-style card in bundled N
 hours, top rated with poster, hot take, grew on me, most-used word. No review text.
 
 **Watchlist** (`WatchlistScreen.kt`) = a herd that only grows. Pinned titles first (long-press: the window's Pin / Log / Remove).
-**Films / Shows as a quiet line of text (0.94.17, the owner's spec; 0.94.9–0.94.16 had underlined pinned tabs,
-0.76–0.94.8 a `SlidePill`).** `KindSwitch` (0.94.19, the owner's call: secondary subtext; 0.94.26: `SubtextStyle` 13.5 sp words / `SubtextCountStyle` 12 sp counts, shared with the Diary's year line; 0.94.28: 16 dp above and below its text like the year line (20 felt too much), hidden only once scrolled fully off the top) under the search
-bar's resting place; it scrolls with the page (its place follows the list in view, blended mid-swipe) and never comes
-back with the search bar, which alone returns on a scroll up, as in the Diary: "Films 79   Shows 15", left-aligned at `CONTENT_INSET`, the active word
-cream, the other muted, counts dimmer still (while searching, the matching counts); the words cross-fade with the
-pager's swipe (`currentPage + currentPageOffsetFraction`). No underline, pill, indicator or background, no ripple, never
-focusable (0.94.16's grey box behind a tapped tab). Tap a word or swipe the pages. **The collapsed top bar names the
+**Films | Shows is one light pill in the search bar (0.95.17, the owner's idea: "a pill that is just there", tap or
+swipe).** `KindPill` sits under the search field inside the `QuickReturnBar` (`KIND_PILL_GAP` 8 dp under it,
+`KIND_PILL_HEIGHT` 32 dp), so both pages share one copy: it comes back with the bar on a scroll up and hides with it.
+Hugging its words, left under the field's start: a `surfaceContainer` track (a step darker than the field, so it reads
+light), two equal halves "Films 79" / "Shows 15" (`SubtextStyle` words, `SubtextCountStyle` counts; while searching,
+the matching counts), and a soft grey `surfaceContainerHighest` thumb that follows the pager pixel for pixel
+(`currentPage + currentPageOffsetFraction`), the words cross-fading cream / muted with it. No coral, no ripple, never
+focusable. **0.94.17–0.95.16 drew a quiet line of text per page that scrolled with each list (0.94.32's per-page
+copies):** swiping from a scrolled page to one at its top, the other's line slid in at another height, from behind the
+posters (the owner, 0.95.17); don't put the switch back into the pages. (0.94.9–0.94.16 underlined pinned tabs,
+0.76–0.94.8 a `SlidePill`.) **The collapsed top bar names the
 list (`Page(collapsedTitle = …)`):** "Films" / "Shows" once the big "Watchlist" has scrolled away, cross-faded on
 switch (the bar draws its title twice; only the titleLarge one takes it). A `HorizontalPager` (both pages composed,
 `beyondViewportPageCount = 1`) holds a `WatchlistList` per kind, each in its own `rememberSaveableStateHolder` slot with
 its own kept scroll position (0.94.14: as a swipe starts with the header slid away, the other page, if nearer its top
 than the hidden height, scrolls to line up under the bar, so nothing jumps when it settles). One `QuickBarState`
-connection for both pages; the search bar says "Search watchlist". Pages pad their tops by `WatchlistTop` (search field +
-the line, `SWITCH_GAP` + `SWITCH_HEIGHT`). **The line is drawn once per page (0.94.32):** each page's copy sits where that page has it and is clipped to the part of the screen the page covers, so a page swiped in brings its line already in place (both at their tops, the copies meet and read as one still line); only the settled page's copy is composed (and tappable) at rest. **Pinned and Watching have no heading (0.94.32, the owner):** their rows identify themselves (pin badge; "S2 · E3"), so they sit under the line like the Diary's card (`gap`: 16 dp from the line's text, 16 between such groups; scrollbar marks kept); month and IMDb band headings stay. **One `FastScroller` over the pager (0.94.28)** for the page in view (`lists` / `marksOf`); one inside each page never showed. The settled page is remembered in the 0.80 `segment` pref (`WatchlistPrefs.choose`). The search applies to
+connection for both pages; the search bar says "Search watchlist". Pages pad their tops by `WatchlistTop` (the bar: search field +
+the pill, `QuickBarSpace` + `KIND_PILL_HEIGHT` + 4 dp, so what comes first starts 16 dp under the pill). **Pinned and Watching have no heading (0.94.32, the owner):** their rows identify themselves (pin badge; "S2 · E3"), so they sit under the pill like the Diary's card (`gap`: 16 dp from the pill, 16 between such groups; scrollbar marks kept); month and IMDb band headings stay. **One `FastScroller` over the pager (0.94.28)** for the page in view (`lists` / `marksOf`); one inside each page never showed. The settled page is remembered in the 0.80 `segment` pref (`WatchlistPrefs.choose`). The search applies to
 both pages; no auto-switch to the page with matches. Films and Shows share one sort and one view (0.91, prefs
 `sort`/`layout`):** changing either applies to both, and both lists go to the top (the off-screen one via
 `WatchlistPrefs.stale` → `rememberKeptListState(top = true)`). Not a third view or a sort.

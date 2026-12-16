@@ -48,6 +48,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.foundation.layout.offset
@@ -298,55 +301,6 @@ fun WatchlistScreen(onAdd: () -> Unit, onPast: () -> Unit) {
                     }
                     val atTop by remember { derivedStateOf { lists[kinds[pager.currentPage]]?.canScrollBackward != true } }
                     val scope = rememberCoroutineScope()
-                    // The Films / Shows line belongs to the top of the page (0.94.19, the owner's call): it sits under the
-                    // search bar's resting place and scrolls with the list, never coming back with the search bar. Its
-                    // place follows the page in view, blended between the two pages mid-swipe.
-                    val scrolled = { k: Kind ->
-                        val l = lists[k]
-                        // How far the page has scrolled, in pixels (0.94.30). 0.94.19 read "past the first item" as
-                        // "the line is gone", but the first item (a heading, ~42 dp) is shorter than the room above it:
-                        // a page lined up under the top bar by a swipe (0.94.14, ~60 dp) counted as gone and the line
-                        // vanished from a page still near its top, until a touch re-laid it out. The first item stays
-                        // in visibleItemsInfo while it's anywhere in the padded room, so its offset is the scroll.
-                        if (l == null) 0f
-                        else l.layoutInfo.visibleItemsInfo.firstOrNull { it.index == 0 }?.let { -it.offset.toFloat() } ?: Float.MAX_VALUE
-                    }
-                    // Each page carries its own copy of the line (0.94.32, the owner: swiping from a scrolled list to one
-                    // at its top showed the line only once the swipe had settled, "spawning" in front of him). A copy sits
-                    // where its own page has it and is drawn only over the part of the screen that page covers, so the
-                    // incoming page brings its line already in place. When both pages are at the same height the two
-                    // copies meet edge to edge and read as one line that stays put, as before. Only the settled page's
-                    // copy is composed when nothing is moving, so a hidden copy never catches a tap.
-                    val showing by remember {
-                        derivedStateOf {
-                            val f = pager.currentPageOffsetFraction
-                            val c = pager.currentPage
-                            if (f == 0f) listOf(c) else listOf(c, c + if (f > 0f) 1 else -1).filter { it in kinds.indices }
-                        }
-                    }
-                    showing.forEach { i ->
-                        androidx.compose.runtime.key(i) {
-                            Box(
-                                Modifier.align(Alignment.TopStart).fillMaxWidth().padding(top = QuickBarSpace + SWITCH_GAP)
-                                    .graphicsLayer {
-                                        // Hidden only once it has scrolled fully off the top (0.94.28); under the search
-                                        // bar it needs nothing, the bar is opaque and drawn over it.
-                                        val off = (QuickBarSpace + SWITCH_GAP).toPx() + size.height
-                                        val y = scrolled(kinds[i]).coerceAtMost(off + 1f)
-                                        translationY = -y
-                                        alpha = if (y >= off) 0f else 1f
-                                    }
-                                    .drawWithContent {
-                                        val left = (i - (pager.currentPage + pager.currentPageOffsetFraction)) * size.width
-                                        clipRect(left = left, right = left + size.width) { this@drawWithContent.drawContent() }
-                                    },
-                            ) {
-                                KindSwitch(pager, kinds, counts, Modifier.padding(start = 16.dp), active = i == pager.currentPage) { j ->
-                                    scope.launch { pager.animateScrollToPage(j) }
-                                }
-                            }
-                        }
-                    }
                     // One scrollbar for the page in view, over the pager (0.94.28): drawn inside a page it never showed.
                     val shownKind = kinds[pager.currentPage]
                     lists[shownKind]?.let { l ->
@@ -355,12 +309,19 @@ fun WatchlistScreen(onAdd: () -> Unit, onPast: () -> Unit) {
                         }
                     }
                     // The search bar alone rides over the pages, moving with the list 1:1 (0.73), as in the Diary.
+                    // 0.95.17, the owner's idea: Films | Shows is one light pill under the search field, in the bar, so
+                    // both pages share it. It comes back with the bar on a scroll up and never sits at a page's own
+                    // height (0.94.19–0.95.16 drew a line per page, which slid in at another offset mid-swipe).
                     QuickReturnBar(fab, pinned = atTop || searching) {
-                        SearchField(
-                            WatchlistPrefs.query, { WatchlistPrefs.query = it }, "Search watchlist",
-                            options = { close -> WatchlistOptions(close) },
-                            optionsLabel = WatchlistPrefs.sort.short,
-                        )
+                        Column {
+                            SearchField(
+                                WatchlistPrefs.query, { WatchlistPrefs.query = it }, "Search watchlist",
+                                options = { close -> WatchlistOptions(close) },
+                                optionsLabel = WatchlistPrefs.sort.short,
+                            )
+                            Spacer(Modifier.height(KIND_PILL_GAP))
+                            KindPill(pager, kinds, counts) { j -> scope.launch { pager.animateScrollToPage(j) } }
+                        }
                     }
                 }
             }
@@ -435,59 +396,79 @@ private fun BoxScope.WatchlistSelection(selecting: Boolean) {
 }
 
 
-/**
- * The Films / Shows line under the search bar (0.94.28: 16 dp either side of its text, the owner found 0.94.26's 20
- * too much): a 28 dp row [SWITCH_GAP] under the bar's room, so its 20 sp text starts 16 dp under the search field,
- * as the Diary's year line does, and the first heading (12 dp top) or the Gallery ([GALLERY_TOP]) 16 dp under it.
- */
+/** A 28 dp row for a quiet two-word switch ([QuietSwitch], Rewind's "2026   All time"). */
 internal val SWITCH_HEIGHT = 28.dp
-internal val SWITCH_GAP = 4.dp
 
-/** What the pages pad their tops by: the search bar and the Films / Shows line under it. */
-internal val WatchlistTop = QuickBarSpace + SWITCH_GAP + SWITCH_HEIGHT
+/**
+ * The Films | Shows pill (0.95.17) under the search field, inside the quick-return bar: [KIND_PILL_GAP] under the
+ * field, [KIND_PILL_HEIGHT] tall. The pages pad their tops by [WatchlistTop], so the first heading's text (12 dp top)
+ * or the Gallery ([GALLERY_TOP]) starts 16 dp under the pill.
+ */
+internal val KIND_PILL_HEIGHT = 32.dp
+internal val KIND_PILL_GAP = 8.dp
 
-/** The Gallery's room under the header (0.94.28: 12 dp, so the posters start 16 dp under the line's text, as the headings do). */
+/** What the pages pad their tops by: the bar (search field + pill), less the bar's own 8 dp bottom margin, + 4. */
+internal val WatchlistTop = QuickBarSpace + KIND_PILL_HEIGHT + 4.dp
+
+/** The Gallery's room under the header (12 dp, so the posters start 16 dp under the pill, as the headings do). */
 internal val GALLERY_TOP = 12.dp
 
-/** "Films" or "Shows": the line's words, and the collapsed top bar's title. */
+/** "Films" or "Shows": the pill's words, and the collapsed top bar's title. */
 internal fun kindName(k: Kind) = if (k == Kind.TV) "Shows" else "Films"
 
 /**
- * Films / Shows as a quiet line of text (0.94.17, the owner's spec; it replaced 0.94.9–0.94.16's underlined tabs;
- * 0.94.19: secondary subtext that scrolls with the page instead of returning with the search bar):
- * "Films 79   Shows 15", left-aligned with the list headings ([CONTENT_INSET]). The active word is cream, the other
- * muted, the counts dimmer still; while the pages are swiped the two words cross-fade with the finger, so the text
- * itself says where you are. No underline, pill, indicator or background, no ripple and never focusable: nothing is
- * ever drawn behind a word. Tap a word to go to its page.
+ * Films | Shows as one light segmented pill (0.95.17, the owner's idea; 0.94.17–0.95.16 a quiet line of text per
+ * page, 0.76–0.94.8 a `SlidePill`): hugging its words, left-aligned under the search field, on the search bar's
+ * neighbour step (`surfaceContainer`, a step darker than the field, so it reads lighter), with a soft grey thumb
+ * (`surfaceContainerHighest`) under the active word. The thumb follows the pager pixel for pixel
+ * (`currentPage + currentPageOffsetFraction`), so a swipe visibly moves it, and the words cross-fade cream / muted with
+ * it. Both halves are the same width. No coral (that stays on the tab bar), no ripple (the thumb is the feedback), never
+ * focusable. Tap a word or swipe the pages.
  */
 @Composable
-private fun KindSwitch(
+private fun KindPill(
     pager: androidx.compose.foundation.pager.PagerState,
     kinds: List<Kind>,
     counts: Map<Kind, Int>,
-    modifier: Modifier,
-    active: Boolean = true,
     onTap: (Int) -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
+    val thumb = scheme.surfaceContainerHighest
+    val inset = 3.dp
     Row(
-        modifier.padding(start = CONTENT_INSET - 8.dp).height(SWITCH_HEIGHT),
+        Modifier.height(KIND_PILL_HEIGHT)
+            .width(androidx.compose.foundation.layout.IntrinsicSize.Max)
+            .background(scheme.surfaceContainer, androidx.compose.foundation.shape.CircleShape)
+            .padding(inset)
+            .drawBehind {
+                // One segment's width; the thumb slides by it as the pages move.
+                val seg = size.width / kinds.size
+                val f = (pager.currentPage + pager.currentPageOffsetFraction).coerceIn(0f, (kinds.size - 1).toFloat())
+                drawRoundRect(
+                    thumb,
+                    topLeft = androidx.compose.ui.geometry.Offset(seg * f, 0f),
+                    size = androidx.compose.ui.geometry.Size(seg, size.height),
+                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(size.height / 2f),
+                )
+            },
         verticalAlignment = Alignment.CenterVertically,
     ) {
         kinds.forEachIndexed { i, k ->
             // How far this word is from the swipe: 0 = active, 1 = the other one.
             val away = { kotlin.math.abs(pager.currentPage + pager.currentPageOffsetFraction - i).coerceIn(0f, 1f) }
+            val isOn by remember { derivedStateOf { pager.currentPage == i } }
             Row(
-                Modifier.fillMaxHeight().focusProperties { canFocus = false }
+                Modifier.weight(1f).fillMaxHeight().focusProperties { canFocus = false }
                     .clickable(
                         interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
                         indication = null,
-                        enabled = active,
+                        role = androidx.compose.ui.semantics.Role.Tab,
                         onClickLabel = kindName(k),
                     ) { onTap(i) }
-                    // 8 dp either side widens the tap target; the first word's text still starts at CONTENT_INSET.
-                    .padding(horizontal = 8.dp),
+                    .semantics { selected = isOn }
+                    .padding(horizontal = 14.dp),
                 verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
             ) {
                 Text(
                     kindName(k),
@@ -495,7 +476,7 @@ private fun KindSwitch(
                     color = androidx.compose.ui.graphics.lerp(scheme.onSurface, scheme.onSurfaceVariant, away()),
                     maxLines = 1,
                 )
-                Spacer(Modifier.width(5.dp))
+                Spacer(Modifier.width(6.dp))
                 Text(
                     (counts[k] ?: 0).toString(),
                     style = SubtextCountStyle,
@@ -503,7 +484,6 @@ private fun KindSwitch(
                     maxLines = 1,
                 )
             }
-            if (i < kinds.size - 1) Spacer(Modifier.width(12.dp))
         }
     }
 }
@@ -616,7 +596,7 @@ private fun BoxScope.WatchlistList(
         // Groups whose rows say what they are go unheaded (0.94.32, the owner: "Films 36" over "Pinned" read as two
         // lines of text stacked; the Diary has its card between). Watching rows carry "S2 · E3" and when you moved on,
         // pinned rows their coral pin, so they sit right under Films / Shows like the Diary's card: 16 dp under the
-        // line's text (it ends 4 dp above the list's padded top, so 12 here), 16 dp between two such groups. Their
+        // pill (it ends 4 dp above the list's padded top, so 12 here), 16 dp between two such groups. Their
         // scrollbar marks stay. Month and IMDb headings stay: they're what those sorts tell you.
         var lead = true
         fun gap(key: String, mark: String?) {
