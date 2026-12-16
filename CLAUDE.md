@@ -480,7 +480,7 @@ Starred lines come up first: Rewind's line card deals from the starred ones unti
 **Title page** (`TitleScreen.kt`, redesigned in 0.94 to the owner's spec, "the poster is on stage"; every constant is
 in `DESIGN.md` → Title page). One scrolling, centred column for every title, watched or not (0.27–0.93's fixed
 unwatched screen and full-width blurred header are gone): `StageHero` (poster 146 dp with shadow and hairline,
-`posterShared` from the tapped poster, tap → `PosterViewer`, a radial glow behind it, drawn past the hero so it fades
+`posterShared` from the tapped poster, tap → `PosterViewer` (pinch to zoom up to 5× and pan since 0.95.19, the owner's ask; a tap still closes it), a radial glow behind it, drawn past the hero so it fades
 out with no band (0.94.1); genres; the serif name with balanced breaks; `TitlePage.dateLine`, 0.94.2: a film's full date
 and runtime, "23 May 1980 · 2h 24m" with a dot; a show's run (`Fmt.years`), seasons and "1h 28m episodes", the last
 on a second line if it won't fit), `RatingsStrip` (`TitlePage.ratings`: Tomatoes, IMDb, Metacritic, IMDb in the middle since 0.94.8, only what

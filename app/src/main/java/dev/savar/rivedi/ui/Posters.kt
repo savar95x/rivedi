@@ -13,6 +13,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChanged
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -507,6 +510,10 @@ fun PosterBackdrop(title: Title, modifier: Modifier = Modifier, blur: Dp = 0.dp,
  * The poster on its own, sharp: tap the title page's header. Shown no bigger than 2.5× its real pixels (and never
  * wider than the screen allows), so a small Wikipedia poster comes up small and clean instead of big and soft. A
  * plain full-screen layer, not a sheet; a tap anywhere or Back closes it.
+ * **Pinch to zoom (0.95.19, the owner's ask):** two fingers anywhere zoom it up to [ZOOM_MAX]×, around the point
+ * between them, even a small poster that goes soft; while zoomed, one finger pans it, held so its edges never come
+ * inside the screen's (centred on an axis where it's still smaller than the screen). A tap still closes it, zoomed or
+ * not; a pinch or a pan never does. Corners stay 16 dp on screen at any zoom.
  */
 @Composable
 fun PosterViewer(title: Title, onDismiss: () -> Unit) {
@@ -515,6 +522,8 @@ fun PosterViewer(title: Title, onDismiss: () -> Unit) {
         androidx.compose.runtime.LaunchedEffect(Unit) { shown = true }
         val grow by androidx.compose.animation.core.animateFloatAsState(if (shown) 1f else 0.9f, androidx.compose.animation.core.spring(dampingRatio = 0.7f, stiffness = 400f), label = "grow")
         val fade by androidx.compose.animation.core.animateFloatAsState(if (shown) 1f else 0f, label = "fade")
+        var zoom by androidx.compose.runtime.remember { androidx.compose.runtime.mutableFloatStateOf(1f) }
+        var pan by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
         androidx.compose.foundation.layout.BoxWithConstraints(
             Modifier.fillMaxSize()
                 .background(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.85f * fade))
@@ -527,18 +536,93 @@ fun PosterViewer(title: Title, onDismiss: () -> Unit) {
             if (img != null) {
                 val natural = with(density) { (img.width * 2.5f).toDp() }
                 val w = natural.coerceIn(160.dp, maxWidth * 0.86f)
-                Image(
-                    img,
-                    contentDescription = title.name + " poster",
-                    contentScale = ContentScale.Fit,
-                    modifier = Modifier
-                        .size(w, w * img.height / img.width)
-                        .graphicsLayer { scaleX = grow; scaleY = grow; alpha = fade }
-                        .clip(RoundedCornerShape(16.dp)),
-                )
+                val h = w * img.height / img.width
+                val box = with(density) { androidx.compose.ui.geometry.Size(maxWidth.toPx(), maxHeight.toPx()) }
+                val drawn = with(density) { androidx.compose.ui.geometry.Size(w.toPx(), h.toPx()) }
+                Box(
+                    Modifier.fillMaxSize().pointerInput(box, drawn) {
+                        pinchAndPan(
+                            zoom = { zoom },
+                            onChange = { centroid, k, move ->
+                                val z = (zoom * k).coerceIn(1f, ZOOM_MAX)
+                                val f = z / zoom
+                                val c = centroid - androidx.compose.ui.geometry.Offset(box.width / 2, box.height / 2)
+                                // The point between the fingers stays under them; then the finger's move.
+                                val next = c - (c - pan) * f + move
+                                zoom = z
+                                pan = clampPan(next, drawn, box, z)
+                            },
+                        )
+                    },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Image(
+                        img,
+                        contentDescription = title.name + " poster",
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier
+                            .size(w, h)
+                            .graphicsLayer {
+                                scaleX = grow * zoom; scaleY = grow * zoom
+                                translationX = pan.x; translationY = pan.y
+                                alpha = fade
+                            }
+                            .clip(RoundedCornerShape(16.dp / zoom)),
+                    )
+                }
             }
         }
     }
+}
+
+/** How far the poster viewer zooms in (0.95.19). */
+internal const val ZOOM_MAX = 5f
+
+/**
+ * Where a poster of [size], zoomed [z]× about its centre, may sit, given as its centre's offset from the [box]'s
+ * centre: its edges never come inside the box's, and on an axis where it's smaller than the box it stays centred.
+ */
+internal fun clampPan(pan: androidx.compose.ui.geometry.Offset, size: androidx.compose.ui.geometry.Size, box: androidx.compose.ui.geometry.Size, z: Float): androidx.compose.ui.geometry.Offset {
+    val x = ((size.width * z - box.width) / 2).coerceAtLeast(0f)
+    val y = ((size.height * z - box.height) / 2).coerceAtLeast(0f)
+    return androidx.compose.ui.geometry.Offset(pan.x.coerceIn(-x, x), pan.y.coerceIn(-y, y))
+}
+
+/**
+ * Two fingers zoom (with their pan), one finger pans only while [zoom] is above 1, so a tap or a drag at 1× is left
+ * for the layer's own tap-to-close. Like `detectTransformGestures`, nothing moves until the fingers pass the touch
+ * slop; from then on the gesture's changes are consumed, which keeps the tap from firing when the fingers lift.
+ */
+private suspend fun androidx.compose.ui.input.pointer.PointerInputScope.pinchAndPan(
+    zoom: () -> Float,
+    onChange: (centroid: androidx.compose.ui.geometry.Offset, zoomChange: Float, pan: androidx.compose.ui.geometry.Offset) -> Unit,
+) = androidx.compose.foundation.gestures.awaitEachGesture {
+    var past = false
+    var zoomSum = 1f
+    var panSum = androidx.compose.ui.geometry.Offset.Zero
+    val slop = viewConfiguration.touchSlop
+    awaitFirstDown(requireUnconsumed = false)
+    do {
+        val event = awaitPointerEvent()
+        if (event.changes.any { it.isConsumed }) break
+        val pressed = event.changes.count { it.pressed }
+        val k = androidx.compose.foundation.gestures.calculateZoom(event)
+        val move = androidx.compose.foundation.gestures.calculatePan(event)
+        val two = pressed >= 2
+        if (!two && zoom() <= 1f) continue
+        if (!past) {
+            zoomSum *= k
+            panSum += move
+            val centroidSize = androidx.compose.foundation.gestures.calculateCentroidSize(event, useCurrent = false)
+            val zoomMotion = kotlin.math.abs(1 - zoomSum) * centroidSize
+            past = zoomMotion > slop || panSum.getDistance() > slop
+        }
+        if (past) {
+            val centroid = androidx.compose.foundation.gestures.calculateCentroid(event, useCurrent = false)
+            if (k != 1f || move != androidx.compose.ui.geometry.Offset.Zero) onChange(centroid, if (two) k else 1f, move)
+            event.changes.forEach { if (it.positionChanged()) it.consume() }
+        }
+    } while (event.changes.any { it.pressed })
 }
 
 /**

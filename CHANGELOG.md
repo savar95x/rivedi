@@ -1,5 +1,8 @@
 # Changelog
 
+## [0.95.19] - 2026-12-16
+- A film's or show's page: the poster you open with a tap can now be pinched to zoom in, up to five times its size, even when the poster is small and goes soft. Zoomed in, drag with one finger to move around it. A tap still closes it, and Back too.
+
 ## [0.95.18] - 2026-12-16
 - Tonight: the Unseen, Time and Films buttons at the top now have a faint see-through edge that takes on the colour behind it, instead of a flat grey outline.
 

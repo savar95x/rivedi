@@ -496,6 +496,87 @@ class Screenshots {
         WatchlistPrefs.segment = Kind.MOVIE; done()
     }
 
+    /**
+     * 0.95.19: pinch to zoom on the poster viewer (the title page's poster, tapped). A small poster (264 × 396 px, like
+     * a Wikipedia one-sheet), frames at 60 fps (16 ms apart) of two fingers spreading above its centre, then one finger
+     * panning the zoomed poster towards its top left corner, then a tap that closes it. A one-finger drag at 1× first
+     * leaves it where it is.
+     */
+    @Test
+    fun posterViewerZoomFrames() {
+        Fixtures.seed()
+        Images.fake = { url -> if (url.isBlank()) null else Bitmap.createScaledBitmap(fakePoster(url), 264, 396, true) }
+        var closed = false
+        ThemePrefs.force(false)
+        compose.mainClock.autoAdvance = false
+        compose.setContent { RivediTheme { PosterViewer(Fixtures.interstellar.copy(poster = "https://example/small")) { closed = true } } }
+        compose.mainClock.advanceTimeBy(1_000)
+        val dialog = compose.onNode(androidx.compose.ui.test.isDialog())
+        fun grab() = dialog.captureToImage().asAndroidBitmap()
+        fun save(name: String) = File(out, "$name.png").outputStream().use { grab().compress(Bitmap.CompressFormat.PNG, 100, it) }
+        save("poster_viewer_dark")
+        val d = ctx.resources.displayMetrics.density
+        // One finger at 1×: nothing moves, and lifting it doesn't close the viewer.
+        val drag = mutableListOf<Pair<String, Bitmap>>()
+        drag += "0" to grab()
+        dialog.performTouchInput { down(center) }
+        compose.mainClock.advanceTimeByFrame()
+        for (k in 1..8) {
+            dialog.performTouchInput { moveBy(androidx.compose.ui.geometry.Offset(-20f * d, -20f * d), delayMillis = 16) }
+            compose.mainClock.advanceTimeByFrame()
+            if (k % 4 == 0) drag += "${k * 16}" to grab()
+        }
+        dialog.performTouchInput { up() }
+        compose.mainClock.advanceTimeBy(500)
+        drag += "up" to grab()
+        sheet("poster_viewer_drag_at_1x_frames", drag)
+        // Two fingers spreading, 110 dp above the poster's centre.
+        val pinch = mutableListOf<Pair<String, Bitmap>>()
+        pinch += "0" to grab()
+        val at = androidx.compose.ui.geometry.Offset(0f, -110f * d)
+        dialog.performTouchInput {
+            down(0, center + at + androidx.compose.ui.geometry.Offset(-30f * d, 0f))
+            down(1, center + at + androidx.compose.ui.geometry.Offset(30f * d, 0f))
+        }
+        compose.mainClock.advanceTimeByFrame()
+        for (k in 1..18) {
+            dialog.performTouchInput {
+                updatePointerBy(0, androidx.compose.ui.geometry.Offset(-8f * d, -4f * d))
+                updatePointerBy(1, androidx.compose.ui.geometry.Offset(8f * d, 4f * d))
+                move(16)
+            }
+            compose.mainClock.advanceTimeByFrame()
+            if (k % 3 == 0) pinch += "${k * 16}" to grab()
+        }
+        dialog.performTouchInput { up(0); up(1) }
+        compose.mainClock.advanceTimeBy(500)
+        pinch += "up" to grab()
+        sheet("poster_viewer_pinch_frames", pinch)
+        save("poster_viewer_zoomed_dark")
+        org.junit.Assert.assertFalse("a pinch must not close the viewer", closed)
+        // One finger pans the zoomed poster; it stops at its own corner.
+        val panned = mutableListOf<Pair<String, Bitmap>>()
+        panned += "0" to grab()
+        dialog.performTouchInput { down(center) }
+        compose.mainClock.advanceTimeByFrame()
+        for (k in 1..24) {
+            dialog.performTouchInput { moveBy(androidx.compose.ui.geometry.Offset(30f * d, 30f * d), delayMillis = 16) }
+            compose.mainClock.advanceTimeByFrame()
+            if (k % 4 == 0) panned += "${k * 16}" to grab()
+        }
+        dialog.performTouchInput { up() }
+        compose.mainClock.advanceTimeBy(500)
+        panned += "up" to grab()
+        sheet("poster_viewer_pan_frames", panned)
+        save("poster_viewer_panned_dark")
+        org.junit.Assert.assertFalse("a pan must not close the viewer", closed)
+        // A tap still closes it, zoomed.
+        dialog.performTouchInput { click(center) }
+        compose.mainClock.advanceTimeBy(1_000)
+        org.junit.Assert.assertTrue("a tap closes the viewer", closed)
+        done()
+    }
+
     /** Frames side by side, a third of their size, each labelled. */
     private fun sheet(name: String, frames: List<Pair<String, Bitmap>>) {
         val w = frames.first().second.width / 3
