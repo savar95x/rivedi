@@ -126,6 +126,12 @@ internal object PosterTiming {
     private fun out(forward: Boolean) = if (forward) Through.OUT else 70
     fun pageIn(forward: Boolean) = tween<Float>((if (forward) OPEN else BACK) - out(forward), delayMillis = out(forward))
     fun pageOut(forward: Boolean) = tween<Float>(out(forward))
+    /**
+     * The tab bar and the Add button over a poster that opens from under them (0.95.21, the owner: "I want the navbar
+     * and the button to always stay in front"): they stay solid until the poster has risen clear of them (about 50 ms
+     * in), then fade out in 60 ms. Faded with the page from the start, the poster showed through them as it left.
+     */
+    fun barsOut(forward: Boolean) = if (forward) tween<Float>(60, delayMillis = 50) else pageOut(forward)
     val page: (Boolean) -> androidx.compose.animation.ContentTransform = { forward ->
         fadeIn(pageIn(forward)).togetherWith(fadeOut(pageOut(forward)))
     }
@@ -227,7 +233,7 @@ internal fun Modifier.aboveFlyingPoster(): Modifier {
     val nav = LocalNav.current
     val fade by page.transition.animateFloat(
         transitionSpec = {
-            if (targetState == EnterExitState.Visible) PosterTiming.pageIn(nav.forward) else PosterTiming.pageOut(nav.forward)
+            if (targetState == EnterExitState.Visible) PosterTiming.pageIn(nav.forward) else PosterTiming.barsOut(nav.forward)
         },
         label = "aboveFlyingPoster",
     ) { if (it == EnterExitState.Visible) 1f else 0f }
