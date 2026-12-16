@@ -1,7 +1,22 @@
 # Changelog
 
 ## [1.0.0] - 2026-12-17
-- Rivedi 1.0. The first full release: everything from 0.95.32 is here, unchanged, now as version one.
+- Rivedi 1.0, the first full release. Nothing changed since 0.95.32. Here is what Rivedi grew into from 0.1.0 to 0.95.32; each release below has the details.
+- A private journal for films and shows: your reviews stay yours, and only a line you choose ever goes on a story card.
+- Diary: every watch by date or by your score, in List or Gallery. A rewatch is a new entry, so what you thought the first time stays. One card at the top when there's something worth it: a score still to give, what you watched on this day, or a line you kept. Search looks through your notes too.
+- Logging: the title, the date, one score and the mic in about ten seconds. Scores run 0.0 to 10.0 with one decimal (a perfect score reads 10). Why this score, thoughts, state of mind, energy, setup and who you watched with are there if you want them, and Memorable a few days later. Past watches can have a day, just a year, or no date.
+- Voice memos: tap the mic and talk, pause and carry on. Your words are written into Thoughts as you speak, offline where the phone can and online for other languages, and memos are saved small.
+- Shows: one entry per show, and the shows you're in the middle of sit at the top of Watchlist → Shows with where you are.
+- Watchlist: Films and Shows in one light pill, Gallery or List, sorted by newest added, oldest added or IMDb rating, with pinned titles on top. Logging a title takes it off.
+- Tonight: a revolving stage to pick what to watch, by the time you have, films or shows, and mood, seen titles included.
+- Title pages: a centred poster you can pinch to zoom, IMDb, Rotten Tomatoes and Metacritic in one strip, the top-billed cast, a Google search, and a page for each of your entries. No plot, nothing given away.
+- Lines: keep the lines you liked, from the log or from Rivedi's icon while the film plays, in a feed with stars for favourites.
+- Rewind: your year or all time, with your numbers, score bands (Goated 9+, Great 8+, Good 7.5+, Worth it 7+, Not for me), your rhythm, your watchlist, your voice and You and the crowd. Each part opens its own page with a story card to share.
+- Story cards: a clean Instagram story after you log ("Film #47 of 2026"), and a card for your year.
+- Search: Wikipedia, Wikidata and TVmaze, no account needed, and it forgives typos and half-typed titles.
+- Look and feel: dark only, with Pure black for OLED, coral for what matters, poster glow, posters that fly into their pages, and a long-press menu on every poster and row. Select several at once with ⋮ → Select.
+- Safe with your data: sync your journal and memos to a hidden folder in your own Google Drive that only Rivedi can read, with a "Restoring your journal" screen on a fresh install. Back up to a zip with every memo. A bin keeps what you delete for 30 days.
+- Updates: Rivedi updates itself from GitHub Releases, signed with a private key, and What's new (this page) is in Settings → About.
 
 ## [0.95.32] - 2026-12-17
 - Watchlist: the soft grey highlight behind Films or Shows is back in place of the thin line, and the word for the list you're on is a little less bright, so it no longer outshines the search bar.
