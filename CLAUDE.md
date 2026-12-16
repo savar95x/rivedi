@@ -344,9 +344,9 @@ hours, top rated with poster, hot take, grew on me, most-used word. No review te
 
 **Watchlist** (`WatchlistScreen.kt`) = a herd that only grows. Pinned titles first (long-press: the window's Pin / Log / Remove).
 **Films | Shows is one floating pill (0.95.22, the owner's idea; 0.95.17 had it inside the search bar's band, which
-the owner liked and keeps as the fallback).** `KindPill` floats over both pages on a thin see-through band (0.95.23, the owner: `surface` at `KIND_BAND_ALPHA` 82 %, full width, `KIND_PILL_FLOAT` 8 dp above and below the pill, drawn under the search bar, so posters show only as a dim hint and none peek between the bar and the pill; 0.95.22 had no band): it rests
-8 dp under the search field (where `QuickBarSpace` ends), rides up with the bar as it slides away, and stops
-`KIND_PILL_FLOAT` (8 dp) under the top bar, so it's always there and the lists scroll under it. Solid so it reads
+the owner liked and keeps as the fallback).** `KindPill` floats on its own over both pages, no band behind it (0.95.23 tried a see-through band; the owner found it over-engineered, a smudge across the posters): it rests
+`KIND_PILL_GAP` (4 dp, 0.95.24, the owner: very small and the same either way) under the search field, rides up with the bar as it slides away, and stops
+the same `KIND_PILL_GAP` under the top bar, so it's always there and the lists scroll under it. Solid so it reads
 over posters: `surfaceContainerHigh` (the field's) with a very soft 6 dp shadow, `KIND_PILL_HEIGHT` 32 dp, hugging
 its words, left under the field's start; two equal halves "Films 79" / "Shows 15" (`SubtextStyle` words,
 `SubtextCountStyle` counts; while searching, the matching counts), and a thumb of white at 9 % that follows the
@@ -361,7 +361,7 @@ switch (the bar draws its title twice; only the titleLarge one takes it). A `Hor
 its own kept scroll position (0.94.14: as a swipe starts with the header slid away, the other page, if nearer its top
 than the hidden height, scrolls to line up under the bar, so nothing jumps when it settles). One `QuickBarState`
 connection for both pages; the search bar says "Search watchlist". Pages pad their tops by `WatchlistTop` (the bar: search field +
-the pill, `QuickBarSpace` + `KIND_PILL_HEIGHT` − 4 dp since 0.95.23, so what comes first starts 8 dp under the pill, the band's gap). **Pinned and Watching have no heading (0.94.32, the owner):** their rows identify themselves (pin badge; "S2 · E3"), so they sit under the pill like the Diary's card (`gap`: 8 dp from the pill, 16 between such groups; scrollbar marks kept); month and IMDb band headings stay. **One `FastScroller` over the pager (0.94.28)** for the page in view (`lists` / `marksOf`); one inside each page never showed. The settled page is remembered in the 0.80 `segment` pref (`WatchlistPrefs.choose`). The search applies to
+the pill, `QuickBarSpace` + `KIND_PILL_HEIGHT` − 8 dp since 0.95.24, so what comes first starts 8 dp under the pill). **Pinned and Watching have no heading (0.94.32, the owner):** their rows identify themselves (pin badge; "S2 · E3"), so they sit under the pill like the Diary's card (`gap`: 8 dp from the pill, 16 between such groups; scrollbar marks kept); month and IMDb band headings stay. **One `FastScroller` over the pager (0.94.28)** for the page in view (`lists` / `marksOf`); one inside each page never showed. The settled page is remembered in the 0.80 `segment` pref (`WatchlistPrefs.choose`). The search applies to
 both pages; no auto-switch to the page with matches. Films and Shows share one sort and one view (0.91, prefs
 `sort`/`layout`):** changing either applies to both, and both lists go to the top (the off-screen one via
 `WatchlistPrefs.stale` → `rememberKeptListState(top = true)`). Not a third view or a sort.

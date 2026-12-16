@@ -100,8 +100,8 @@ fixed. Check every change against them. If a change needs to break one, ask the 
 - **Show entries (0.80):** the show, not seasons: "Arcane" + the TV mark; "· S3" (or "S3–4") muted after the title
   only when an entry covers part of a show. Never "Season 2" or "Seasons 1–2" on a row.
 - **Watchlist Films | Shows pill (0.95.17, the owner's idea; floating since 0.95.22; 0.94.17–0.95.16 a quiet line
-  of text per page):** one segmented pill shared by both pages, floating over the lists on a thin see-through band (0.95.23: `surface` at 82 %, full width, 8 dp above and below the pill, the same gap at the top and while scrolled): it
-  rests 8 dp under the search field, rides up as the search bar slides away and stops 8 dp under the top bar. 32 dp,
+  of text per page):** one segmented pill shared by both pages, floating over the lists with no band behind it (0.95.23's see-through band was dropped): it
+  rests 4 dp under the search field, rides up as the search bar slides away and stops the same 4 dp under the top bar (0.95.24). 32 dp,
   hugging its words, left under the field's start; fill `surfaceContainerHigh` with a very soft 6 dp shadow (it sits
   over posters), thumb white at 9 % under the active half, sliding with the swipe; words `SubtextStyle`, cream active
   / `onSurfaceVariant` inactive (cross-fading with the swipe), counts `SubtextCountStyle` at 75 % of muted (55 %

@@ -309,18 +309,11 @@ fun WatchlistScreen(onAdd: () -> Unit, onPast: () -> Unit) {
                             FastScroller(l, { marksOf[shownKind]?.marks?.at(it) }, clearTop = WatchlistTop)
                         }
                     }
-                    // Where the pill sits: just under the search bar while it shows, [KIND_PILL_FLOAT] under the top bar
-                    // once it has slid away.
+                    // Where the pill sits (0.95.24, the owner): [KIND_PILL_GAP] under the search field while it shows
+                    // (the field ends 8 dp above where the bar's room does), and the same [KIND_PILL_GAP] under the top bar
+                    // once it has slid away, so the gap above the pill never changes. No band behind it.
                     val density = androidx.compose.ui.platform.LocalDensity.current
-                    val pillTop = { with(density) { (QuickBarSpace.toPx() + fab.offset).coerceAtLeast(KIND_PILL_FLOAT.toPx()) } }
-                    // 0.95.23 (the owner): a thin see-through band behind the pill, [KIND_PILL_FLOAT] above and below it,
-                    // the same while scrolled as at the top. Posters passing under it show only as a dim hint, and none
-                    // peek between the search bar and the pill. Drawn under the search bar, which covers its top.
-                    Box(
-                        Modifier.align(Alignment.TopStart).fillMaxWidth().height(KIND_PILL_HEIGHT + KIND_PILL_FLOAT * 2).offset {
-                            androidx.compose.ui.unit.IntOffset(0, (pillTop() - KIND_PILL_FLOAT.toPx()).roundToInt())
-                        }.background(MaterialTheme.colorScheme.surface.copy(alpha = KIND_BAND_ALPHA)),
-                    )
+                    val pillTop = { with(density) { (QuickBarSpace.toPx() - 8.dp.toPx() + KIND_PILL_GAP.toPx() + fab.offset).coerceAtLeast(KIND_PILL_GAP.toPx()) } }
                     // The search bar alone rides over the pages, moving with the list 1:1 (0.73), as in the Diary.
                     QuickReturnBar(fab, pinned = atTop || searching) {
                         SearchField(
@@ -330,8 +323,8 @@ fun WatchlistScreen(onAdd: () -> Unit, onPast: () -> Unit) {
                         )
                     }
                     // Films | Shows floats on its own (0.95.22, the owner's idea; 0.95.17 had it inside the search bar's
-                    // band): one pill shared by both pages, over a thin see-through band (0.95.23). It rides just under the search bar
-                    // while the bar shows and stops [KIND_PILL_FLOAT] under the top bar once the bar has slid away, so it
+                    // band): one pill shared by both pages, with no band behind it (0.95.23's see-through band read as a smudge). It rides just under the search bar
+                    // while the bar shows and stops [KIND_PILL_GAP] under the top bar once the bar has slid away, so it
                     // is always there; the lists scroll under it. It never sits at a page's own height (0.94.19–0.95.16
                     // drew a line per page, which slid in at another offset mid-swipe).
                     KindPill(
@@ -417,23 +410,20 @@ private fun BoxScope.WatchlistSelection(selecting: Boolean) {
 internal val SWITCH_HEIGHT = 28.dp
 
 /**
- * The floating Films | Shows pill (0.95.22): [KIND_PILL_HEIGHT] tall, resting 8 dp under the search field (where the
- * bar's room ends), and [KIND_PILL_FLOAT] under the top bar once the search bar has slid away. The pages pad their
+ * The floating Films | Shows pill (0.95.22): [KIND_PILL_HEIGHT] tall, [KIND_PILL_GAP] under the search field while it
+ * shows and the same [KIND_PILL_GAP] under the top bar once the search bar has slid away (0.95.24). The pages pad their
  * tops by [WatchlistTop], so at the top the first heading's text (12 dp top) or the Gallery ([GALLERY_TOP]) starts
- * 8 dp under the pill and nothing is covered. A thin see-through band sits behind it (0.95.23).
+ * 8 dp under the pill and nothing is covered. No band behind it (0.95.23's was dropped).
  */
 internal val KIND_PILL_HEIGHT = 32.dp
-internal val KIND_PILL_FLOAT = 8.dp
-
-/** How much of the page colour the band behind the pill keeps (0.95.23): posters under it show as a dim hint. */
-internal const val KIND_BAND_ALPHA = 0.82f
+/** The gap above the pill, under the search field or under the top bar, the same either way (0.95.24, the owner: very small). */
+internal val KIND_PILL_GAP = 4.dp
 
 /**
- * What the pages pad their tops by: the search bar's room and the pill, − 4 (0.95.23; + 4 before), so what comes
- * first (a heading's text, 12 dp in, or the Gallery after [GALLERY_TOP]) starts [KIND_PILL_FLOAT] under the pill, the
- * same gap the band keeps while scrolled.
+ * What the pages pad their tops by: the search bar's room and the pill, − 8 (0.95.24), so what comes first (a
+ * heading's text, 12 dp in, or the Gallery after [GALLERY_TOP]) starts 8 dp under the pill.
  */
-internal val WatchlistTop = QuickBarSpace + KIND_PILL_HEIGHT - 4.dp
+internal val WatchlistTop = QuickBarSpace + KIND_PILL_HEIGHT - 8.dp
 
 /** The Gallery's room under the header (12 dp, so the posters start 8 dp under the pill, as the headings do). */
 internal val GALLERY_TOP = 12.dp
@@ -625,7 +615,7 @@ private fun BoxScope.WatchlistList(
         // Groups whose rows say what they are go unheaded (0.94.32, the owner: "Films 36" over "Pinned" read as two
         // lines of text stacked; the Diary has its card between). Watching rows carry "S2 · E3" and when you moved on,
         // pinned rows their coral pin, so they sit right under Films / Shows like the Diary's card: 8 dp under the
-        // pill (0.95.23; it ends 4 dp below the list's padded top, so 12 here), 16 dp between two such groups. Their
+        // pill (0.95.24; it ends 4 dp below the list's padded top, so 12 here), 16 dp between two such groups. Their
         // scrollbar marks stay. Month and IMDb headings stay: they're what those sorts tell you.
         var lead = true
         fun gap(key: String, mark: String?) {
