@@ -1,5 +1,8 @@
 # Changelog
 
+## [0.95.27] - 2026-12-16
+- Watchlist: the highlight behind the Films or Shows list you're on is fainter, so the word itself stands out more.
+
 ## [0.95.26] - 2026-12-16
 - Watchlist: the Films and Shows switch under the search bar is lighter. The dark track behind the two words is gone, and only the soft highlight behind the list you're on is left, still sliding with your finger.
 
