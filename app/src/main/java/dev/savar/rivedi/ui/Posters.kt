@@ -15,7 +15,12 @@ import androidx.compose.foundation.clickable
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
+import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculateCentroid
+import androidx.compose.foundation.gestures.calculateCentroidSize
+import androidx.compose.foundation.gestures.calculatePan
+import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -596,7 +601,7 @@ internal fun clampPan(pan: androidx.compose.ui.geometry.Offset, size: androidx.c
 private suspend fun androidx.compose.ui.input.pointer.PointerInputScope.pinchAndPan(
     zoom: () -> Float,
     onChange: (centroid: androidx.compose.ui.geometry.Offset, zoomChange: Float, pan: androidx.compose.ui.geometry.Offset) -> Unit,
-) = androidx.compose.foundation.gestures.awaitEachGesture {
+) = awaitEachGesture {
     var past = false
     var zoomSum = 1f
     var panSum = androidx.compose.ui.geometry.Offset.Zero
@@ -606,19 +611,19 @@ private suspend fun androidx.compose.ui.input.pointer.PointerInputScope.pinchAnd
         val event = awaitPointerEvent()
         if (event.changes.any { it.isConsumed }) break
         val pressed = event.changes.count { it.pressed }
-        val k = androidx.compose.foundation.gestures.calculateZoom(event)
-        val move = androidx.compose.foundation.gestures.calculatePan(event)
+        val k = event.calculateZoom()
+        val move = event.calculatePan()
         val two = pressed >= 2
         if (!two && zoom() <= 1f) continue
         if (!past) {
             zoomSum *= k
             panSum += move
-            val centroidSize = androidx.compose.foundation.gestures.calculateCentroidSize(event, useCurrent = false)
+            val centroidSize = event.calculateCentroidSize(useCurrent = false)
             val zoomMotion = kotlin.math.abs(1 - zoomSum) * centroidSize
             past = zoomMotion > slop || panSum.getDistance() > slop
         }
         if (past) {
-            val centroid = androidx.compose.foundation.gestures.calculateCentroid(event, useCurrent = false)
+            val centroid = event.calculateCentroid(useCurrent = false)
             if (k != 1f || move != androidx.compose.ui.geometry.Offset.Zero) onChange(centroid, if (two) k else 1f, move)
             event.changes.forEach { if (it.positionChanged()) it.consume() }
         }
