@@ -1471,30 +1471,18 @@ class Screenshots {
         done()
     }
 
-    /**
-     * Opening a lifted Gallery poster (0.95.11, the owner: its cream edge vanished and it snapped smaller before
-     * growing into the page). 60 fps frames of the open, whole and around the poster: the edge and the size should
-     * carry on into the flight with no step.
-     */
-    @Test
-    fun galleryLiftOpen() {
-        big(); WatchlistPrefs.set(ctx, ListSort.ADDED_NEW, ListView.GALLERY)
-        shot("gallery_lift_open_start_dark") { RivediRoot(preview = true, startTab = Tab.WATCHLIST) }
-        val d = ctx.resources.displayMetrics.density
-        compose.onRoot().performTouchInput { longClick(androidx.compose.ui.geometry.Offset(80f * d, 350f * d)) }
-        compose.mainClock.advanceTimeBy(1_000)
-        val spec = nav().peek!!
-        val times = listOf(0L, 17L, 33L, 50L, 67L, 83L, 100L, 117L, 133L, 167L, 200L, 267L, 333L, 420L)
-        // The same open a tap on the lifted poster runs.
+    /** 60 fps frames of [act] (plus one before it), as a sheet of whole screens and one close up around [around]. */
+    private fun frameSheets(name: String, around: androidx.compose.ui.geometry.Rect, act: () -> Unit) {
+        val times = listOf(0L, 17L, 33L, 50L, 67L, 83L, 100L, 117L, 133L, 167L, 200L, 233L, 267L, 300L, 333L, 367L, 420L, 500L)
         val frames = mutableListOf<Pair<Long, Bitmap>>()
         frames += -1L to compose.onRoot().captureToImage().asAndroidBitmap()
-        spec.onOpen()
+        act()
         var at = 0L
         times.forEach { t ->
             compose.mainClock.advanceTimeBy(t - at); at = t
             frames += t to compose.onRoot().captureToImage().asAndroidBitmap()
         }
-        fun sheet(name: String, crop: android.graphics.Rect, scale: Float) {
+        fun sheet(file: String, crop: android.graphics.Rect, scale: Float) {
             val w = (crop.width() * scale).toInt()
             val h = (crop.height() * scale).toInt()
             val gap = 12
@@ -1508,22 +1496,53 @@ class Screenshots {
             frames.forEachIndexed { i, (t, b) ->
                 val x = gap + (i % cols) * (w + gap)
                 val y = gap + (i / cols) * (h + head + gap)
-                c.drawText(if (t < 0) "lifted" else "$t ms", x.toFloat(), y + 40f, text)
+                c.drawText(if (t < 0) "before" else "$t ms", x.toFloat(), y + 40f, text)
                 c.drawBitmap(b, crop, android.graphics.Rect(x, y + head, x + w, y + head + h), android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG))
             }
-            File(out, "$name.png").outputStream().use { sheet.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            File(out, "$file.png").outputStream().use { sheet.compress(Bitmap.CompressFormat.PNG, 100, it) }
         }
         val full = frames.first().second
-        sheet("gallery_lift_open_frames", android.graphics.Rect(0, 0, full.width, full.height), 1f / 3f)
-        // Around the poster where it was lifted, at full size.
-        val r = spec.from
-        val pad = (r.width * 0.3f).toInt()
+        sheet("${name}_frames", android.graphics.Rect(0, 0, full.width, full.height), 1f / 3f)
+        val pad = (around.width * 0.3f).toInt()
         val crop = android.graphics.Rect(
-            (r.left.toInt() - pad).coerceAtLeast(0), (r.top.toInt() - pad).coerceAtLeast(0),
-            (r.right.toInt() + pad).coerceAtMost(full.width), (r.bottom.toInt() + pad).coerceAtMost(full.height),
+            (around.left.toInt() - pad).coerceAtLeast(0), (around.top.toInt() - pad).coerceAtLeast(0),
+            (around.right.toInt() + pad).coerceAtMost(full.width), (around.bottom.toInt() + pad).coerceAtMost(full.height),
         )
-        sheet("gallery_lift_open_closeup", crop, 0.5f)
+        sheet("${name}_closeup", crop, 0.5f)
         compose.mainClock.advanceTimeBy(1_000)
+    }
+
+    /**
+     * Opening a lifted Gallery poster (0.95.11, the owner: its cream edge vanished and it snapped smaller before
+     * growing into the page; 0.95.12: the edge should turn into the page's thin highlight). 60 fps frames of the open.
+     */
+    @Test
+    fun galleryLiftOpen() {
+        big(); WatchlistPrefs.set(ctx, ListSort.ADDED_NEW, ListView.GALLERY)
+        shot("gallery_lift_open_start_dark") { RivediRoot(preview = true, startTab = Tab.WATCHLIST) }
+        val d = ctx.resources.displayMetrics.density
+        compose.onRoot().performTouchInput { longClick(androidx.compose.ui.geometry.Offset(80f * d, 350f * d)) }
+        compose.mainClock.advanceTimeBy(1_000)
+        val spec = nav().peek!!
+        // The same open a tap on the lifted poster runs.
+        frameSheets("gallery_lift_open", spec.from) { spec.onOpen() }
+        done()
+    }
+
+    /** A Gallery poster tapped open and Back home (0.95.12, the owner: its corners snapped on the way back). */
+    @Test
+    fun galleryOpenBack() {
+        big(); WatchlistPrefs.set(ctx, ListSort.ADDED_NEW, ListView.GALLERY)
+        shot("gallery_open_back_start_dark") { RivediRoot(preview = true, startTab = Tab.WATCHLIST) }
+        val d = ctx.resources.displayMetrics.density
+        // Where the tile is: lift it once, then put it down.
+        compose.onRoot().performTouchInput { longClick(androidx.compose.ui.geometry.Offset(80f * d, 350f * d)) }
+        compose.mainClock.advanceTimeBy(1_000)
+        val rect = nav().peek!!.from
+        nav().peek = null
+        compose.mainClock.advanceTimeBy(1_000)
+        frameSheets("gallery_open", rect) { compose.onRoot().performTouchInput { click(rect.center) } }
+        frameSheets("gallery_back", rect) { nav().back() }
         done()
     }
 }
