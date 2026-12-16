@@ -2,6 +2,14 @@
 
 A private journal for what you watch: films and shows, one place.
 
+<p align="center">
+  <img src="docs/screenshots/diary.jpg" alt="Diary" width="19%">
+  <img src="docs/screenshots/diary-actions.jpg" alt="Diary: story, edit or delete a watch" width="19%">
+  <img src="docs/screenshots/watchlist.jpg" alt="Watchlist" width="19%">
+  <img src="docs/screenshots/watchlist-actions.jpg" alt="Watchlist: pin, log or remove a title" width="19%">
+  <img src="docs/screenshots/rewind.jpg" alt="Rewind" width="19%">
+</p>
+
 - **Diary**: every watch, by date or by your score. Rewatching adds a new entry, so what you thought the first time
   stays. One card at the top when there's something worth it: a score still to give, a show you're still watching,
   or a memory (what you watched on this day years ago, or a line you kept).
