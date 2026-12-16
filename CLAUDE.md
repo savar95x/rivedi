@@ -377,7 +377,13 @@ remembered: finding something new is the main job). Unseen: your order (pinned f
 highest first (Both then adds unseen in your order); seen = a finished watch, still-watching counts as unseen. Seen
 posters get the outlined `ScorePill` (0.85); the spotlight adds "Seen · 9.4 · last watched Dec 2026" (`Found.last`,
 `lastWatched`) and a **Log a rewatch** button. Moods (tiles, counts, covers) follow the pool. On the **Stage**: a circular `HorizontalPager` like a
-revolver cylinder (neighbours rotated/scaled), the faintest tick per step (`Tick`: PRIMITIVE_LOW_TICK at 0.25, ≤ 1
+revolver cylinder (neighbours rotated/scaled). **0.95.16, the owner's pick ("poster as light"):** the spotlight is a
+small sharp poster (`STAGE_POSTER` 140 dp, 16 dp corners, a soft shadow; Wikipedia posters are ~260 px, so it was
+stretched ~2.5x and blurry at 214 dp), neighbours smaller and dimmer; the film's name in the serif at 34 sp and up to
+two genre pills (`Genres.of`, the row always keeps its height) sit under it; the size lives in the backdrop
+(`TonightBackdrop`): the spotlight's poster pre-blurred (`rememberBlurred`, 28 dp, the spotlight and both
+neighbours) and stretched across the top 72 % of the page, a little more saturated, under a 30 % page veil that fades
+fully into the page, cross-fading to the next poster as you swipe, the old glow underneath while blurs load. Then: the faintest tick per step (`Tick`: PRIMITIVE_LOW_TICK at 0.25, ≤ 1
 per 90 ms; stronger ticks were rejected), fast scrubbing by a sideways slide on the title (one title per 6 dp; no
 visible scrubber: capsule, dots and rolling dots were all rejected), flings up to 12 titles, two titles don't loop.
 **Shuffle** spins it. Choices: a **Time** chip (films `TimeFit`: Under 2h, 2–3h, Over 3h; shows, 0.94.18, `EpisodeFit`
@@ -385,7 +391,7 @@ by the average episode: "~30m" (under 40) or "~1h", 0.94.30: no "About … episo
 opens on the Watchlist's active list, `ExplorePrefs.opened(kind)`, and Reset goes back to it; with Shows, what you're
 watching comes first at its next episode, "Up next · S2 E6", tapping it opens the progress page; then unstarted shows;
 nothing that isn't out yet, films or shows, `Title.isOut`), the **Mood** tiles (multi-select, animated), Reset. **No search** (removed in 0.51:
-the Watchlist's job). The backdrop glow (`TonightGlow`) reads page and offset apart (`glowSpot`, tested): the looping
+the Watchlist's job). The backdrop (`TonightBackdrop`, was `TonightGlow`) reads page and offset apart (`glowSpot`, tested): the looping
 pager sits near Int.MAX_VALUE / 2, where "page + offset" as a Float rounds to 128s. No grid, sorts, filters
 page, seen filter, decades or sliders (all removed in 0.41; the owner rejected sliders as not subtle). **Mood covers
 (0.43, `moods()`, tested):** the purest of your titles for that genre (first-listed genre first, then fewest other

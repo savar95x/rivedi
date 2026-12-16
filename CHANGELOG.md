@@ -1,5 +1,8 @@
 # Changelog
 
+## [0.95.16] - 2026-12-16
+- Tonight: the poster in the spotlight is now smaller and sharp, with a soft shadow, and a blurred copy of it fills the top of the page as soft light, fading into the page and changing to the next poster as you swipe. The film's name is in the serif, larger, with up to two genres under it. The posters on either side are smaller and dimmer.
+
 ## [0.95.15] - 2026-12-16
 - Opening a film's page, the poster now takes 0.3 seconds instead of 0.25 and picks up speed before it slows into place, so it reads as a zoom rather than a jump. Back stays at 0.2 seconds.
 

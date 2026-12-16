@@ -377,7 +377,7 @@ internal object Blur {
 }
 
 @Composable
-private fun rememberBlurred(url: String, width: Int, radius: Int): ImageBitmap? {
+internal fun rememberBlurred(url: String, width: Int, radius: Int): ImageBitmap? {
     val ctx = LocalContext.current
     val inPreview = LocalInspectionMode.current
     val image by produceState(Images.cachedBlur(url, width, radius)?.asImageBitmap(), url, width, radius) {

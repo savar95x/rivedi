@@ -36,7 +36,7 @@ fixed. Check every change against them. If a change needs to break one, ask the 
    (`QuoteFont`): page titles, the film's name on its title page and in the recording view, lines and quotes, memo transcripts, Rewind insight sentences, "Talk
    about it". Everything else is the app's sans, DM Sans (bundled, fixed since 0.93.6).
 4. **Blur only from posters.** Only where a poster is behind it: the recording view, the
-   log's film card (the Diary's card slot is lit by the glow instead since 0.89). (Tonight's backdrop is the glow, not a blur, since 0.50.) No blurred bars, menus or sheets. Blurs are pre-blurred cached bitmaps
+   log's film card (the Diary's card slot is lit by the glow instead since 0.89). Tonight's backdrop (0.95.16, the owner's pick): the spotlight's poster blurred into a soft light across the top of the page (0.50–0.95.15 it was the glow). No blurred bars, menus or sheets. Blurs are pre-blurred cached bitmaps
    (`PosterBackdrop(blur = …)`, `Images.blurred`), never a live `Modifier.blur`, so nothing costs frames at 120 Hz.
 5. **Ticket and paper details, sparingly.** Story cards (Poster, Ticket, Placard), the year card, the launcher
    icon's solid cream ticket (see **App icon**), the odd perforation. Not on everyday screens.
@@ -49,12 +49,13 @@ fixed. Check every change against them. If a change needs to break one, ask the 
   so a page opens already lit, with no flicker or shift.
 - Look: a soft gradient from the film's colour (toned by `Glow.tone`: never neon, bright enough to read as light) at the
   top into the page, its second colour from the top right. Strength `GLOW_DARK` 0.26 on ink. The reference is the Diary card slot's veiled poster. Never a full colour wash; text always sits on
-  the page or on a card.
+  the page or on a card. (Tonight's poster-as-light backdrop, 0.95.16, is the owner's own exception: veiled, and gone
+  into the page by about three quarters of a screen.)
 - It scrolls with the page wherever the page scrolls (title page, Tonight) and fades fully to the page within
   about a screen, so the content below sits on the plain page; it stays put only where nothing scrolls (recording).
 - **Page glow:** the title page (0.94: a soft radial wash centred behind the poster, gone by the ratings, scrolling
   with the hero) and the recording view (full screen: that's the
-  moment). Also Tonight (the spotlight's poster, blending into the next one's as you swipe) and the ending page after
+  moment). Also Tonight (since 0.95.16 the spotlight's blurred poster itself rather than its glow, blending into the next one's as you swipe) and the ending page after
   a log (0.62), and inside a Rewind insight card about one film (hot take, grew on you, changed your mind;
   `Insight.film`). Nowhere else.
 - **Log and edit screens: no page glow (0.64).** The page is plain ink like the Diary, under a small serif top

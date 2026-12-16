@@ -95,6 +95,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import kotlin.math.abs
@@ -350,7 +351,7 @@ fun ExploreScreen() {
     // A page of its own since 0.42, opened from the Watchlist's Tonight button (a mode of the tab in 0.38–0.41).
     var stagePager by remember { mutableStateOf<androidx.compose.foundation.pager.PagerState?>(null) }
     val list = rememberKeptListState("tonight")
-    Page("Tonight", onBack = { nav.back() }, serif = true, backdrop = { TonightGlow(stagePager, shown, list) }) { pad ->
+    Page("Tonight", onBack = { nav.back() }, serif = true, backdrop = { TonightBackdrop(stagePager, shown, list) }) { pad ->
         LazyColumn(
             Modifier.fillMaxSize().padding(pad),
             state = list,
@@ -521,9 +522,12 @@ private fun Stage(shown: List<Found>, onPager: (androidx.compose.foundation.page
         }
         // The glow behind the page follows this cylinder (0.50): hand it up.
         LaunchedEffect(pager) { onPager(pager) }
-        Column(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(Modifier.fillMaxWidth().padding(top = 28.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             BoxWithConstraints(Modifier.bleed(16.dp)) {
-                val w = minOf(maxWidth * 0.52f, 240.dp)
+                // 0.95.16, the owner's pick ("poster as light"): the spotlight is no wider than [STAGE_POSTER], so a
+                // ~260 px Wikipedia poster is drawn at about 1.6x instead of 2.5x and stays sharp; the size lives in
+                // the blurred backdrop behind it, where softness is the point.
+                val w = STAGE_POSTER
                 HorizontalPager(
                     state = pager,
                     pageSize = PageSize.Fixed(w),
@@ -541,18 +545,23 @@ private fun Stage(shown: List<Found>, onPager: (androidx.compose.foundation.page
                         Modifier.graphicsLayer {
                             val o = ((pager.currentPage - page) + pager.currentPageOffsetFraction).coerceIn(-2f, 2f)
                             val a = abs(o)
-                            // Turned away and pulled in toward the middle, like chambers going round.
-                            rotationY = o * 32f
-                            scaleX = 1f - 0.2f * a.coerceAtMost(1.5f)
+                            // Turned away and pulled in toward the middle, like chambers going round. 0.95.16: the
+                            // neighbours smaller and dimmer, so the sharp spotlight leads and they stay clear of it.
+                            rotationY = o * 34f
+                            scaleX = 1f - 0.22f * a.coerceAtMost(1.5f)
                             scaleY = scaleX
-                            translationX = o * size.width * 0.18f
-                            alpha = 1f - 0.45f * a.coerceAtMost(1.5f)
+                            translationX = o * size.width * 0.05f
+                            alpha = 1f - 0.6f * a.coerceAtMost(1.2f)
                             cameraDistance = 14f * density
+                            // A soft shadow under the spotlight only, lifting it off the backdrop.
+                            shadowElevation = 18.dp.toPx() * (1f - a.coerceAtMost(1f))
+                            shape = RoundedCornerShape(STAGE_CORNER)
+                            clip = false
                         },
                     ) {
                         Poster(
-                            f.title, w, corner = 20.dp, shared = "t:$page",
-                            modifier = Modifier.clip(RoundedCornerShape(20.dp)).clickable {
+                            f.title, w, corner = STAGE_CORNER, shared = "t:$page",
+                            modifier = Modifier.clip(RoundedCornerShape(STAGE_CORNER)).clickable {
                                 if (page != pager.currentPage) scope.launch { pager.animateScrollToPage(page) }
                                 else if (f.watchId != null) nav.open(Route.Progress(f.watchId))
                                 else nav.open(Route.TitlePage(f.title.id, from = "t:$page"))
@@ -566,8 +575,15 @@ private fun Stage(shown: List<Found>, onPager: (androidx.compose.foundation.page
             val now = shown[pager.currentPage % n]
             // A crossfade, not AnimatedContent: no size animation, so nothing below jumps or overlaps mid-scrub.
             androidx.compose.animation.Crossfade(now, Modifier.then(if (n > 1) slide else Modifier), animationSpec = tween(180), label = "spotlight") { f ->
-                Column(Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 4.dp, start = 24.dp, end = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(f.title.name, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Column(Modifier.fillMaxWidth().padding(top = 24.dp, bottom = 4.dp, start = 24.dp, end = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    // The film's name in the serif, as on its title page (DESIGN.md: serif means "this is the film").
+                    Text(
+                        f.title.name,
+                        style = MaterialTheme.typography.headlineLarge.copy(fontFamily = QuoteFont, fontSize = 34.sp, lineHeight = 40.sp),
+                        textAlign = TextAlign.Center,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                     Text(
                         if (sliding) "${pager.currentPage % n + 1} / $n" else if (f.next != null) "Up next · " + f.next.short else listOfNotNull(
                             Fmt.years(f.title, short = true),
@@ -577,8 +593,23 @@ private fun Stage(shown: List<Found>, onPager: (androidx.compose.foundation.page
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center,
                         maxLines = 1,
-                        modifier = Modifier.padding(top = 2.dp),
+                        modifier = Modifier.padding(top = 4.dp),
                     )
+                    // Its genres as quiet pills (0.95.16): the row keeps its height when a title has none, so nothing
+                    // below moves as the stage turns.
+                    Row(
+                        Modifier.padding(top = 10.dp).height(24.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Genres.of(f.title).take(2).forEach { g ->
+                            Box(
+                                Modifier.clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(horizontal = 10.dp, vertical = 3.dp),
+                            ) {
+                                Text(g, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
+                            }
+                        }
+                    }
                     if (f.seen && !sliding) {
                         Text(
                             listOfNotNull("Seen", f.score?.let(Scores::text), f.last?.takeIf { it.precision != Precision.UNKNOWN }?.let { "last watched " + lastWatched(it) }).joinToString(" · "),
@@ -591,7 +622,7 @@ private fun Stage(shown: List<Found>, onPager: (androidx.compose.foundation.page
                     }
                 }
             }
-            Row(Modifier.fillMaxWidth().padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally)) {
+            Row(Modifier.fillMaxWidth().padding(top = 18.dp), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally)) {
                 // A seen title's main action is a rewatch (0.47).
                 if (now.seen) {
                     androidx.compose.material3.Button(onClick = { nav.open(Route.Log(now.title.id)) }) {
@@ -626,34 +657,85 @@ private fun Stage(shown: List<Found>, onPager: (androidx.compose.foundation.page
     }
 }
 
+/** The spotlight poster's width (0.95.16): about 1.6x a ~260 px Wikipedia file, the most it takes and stays sharp. */
+private val STAGE_POSTER = 140.dp
+private val STAGE_CORNER = 16.dp
+
+/** The backdrop's blur (0.95.16): heavy enough that no poster's resolution can show through. */
+private val BACKDROP_BLUR = 28.dp
+
+/** How much of the page's height the backdrop covers before it has faded into the page. */
+private const val BACKDROP_BAND = 0.72f
+
+/** The page colour laid over the backdrop, so cream text on it stays easy to read. */
+private const val BACKDROP_VEIL = 0.3f
+
 /**
- * Tonight's backdrop (0.50): the glow of the poster in the spotlight, blending into the next one's as you swipe.
- * Read from the pager while drawing, so a swipe only redraws two gradients a frame and recomposes nothing.
+ * Tonight's backdrop. 0.50–0.95.15: the glow of the poster in the spotlight. **0.95.16, the owner's pick ("poster as
+ * light"):** the spotlight's poster itself, blurred into a soft wash across the top of the page and fading into it,
+ * blending into the next poster's as you swipe; the glow stays underneath while a blur is being made and for titles
+ * without a poster. Blurs are pre-blurred and cached (`rememberBlurred`), never a live blur. Only the page changes
+ * recompose this (to fetch the neighbours' blurs); the swipe itself is read while drawing.
  */
 @Composable
-private fun TonightGlow(pager: androidx.compose.foundation.pager.PagerState?, shown: List<Found>, list: androidx.compose.foundation.lazy.LazyListState) {
+private fun TonightBackdrop(pager: androidx.compose.foundation.pager.PagerState?, shown: List<Found>, list: androidx.compose.foundation.lazy.LazyListState) {
     // It scrolls with the page too (0.59): drawn from where the list's top is now, gone within about a screen.
     val extent = remember(list) { Extent() }
     val glows = remember(shown) { shown.map { f -> Glow.now(f.title).map { Glow.tone(it) } } }
     val alpha = GLOW_DARK
-    Box(
-        Modifier.fillMaxSize().drawBehind {
-            val p = pager ?: return@drawBehind
-            if (glows.isEmpty()) return@drawBehind
-            val n = glows.size
-            // Page and fraction kept apart (0.51): the looping pager sits near Int.MAX_VALUE / 2, where a Float
-            // can't hold "page + fraction" (it rounds to multiples of 128), which pinned the glow to one title.
-            val (i, f) = glowSpot(p.currentPage, p.currentPageOffsetFraction)
-            val (main, second) = mixGlow(glows[Math.floorMod(i, n)], glows[Math.floorMod(i + 1, n)], f)
-            val info = list.layoutInfo
-            extent.note(info)
-            val first = info.visibleItemsInfo.firstOrNull()
-            val scrolled = if (first == null) 0f else extent.before(first.index) - first.offset
-            val h = size.height * 0.9f
-            if (scrolled >= h) return@drawBehind
-            translate(top = -scrolled) { glowBand(main, second, alpha, h) }
-        },
-    )
+    val page = MaterialTheme.colorScheme.surface
+    val vivid = remember { androidx.compose.ui.graphics.ColorFilter.colorMatrix(androidx.compose.ui.graphics.ColorMatrix().apply { setToSaturation(1.3f) }) }
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val density = androidx.compose.ui.platform.LocalDensity.current
+        val px = with(density) { maxWidth.roundToPx() }
+        val r = with(density) { BACKDROP_BLUR.roundToPx() }
+        val n = shown.size
+        val here = pager?.currentPage ?: 0
+        // The blurs of the spotlight and its two neighbours, kept by page so a step reuses what's already made.
+        val near = if (pager == null || n == 0) emptyMap() else (here - 1..here + 1).associateWith { pg ->
+            key(pg) { rememberBlurred(shown[Math.floorMod(pg, n)].title.poster, px, r) }
+        }
+        Box(
+            Modifier.fillMaxSize().drawBehind {
+                val p = pager ?: return@drawBehind
+                if (n == 0) return@drawBehind
+                // Page and fraction kept apart (0.51): the looping pager sits near Int.MAX_VALUE / 2, where a Float
+                // can't hold "page + fraction" (it rounds to multiples of 128), which pinned the glow to one title.
+                val (i, f) = glowSpot(p.currentPage, p.currentPageOffsetFraction)
+                val info = list.layoutInfo
+                extent.note(info)
+                val first = info.visibleItemsInfo.firstOrNull()
+                val scrolled = if (first == null) 0f else extent.before(first.index) - first.offset
+                val h = size.height * BACKDROP_BAND
+                if (scrolled >= h) return@drawBehind
+                translate(top = -scrolled) {
+                    if (glows.isNotEmpty()) {
+                        val (main, second) = mixGlow(glows[Math.floorMod(i, glows.size)], glows[Math.floorMod(i + 1, glows.size)], f)
+                        glowBand(main, second, alpha, size.height * 0.9f)
+                    }
+                    val dst = androidx.compose.ui.unit.IntSize(size.width.toInt(), h.toInt())
+                    fun layer(img: androidx.compose.ui.graphics.ImageBitmap?, a: Float) {
+                        if (img == null || a <= 0f) return
+                        drawImage(img, dstSize = dst, alpha = a, colorFilter = vivid)
+                    }
+                    layer(near[i], 1f - f)
+                    // Over the first at its own share, so the two cross-fade; alone when the first isn't made yet.
+                    layer(near[i + 1], f)
+                    if (near[i] != null || near[i + 1] != null) {
+                        drawRect(
+                            Brush.verticalGradient(
+                                0f to page.copy(alpha = BACKDROP_VEIL),
+                                0.5f to page.copy(alpha = BACKDROP_VEIL),
+                                1f to page,
+                                endY = h,
+                            ),
+                            size = androidx.compose.ui.geometry.Size(size.width, h),
+                        )
+                    }
+                }
+            },
+        )
+    }
 }
 
 /** The page the glow comes from and how far toward the next: a negative offset is part-way from the one before. */
