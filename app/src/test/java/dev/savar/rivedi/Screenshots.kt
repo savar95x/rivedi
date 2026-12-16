@@ -1514,7 +1514,7 @@ class Screenshots {
 
     /**
      * Opening a lifted Gallery poster (0.95.11, the owner: its cream edge vanished and it snapped smaller before
-     * growing into the page; 0.95.12: the edge should turn into the page's thin highlight). 60 fps frames of the open.
+     * growing into the page; 0.95.13: the edge should turn into the page's thin highlight). 60 fps frames of the open.
      */
     @Test
     fun galleryLiftOpen() {
@@ -1529,20 +1529,19 @@ class Screenshots {
         done()
     }
 
-    /** A Gallery poster tapped open and Back home (0.95.12, the owner: its corners snapped on the way back). */
+    /** A Gallery poster opened and Back home (0.95.13, the owner: its corners snapped on the way back). */
     @Test
     fun galleryOpenBack() {
         big(); WatchlistPrefs.set(ctx, ListSort.ADDED_NEW, ListView.GALLERY)
         shot("gallery_open_back_start_dark") { RivediRoot(preview = true, startTab = Tab.WATCHLIST) }
         val d = ctx.resources.displayMetrics.density
-        // Where the tile is: lift it once, then put it down.
         compose.onRoot().performTouchInput { longClick(androidx.compose.ui.geometry.Offset(80f * d, 350f * d)) }
         compose.mainClock.advanceTimeBy(1_000)
-        val rect = nav().peek!!.from
-        nav().peek = null
-        compose.mainClock.advanceTimeBy(1_000)
-        frameSheets("gallery_open", rect) { compose.onRoot().performTouchInput { click(rect.center) } }
-        frameSheets("gallery_back", rect) { nav().back() }
+        val spec = nav().peek!!
+        val tile = spec.from
+        spec.onOpen()
+        compose.mainClock.advanceTimeBy(2_000)
+        frameSheets("gallery_back", tile) { nav().back() }
         done()
     }
 }
