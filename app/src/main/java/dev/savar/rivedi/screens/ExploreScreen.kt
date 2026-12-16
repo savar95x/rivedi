@@ -451,6 +451,16 @@ private fun MenuChip(label: String, selected: Boolean, options: List<Pair<String
             label = { Text(label) },
             trailingIcon = { Icon(Icons.Rounded.ArrowDropDown, null, Modifier.size(18.dp)) },
             colors = chipColors(),
+            // 0.95.18 (the owner found the borders "a bit weird"): the default outline is an opaque grey that reads
+            // as a dull line on the poster's light; a see-through cream hairline instead, as on the Watchlist's
+            // Tonight button, so it takes the backdrop's colour.
+            border = androidx.compose.material3.FilterChipDefaults.filterChipBorder(
+                enabled = true,
+                selected = selected,
+                borderColor = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.16f),
+                selectedBorderColor = androidx.compose.ui.graphics.Color.Transparent,
+                borderWidth = 1.dp,
+            ),
         )
         DropdownMenu(open, onDismissRequest = { open = false }) {
             options.forEachIndexed { i, (text, pick) -> MenuChoice(text, i == current) { pick(); open = false } }

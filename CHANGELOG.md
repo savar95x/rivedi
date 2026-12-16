@@ -1,5 +1,8 @@
 # Changelog
 
+## [0.95.18] - 2026-12-16
+- Tonight: the Unseen, Time and Films buttons at the top now have a faint see-through edge that takes on the colour behind it, instead of a flat grey outline.
+
 ## [0.95.17] - 2026-12-16
 - Watchlist: Films and Shows are now one light pill right under the search bar, shared by both lists. Tap a side or swipe the lists; a soft highlight slides with your finger. It comes back with the search bar when you scroll up, so swiping between a scrolled list and one at its top no longer shows the words slide in from behind the posters at a different height.
 

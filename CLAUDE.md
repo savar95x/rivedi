@@ -395,7 +395,8 @@ by the average episode: "~30m" (under 40) or "~1h", 0.94.30: no "About … episo
 opens on the Watchlist's active list, `ExplorePrefs.opened(kind)`, and Reset goes back to it; with Shows, what you're
 watching comes first at its next episode, "Up next · S2 E6", tapping it opens the progress page; then unstarted shows;
 nothing that isn't out yet, films or shows, `Title.isOut`), the **Mood** tiles (multi-select, animated), Reset. **No search** (removed in 0.51:
-the Watchlist's job). The backdrop (`TonightBackdrop`, was `TonightGlow`) reads page and offset apart (`glowSpot`, tested): the looping
+the Watchlist's job). The backdrop (`TonightBackdrop`, was `TonightGlow`) reads page and offset apart (`glowSpot`, tested). Its top chips (`MenuChip`, 0.95.18) take a see-through
+cream hairline (white at 16 %) instead of the default opaque grey outline, which read as a dull line on the backdrop: the looping
 pager sits near Int.MAX_VALUE / 2, where "page + offset" as a Float rounds to 128s. No grid, sorts, filters
 page, seen filter, decades or sliders (all removed in 0.41; the owner rejected sliders as not subtle). **Mood covers
 (0.43, `moods()`, tested):** the purest of your titles for that genre (first-listed genre first, then fewest other
