@@ -99,14 +99,13 @@ fixed. Check every change against them. If a change needs to break one, ask the 
   title. Neutral: no coral, no glow.
 - **Show entries (0.80):** the show, not seasons: "Arcane" + the TV mark; "· S3" (or "S3–4") muted after the title
   only when an entry covers part of a show. Never "Season 2" or "Seasons 1–2" on a row.
-- **Watchlist Films | Shows pill (0.95.17, the owner's idea; floating since 0.95.22; 0.94.17–0.95.16 a quiet line
-  of text per page):** one segmented pill shared by both pages, floating over the lists with no band behind it (0.95.23's see-through band was dropped): it
-  rests 4 dp under the search field, rides up as the search bar slides away and stops the same 4 dp under the top bar (0.95.24). 32 dp,
-  hugging its words, left under the field's start; fill `surfaceContainerHigh` with a very soft 6 dp shadow (it sits
-  over posters), thumb white at 9 % under the active half, sliding with the swipe; words `SubtextStyle`, cream active
-  / `onSurfaceVariant` inactive (cross-fading with the swipe), counts `SubtextCountStyle` at 75 % of muted (55 %
-  inactive). No coral (it stays on the bottom nav), no ripple, never focusable. Collapsed, the top bar's small title
-  reads "Films" or "Shows" (cross-fade, 180 ms).
+- **Watchlist Films | Shows pill (0.95.17, the owner's idea, back in 0.95.25 after floating versions in 0.95.22–0.95.24 that he dropped; 0.94.17–0.95.16 a quiet line of text per page):** one
+  light segmented pill under the search field, inside the search bar, so it returns with the bar on a scroll up and is
+  shared by both pages. 32 dp, 8 dp under the field, hugging its words, left under the field's start; track
+  `surfaceContainer`, thumb `surfaceContainerHighest` under the active half, sliding with the swipe; words
+  `SubtextStyle`, cream active / `onSurfaceVariant` inactive (cross-fading with the swipe), counts `SubtextCountStyle`
+  at 75 % of muted (55 % inactive). No coral (it stays on the bottom nav), no ripple, never focusable. Collapsed, the
+  top bar's small title reads "Films" or "Shows" (cross-fade, 180 ms).
 - **Labels on cards are muted (0.81):** "This week, 2 years ago", "A line you kept" in `onSurfaceVariant`, never
   coral. Rewind's on-this-day rows carry the same poster glow as the Diary's card slot
   (`Pill(glow = …)`: blurred poster under the surface at 84 %), with no "2 years ago" caption under them.

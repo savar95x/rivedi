@@ -49,7 +49,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.focus.focusProperties
@@ -309,30 +308,21 @@ fun WatchlistScreen(onAdd: () -> Unit, onPast: () -> Unit) {
                             FastScroller(l, { marksOf[shownKind]?.marks?.at(it) }, clearTop = WatchlistTop)
                         }
                     }
-                    // Where the pill sits (0.95.24, the owner): [KIND_PILL_GAP] under the search field while it shows
-                    // (the field ends 8 dp above where the bar's room does), and the same [KIND_PILL_GAP] under the top bar
-                    // once it has slid away, so the gap above the pill never changes. No band behind it.
-                    val density = androidx.compose.ui.platform.LocalDensity.current
-                    val pillTop = { with(density) { (QuickBarSpace.toPx() - 8.dp.toPx() + KIND_PILL_GAP.toPx() + fab.offset).coerceAtLeast(KIND_PILL_GAP.toPx()) } }
                     // The search bar alone rides over the pages, moving with the list 1:1 (0.73), as in the Diary.
+                    // 0.95.17, the owner's idea: Films | Shows is one light pill under the search field, in the bar, so
+                    // both pages share it. It comes back with the bar on a scroll up and never sits at a page's own
+                    // height (0.94.19–0.95.16 drew a line per page, which slid in at another offset mid-swipe).
                     QuickReturnBar(fab, pinned = atTop || searching) {
-                        SearchField(
-                            WatchlistPrefs.query, { WatchlistPrefs.query = it }, "Search watchlist",
-                            options = { close -> WatchlistOptions(close) },
-                            optionsLabel = WatchlistPrefs.sort.short,
-                        )
+                        Column {
+                            SearchField(
+                                WatchlistPrefs.query, { WatchlistPrefs.query = it }, "Search watchlist",
+                                options = { close -> WatchlistOptions(close) },
+                                optionsLabel = WatchlistPrefs.sort.short,
+                            )
+                            Spacer(Modifier.height(KIND_PILL_GAP))
+                            KindPill(pager, kinds, counts) { j -> scope.launch { pager.animateScrollToPage(j) } }
+                        }
                     }
-                    // Films | Shows floats on its own (0.95.22, the owner's idea; 0.95.17 had it inside the search bar's
-                    // band): one pill shared by both pages, with no band behind it (0.95.23's see-through band read as a smudge). It rides just under the search bar
-                    // while the bar shows and stops [KIND_PILL_GAP] under the top bar once the bar has slid away, so it
-                    // is always there; the lists scroll under it. It never sits at a page's own height (0.94.19–0.95.16
-                    // drew a line per page, which slid in at another offset mid-swipe).
-                    KindPill(
-                        pager, kinds, counts,
-                        Modifier.align(Alignment.TopStart).padding(start = 16.dp).offset {
-                            androidx.compose.ui.unit.IntOffset(0, pillTop().roundToInt())
-                        },
-                    ) { j -> scope.launch { pager.animateScrollToPage(j) } }
                 }
             }
         }
@@ -410,32 +400,27 @@ private fun BoxScope.WatchlistSelection(selecting: Boolean) {
 internal val SWITCH_HEIGHT = 28.dp
 
 /**
- * The floating Films | Shows pill (0.95.22): [KIND_PILL_HEIGHT] tall, [KIND_PILL_GAP] under the search field while it
- * shows and the same [KIND_PILL_GAP] under the top bar once the search bar has slid away (0.95.24). The pages pad their
- * tops by [WatchlistTop], so at the top the first heading's text (12 dp top) or the Gallery ([GALLERY_TOP]) starts
- * 8 dp under the pill and nothing is covered. No band behind it (0.95.23's was dropped).
+ * The Films | Shows pill (0.95.17) under the search field, inside the quick-return bar: [KIND_PILL_GAP] under the
+ * field, [KIND_PILL_HEIGHT] tall. The pages pad their tops by [WatchlistTop], so the first heading's text (12 dp top)
+ * or the Gallery ([GALLERY_TOP]) starts 16 dp under the pill.
  */
 internal val KIND_PILL_HEIGHT = 32.dp
-/** The gap above the pill, under the search field or under the top bar, the same either way (0.95.24, the owner: very small). */
-internal val KIND_PILL_GAP = 4.dp
+internal val KIND_PILL_GAP = 8.dp
 
-/**
- * What the pages pad their tops by: the search bar's room and the pill, − 8 (0.95.24), so what comes first (a
- * heading's text, 12 dp in, or the Gallery after [GALLERY_TOP]) starts 8 dp under the pill.
- */
-internal val WatchlistTop = QuickBarSpace + KIND_PILL_HEIGHT - 8.dp
+/** What the pages pad their tops by: the bar (search field + pill), less the bar's own 8 dp bottom margin, + 4. */
+internal val WatchlistTop = QuickBarSpace + KIND_PILL_HEIGHT + 4.dp
 
-/** The Gallery's room under the header (12 dp, so the posters start 8 dp under the pill, as the headings do). */
+/** The Gallery's room under the header (12 dp, so the posters start 16 dp under the pill, as the headings do). */
 internal val GALLERY_TOP = 12.dp
 
 /** "Films" or "Shows": the pill's words, and the collapsed top bar's title. */
 internal fun kindName(k: Kind) = if (k == Kind.TV) "Shows" else "Films"
 
 /**
- * Films | Shows as one light segmented pill (0.95.17, the owner's idea; floating since 0.95.22; 0.94.17–0.95.16 a
- * quiet line of text per page, 0.76–0.94.8 a `SlidePill`): hugging its words, left-aligned under the search field.
- * It floats over the lists, so it is solid: the search field's `surfaceContainerHigh` with a very soft shadow, and a
- * thumb of white at 9 % over it under the active word. The thumb follows the pager pixel for pixel
+ * Films | Shows as one light segmented pill (0.95.17, the owner's idea; 0.94.17–0.95.16 a quiet line of text per
+ * page, 0.76–0.94.8 a `SlidePill`): hugging its words, left-aligned under the search field, on the search bar's
+ * neighbour step (`surfaceContainer`, a step darker than the field, so it reads lighter), with a soft grey thumb
+ * (`surfaceContainerHighest`) under the active word. The thumb follows the pager pixel for pixel
  * (`currentPage + currentPageOffsetFraction`), so a swipe visibly moves it, and the words cross-fade cream / muted with
  * it. Both halves are the same width. No coral (that stays on the tab bar), no ripple (the thumb is the feedback), never
  * focusable. Tap a word or swipe the pages.
@@ -445,19 +430,15 @@ private fun KindPill(
     pager: androidx.compose.foundation.pager.PagerState,
     kinds: List<Kind>,
     counts: Map<Kind, Int>,
-    modifier: Modifier,
     onTap: (Int) -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
-    val thumb = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.09f)
+    val thumb = scheme.surfaceContainerHighest
     val inset = 3.dp
-    val round = androidx.compose.foundation.shape.CircleShape
-    val shade = androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.45f)
     Row(
-        modifier.height(KIND_PILL_HEIGHT)
+        Modifier.height(KIND_PILL_HEIGHT)
             .width(androidx.compose.foundation.layout.IntrinsicSize.Max)
-            .shadow(6.dp, round, ambientColor = shade, spotColor = shade)
-            .background(scheme.surfaceContainerHigh, round)
+            .background(scheme.surfaceContainer, androidx.compose.foundation.shape.CircleShape)
             .padding(inset)
             .drawBehind {
                 // One segment's width; the thumb slides by it as the pages move.
@@ -614,8 +595,8 @@ private fun BoxScope.WatchlistList(
         }
         // Groups whose rows say what they are go unheaded (0.94.32, the owner: "Films 36" over "Pinned" read as two
         // lines of text stacked; the Diary has its card between). Watching rows carry "S2 · E3" and when you moved on,
-        // pinned rows their coral pin, so they sit right under Films / Shows like the Diary's card: 8 dp under the
-        // pill (0.95.24; it ends 4 dp below the list's padded top, so 12 here), 16 dp between two such groups. Their
+        // pinned rows their coral pin, so they sit right under Films / Shows like the Diary's card: 16 dp under the
+        // pill (it ends 4 dp above the list's padded top, so 12 here), 16 dp between two such groups. Their
         // scrollbar marks stay. Month and IMDb headings stay: they're what those sorts tell you.
         var lead = true
         fun gap(key: String, mark: String?) {
