@@ -45,6 +45,22 @@ class PosterDiskTest {
         assertEquals("${url.hashCode().toUInt()}.img", PosterDisk.name(url))
     }
 
+    @Test fun smallDownloadsAreKeptAsTheyCame() {
+        // 0.95.20: Wikipedia's film posters (about 220 to 300 px) skip the lossy WebP pass; wider ones still shrink.
+        assertEquals(true, Images.keepAsIs(264))
+        assertEquals(true, Images.keepAsIs(Images.STORED_PX))
+        assertEquals(false, Images.keepAsIs(Images.STORED_PX + 1))
+        assertEquals(false, Images.keepAsIs(0))
+    }
+
+    @Test fun webpHeader() {
+        val webp = "RIFF\u0000\u0000\u0000\u0000WEBPVP8 ".toByteArray(Charsets.US_ASCII)
+        val jpeg = byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte(), 0xE0.toByte(), 0, 0x10, 0x4A, 0x46, 0x49, 0x46, 0, 1)
+        assertEquals(true, PosterDisk.isWebp(webp))
+        assertEquals(false, PosterDisk.isWebp(jpeg))
+        assertEquals(false, PosterDisk.isWebp(ByteArray(4)))
+    }
+
     @Test fun slowDownWaits() {
         // The host's Retry-After wins; without one, 2, 4, 8, 16 s; always within 1 to 30 s.
         assertEquals(11_000L, Images.backoffMs(11, 0))

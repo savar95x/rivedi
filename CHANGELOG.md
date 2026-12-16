@@ -1,5 +1,8 @@
 # Changelog
 
+## [0.95.20] - 2026-12-16
+- Film posters: a small poster (most films, since Wikipedia keeps only small copies) is now kept exactly as it was downloaded, instead of being squeezed through a second lossy pass that made it softer. Posters already saved on your phone are downloaded again quietly the first time they show, one by one, and look cleaner from the next time you see them. Show posters and other large ones are unchanged.
+
 ## [0.95.19] - 2026-12-16
 - A film's or show's page: the poster you open with a tap can now be pinched to zoom in, up to five times its size, even when the poster is small and goes soft. Zoomed in, drag with one finger to move around it. A tap still closes it, and Back too.
 

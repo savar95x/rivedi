@@ -136,6 +136,7 @@ object Images {
             val hit = runCatching { decode(f, px) }.getOrNull()
             if (hit != null) {
                 f.setLastModified(System.currentTimeMillis()) // recently used, for the LRU trim
+                if (PosterDisk.needsRefresh(ctx, f)) refreshLater(ctx, f, url)
                 return hit
             }
         }
@@ -150,6 +151,37 @@ object Images {
         }
         PosterDisk.added(ctx, f)
         return runCatching { decode(f, px) }.getOrNull()
+    }
+
+    // Posters whose re-download is under way this run, so each starts once.
+    private val refreshing = java.util.Collections.newSetFromMap(java.util.concurrent.ConcurrentHashMap<String, Boolean>())
+
+    /**
+     * A small poster kept before 0.95.20 as a lossy WebP (most film posters: Wikipedia's are about 220 to 300 px):
+     * the stored copy is shown now, and the original downloaded again in the background and kept as it is. Done
+     * once per file; if the download fails, the old copy stays and it's tried again on a later run.
+     */
+    private fun refreshLater(ctx: Context, f: File, url: String) {
+        if (!refreshing.add(f.name)) return
+        val app = ctx.applicationContext
+        Bg.scope.launch(Dispatchers.IO) {
+            try {
+                writing.getOrPut(f.name) { kotlinx.coroutines.sync.Mutex() }.withLock {
+                    val raw = File(f.parentFile, f.name + ".raw")
+                    fetch { Http.download(url, raw) }
+                    val ok = raw.exists() && raw.length() > 0 && runCatching { shrink(raw, f, replace = true) }.getOrDefault(false)
+                    raw.delete()
+                    if (ok) {
+                        PosterDisk.refreshed(app, f.name)
+                        PosterDisk.resized(app)
+                        val prefix = "$url@"
+                        mem.snapshot().keys.filter { it.startsWith(prefix) }.forEach { mem.remove(it) }
+                    }
+                }
+            } finally {
+                refreshing.remove(f.name)
+            }
+        }
     }
 
     private suspend fun fresh(f: File, url: String, px: Int): Bitmap? {
@@ -186,25 +218,40 @@ object Images {
     internal fun backoffMs(retryAfter: Long?, attempt: Int): Long =
         ((retryAfter ?: (2L shl attempt.coerceIn(0, 4))) * 1000).coerceIn(1_000L, 30_000L)
 
-    /** The raw download → [STORED_PX] wide (never upscaled) WebP at [dest]. */
-    private fun shrink(raw: File, dest: File): Boolean {
-        val b = decodeWith(STORED_PX, slack = 1f) { o -> BitmapFactory.decodeFile(raw.absolutePath, o) } ?: return false
+    /**
+     * The raw download → [dest]. Wider than [STORED_PX]: shrunk to [STORED_PX] wide WebP. No wider (0.95.20): the
+     * download kept byte for byte, since a second lossy pass only softens a poster that's already small (Wikipedia's
+     * film posters). [replace]: [dest] may already hold an older copy, swapped only once the new one is complete.
+     */
+    private fun shrink(raw: File, dest: File, replace: Boolean = false): Boolean {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(raw.absolutePath, bounds)
+        if (bounds.outWidth <= 0) return false
         val tmp = File(dest.parentFile, dest.name + ".tmp")
-        val written = try {
-            tmp.outputStream().use { out -> b.compress(WEBP, WEBP_QUALITY, out) }
-        } finally {
-            b.recycle()
+        val written = if (keepAsIs(bounds.outWidth)) {
+            runCatching { raw.copyTo(tmp, overwrite = true); true }.getOrDefault(false)
+        } else {
+            val b = decodeWith(STORED_PX, slack = 1f) { o -> BitmapFactory.decodeFile(raw.absolutePath, o) } ?: return false
+            try {
+                tmp.outputStream().use { out -> b.compress(WEBP, WEBP_QUALITY, out) }
+            } finally {
+                b.recycle()
+            }
         }
         if (!written || tmp.length() <= 0) {
             tmp.delete()
             return false
         }
+        if (replace) dest.delete()
         if (!tmp.renameTo(dest)) {
             tmp.copyTo(dest, overwrite = true)
             tmp.delete()
         }
         return dest.length() > 0
     }
+
+    /** Pure (tested): a download this wide is stored as it came, not re-encoded (0.95.20). */
+    internal fun keepAsIs(width: Int) = width in 1..STORED_PX
 
     private val blurs = object : LruCache<String, Bitmap>(6 * 1024 * 1024) {
         override fun sizeOf(key: String, value: Bitmap) = value.byteCount
@@ -294,6 +341,36 @@ internal object PosterDisk {
             total.set(sizeOf(dir))
         }
     }
+
+    private const val REFRESHED = "small_originals" // 0.95.20: small lossy copies downloaded again, by file name
+
+    /**
+     * A file kept before 0.95.20 that a second download would make sharper: a WebP narrower than [Images.STORED_PX]
+     * (so the original was that small and got a lossy pass anyway), not yet downloaded again. Reads 12 bytes and
+     * the image's size, no pixels.
+     */
+    fun needsRefresh(ctx: Context, f: File): Boolean {
+        val done = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getStringSet(REFRESHED, null)
+        if (done?.contains(f.name) == true) return false
+        val head = runCatching { f.inputStream().use { s -> ByteArray(12).also { b -> if (s.read(b) < 12) return false } } }.getOrNull() ?: return false
+        if (!isWebp(head)) return false
+        val o = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        android.graphics.BitmapFactory.decodeFile(f.absolutePath, o)
+        return o.outWidth in 1 until Images.STORED_PX
+    }
+
+    /** Pure (tested): a RIFF … WEBP header. */
+    fun isWebp(head: ByteArray): Boolean = head.size >= 12 &&
+        String(head, 0, 4, Charsets.US_ASCII) == "RIFF" && String(head, 8, 4, Charsets.US_ASCII) == "WEBP"
+
+    fun refreshed(ctx: Context, name: String) = synchronized(lock) {
+        val prefs = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val set = HashSet(prefs.getStringSet(REFRESHED, emptySet()).orEmpty())
+        if (set.add(name)) prefs.edit().putStringSet(REFRESHED, set).apply()
+    }
+
+    /** After a file was swapped for one of another size: list the folder again. */
+    fun resized(ctx: Context) = synchronized(lock) { total.set(sizeOf(dir(ctx))) }
 
     fun added(ctx: Context, f: File) {
         if (total.addAndGet(f.length()) <= CAP || !trimming.compareAndSet(false, true)) return
