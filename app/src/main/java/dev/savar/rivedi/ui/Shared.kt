@@ -216,7 +216,7 @@ internal object PosterFlight {
  * through" it; "fix that" for the bar at the bottom). A shared poster is drawn in the transition's overlay, above both
  * pages; while one flies, the tab bar is drawn there too, one layer up, faded as its page fades (the overlay doesn't
  * see the page's own fade, so the same specs as MainActivity's poster cross-fade). Not while a poster is lifted (the
- * bar sits blurred under it). The floating button too (0.95.19, the owner: "I want the navbar and the button to always
+ * bar sits blurred under it). The floating button too (0.95.21, the owner: "I want the navbar and the button to always
  * stay in front"). Only those two for now: the top bars are still being decided with the owner, and
  * 0.94.54–0.94.68's attempts at them were undone in 0.94.72.
  */

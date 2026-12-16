@@ -414,7 +414,7 @@ internal fun FoldingFab(expanded: Boolean, icon: ImageVector, text: String, onCl
     val lift by androidx.compose.animation.core.animateDpAsState(LocalNav.current.lift, motion.defaultSpatialSpec(), label = "lift")
     // Behind a lifted poster the screen blurs, and the button's shadow blurred into a dark ring around it (0.94.25,
     // the owner): the shadow fades out as the lift comes in, and back after. In front of a flying poster, like the
-    // tab bar (0.95.19, the owner: a Gallery poster under the button "morphs in front of it" as it opens).
+    // tab bar (0.95.21, the owner: a Gallery poster under the button "morphs in front of it" as it opens).
     val flat = 1f - LocalNav.current.peekAmount
     val elevation = androidx.compose.material3.FloatingActionButtonDefaults.elevation(
         defaultElevation = 6.dp * flat, pressedElevation = 6.dp * flat, focusedElevation = 6.dp * flat, hoveredElevation = 8.dp * flat,

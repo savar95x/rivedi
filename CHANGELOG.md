@@ -1,5 +1,8 @@
 # Changelog
 
+## [0.95.21] - 2026-12-16
+- Gallery: a poster that sits partly under the Add button no longer jumps in front of it when you open it. The button stays on top while the poster flies to its page and back, fading with the page, as the tab bar already did.
+
 ## [0.95.20] - 2026-12-16
 - Film posters: a small poster (most films, since Wikipedia keeps only small copies) is now kept exactly as it was downloaded, instead of being squeezed through a second lossy pass that made it softer. Posters already saved on your phone are downloaded again quietly the first time they show, one by one, and look cleaner from the next time you see them. Show posters and other large ones are unchanged.
 
