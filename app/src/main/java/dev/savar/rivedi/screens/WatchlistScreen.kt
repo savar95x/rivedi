@@ -557,6 +557,11 @@ private fun BoxScope.WatchlistList(
         val ix = Indexer(this)
         marks.marks = ix.marks
         if (!any) {
+            val restore = Drive.restore.shown
+            if (restore != null) {
+                ix.item("restore") { RestoringJournal(restore) }
+                return@LazyColumn
+            }
             ix.item("empty") {
                 Empty(
                     Icons.Rounded.BookmarkAdd,

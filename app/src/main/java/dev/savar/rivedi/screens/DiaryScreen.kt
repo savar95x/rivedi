@@ -26,6 +26,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ViewList
 import androidx.compose.material.icons.rounded.GridOn
 import androidx.compose.material.icons.rounded.AutoStories
+import androidx.compose.material.icons.rounded.CloudDownload
+import androidx.compose.material.icons.rounded.CloudOff
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.SystemUpdate
@@ -230,6 +232,11 @@ private fun DiaryBody(
                     marks.marks = ix.marks
                     ix.item("update") { UpdateCard() }
                     if (diary.isEmpty()) {
+                        val restore = Drive.restore.shown
+                        if (restore != null) {
+                            ix.item("restore") { RestoringJournal(restore) }
+                            return@LazyColumn
+                        }
                         ix.item("empty") {
                             Empty(
                                 Icons.Rounded.AutoStories,
@@ -604,6 +611,59 @@ fun Empty(
         if (secondary != null) {
             Spacer(Modifier.height(8.dp))
             TextButton(onClick = onSecondary) { Text(secondary) }
+        }
+    }
+}
+
+/**
+ * The first restore from Drive (0.95.30, the owner's ask), in place of a tab's empty state: [Empty]'s layout, a
+ * progress bar while the journal files download, and Try again if the restore stopped. Shows only while
+ * [Drive.restore] says a restore is really under way or failed (see [RestoreTracker]).
+ */
+@Composable
+fun RestoringJournal(shown: RestoreTracker.Shown) {
+    val ctx = LocalContext.current
+    Column(
+        Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 48.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(Modifier.size(88.dp).clip(CircleShape).background(MaterialTheme.colorScheme.secondaryContainer), contentAlignment = Alignment.Center) {
+            Icon(
+                if (shown is RestoreTracker.Shown.Failed) Icons.Rounded.CloudOff else Icons.Rounded.CloudDownload,
+                null,
+                tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                modifier = Modifier.size(40.dp),
+            )
+        }
+        Spacer(Modifier.height(24.dp))
+        when (shown) {
+            is RestoreTracker.Shown.Restoring -> {
+                Text("Restoring your journal", style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    "Bringing back your films, shows and diary from your Google Drive. It can take a minute.",
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                )
+                Spacer(Modifier.height(24.dp))
+                LinearWavyProgressIndicator(progress = { shown.progress }, modifier = Modifier.fillMaxWidth(0.7f))
+                Spacer(Modifier.height(8.dp))
+                Text("${shown.done} of ${shown.total}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            is RestoreTracker.Shown.Failed -> {
+                Text("Couldn't restore your journal", style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    (if (shown.offline) "The connection dropped part way." else "Google Drive didn't answer.") +
+                        " Everything is still safe in your Drive.",
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                )
+                Spacer(Modifier.height(24.dp))
+                Button(onClick = { Drive.syncSoon(ctx) }, enabled = !Drive.busy) { Text(if (Drive.busy) "Trying again…" else "Try again") }
+            }
         }
     }
 }

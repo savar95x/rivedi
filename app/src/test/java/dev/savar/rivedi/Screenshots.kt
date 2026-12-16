@@ -1139,6 +1139,33 @@ class Screenshots {
         shot("diary_empty", black = true) { RivediRoot(preview = true) }
     }
 
+    /** 0.95.30: the first restore from Drive, in place of the empty Diary, and its failure on the Watchlist. */
+    @Test fun diaryRestoring() {
+        Images.offline = true
+        Store.seed(emptyList(), emptyList())
+        Drive.seed(on = true, email = "savar@gmail.com")
+        Drive.restore.listed(localItems = 0, pulling = 80); Drive.restore.progress(34)
+        shot("diary_restoring_dark") { RivediRoot(preview = true) }
+        Drive.seed(on = false)
+    }
+
+    @Test fun rewindRestoring() {
+        Store.seed(emptyList(), emptyList())
+        Drive.seed(on = true, email = "savar@gmail.com")
+        Drive.restore.listed(localItems = 0, pulling = 80); Drive.restore.progress(61)
+        shot("rewind_restoring_dark") { RivediRoot(preview = true, startTab = Tab.REWIND) }
+        Drive.seed(on = false)
+    }
+
+    @Test fun watchlistRestoreFailed() {
+        Store.seed(emptyList(), emptyList())
+        WatchlistPrefs.query = ""; WatchlistPrefs.picks = emptyMap()
+        Drive.seed(on = true, email = "savar@gmail.com")
+        Drive.restore.listed(localItems = 0, pulling = 80); Drive.restore.failed(offline = true)
+        shot("watchlist_restore_failed_dark") { RivediRoot(preview = true, startTab = Tab.WATCHLIST) }
+        Drive.seed(on = false)
+    }
+
     @Test fun watchlist() {
         Fixtures.seed()
         WatchlistPrefs.query = ""; WatchlistPrefs.picks = emptyMap()

@@ -80,6 +80,11 @@ object Drive {
         private set
     var measuring by mutableStateOf(false)
         private set
+    /**
+     * The first restore after a fresh install (0.95.30): Diary, Watchlist and Rewind show it in place of their
+     * empty state. See [RestoreTracker] for when it may show (never without journal files in Drive to download).
+     */
+    val restore = RestoreTracker()
     /** The memo file being downloaded for playback. */
     var downloading by mutableStateOf<String?>(null)
         private set
@@ -181,6 +186,7 @@ object Drive {
     fun disconnect(ctx: Context) {
         resetIndex(ctx)
         on = false
+        restore.off()
         error = null
         needsConsent = false
         prefs(ctx).edit().putBoolean("on", false).apply()
@@ -208,6 +214,10 @@ object Drive {
         e is HttpStatusException && e.code == 403 && "accessNotConfigured" in e.body -> "The Drive API isn't turned on in the Cloud project"
         else -> describeLookup(e)
     }
+
+    /** The connection dropped or never came up (as opposed to Drive answering with an error). */
+    private fun isOffline(e: Throwable): Boolean =
+        (e is java.io.IOException && e !is HttpStatusException) || (e is ApiException && e.statusCode == 7)
 
     private fun auth(token: String) = mapOf("Authorization" to "Bearer $token")
 
@@ -252,7 +262,10 @@ object Drive {
                 val r = runCatching { syncNow(c) }
                 withContext(Dispatchers.Main) {
                     busy = false
-                    r.exceptionOrNull()?.let { error = describe(it as? Exception ?: Exception(it)) }
+                    r.exceptionOrNull()?.let {
+                        error = describe(it as? Exception ?: Exception(it))
+                        restore.failed(offline = isOffline(it))
+                    }
                 }
             }
         }
@@ -330,10 +343,23 @@ object Drive {
             }
             local == null || r.u < 0 || r.u > local
         }
-        val texts = parallel(pull) { r -> r to downloadText(token, r.id) }
+        // A phone with nothing on it, about to download journal files: a first restore (0.95.30). Decided here, after
+        // the listing, so it never shows for an empty Drive; cleared as soon as the downloads are merged.
+        val localItems = Store.titles.size + Store.watches.size
+        withContext(Dispatchers.Main) { restore.listed(localItems, pull.size) }
+        val done = java.util.concurrent.atomic.AtomicInteger()
+        val texts = parallel(pull) { r ->
+            (r to downloadText(token, r.id)).also {
+                val n = done.incrementAndGet()
+                if (restore.restoring) withContext(Dispatchers.Main) { restore.progress(n) }
+            }
+        }
         val titles = texts.filter { it.first.name.startsWith("title-") }.mapNotNull { runCatching { Title.fromJson(JSONObject(it.second)) }.getOrNull() }
         val watches = texts.filter { it.first.name.startsWith("watch-") }.mapNotNull { runCatching { Watch.fromJson(JSONObject(it.second)) }.getOrNull() }
-        if (titles.isNotEmpty() || watches.isNotEmpty()) withContext(Dispatchers.Main) { Store.merge(titles, watches) }
+        withContext(Dispatchers.Main) {
+            if (titles.isNotEmpty() || watches.isNotEmpty()) Store.merge(titles, watches)
+            restore.merged()
+        }
 
         // 3. Push: items newer here than in Drive.
         data class Out(val name: String, val json: String, val u: Long)
@@ -369,6 +395,7 @@ object Drive {
             inDrive = memos
             lastSync = now
             error = null
+            restore.synced()
         }
         p.edit().putLong("lastSync", now).putInt("inDrive", memos).apply()
     }
@@ -523,6 +550,7 @@ object Drive {
 
     internal fun seed(on: Boolean, email: String = "", inDrive: Int = 0, lastSync: Long = 0, usedBytes: Long = -1L, usedMemos: Int = 0) {
         seeded = true
+        restore.off()
         this.usedBytes = usedBytes
         this.usedMemos = usedMemos
         this.on = on

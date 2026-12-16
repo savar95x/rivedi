@@ -155,6 +155,11 @@ fun RewindScreen(onPast: () -> Unit) {
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 32.dp),
         ) {
             if (diary.isEmpty() && lines.isEmpty()) {
+                val restore = Drive.restore.shown
+                if (restore != null) {
+                    item("restore") { RestoringJournal(restore) }
+                    return@LazyColumn
+                }
                 item("empty") {
                     Empty(
                         Icons.Rounded.History,
