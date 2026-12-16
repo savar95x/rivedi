@@ -43,8 +43,26 @@ internal object FadeV1 {
     const val PAGE = 320
     const val PAGE_BACK = 280
 
+    /** The tab bar's mark (0.95.10): under the new tab at once, growing from this share of its width in [MARK] ms. */
+    const val MARK = 150
+    const val MARK_FROM = 0.4f
+
     /** A Rewind card growing into its page. */
     const val REVEAL = 380
+
+    /**
+     * Back from a Rewind page into its card (0.95.10). 0.95.9 ran Back as the opening backwards: on the emphasized
+     * curve the page reached the card's size in a third of the time, then sat there, its header in the card's place,
+     * until a 90 ms hand-over at the very end. Now the page's content goes in the first [CLOSE_OUT] ms and the card's
+     * comes in from [CLOSE_IN_AT], on the standard curve, so the card is itself well before the shrink lands.
+     */
+    const val CLOSE = 300
+    const val CLOSE_OUT = 100
+    const val CLOSE_IN_AT = 70
+    const val CLOSE_IN = 150
+
+    /** Above other shared pieces in the overlay (a Rewind row's poster), under flying posters and the tab bar. */
+    const val REVEAL_Z = 0.4f
 
     /** Material 3's emphasized curve: quick away, long gentle settle. */
     val Emphasized = CubicBezierEasing(0.2f, 0f, 0f, 1f)
@@ -87,11 +105,16 @@ internal object FadeV1 {
     /** Whether a Rewind page opens this way: every one but You and the crowd. */
     fun reveals(id: String): Boolean = ON && id != "crowd"
 
-    // The card's and the page's own content inside the growing bounds ([rewindShared]): a 90 ms hand-over at the
-    // start (opening) or the end (Back), otherwise both stay solid.
+    // The card's and the page's own content inside the growing bounds ([rewindShared]). Opening: a 90 ms hand-over
+    // at the start, then the page stays solid. Back (the page exits, the card enters): an early cross-fade.
     private const val SWAP = 90
     fun pageEnter(): EnterTransition = fadeIn(tween(SWAP))
-    fun pageExit(): ExitTransition = fadeOut(tween(SWAP, delayMillis = REVEAL - SWAP))
-    fun cardEnter(): EnterTransition = fadeIn(tween(SWAP, delayMillis = REVEAL - SWAP))
+    fun pageExit(): ExitTransition = fadeOut(tween(CLOSE_OUT))
+    fun cardEnter(): EnterTransition = fadeIn(tween(CLOSE_IN, delayMillis = CLOSE_IN_AT))
     fun cardExit(): ExitTransition = fadeOut(tween(SWAP))
+
+    /** The bounds: opening grows on the emphasized curve; Back (into something smaller) shrinks on the standard one. */
+    fun bounds(initial: androidx.compose.ui.geometry.Rect, target: androidx.compose.ui.geometry.Rect): androidx.compose.animation.core.FiniteAnimationSpec<androidx.compose.ui.geometry.Rect> =
+        if (target.height < initial.height) tween(CLOSE, easing = androidx.compose.animation.core.FastOutSlowInEasing)
+        else tween(REVEAL, easing = Emphasized)
 }

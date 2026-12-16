@@ -100,11 +100,23 @@ internal fun TabBar(tab: Tab, onTab: (Tab) -> Unit) {
         androidx.compose.material3.HorizontalDivider(thickness = 0.5.dp, color = scheme.outlineVariant.copy(alpha = 0.6f))
         androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth().height(56.dp)) {
             val cell = maxWidth / Tab.entries.size
-            val dotX by androidx.compose.animation.core.animateDpAsState(cell * tab.ordinal + (cell - MarkWidth) / 2, motion.defaultSpatialSpec(), label = "dot")
+            // Fade animations v1 (0.95.10, the owner: the screen changes at once, so the mark shouldn't glide): the
+            // mark is under the new tab at once and grows out from its middle in 150 ms, like Material's indicator.
+            val grow = remember { androidx.compose.animation.core.Animatable(1f) }
+            var first by remember { mutableStateOf(true) }
+            LaunchedEffect(tab) {
+                if (first) { first = false; return@LaunchedEffect }
+                if (FadeV1.ON) { grow.snapTo(FadeV1.MARK_FROM); grow.animateTo(1f, tween(FadeV1.MARK, easing = FadeV1.Emphasized)) }
+            }
+            val markWidth = if (FadeV1.ON) MarkWidth * grow.value else MarkWidth
+            val glideX by androidx.compose.animation.core.animateDpAsState(cell * tab.ordinal + (cell - MarkWidth) / 2, motion.defaultSpatialSpec(), label = "dot")
+            val dotX = if (FadeV1.ON) cell * tab.ordinal + (cell - markWidth) / 2 else glideX
             Row(Modifier.fillMaxSize().selectableGroup()) {
                 Tab.entries.forEach { t ->
                     val on = t == tab
-                    val color by androidx.compose.animation.animateColorAsState(if (on) scheme.onSurface else scheme.onSurfaceVariant, label = "tab")
+                    val target = if (on) scheme.onSurface else scheme.onSurfaceVariant
+                    val faded by androidx.compose.animation.animateColorAsState(target, label = "tab")
+                    val color = if (FadeV1.ON) target else faded
                     Box(
                         Modifier.weight(1f).fillMaxHeight()
                             .selectable(selected = on, onClick = { onTab(t) }, role = androidx.compose.ui.semantics.Role.Tab),
@@ -119,7 +131,7 @@ internal fun TabBar(tab: Tab, onTab: (Tab) -> Unit) {
                     }
                 }
             }
-            Box(Modifier.offset(x = dotX, y = 56.dp - MarkHeight - 5.dp).size(MarkWidth, MarkHeight).clip(CircleShape).background(Brand.Coral))
+            Box(Modifier.offset(x = dotX, y = 56.dp - MarkHeight - 5.dp).size(markWidth, MarkHeight).clip(CircleShape).background(Brand.Coral))
         }
     }
 }

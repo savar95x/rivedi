@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.95.10] - 2026-12-16
+- Tab bar: the coral mark under the open tab no longer glides across. It's under the new tab the moment you tap, growing out from the middle, so it changes as quickly as the screen does.
+- Rewind: going back from a page (Score bands, Your rhythm and the rest) now closes cleanly into its card. Before, the page's heading sat squeezed in the card's place for a moment before the card came back.
+
 ## [0.95.9] - 2026-12-16
 - Watchlist: the Gallery is now the default view. If you had List saved, it moves to the Gallery once; pick List again and it stays.
 - Diary: tapping the card at the top flies its poster into the film's page (or its lines page), like the posters in your lists.

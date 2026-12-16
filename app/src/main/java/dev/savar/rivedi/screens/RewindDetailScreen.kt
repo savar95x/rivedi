@@ -77,12 +77,13 @@ internal fun Modifier.rewindShared(id: String, corner: androidx.compose.ui.unit.
             page,
             enter = if (isPage) FadeV1.pageEnter() else FadeV1.cardEnter(),
             exit = if (isPage) FadeV1.pageExit() else FadeV1.cardExit(),
-            boundsTransform = { _, _ -> androidx.compose.animation.core.tween(FadeV1.REVEAL, easing = FadeV1.Emphasized) },
+            boundsTransform = { initial, target -> FadeV1.bounds(initial, target) },
             resizeMode = androidx.compose.animation.SharedTransitionScope.ResizeMode.scaleToBounds(
                 androidx.compose.ui.layout.ContentScale.None,
                 androidx.compose.ui.Alignment.TopCenter,
             ),
             clipInOverlayDuringTransition = OverlayClip(RoundedCornerShape(corner)),
+            zIndexInOverlay = FadeV1.REVEAL_Z,
         )
     }
     return with(shared) {
