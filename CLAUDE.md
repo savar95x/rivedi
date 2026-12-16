@@ -541,13 +541,12 @@ New logs no longer open the story by themselves; backfills still do (`nav.storyF
 ## Google Drive setup (owner's Google Cloud project, one time)
 Drive sync only works once Google knows this app. In console.cloud.google.com: a project → enable **Google Drive
 API** → **Google Auth Platform**: Branding (app name Rivedi, support email, developer email), Audience **External**,
-**Testing**, with the owner's Gmail as a test user → Clients → **Create client → Android**, package
+**In production** since 2026-12-16 (branding verified; scopes drive.appdata + email are non-sensitive, so no scope review) → Clients → **Create client → Android**, package
 `dev.savar.rivedi`, SHA-1 of the release key (0.95.29 on): `93:36:A0:CC:FF:6C:49:78:22:9B:F2:17:D5:3A:2D:F5:7E:15:DD:FF`
 (the old public key's client, `15:E0:C9:…:28:89`, is to be deleted once he's on the new key).
 No client id goes in the code. Until this is done the switch shows "isn't registered" (ApiException 10).
 
-In Testing, Google ends each approval after 7 days: `Drive.needsConsent` turns on and Settings shows a one-tap
-"Reconnect Google Drive"; memos wait on the phone meanwhile. Publishing to production removes that but needs a home
-page and privacy policy on a verified domain the owner controls: drafts are in `docs/site/` for his Hugo site
-(savar.is-a.dev/rivedi/, /rivedi/privacy/); is-a.dev is on the Public Suffix List, so savar.is-a.dev can be a
-Search Console Domain property, verified by a TXT record added through a PR to is-a-dev/register.
+Published 2026-12-16: home page savar.is-a.dev/work/rivedi/, privacy policy /work/rivedi/privacy/ (his Hugo site,
+repo savar95x/savar95x.github.io), authorized domain savar.is-a.dev, verified in Search Console as a URL-prefix
+property by `static/google3c5a5099e524b9ca.html` in that repo (never delete it). Before production, Testing ended each
+approval after 7 days (`Drive.needsConsent` and Settings' "Reconnect Google Drive" still handle a revoked approval).
