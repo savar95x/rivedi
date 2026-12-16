@@ -1,5 +1,8 @@
 # Changelog
 
+## [0.95.26] - 2026-12-16
+- Watchlist: the Films and Shows switch under the search bar is lighter. The dark track behind the two words is gone, and only the soft highlight behind the list you're on is left, still sliding with your finger.
+
 ## [0.95.25] - 2026-12-16
 - Watchlist: Films and Shows are back to the light pill inside the search bar from 0.95.17. It comes back with the search bar when you scroll up and no longer floats over the posters.
 
