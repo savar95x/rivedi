@@ -107,16 +107,20 @@ fun Modifier.entryShared(watchId: String): Modifier {
 
 /**
  * How long a poster takes to fly to its page and back (0.95.14, the owner: "definitely make them faster" once tabs
- * switched near instantly): 250 ms to open, 200 ms back, since closing should feel quicker than opening. The pages
+ * switched near instantly): 300 ms to open (250 in 0.95.14), 200 ms back, since closing should feel quicker than opening. The pages
  * cross-fade over the same time ([page]), and the poster arriving fades in over the first four fifths of it ([fade])
  * while the one leaving stays solid under it; before this the flight was the default spring (about half a second
  * to settle) and the copy fade 260 ms.
  */
 internal object PosterTiming {
-    const val OPEN = 250
+    // 0.95.15 (the owner's pick): the open is 300 ms on a curve that picks up speed before it slows into place. On
+    // 0.95.14's 250 ms the poster covered most of the way in its first 100 ms, a jump more than a zoom. Back, a small
+    // quick shrink, keeps 200 ms on the quicker-starting curve.
+    const val OPEN = 300
     const val BACK = 200
-    private val curve = androidx.compose.animation.core.CubicBezierEasing(0.2f, 0f, 0f, 1f)
-    fun flight(forward: Boolean) = tween<Rect>(if (forward) OPEN else BACK, easing = curve)
+    private val openCurve = androidx.compose.animation.core.CubicBezierEasing(0.4f, 0f, 0.2f, 1f)
+    private val backCurve = androidx.compose.animation.core.CubicBezierEasing(0.2f, 0f, 0f, 1f)
+    fun flight(forward: Boolean) = if (forward) tween<Rect>(OPEN, easing = openCurve) else tween<Rect>(BACK, easing = backCurve)
     fun fade(forward: Boolean) = (if (forward) OPEN else BACK) * 4 / 5
     /** The old page's fade out; the new page then fades in over the rest of the flight. */
     private fun out(forward: Boolean) = if (forward) Through.OUT else 70

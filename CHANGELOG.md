@@ -1,5 +1,8 @@
 # Changelog
 
+## [0.95.15] - 2026-12-16
+- Opening a film's page, the poster now takes 0.3 seconds instead of 0.25 and picks up speed before it slows into place, so it reads as a zoom rather than a jump. Back stays at 0.2 seconds.
+
 ## [0.95.14] - 2026-12-16
 - A poster now flies to its film's page and back faster: about a quarter of a second to open and a fifth on Back, where it used to take about half a second to settle. The pages fade across in the same time, and the poster's edge and highlight change over with it.
 
