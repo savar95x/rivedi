@@ -1,5 +1,8 @@
 # Changelog
 
+## [0.95.30] - 2026-12-16
+- Watchlist: the grey highlight behind Films or Shows is gone. A thin line under the list you're on marks it now and slides with your finger, so the search bar stays the one grey shape on top.
+
 ## [0.95.29] - 2026-12-16
 - Rivedi is now signed with a new, private key. The old one was public, so anyone could have made a fake update. This version can't install over an older Rivedi: sync to Google Drive or save a backup first, uninstall Rivedi, install this version, then sign in to Drive again (or restore the backup). Updates after this one install as usual.
 
