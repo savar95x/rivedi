@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.95.22] - 2026-12-16
+- Gallery: a poster that sits partly under the tab bar or the Add button no longer shows through them as it opens. Both now stay solid until the poster has risen clear of them, then fade away.
+- Watchlist: the Films and Shows pill now floats on its own, with no band behind it.
+
 ## [0.95.21] - 2026-12-16
 - Gallery: a poster that sits partly under the Add button no longer jumps in front of it when you open it. The button stays on top while the poster flies to its page and back, fading with the page, as the tab bar already did.
 
