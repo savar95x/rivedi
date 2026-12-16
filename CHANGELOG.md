@@ -1,5 +1,8 @@
 # Changelog
 
+## [0.95.12] - 2026-12-16
+- Rewind: every page now slides in from the right, the way Your year so far opens its page, and slides away on Back. You and the crowd still moves its graph into its page, and A line you kept still flies its poster to the film's lines.
+
 ## [0.95.11] - 2026-12-16
 - Gallery: opening a poster you've long-pressed now carries its cream edge and its lifted size into the flight to the film's page, so it no longer loses the edge and snaps smaller before growing. The edge fades as the page's poster arrives.
 

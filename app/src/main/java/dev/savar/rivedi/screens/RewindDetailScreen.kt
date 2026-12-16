@@ -69,23 +69,8 @@ import java.time.LocalDate
 internal fun Modifier.rewindShared(id: String, corner: androidx.compose.ui.unit.Dp = 28.dp, isPage: Boolean = false): Modifier {
     val shared = LocalShared.current ?: return this
     val page = LocalPageScope.current ?: return this
-    // Fade animations v1 (FadeV1): the page is drawn inside the growing card at its full size, top first, and both
-    // stay solid but for a 90 ms hand-over, so the page rises out of the card instead of fading in over it.
-    if (FadeV1.reveals(id)) return with(shared) {
-        this@rewindShared.sharedBounds(
-            rememberSharedContentState("rewind:$id"),
-            page,
-            enter = if (isPage) FadeV1.pageEnter() else FadeV1.cardEnter(),
-            exit = if (isPage) FadeV1.pageExit() else FadeV1.cardExit(),
-            boundsTransform = { initial, target -> FadeV1.bounds(initial, target) },
-            resizeMode = androidx.compose.animation.SharedTransitionScope.ResizeMode.scaleToBounds(
-                androidx.compose.ui.layout.ContentScale.None,
-                androidx.compose.ui.Alignment.TopCenter,
-            ),
-            clipInOverlayDuringTransition = OverlayClip(RoundedCornerShape(corner)),
-            zIndexInOverlay = FadeV1.REVEAL_Z,
-        )
-    }
+    // Fade animations v1 (FadeV1, 0.95.12): these pages slide in like any other, so nothing is shared.
+    if (FadeV1.slides(id)) return this
     return with(shared) {
         this@rewindShared.sharedBounds(
             rememberSharedContentState("rewind:$id"),

@@ -374,10 +374,10 @@ fun RivediRoot(
                 val rewind = (targetState is Route.RewindDetail && initialState == null) || (initialState is Route.RewindDetail && targetState == null)
                 val lines = (targetState is Route.FilmLines && (initialState == null || initialState is Route.AllLines)) ||
                     (initialState is Route.FilmLines && (targetState == null || targetState is Route.AllLines))
-                // Fade animations v1 (FadeV1): a Rewind card rises into its page, and plain pages slide.
-                val reveal = rewind && FadeV1.reveals(((targetState as? Route.RewindDetail) ?: (initialState as? Route.RewindDetail))!!.id)
-                if (reveal) {
-                    FadeV1.rewind(opening = targetState is Route.RewindDetail)
+                // Fade animations v1 (FadeV1, 0.95.12): Rewind's pages slide like any page, all but the crowd.
+                val slide = rewind && FadeV1.slides(((targetState as? Route.RewindDetail) ?: (initialState as? Route.RewindDetail))!!.id)
+                if (slide) {
+                    FadeV1.page(nav.forward)
                 } else if (hero || entry || rewind || lines) {
                     fadeIn(tween(Through.IN + 40, delayMillis = Through.OUT)).togetherWith(fadeOut(tween(Through.OUT)))
                 } else if (FadeV1.ON) {
