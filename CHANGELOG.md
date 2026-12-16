@@ -1,5 +1,8 @@
 # Changelog
 
+## [0.95.24] - 2026-12-16
+- Watchlist: the see-through band behind the Films and Shows pill is gone again. The pill now sits a small, steady gap under the search bar, and the same gap under the top bar once the search bar has slid away.
+
 ## [0.95.23] - 2026-12-16
 - Watchlist: the Films and Shows pill now sits on a thin see-through band, with the same small gap above and below it whether you're at the top of the list or scrolled down. Posters passing under it show only as a dim hint, and no longer peek out between the search bar and the pill.
 
