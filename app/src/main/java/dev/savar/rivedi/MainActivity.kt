@@ -378,8 +378,11 @@ fun RivediRoot(
                 val slide = rewind && FadeV1.slides(((targetState as? Route.RewindDetail) ?: (initialState as? Route.RewindDetail))!!.id)
                 if (slide) {
                     FadeV1.page(nav.forward)
-                } else if (hero || entry || rewind || lines) {
+                } else if (entry || rewind || lines) {
                     fadeIn(tween(Through.IN + 40, delayMillis = Through.OUT)).togetherWith(fadeOut(tween(Through.OUT)))
+                } else if (hero) {
+                    // In step with the poster's flight (0.95.14, [PosterTiming]): 250 ms to open, 200 ms back.
+                    PosterTiming.page(nav.forward)
                 } else if (FadeV1.ON) {
                     FadeV1.page(nav.forward)
                 } else {

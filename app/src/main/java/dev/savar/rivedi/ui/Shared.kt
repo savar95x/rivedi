@@ -9,6 +9,7 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -67,11 +68,16 @@ fun Modifier.posterShared(key: String?, clip: Shape? = null): Modifier {
         // Now the poster arriving is drawn on top and fades in over the one leaving, which stays solid until the
         // new one is fully there, then goes.
         val incoming = page.transition.targetState == EnterExitState.Visible
+        val nav = LocalNav.current
+        val fade = PosterTiming.fade(nav.forward)
         this@posterShared.sharedBounds(
             state,
             page,
-            enter = fadeIn(tween(POSTER_FADE)),
-            exit = fadeOut(tween(60, delayMillis = POSTER_FADE)),
+            enter = fadeIn(tween(fade)),
+            exit = fadeOut(tween(40, delayMillis = fade)),
+            // Faster (0.95.14, the owner: "make them faster"): about 250 ms to open and 200 ms back, on a set curve,
+            // where the default spring took about half a second to settle.
+            boundsTransform = remember(nav) { androidx.compose.animation.BoundsTransform { _, _ -> PosterTiming.flight(nav.forward) } },
             zIndexInOverlay = if (incoming) 0.5f else 0f,
             // The poster's corners while it flies (0.95.6, [posterShape]): one clip at its size in flight.
             clipInOverlayDuringTransition = remember(key, clip) { FlightClip("poster:$key", clip ?: androidx.compose.ui.graphics.RectangleShape) },
@@ -99,7 +105,27 @@ fun Modifier.entryShared(watchId: String): Modifier {
     }
 }
 
-private const val POSTER_FADE = 260
+/**
+ * How long a poster takes to fly to its page and back (0.95.14, the owner: "definitely make them faster" once tabs
+ * switched near instantly): 250 ms to open, 200 ms back, since closing should feel quicker than opening. The pages
+ * cross-fade over the same time ([page]), and the poster arriving fades in over the first four fifths of it ([fade])
+ * while the one leaving stays solid under it; before this the flight was the default spring (about half a second
+ * to settle) and the copy fade 260 ms.
+ */
+internal object PosterTiming {
+    const val OPEN = 250
+    const val BACK = 200
+    private val curve = androidx.compose.animation.core.CubicBezierEasing(0.2f, 0f, 0f, 1f)
+    fun flight(forward: Boolean) = tween<Rect>(if (forward) OPEN else BACK, easing = curve)
+    fun fade(forward: Boolean) = (if (forward) OPEN else BACK) * 4 / 5
+    /** The old page's fade out; the new page then fades in over the rest of the flight. */
+    private fun out(forward: Boolean) = if (forward) Through.OUT else 70
+    fun pageIn(forward: Boolean) = tween<Float>((if (forward) OPEN else BACK) - out(forward), delayMillis = out(forward))
+    fun pageOut(forward: Boolean) = tween<Float>(out(forward))
+    val page: (Boolean) -> androidx.compose.animation.ContentTransform = { forward ->
+        fadeIn(pageIn(forward)).togetherWith(fadeOut(pageOut(forward)))
+    }
+}
 
 /**
  * One corner for both copies of a flying poster (the owner: the corners "snap into more roundedness" at the end).
@@ -196,7 +222,7 @@ internal fun Modifier.aboveFlyingPoster(): Modifier {
     val nav = LocalNav.current
     val fade by page.transition.animateFloat(
         transitionSpec = {
-            if (targetState == EnterExitState.Visible) tween(Through.IN + 40, delayMillis = Through.OUT) else tween(Through.OUT)
+            if (targetState == EnterExitState.Visible) PosterTiming.pageIn(nav.forward) else PosterTiming.pageOut(nav.forward)
         },
         label = "aboveFlyingPoster",
     ) { if (it == EnterExitState.Visible) 1f else 0f }

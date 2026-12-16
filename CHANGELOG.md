@@ -1,5 +1,8 @@
 # Changelog
 
+## [0.95.14] - 2026-12-16
+- A poster now flies to its film's page and back faster: about a quarter of a second to open and a fifth on Back, where it used to take about half a second to settle. The pages fade across in the same time, and the poster's edge and highlight change over with it.
+
 ## [0.95.13] - 2026-12-16
 - A film's page: the thin highlight around its poster now flies in with the poster and fades in as the page opens, from the Gallery and the List alike, instead of popping in after the poster lands. From a long-pressed Gallery poster, the cream edge fades into that highlight as it flies.
 - Gallery: going back from a film's page, the poster no longer shows square corners for a moment as it starts to shrink home.
