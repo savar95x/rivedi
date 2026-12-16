@@ -362,8 +362,14 @@ fun RivediRoot(
                 val rewind = (targetState is Route.RewindDetail && initialState == null) || (initialState is Route.RewindDetail && targetState == null)
                 val lines = (targetState is Route.FilmLines && (initialState == null || initialState is Route.AllLines)) ||
                     (initialState is Route.FilmLines && (targetState == null || targetState is Route.AllLines))
-                if (hero || entry || rewind || lines) {
+                // Fade animations v1 (FadeV1): a Rewind card rises into its page, and plain pages slide.
+                val reveal = rewind && FadeV1.reveals(((targetState as? Route.RewindDetail) ?: (initialState as? Route.RewindDetail))!!.id)
+                if (reveal) {
+                    FadeV1.rewind(opening = targetState is Route.RewindDetail)
+                } else if (hero || entry || rewind || lines) {
                     fadeIn(tween(Through.IN + 40, delayMillis = Through.OUT)).togetherWith(fadeOut(tween(Through.OUT)))
+                } else if (FadeV1.ON) {
+                    FadeV1.page(nav.forward)
                 } else {
                     Through.transform
                 }
@@ -386,7 +392,7 @@ fun RivediRoot(
                         Box(Modifier.fillMaxSize().padding(padding)) {
                             // Each tab keeps its own saved state (0.51), so switching tabs and back lands where you were.
                             val tabSaved = rememberSaveableStateHolder()
-                            AnimatedContent(tab, transitionSpec = { Through.transform }, label = "tab") { t ->
+                            AnimatedContent(tab, transitionSpec = { if (FadeV1.ON) FadeV1.tabs else Through.transform }, label = "tab") { t ->
                                 tabSaved.SaveableStateProvider(t.name) {
                                     when (t) {
                                         Tab.DIARY -> DiaryScreen(onLog = { search = SearchFor.LOG }, onPast = { search = SearchFor.PAST })

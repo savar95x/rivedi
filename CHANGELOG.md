@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.95.9] - 2026-12-16
+- Watchlist: the Gallery is now the default view. If you had List saved, it moves to the Gallery once; pick List again and it stays.
+- Diary: tapping the card at the top flies its poster into the film's page (or its lines page), like the posters in your lists.
+- Fade animations v1, an experiment: switching tabs is near instant, Gmail's way, with no dark gap between them; a page opens by sliding in from the right over the one under it, and Back slides it away; a Rewind card (all but You and the crowd) grows into its page with the page rising out of it, instead of fading over a darkening Rewind.
+
 ## [0.95.8] - 2026-12-15
 - Rewind: the rhythm grid has no month names over it any more, so it reads cleaner.
 

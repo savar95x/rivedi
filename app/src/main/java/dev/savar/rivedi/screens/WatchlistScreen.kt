@@ -81,9 +81,9 @@ enum class ListSort(val label: String, val short: String) {
 
 
 /**
- * How the watchlist is laid out (two views): a row with a small poster (List, the default: you haven't seen these, so
- * the poster helps you recall them), or the Gallery, every poster in one grid (0.93; 0.93.5: it replaced Posters, the
- * owner's call). Names are saved: never rename one; a saved LARGE (Posters) reads as Gallery, COMPACT or GRID as List.
+ * How the watchlist is laid out (two views): a row with a small poster (List), or the Gallery, every poster in one
+ * grid (0.93; 0.93.5: it replaced Posters, the owner's call; the default since 0.95.9, the owner's ask; List was
+ * until then). Names are saved: never rename one; a saved LARGE (Posters) reads as Gallery, COMPACT or GRID as List.
  */
 enum class ListView(val label: String, val icon: ImageVector) {
     LIST("List", Icons.AutoMirrored.Rounded.ViewList),
@@ -103,7 +103,7 @@ object WatchlistPrefs {
     var segment by mutableStateOf(Kind.MOVIE)
     var sort by mutableStateOf(ListSort.ADDED_NEW)
         private set
-    var view by mutableStateOf(ListView.LIST)
+    var view by mutableStateOf(ListView.GALLERY)
         private set
 
     /**
@@ -118,9 +118,13 @@ object WatchlistPrefs {
         loaded = true
         val p = ctx.getSharedPreferences("watchlist", Context.MODE_PRIVATE)
         sort = ListSort.entries.firstOrNull { it.name == p.getString("sort", null) } ?: ListSort.ADDED_NEW
-        // A row with a poster by default: on a watchlist you need it to remember what a film is. "layout" since 0.23.
-        val saved = p.getString("layout", null).let { if (it == "LARGE") "GALLERY" else it }
-        view = ListView.entries.firstOrNull { it.name == saved } ?: ListView.LIST
+        // The Gallery by default (0.95.9, the owner's ask; a row with a poster until then). "layout" since 0.23. A view
+        // saved before 0.95.9 is moved to the Gallery once (`gallery_default`), so the new default shows; choosing
+        // List after that is kept.
+        val moved = p.getBoolean("gallery_default", false)
+        val saved = p.getString("layout", null).let { if (it == "LARGE" || !moved) "GALLERY" else it }
+        view = ListView.entries.firstOrNull { it.name == saved } ?: ListView.GALLERY
+        if (!moved) p.edit().putBoolean("gallery_default", true).putString("layout", view.name).apply()
         segment = Kind.entries.firstOrNull { it.name == p.getString("segment", null) } ?: Kind.MOVIE
         // The shows' own pair (0.76–0.90) is gone; a removed sort name is saved back as Recently added.
         p.edit().remove("sort_tv").remove("layout_tv").putString("sort", sort.name).apply()

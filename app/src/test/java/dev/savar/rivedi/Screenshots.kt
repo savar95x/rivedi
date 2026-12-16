@@ -1394,4 +1394,80 @@ class Screenshots {
         c.drawText(url.substringAfterLast('/').uppercase(), 250f, 640f, p)
         return b
     }
+
+    // Fade animations v1 (0.95.9, FadeV1): frame strips of each new transition, so motion can be checked without a
+    // phone. Each strip is the screen at the times printed above it (ms after the change), a third of its size.
+    private fun strip(name: String, times: List<Long>, act: () -> Unit) {
+        act()
+        val frames = mutableListOf<Pair<Long, Bitmap>>()
+        var at = 0L
+        times.forEach { t ->
+            compose.mainClock.advanceTimeBy(t - at); at = t
+            frames += t to compose.onRoot().captureToImage().asAndroidBitmap()
+        }
+        val w = frames.first().second.width / 3
+        val h = frames.first().second.height / 3
+        val gap = 12
+        val head = 54
+        val out = Bitmap.createBitmap(frames.size * (w + gap) + gap, h + head + gap, Bitmap.Config.ARGB_8888)
+        val c = android.graphics.Canvas(out)
+        c.drawColor(android.graphics.Color.rgb(60, 60, 60))
+        val text = android.graphics.Paint().apply { color = android.graphics.Color.WHITE; textSize = 34f; isAntiAlias = true }
+        frames.forEachIndexed { k, (t, b) ->
+            val x = gap + k * (w + gap)
+            c.drawText("$t ms", x.toFloat(), 40f, text)
+            c.drawBitmap(Bitmap.createScaledBitmap(b, w, h, true), x.toFloat(), head.toFloat(), null)
+        }
+        File(this.out, "$name.png").outputStream().use { out.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        compose.mainClock.advanceTimeBy(1_000)
+    }
+
+    private val pageTimes = listOf(16L, 48L, 80L, 112L, 144L, 176L, 224L, 272L, 336L, 420L)
+
+    @Test
+    fun fadeV1Tabs() {
+        big(); WatchlistPrefs.set(ctx, ListSort.ADDED_NEW, ListView.GALLERY)
+        shot("fadev1_tabs_start_dark") { RivediRoot(preview = true) }
+        strip("fadev1_tabs_to_watchlist", listOf(0L, 16L, 33L, 50L, 66L, 83L, 100L, 150L)) {
+            compose.onAllNodes(androidx.compose.ui.test.hasText("Watchlist") and androidx.compose.ui.test.hasClickAction())[0]
+                .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        }
+        done()
+    }
+
+    @Test
+    fun fadeV1Page() {
+        big(); WatchlistPrefs.set(ctx, ListSort.ADDED_NEW, ListView.GALLERY)
+        shot("fadev1_page_start_dark") { RivediRoot(preview = true, startTab = Tab.WATCHLIST) }
+        strip("fadev1_page_open_settings", pageTimes) { nav().open(Route.SettingsPage) }
+        strip("fadev1_page_back", pageTimes) { nav().back() }
+        done()
+    }
+
+    @Test
+    @Config(sdk = [35], qualifiers = "w411dp-h2000dp-xxhdpi")
+    fun fadeV1Rewind() {
+        rewindSeed()
+        shot("fadev1_rewind_start_dark") { RivediRoot(preview = true, startTab = Tab.REWIND) }
+        strip("fadev1_rewind_open_bands", pageTimes) { nav().open(Route.RewindDetail("bands")) }
+        strip("fadev1_rewind_back", pageTimes) { nav().back() }
+        Imdb.ratings.clear(); done()
+    }
+
+    @Test
+    @Config(sdk = [35], qualifiers = "w411dp-h1200dp-xxhdpi")
+    fun fadeV1DiaryCard() {
+        big(); pending(); DiaryPrefs.set(ctx, view = DiaryView.LIST)
+        shot("fadev1_card_start_dark") { RivediRoot(preview = true) }
+        val spot = Spotlight.pick(Store.diary(), Store.settings, java.time.LocalDate.now(), SpotPrefs.dismissed, Store.lines())!!
+        val route = when (spot) {
+            is Spot.KeptLine -> Route.FilmLines(spot.t.id)
+            is Spot.Memory -> Route.TitlePage(spot.w.titleId, from = HERO_KEY + spot.w.titleId)
+            is Spot.Unrated -> Route.TitlePage(spot.w.titleId, from = HERO_KEY + spot.w.titleId)
+            is Spot.StillWithYou -> Route.TitlePage(spot.w.titleId, from = HERO_KEY + spot.w.titleId)
+        }
+        strip("fadev1_card_open", pageTimes) { nav().open(route) }
+        strip("fadev1_card_back", pageTimes) { nav().back() }
+        done()
+    }
 }

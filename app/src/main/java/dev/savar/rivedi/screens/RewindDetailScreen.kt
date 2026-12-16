@@ -66,9 +66,25 @@ import java.time.LocalDate
  */
 @OptIn(androidx.compose.animation.ExperimentalSharedTransitionApi::class)
 @Composable
-internal fun Modifier.rewindShared(id: String, corner: androidx.compose.ui.unit.Dp = 28.dp): Modifier {
+internal fun Modifier.rewindShared(id: String, corner: androidx.compose.ui.unit.Dp = 28.dp, isPage: Boolean = false): Modifier {
     val shared = LocalShared.current ?: return this
     val page = LocalPageScope.current ?: return this
+    // Fade animations v1 (FadeV1): the page is drawn inside the growing card at its full size, top first, and both
+    // stay solid but for a 90 ms hand-over, so the page rises out of the card instead of fading in over it.
+    if (FadeV1.reveals(id)) return with(shared) {
+        this@rewindShared.sharedBounds(
+            rememberSharedContentState("rewind:$id"),
+            page,
+            enter = if (isPage) FadeV1.pageEnter() else FadeV1.cardEnter(),
+            exit = if (isPage) FadeV1.pageExit() else FadeV1.cardExit(),
+            boundsTransform = { _, _ -> androidx.compose.animation.core.tween(FadeV1.REVEAL, easing = FadeV1.Emphasized) },
+            resizeMode = androidx.compose.animation.SharedTransitionScope.ResizeMode.ScaleToBounds(
+                androidx.compose.ui.layout.ContentScale.None,
+                androidx.compose.ui.Alignment.TopCenter,
+            ),
+            clipInOverlayDuringTransition = OverlayClip(RoundedCornerShape(corner)),
+        )
+    }
     return with(shared) {
         this@rewindShared.sharedBounds(
             rememberSharedContentState("rewind:$id"),
@@ -128,7 +144,7 @@ fun RewindDetailPage(id: String) {
     val (ready, d) = rememberDetail(id, span)
     val open = remember(id, span) { androidx.compose.runtime.mutableStateMapOf<Int, Boolean>() }
     // Every page but the crowd's grows out of its card; the crowd's head card does instead, its graph moving whole.
-    Box(if (id == "crowd") Modifier.fillMaxSize() else Modifier.rewindShared(id).fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
+    Box(if (id == "crowd") Modifier.fillMaxSize() else Modifier.rewindShared(id, isPage = true).fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
     Page(RewindDetails.title(id), onBack = { nav.back() }, serif = true, actions = {
         if (d != null) IconButton(onClick = { nav.open(Route.DetailCard(id)) }) { Icon(Icons.Rounded.Share, "Share as a story card") }
     }) { pad ->
