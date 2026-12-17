@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="dev.savar.rivedi.ChangelogTest" tests="1" skipped="0" failures="0" errors="0" timestamp="2026-12-17T07:01:33.764Z" hostname="ip-10-0-135-9" time="0.062">
+  <properties/>
+  <testcase name="parsesReleasesBulletsAndNesting" classname="dev.savar.rivedi.ChangelogTest" time="0.058"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>
