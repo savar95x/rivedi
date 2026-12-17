@@ -1,5 +1,8 @@
 # Changelog
 
+## [1.0.2] - 2026-12-17
+- Share pages: the cards you swipe through now show at full size. In 1.0.1 they were drawn as thin strips.
+
 ## [1.0.1] - 2026-12-17
 - Share pages, redesigned. Sharing a review and sharing with friends now work the same way: swipe through the looks as cards side by side, pick what goes on the card, then tap where it goes (Story, Send or Save).
 - A new story look, Glow: the poster lit by its own colour, the name in the serif, your score as a coral pill and your line in italics.
