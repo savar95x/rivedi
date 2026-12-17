@@ -40,8 +40,25 @@ import java.time.LocalDate
 import java.util.Locale
 import kotlin.random.Random
 
-/** The card's look. Poster: the film on its blurred self. Ticket: a cream stub. Placard: a print on a gallery wall. */
-enum class StoryTemplate(val label: String) { POSTER("Poster"), TICKET("Ticket"), PLACARD("Placard") }
+/**
+ * The card's look. Poster: the film on its blurred self. Glow (1.0.1): the poster lit by its own colour, the name in the
+ * serif. Ticket: a cream stub. Placard: a print on a gallery wall. The share page swipes through them in this order.
+ */
+enum class StoryTemplate(val label: String) { POSTER("Poster"), GLOW("Glow"), TICKET("Ticket"), PLACARD("Placard") }
+
+/** Share with friends' looks (1.0.1). Poster: the film with its ratings. Ticket: an Admit two stub with your note. */
+enum class InviteStyle(val label: String) { POSTER("Poster"), TICKET("Ticket") }
+
+/**
+ * What goes on a Share with friends card: an optional note in your words (never a review), your score if you chose to
+ * show it, and the critics' ratings.
+ */
+data class InviteOptions(
+    val style: InviteStyle = InviteStyle.POSTER,
+    val note: String = "",
+    val score: String? = null,
+    val ratings: Boolean = true,
+)
 
 /** What goes on the card besides the film itself. The review never does, unless you write a line for it. */
 data class StoryOptions(
@@ -84,7 +101,15 @@ object Story {
         val seed: Int,
     )
 
-    private class Fonts3(val regular: Typeface, val medium: Typeface, val bold: Typeface, val serif: Typeface, val serifItalic: Typeface)
+    private class Fonts3(
+        val regular: Typeface, val medium: Typeface, val bold: Typeface, val serif: Typeface, val serifItalic: Typeface,
+        /** The bundled Newsreader (the system serif is sans on OxygenOS), for Glow. */
+        val news: Typeface = serif, val newsItalic: Typeface = serifItalic,
+    )
+
+    private fun newsreader(ctx: Context): Pair<Typeface, Typeface> =
+        (runCatching { androidx.core.content.res.ResourcesCompat.getFont(ctx, R.font.quote_regular) }.getOrNull() ?: Typeface.SERIF) to
+            (runCatching { androidx.core.content.res.ResourcesCompat.getFont(ctx, R.font.quote_italic) }.getOrNull() ?: Typeface.create(Typeface.SERIF, Typeface.ITALIC))
 
     suspend fun render(ctx: Context, title: Title, watch: Watch, opt: StoryOptions): Bitmap = withContext(Dispatchers.IO) {
         // Wikipedia posters are small (about 250 px wide): decode at full size and draw them a little larger. Fetched
@@ -96,7 +121,7 @@ object Story {
             Fonts.typeface(ctx, 700) ?: Typeface.create(Typeface.DEFAULT, 700, false),
             Typeface.create(Typeface.SERIF, Typeface.NORMAL),
             Typeface.create(Typeface.SERIF, Typeface.ITALIC),
-        )
+        ).let { base -> newsreader(ctx).let { (n, ni) -> Fonts3(base.regular, base.medium, base.bold, base.serif, base.serifItalic, n, ni) } }
         val n = if (opt.count) Store.yearNumber(watch) else 0
         val facts = Facts(
             name = title.name,
@@ -126,6 +151,7 @@ object Story {
         val c = Canvas(bmp)
         when (opt.template) {
             StoryTemplate.POSTER -> poster(c, facts, poster, f)
+            StoryTemplate.GLOW -> glow(c, facts, poster, f, title.glow.firstOrNull())
             StoryTemplate.TICKET -> ticket(c, facts, poster, f)
             StoryTemplate.PLACARD -> placard(c, facts, poster, f)
         }
@@ -184,6 +210,66 @@ object Story {
             val room = ruleY - 44f - (y + 50f)
             if (room > 56f) {
                 text(c, "“${x.line}”", f.serifItalic, 44f, withAlpha(CREAM, 0.92f), 110f, y + 50f, W - 220, (room / 58f).toInt().coerceIn(1, 4), Layout.Alignment.ALIGN_CENTER)
+            }
+        }
+    }
+
+    // ---------- Glow (1.0.1) ----------
+
+    /**
+     * The poster on stage, lit from behind by its own colour (the title's glow, else the poster's average), the name in
+     * Newsreader, the score as the solid coral pill, your line in the italic serif, and one quiet footer line.
+     */
+    private fun glow(c: Canvas, x: Facts, poster: Bitmap?, f: Fonts3, tint: Int?) {
+        backdrop(c, poster, intArrayOf(0x8C0F0F11.toInt(), 0xC70F0F11.toInt(), 0xF50F0F11.toInt()))
+        val light = tint ?: poster?.let { Bitmap.createScaledBitmap(it, 1, 1, true).getPixel(0, 0) }
+        if (light != null) {
+            c.drawRect(0f, 0f, W.toFloat(), H.toFloat(), Paint().apply {
+                shader = RadialGradient(W / 2f, 640f, 760f, intArrayOf(withAlpha(light, 0.38f), withAlpha(light, 0f)), floatArrayOf(0f, 1f), Shader.TileMode.CLAMP)
+            })
+        }
+        val pw = 540f
+        val ph = 810f
+        val px = (W - pw) / 2
+        val rect = RectF(px, 250f, px + pw, 250f + ph)
+        drawPoster(c, poster, rect, 30f, x.name, f.bold)
+
+        val label = x.status + if (x.scope.isNotBlank()) " · " + x.scope.uppercase(Locale.ENGLISH) else ""
+        var y = rect.bottom + 92f
+        c.drawText(label, W / 2f, y, paint(f.bold, 28f, CORAL).apply { letterSpacing = 0.32f; textAlign = Paint.Align.CENTER })
+        y += 30f
+        y += text(c, x.name, f.news, if (x.name.length > 22) 78f else 100f, CREAM, 90f, y, W - 180, 2, Layout.Alignment.ALIGN_CENTER)
+        val meta = listOfNotNull(x.year, x.credit.takeIf { it.isNotBlank() }).joinToString("  ·  ")
+        if (meta.isNotBlank()) {
+            y += 12f
+            y += text(c, meta, f.regular, 36f, withAlpha(CREAM, 0.68f), 90f, y, W - 180, 1, Layout.Alignment.ALIGN_CENTER)
+        }
+        x.score?.let { s ->
+            y += 36f
+            val p = paint(f.medium, 44f, INK)
+            val tw = p.measureText(s)
+            val pill = RectF(W / 2f - tw / 2 - 28, y, W / 2f + tw / 2 + 28, y + 68)
+            c.drawRoundRect(pill, 34f, 34f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = CORAL })
+            c.drawText(s, pill.left + 28, pill.centerY() - (p.descent() + p.ascent()) / 2, p)
+            y += 68f
+        }
+
+        // One footer line above Instagram's reply bar: how you watched, the number, the date.
+        val footer = listOfNotNull(
+            howLine(x.how.first, x.how.second).takeIf { it.isNotBlank() },
+            "${x.kind} #${x.number} of ${x.dateYear}".takeIf { x.number > 0 },
+            x.date.takeIf { it.isNotBlank() },
+        ).joinToString("   ·   ")
+        val fy = H - 250f
+        if (footer.isNotEmpty()) {
+            val fp = paint(f.medium, 32f, withAlpha(CREAM, 0.62f)).apply { textAlign = Paint.Align.CENTER }
+            c.drawText(TextUtils.ellipsize(footer, fp, W - 160f, TextUtils.TruncateAt.END).toString(), W / 2f, fy, fp)
+        }
+        if (x.line.isNotBlank()) {
+            val top = y + 52f
+            val room = fy - 90f - top
+            if (room > 60f) {
+                text(c, "\u201c${x.line}\u201d", f.newsItalic, 52f, withAlpha(CREAM, 0.92f), 120f, top, W - 240, (room / 62f).toInt().coerceIn(1, 3), Layout.Alignment.ALIGN_CENTER)
             }
         }
     }
@@ -381,14 +467,18 @@ object Story {
 
     /**
      * A 4:5 card to send to friends: "let's watch this". Only the film (poster, genres, title, director, runtime,
-     * release date, critics' scores); nothing about you, not even whether you've seen it. 4:5 because WhatsApp shows
-     * that whole in a chat, where taller images get cut until tapped.
+     * release date, critics' scores). Nothing about you unless you add it (1.0.1): a short note in the italic serif on
+     * top, and your score as the first column. Never your review. 4:5 because WhatsApp shows that whole in a chat,
+     * where taller images get cut until tapped.
      */
-    suspend fun invite(ctx: Context, title: Title): Bitmap = withContext(Dispatchers.IO) {
+    suspend fun invite(ctx: Context, title: Title, opt: InviteOptions = InviteOptions()): Bitmap = withContext(Dispatchers.IO) {
         val poster = Images.load(ctx, title.poster, 2000, persist = false)
         val bold = Fonts.typeface(ctx, 700) ?: Typeface.create(Typeface.DEFAULT, 700, false)
         val medium = Fonts.typeface(ctx, 500) ?: Typeface.create(Typeface.DEFAULT, 500, false)
         val regular = Fonts.typeface(ctx, 400) ?: Typeface.create(Typeface.DEFAULT, 400, false)
+        val newsItalic = newsreader(ctx).second
+        if (opt.style == InviteStyle.TICKET) return@withContext inviteTicket(title, opt, poster, bold, medium, regular, newsItalic)
+        val note = opt.note.trim().takeIf { it.isNotBlank() }?.let { "\u201c$it\u201d" }
         val bmp = Bitmap.createBitmap(IW, IH, Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
         c.drawColor(INK)
@@ -401,7 +491,8 @@ object Story {
         }
 
         // Measure first, so the whole block (poster, words, scores) sits centred, whatever the title's length.
-        val pw = 470f
+        // A note (1.0.1) goes on top, in the italic serif, and the poster makes room for it.
+        val pw = if (note != null) 380f else 470f
         val ph = pw * 1.5f
         val textW = IW - 160
         val titleSize = if (title.name.length > 24) 58f else 70f
@@ -410,19 +501,22 @@ object Story {
             if (title.kind == Kind.TV) title.seasons?.let { "$it season" + if (it == 1) "" else "s" } else Fmt.runtime(title.runtime),
         ).joinToString("  ·  ")
         val date = releaseLine(title)
-        val scores = (listOfNotNull(Imdb.rating(title.imdb)?.let { Score("IMDb", it) }) + title.scores).take(3)
+        val mine = opt.score?.let { Score("My score", it) }
+        val scores = (listOfNotNull(mine) + if (opt.ratings) listOfNotNull(Imdb.rating(title.imdb)?.let { Score("IMDb", it) }) + title.scores else emptyList()).take(3)
         fun h(text: String, tf: Typeface, size: Float, lines: Int) =
             StaticLayout.Builder.obtain(text, 0, text.length, paint(tf, size, 0), textW).setMaxLines(lines).setLineSpacing(0f, 1.08f).build().height.toFloat()
-        val total = ph +
+        val noteH = note?.let { h(it, newsItalic, 62f, 3) + 64f } ?: 0f
+        val total = noteH + ph +
             (if (title.genres.isNotEmpty()) 98f else 48f) +
             h(title.name, bold, titleSize, 2) +
             (if (facts.isNotBlank()) 10f + h(facts, regular, 33f, 1) else 0f) +
             (if (date.isNotBlank()) 14f + h(date, medium, 33f, 1) else 0f) +
             (if (scores.isNotEmpty()) 64f + 96f else 0f)
         val top = maxOf(56f, (IH - total) / 2)
+        if (note != null) text(c, note, newsItalic, 62f, CREAM, 80f, top, textW, 3, Layout.Alignment.ALIGN_CENTER)
 
         val px = (IW - pw) / 2
-        val rect = RectF(px, top, px + pw, top + ph)
+        val rect = RectF(px, top + noteH, px + pw, top + noteH + ph)
         drawPoster(c, poster, rect, 26f, title.name, bold)
 
         var y = rect.bottom
@@ -452,12 +546,97 @@ object Story {
             val x0 = (IW - colW * scores.size) / 2
             scores.forEachIndexed { i, sc ->
                 val cx = x0 + colW * i + colW / 2
-                c.drawText(sc.value, cx, st + 46f, paint(bold, 52f, CREAM).apply { textAlign = Paint.Align.CENTER })
+                c.drawText(sc.value, cx, st + 46f, paint(bold, 52f, if (sc === mine) CORAL else CREAM).apply { textAlign = Paint.Align.CENTER })
                 c.drawText(sc.source, cx, st + 88f, paint(regular, 26f, withAlpha(CREAM, 0.6f)).apply { textAlign = Paint.Align.CENTER })
                 if (i > 0) c.drawRect(x0 + colW * i - 1f, st + 8f, x0 + colW * i + 1f, st + 88f, Paint().apply { color = withAlpha(CREAM, 0.18f) })
             }
         }
         bmp
+    }
+
+    /**
+     * Share with friends as an Admit two ticket (1.0.1): the poster's art, your note as the headline (or "Watch with
+     * me?"), the film, and a stub with two seats (and your score, if you chose to show it), tilted on the poster's blur.
+     */
+    private fun inviteTicket(title: Title, opt: InviteOptions, poster: Bitmap?, bold: Typeface, medium: Typeface, regular: Typeface, italic: Typeface): Bitmap {
+        val bmp = Bitmap.createBitmap(IW, IH, Bitmap.Config.ARGB_8888)
+        val c = Canvas(bmp)
+        c.drawColor(INK)
+        if (poster != null) {
+            val small = Bitmap.createScaledBitmap(poster, (poster.width / 14).coerceAtLeast(2), (poster.height / 14).coerceAtLeast(2), true)
+            drawCover(c, small, RectF(0f, 0f, IW.toFloat(), IH.toFloat()), Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG))
+            c.drawRect(0f, 0f, IW.toFloat(), IH.toFloat(), Paint().apply {
+                shader = LinearGradient(0f, 0f, 0f, IH.toFloat(), intArrayOf(0x8C0F0F11.toInt(), 0xBF0F0F11.toInt(), 0xEB0F0F11.toInt()), floatArrayOf(0f, 0.5f, 1f), Shader.TileMode.CLAMP)
+            })
+        }
+        val tw = 860
+        val inner = (tw - 2 * TPAD).toInt()
+        val seed = title.id.hashCode()
+        val headline = opt.note.trim().ifBlank { "Watch with me?" }
+        val meta = listOfNotNull(
+            title.year?.toString(),
+            if (title.kind == Kind.TV) title.seasons?.let { "$it season" + if (it == 1) "" else "s" } else Fmt.runtime(title.runtime),
+            Imdb.rating(title.imdb)?.takeIf { opt.ratings }?.let { "IMDb $it" },
+        ).joinToString("  \u00b7  ")
+        fun draw(artH: Float): Pair<Bitmap, Int> {
+            val b = Bitmap.createBitmap(tw, 1300, Bitmap.Config.ARGB_8888)
+            val t = Canvas(b)
+            t.drawRoundRect(RectF(0f, 0f, tw.toFloat(), 1300f), 34f, 34f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = PAPER })
+            grain(t, RectF(0f, 0f, tw.toFloat(), 1300f), seed, 0x0F)
+            val art = RectF(TPAD, TPAD, tw - TPAD, TPAD + artH)
+            drawPoster(t, poster, art, 18f, title.name, bold, crop = 0.36f, shadow = false)
+            if (poster != null) grain(t, art, seed + 1, 0x16)
+            var y = art.bottom + 60f
+            t.drawText("ADMIT TWO", TPAD, y, paint(bold, 25f, CORAL_DEEP).apply { letterSpacing = 0.32f })
+            y += 22f
+            y += text(t, headline, italic, if (headline.length > 26) 60f else 76f, INK, TPAD, y, inner, 2, Layout.Alignment.ALIGN_NORMAL)
+            y += 12f
+            y += text(t, title.name, bold, if (title.name.length > 24) 40f else 48f, INK, TPAD, y, inner, 2, Layout.Alignment.ALIGN_NORMAL)
+            if (meta.isNotBlank()) {
+                y += 4f
+                y += text(t, meta, regular, 32f, withAlpha(INK, 0.62f), TPAD, y, inner, 1, Layout.Alignment.ALIGN_NORMAL)
+            }
+            y += 50f
+            val perf = y
+            t.drawLine(TPAD, perf, tw - TPAD, perf, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = withAlpha(INK, 0.28f); strokeWidth = 4f; pathEffect = DashPathEffect(floatArrayOf(16f, 14f), 0f)
+            })
+            y += 54f
+            val fields = listOfNotNull("SEAT" to "A \u00b7 you", "SEAT" to "B \u00b7 me", opt.score?.let { "MY SCORE" to it })
+            val col = inner / fields.size
+            fields.forEachIndexed { i, (k, v) ->
+                val fx = TPAD + i * col
+                t.drawText(k, fx, y + 22f, paint(bold, 22f, withAlpha(INK, 0.5f)).apply { letterSpacing = 0.28f })
+                t.drawText(v, fx, y + 76f, paint(medium, 38f, if (k == "MY SCORE") CORAL_DEEP else INK))
+            }
+            y += 96f + TPAD
+            val h = y.toInt().coerceAtMost(1300)
+            val clear = Paint(Paint.ANTI_ALIAS_FLAG).apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.CLEAR) }
+            t.drawRect(0f, h.toFloat(), tw.toFloat(), 1300f, clear)
+            val corner = Path().apply {
+                addRect(0f, h - 34f, tw.toFloat(), h.toFloat(), Path.Direction.CW)
+                op(Path().apply { addRoundRect(RectF(0f, 0f, tw.toFloat(), h.toFloat()), 34f, 34f, Path.Direction.CW) }, Path.Op.DIFFERENCE)
+            }
+            t.drawPath(corner, clear)
+            t.drawCircle(0f, perf, 30f, clear)
+            t.drawCircle(tw.toFloat(), perf, 30f, clear)
+            return b to h
+        }
+        var artH = 420f
+        var drawn = draw(artH)
+        while (drawn.second > 1180 && artH > 260f) { artH -= 40f; drawn = draw(artH) }
+        val (tb, th) = drawn
+        val top = (IH - th) / 2f
+        val left = (IW - tw) / 2f
+        c.save()
+        c.rotate(-2.2f, IW / 2f, top + th / 2f)
+        c.drawBitmap(tb.extractAlpha(), left, top + 22f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = 0xB0000000.toInt()
+            maskFilter = BlurMaskFilter(36f, BlurMaskFilter.Blur.NORMAL)
+        })
+        c.drawBitmap(tb, Rect(0, 0, tw, th), RectF(left, top, left + tw, top + th), Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG))
+        c.restore()
+        return bmp
     }
 
     /** "Out 26 Nov 2026", "Released 14 Nov 2025", "First aired Jan 2008"; or just the year. */

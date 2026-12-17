@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.0.1] - 2026-12-17
+- Share pages, redesigned. Sharing a review and sharing with friends now work the same way: swipe through the looks as cards side by side, pick what goes on the card, then tap where it goes (Story, Send or Save).
+- A new story look, Glow: the poster lit by its own colour, the name in the serif, your score as a coral pill and your line in italics.
+- Share with friends has a second look, an Admit two ticket, and an optional note that goes on the card and with the message. It starts empty, with quick picks: Thought of you, Watch with me?, and Rewatch? for something you've seen.
+- Share with friends can show your score (off unless you turn it on), and the critics' ratings can be hidden. Your review never goes on a card.
+
 ## [1.0.0] - 2026-12-17
 - Rivedi 1.0, the first full release. Nothing changed since 0.95.32. Here is what Rivedi grew into from 0.1.0 to 0.95.32; each release below has the details.
 - A private journal for films and shows: your reviews stay yours, and only a line you choose ever goes on a story card.

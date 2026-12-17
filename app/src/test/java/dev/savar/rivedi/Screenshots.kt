@@ -165,6 +165,12 @@ class Screenshots {
         Images.fake = null
     }
 
+    @Test fun invitePage() {
+        Fixtures.seed(); Images.fake = { url -> if (url.isBlank()) null else fakePoster(url) }
+        shot("page_invite_dark") { WithNav { InvitePage(Fixtures.interstellar.copy(poster = "https://example/i"), {}) } }
+        Images.fake = null
+    }
+
     @Test fun whenPage() { Fixtures.seed(); shot("page_when_dark") { WithNav { WhenPage(Fixtures.watchInterstellar, {}, { _, _ -> }) } } }
 
     @Test fun diaryDark() { Fixtures.seed(); DiaryPrefs.reset(); shot("diary_dark") { RivediRoot(preview = true) } }
@@ -1542,6 +1548,8 @@ class Screenshots {
             Triple("story_ticket_sinners", StoryOptions(StoryTemplate.TICKET), Fixtures.sinners to sinners),
             Triple("story_placard_show", StoryOptions(StoryTemplate.PLACARD), Fixtures.arcane to show),
             Triple("story_poster_show", StoryOptions(), Fixtures.arcane to show),
+            Triple("story_glow", all.copy(template = StoryTemplate.GLOW), Fixtures.interstellar to w),
+            Triple("story_glow_show", StoryOptions(StoryTemplate.GLOW), Fixtures.arcane to show),
         ).forEach { (name, opt, tw) ->
             val (t, watch) = tw
             val bmp = runBlocking { Story.render(ctx, t.copy(poster = "https://example/${t.name}"), watch, opt) }
@@ -1552,6 +1560,16 @@ class Screenshots {
             "invite_card_upcoming" to Fixtures.sinners.copy(name = "The Further Mis-Adventures of Cliff Booth", released = "2099-11-26", scores = emptyList()),
         ).forEach { (name, t) ->
             val bmp = runBlocking { Story.invite(ctx, t.copy(poster = "https://example/${t.name}")) }
+            File(out, "$name.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        }
+        // 1.0.1: a note and your score on the poster card, and the Admit two ticket.
+        val inter = Fixtures.interstellar.copy(poster = "https://example/Interstellar", released = "2014-11-07", scores = listOf(Score("Rotten Tomatoes", "73%"), Score("Metacritic", "74")))
+        listOf(
+            "invite_note" to InviteOptions(note = "Thought of you", score = "9.2"),
+            "invite_ticket" to InviteOptions(style = InviteStyle.TICKET),
+            "invite_ticket_note" to InviteOptions(style = InviteStyle.TICKET, note = "Rewatch?", score = "9.2"),
+        ).forEach { (name, o) ->
+            val bmp = runBlocking { Story.invite(ctx, inter, o) }
             File(out, "$name.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
         }
         Images.fake = null

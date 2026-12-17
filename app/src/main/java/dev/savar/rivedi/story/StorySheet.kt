@@ -16,23 +16,17 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Share
-import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.Icon
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -53,18 +47,23 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 
 /**
- * Preview of the story card, what's on it, and where it goes. A full page over whatever screen you're on since 0.81
- * (it was a bottom sheet; the owner finds sheets jittery): Back closes it.
+ * Share a review: the story card in each look side by side to swipe through (1.0.1; it was a row of segments), what's
+ * on it as chips, and the round targets it goes to. A full page over whatever screen you're on since 0.81 (it was a
+ * bottom sheet; the owner finds sheets jittery): Back closes it.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalLayoutApi::class)
 @Composable
 fun StoryPage(t: Title, w: Watch, onDismiss: () -> Unit) {
     val ctx = LocalContext.current
     val prefs = remember { ctx.getSharedPreferences("story", android.content.Context.MODE_PRIVATE) }
+    val looks = StoryTemplate.entries
+    val pager = rememberPagerState(
+        initialPage = looks.indexOfFirst { it.name == prefs.getString("template", null) }.coerceAtLeast(0),
+        pageCount = { looks.size },
+    )
     var opt by remember {
         mutableStateOf(
             StoryOptions(
-                template = StoryTemplate.entries.firstOrNull { it.name == prefs.getString("template", null) } ?: StoryTemplate.POSTER,
                 count = prefs.getBoolean("count", true),
                 score = prefs.getBoolean("score", false),
                 how = prefs.getBoolean("setup", true),
@@ -72,47 +71,31 @@ fun StoryPage(t: Title, w: Watch, onDismiss: () -> Unit) {
             ),
         )
     }
-    var bmp by remember { mutableStateOf<Bitmap?>(null) }
+    val bmps = remember { mutableStateMapOf<StoryTemplate, Bitmap>() }
+    LaunchedEffect(pager.settledPage) { prefs.edit().putString("template", looks[pager.settledPage].name).apply() }
     LaunchedEffect(opt) {
-        prefs.edit().putString("template", opt.template.name).putBoolean("count", opt.count).putBoolean("score", opt.score)
-            .putBoolean("setup", opt.how).putBoolean("line", opt.line).apply()
-        bmp = Story.render(ctx, t, w, opt)
+        prefs.edit().putBoolean("count", opt.count).putBoolean("score", opt.score).putBoolean("setup", opt.how).putBoolean("line", opt.line).apply()
+        // The card you're looking at first, then its neighbours, then the rest.
+        val here = pager.currentPage
+        looks.indices.sortedBy { kotlin.math.abs(it - here) }.forEach { i -> bmps[looks[i]] = Story.render(ctx, t, w, opt.copy(template = looks[i])) }
     }
 
     androidx.activity.compose.BackHandler { onDismiss() }
     Page("Share to your story", onBack = onDismiss, small = true) { pad ->
-        Column(Modifier.fillMaxSize().padding(pad).verticalScroll(rememberScrollState()).padding(horizontal = 24.dp).padding(top = 8.dp, bottom = 24.dp)) {
-            Surface(
-                shape = RoundedCornerShape(20.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerHighest,
-                modifier = Modifier.align(Alignment.CenterHorizontally).height(460.dp).aspectRatio(9f / 16f),
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    val b = bmp
-                    if (b == null) LoadingIndicator()
-                    else Image(b.asImageBitmap(), contentDescription = "Story card", contentScale = ContentScale.Fit, modifier = Modifier.clip(RoundedCornerShape(20.dp)))
+        Column(Modifier.fillMaxSize().padding(pad).verticalScroll(rememberScrollState()).padding(top = 8.dp, bottom = 24.dp)) {
+            CardPager(pager, 430.dp, 9f / 16f, looks.map { it.label }, "Story card") { bmps[looks[it]] }
+            Spacer(Modifier.height(24.dp))
+            Column(Modifier.padding(horizontal = 24.dp)) {
+                ShareLabel("On the card")
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Chip(opt.count, { opt = opt.copy(count = !opt.count) }) { Text("${t.kind.label} number") }
+                    Store.settings.headline?.takeIf { it.id in w.scores }?.let { h -> Chip(opt.score, { opt = opt.copy(score = !opt.score) }) { Text(h.label) } }
+                    if (HowWatched.line(w) != null) Chip(opt.how, { opt = opt.copy(how = !opt.how) }) { Text("How you watched") }
+                    if (w.line.isNotBlank()) Chip(opt.line, { opt = opt.copy(line = !opt.line) }) { Text("Your line") }
                 }
             }
-            Spacer(Modifier.height(16.dp))
-            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                StoryTemplate.entries.forEachIndexed { i, tpl ->
-                    SegmentedButton(
-                        selected = opt.template == tpl,
-                        onClick = { opt = opt.copy(template = tpl) },
-                        shape = SegmentedButtonDefaults.itemShape(i, StoryTemplate.entries.size),
-                        colors = segmentColors(),
-                    ) { Text(tpl.label) }
-                }
-            }
-            Spacer(Modifier.height(12.dp))
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.align(Alignment.CenterHorizontally)) {
-                Chip(opt.count, { opt = opt.copy(count = !opt.count) }) { Text("${t.kind.label} number") }
-                Store.settings.headline?.takeIf { it.id in w.scores }?.let { h -> Chip(opt.score, { opt = opt.copy(score = !opt.score) }) { Text(h.label) } }
-                if (HowWatched.line(w) != null) Chip(opt.how, { opt = opt.copy(how = !opt.how) }) { Text("How you watched") }
-                if (w.line.isNotBlank()) Chip(opt.line, { opt = opt.copy(line = !opt.line) }) { Text("Your line") }
-            }
-            Spacer(Modifier.height(16.dp))
-            StoryActions(bmp, "${t.name} ${if (w.dated) w.date.toString() else ""}")
+            Spacer(Modifier.height(24.dp))
+            StoryActions(bmps[looks[pager.currentPage]], "${t.name} ${if (w.dated) w.date.toString() else ""}")
         }
     }
 }
@@ -172,33 +155,22 @@ internal fun CardPage(title: String, description: String, saveName: String, key:
     }
 }
 
-/** The three ways out of a card: Instagram story, share, save to Pictures (as [saveName]). */
+/** The three ways out of a card, as round targets (1.0.1): Instagram story, send, save to Pictures (as [saveName]). */
 @Composable
 private fun StoryActions(bmp: Bitmap?, saveName: String) {
     val ctx = LocalContext.current
     val nav = LocalNav.current
     val scope = rememberCoroutineScope()
     val activity = ctx as? Activity
-    Button(
-        onClick = { val b = bmp; if (b != null && activity != null) scope.launch { Story.toInstagram(activity, b) } },
-        enabled = bmp != null && activity != null,
-        modifier = Modifier.fillMaxWidth().height(56.dp),
-    ) { Text("Instagram story") }
-    Spacer(Modifier.height(8.dp))
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        FilledTonalButton(
-            onClick = { val b = bmp; if (b != null && activity != null) scope.launch { Story.share(activity, b) } },
-            enabled = bmp != null && activity != null,
-            modifier = Modifier.weight(1f),
-        ) {
-            Icon(Icons.Rounded.Share, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text("Share")
-        }
-        FilledTonalButton(
-            onClick = { val b = bmp; if (b != null) scope.launch { nav.toast(if (Story.save(ctx, b, saveName)) "Saved to Pictures/Rivedi" else "Couldn't save") } },
-            enabled = bmp != null,
-            modifier = Modifier.weight(1f),
-        ) {
-            Icon(Icons.Rounded.Download, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text("Save")
-        }
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+        ShareTarget("Story", primary = true, enabled = bmp != null && activity != null, onClick = {
+            val b = bmp; if (b != null && activity != null) scope.launch { Story.toInstagram(activity, b) }
+        }) { InstagramGlyph(it) }
+        ShareTarget("Send", primary = false, enabled = bmp != null && activity != null, onClick = {
+            val b = bmp; if (b != null && activity != null) scope.launch { Story.share(activity, b) }
+        }) { TargetIcon(Icons.Rounded.Share, it) }
+        ShareTarget("Save", primary = false, enabled = bmp != null, onClick = {
+            val b = bmp; if (b != null) scope.launch { nav.toast(if (Story.save(ctx, b, saveName)) "Saved to Pictures/Rivedi" else "Couldn't save") }
+        }) { TargetIcon(Icons.Rounded.Download, it) }
     }
 }

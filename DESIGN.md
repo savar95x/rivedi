@@ -38,7 +38,7 @@ fixed. Check every change against them. If a change needs to break one, ask the 
 4. **Blur only from posters.** Only where a poster is behind it: the recording view, the
    log's film card (the Diary's card slot is lit by the glow instead since 0.89). Tonight's backdrop (0.95.16, the owner's pick): the spotlight's poster blurred into a soft light across the top of the page (0.50–0.95.15 it was the glow). No blurred bars, menus or sheets. Blurs are pre-blurred cached bitmaps
    (`PosterBackdrop(blur = …)`, `Images.blurred`), never a live `Modifier.blur`, so nothing costs frames at 120 Hz.
-5. **Ticket and paper details, sparingly.** Story cards (Poster, Ticket, Placard), the year card, the launcher
+5. **Ticket and paper details, sparingly.** Story cards (Poster, Glow, Ticket, Placard), the Admit two invite ticket, the year card, the launcher
    icon's solid cream ticket (see **App icon**), the odd perforation. Not on everyday screens.
 6. **Only one film lights up at a time.** The poster glow (below) appears where a single film is the subject. Lists
    (Diary, Watchlist) stay neutral.
