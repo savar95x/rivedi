@@ -91,6 +91,7 @@ internal fun CardPager(
                 color = MaterialTheme.colorScheme.surfaceContainerHighest,
                 modifier = Modifier
                     .fillMaxHeight()
+                    .fillMaxWidth()
                     .graphicsLayer {
                         val s = 1f - 0.1f * off
                         scaleX = s; scaleY = s
