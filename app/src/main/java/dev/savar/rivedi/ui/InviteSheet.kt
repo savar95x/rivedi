@@ -49,7 +49,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /** Ready-made notes for Share with friends (1.0.1), quiet on purpose. "Rewatch?" only for something you've seen. */
-private val Picks = listOf("Thought of you", "Watch with me?")
+private val NotePicks = listOf("Thought of you", "Watch with me?")
 
 /**
  * Title page ⋮ → Share with friends: the card in two looks to swipe through (Poster, and an Admit two ticket since
@@ -70,7 +70,7 @@ fun InvitePage(t: Title, onDismiss: () -> Unit) {
     )
     val seen = remember(t.id) { Store.watchesOf(t.id).isNotEmpty() }
     val myScore = remember(t.id) { Store.watchesOf(t.id).firstNotNullOfOrNull { Store.settings.headlineOf(it) }?.let(Scores::text) }
-    val picks = Picks + if (seen) listOf("Rewatch?") else emptyList()
+    val picks = NotePicks + if (seen) listOf("Rewatch?") else emptyList()
 
     var note by remember { mutableStateOf("") }
     var showScore by remember { mutableStateOf(prefs.getBoolean("score", false)) }
