@@ -63,6 +63,16 @@ class Screenshots {
         File(out, "$name.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 
+    /** Like [shot], but lets work off the main thread (the share pages draw their cards on IO) finish first. */
+    private fun shotSettled(name: String, content: @Composable () -> Unit) {
+        ThemePrefs.force(false)
+        compose.mainClock.autoAdvance = false
+        compose.setContent { RivediTheme { content() } }
+        repeat(60) { compose.mainClock.advanceTimeBy(100); Thread.sleep(50) }
+        val bmp = compose.onRoot().captureToImage().asAndroidBitmap()
+        File(out, "$name.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
     /** Like [shot], but scrolls the list down a long way, then back up a little, before capturing. */
     private fun shotScrolledBack(name: String, content: @Composable () -> Unit) {
         ThemePrefs.force(false)
@@ -161,13 +171,13 @@ class Screenshots {
 
     @Test fun storyPage() {
         Fixtures.seed(); Images.fake = { url -> if (url.isBlank()) null else fakePoster(url) }
-        shot("page_story_dark") { WithNav { StoryPage(Fixtures.interstellar.copy(poster = "https://example/i"), Fixtures.watchInterstellar, {}) } }
+        shotSettled("page_story_dark") { WithNav { StoryPage(Fixtures.interstellar.copy(poster = "https://example/i"), Fixtures.watchInterstellar, {}) } }
         Images.fake = null
     }
 
     @Test fun invitePage() {
         Fixtures.seed(); Images.fake = { url -> if (url.isBlank()) null else fakePoster(url) }
-        shot("page_invite_dark") { WithNav { InvitePage(Fixtures.interstellar.copy(poster = "https://example/i"), {}) } }
+        shotSettled("page_invite_dark") { WithNav { InvitePage(Fixtures.interstellar.copy(poster = "https://example/i"), {}) } }
         Images.fake = null
     }
 
@@ -1562,14 +1572,16 @@ class Screenshots {
             val bmp = runBlocking { Story.invite(ctx, t.copy(poster = "https://example/${t.name}")) }
             File(out, "$name.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
         }
-        // 1.0.1: a note and your score on the poster card, and the Admit two ticket.
+        // 1.0.3: the Lobby card with your score, a long name, and the ticket.
         val inter = Fixtures.interstellar.copy(poster = "https://example/Interstellar", released = "2014-11-07", scores = listOf(Score("Rotten Tomatoes", "73%"), Score("Metacritic", "74")))
         listOf(
-            "invite_note" to InviteOptions(note = "Thought of you", score = "9.2"),
-            "invite_ticket" to InviteOptions(style = InviteStyle.TICKET),
-            "invite_ticket_note" to InviteOptions(style = InviteStyle.TICKET, note = "Rewatch?", score = "9.2"),
-        ).forEach { (name, o) ->
-            val bmp = runBlocking { Story.invite(ctx, inter, o) }
+            Triple("invite_lobby_score", InviteOptions(score = "9.2"), inter),
+            Triple("invite_ticket", InviteOptions(style = InviteStyle.TICKET), inter),
+            Triple("invite_ticket_score", InviteOptions(style = InviteStyle.TICKET, score = "9.2"), inter),
+            Triple("invite_lobby_long", InviteOptions(), Fixtures.sinners.copy(name = "The Further Mis-Adventures of Cliff Booth", poster = "https://example/cliff", released = "2099-11-26", scores = emptyList())),
+            Triple("invite_ticket_show", InviteOptions(style = InviteStyle.TICKET), Fixtures.arcane.copy(poster = "https://example/Arcane")),
+        ).forEach { (name, o, tt) ->
+            val bmp = runBlocking { Story.invite(ctx, tt, o) }
             File(out, "$name.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
         }
         Images.fake = null
