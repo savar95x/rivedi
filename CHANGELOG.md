@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.0.3] - 2026-12-20
+- Share pages, rebuilt. The card now fills the screen on its own colours. Swipe it or tap a thumbnail for another look, choose what's on it from one line of toggles, and share from the bar at the bottom.
+- Share with friends has two new looks: Lobby card, with the poster beside the film's details and the ratings underneath, and a new Admit two ticket.
+- The note on the Share with friends card is gone, along with its quick picks. The card shows only the film, plus your score if you turn it on.
+- Sharper film posters (hires v1, for now): films now take their poster from IMDb, so they're as crisp as shows instead of Wikipedia's small copies. Posters you already have are swapped in the background as they come up. Shows are unchanged, and a film IMDb has no poster for keeps the old one.
+- Watchlist: the Films | Shows switch no longer looks like the search bar. Each side has a film or TV mark, and the list you're on sits in a thin outlined capsule with no grey fill. It still slides with your swipe.
+- Watchlist Gallery: a poster cut off at the bottom, or partly under the Add button, scrolls up into view before it opens, the way posters under the search bar already did.
+- Long-press a poster under the Add button: the button stays sharp in front until the poster has come out from under it, then fades into the blur.
+
 ## [1.0.2] - 2026-12-17
 - Share pages: the cards you swipe through now show at full size. In 1.0.1 they were drawn as thin strips.
 
