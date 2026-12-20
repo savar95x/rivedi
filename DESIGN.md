@@ -99,13 +99,14 @@ fixed. Check every change against them. If a change needs to break one, ask the 
   title. Neutral: no coral, no glow.
 - **Show entries (0.80):** the show, not seasons: "Arcane" + the TV mark; "· S3" (or "S3–4") muted after the title
   only when an entry covers part of a show. Never "Season 2" or "Seasons 1–2" on a row.
-- **Watchlist Films | Shows pill (0.95.17, the owner's idea, track dropped in 0.95.26, back in 0.95.25 after floating versions in 0.95.22–0.95.24 that he dropped; 0.94.17–0.95.16 a quiet line of text per page):** one
-  light segmented pill under the search field, inside the search bar, so it returns with the bar on a scroll up and is
-  shared by both pages. 32 dp, 8 dp under the field, hugging its words, left under the field's start; no track
-  (0.95.26, the owner: "highlight only"), only a thumb `surfaceContainerHighest` at 80 % (0.95.28; 60 % in 0.95.27 was too faint; a thin line in 0.95.30 was rejected) under the active half, and the active word a notch under full cream (0.95.32), sliding with the swipe; words
-  `SubtextStyle`, cream active / `onSurfaceVariant` inactive (cross-fading with the swipe), counts `SubtextCountStyle`
-  at 75 % of muted (55 % inactive). No coral (it stays on the bottom nav), no ripple, never focusable. Collapsed, the
-  top bar's small title reads "Films" or "Shows" (cross-fade, 180 ms).
+- **Watchlist Films | Shows switch (0.95.17, the owner's idea; 1.0.3 no grey fill, the owner: it "looks too similar to the search bar"):** one
+  two-way switch under the search field, inside the search bar, so it returns with the bar on a scroll up and is
+  shared by both pages. 32 dp, 8 dp under the field, hugging its words, left under the field's start. Each half: a film
+  or TV mark (15 dp), the word, the count. The active half sits in a hairline capsule (`onSurfaceVariant` at 45 %), no
+  fill, sliding with the swipe; the active word a notch under full cream (0.95.32), the other `onSurfaceVariant`
+  (cross-fading), counts `SubtextCountStyle` at 75 % of muted (55 % inactive). Never a filled grey shape: that's the
+  search field's. No coral (it stays on the bottom nav), no ripple, never focusable. Collapsed, the top bar's small
+  title reads "Films" or "Shows" (cross-fade, 180 ms).
 - **Labels on cards are muted (0.81):** "This week, 2 years ago", "A line you kept" in `onSurfaceVariant`, never
   coral. Rewind's on-this-day rows carry the same poster glow as the Diary's card slot
   (`Pill(glow = …)`: blurred poster under the surface at 84 %), with no "2 years ago" caption under them.

@@ -293,7 +293,9 @@ internal class Reveal(val requester: BringIntoViewRequester, private val scope: 
             fun clear(): Boolean {
                 val c = coords?.takeIf { it.isAttached } ?: return true
                 val y = c.positionInRoot().y
-                return (!hiddenAbove || y >= shown!! + margin - 1f) && (!hiddenBelow || y + c.size.height <= floor!! - margin + 1f)
+                // Within half the margin is clear enough: the last few px of the scroll ease out slowly.
+                val slack = margin / 2f
+                return (!hiddenAbove || y >= shown!! + margin - slack) && (!hiddenBelow || y + c.size.height <= floor!! - margin + slack)
             }
             while (scroll.isActive && !clear()) androidx.compose.runtime.withFrameNanos { }
             open()

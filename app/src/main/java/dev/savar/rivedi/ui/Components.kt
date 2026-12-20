@@ -443,8 +443,9 @@ internal fun FoldingFab(expanded: Boolean, icon: ImageVector, text: String, onCl
     // 1.0.3 (the owner: the button "starts to get blurry or change its form even before the poster is out of its
     // view"): while a lifted poster is still under it, the button keeps its shadow and a sharp copy of it is drawn in
     // front of the lift ([PeekClear.fabHeld], [PeekLayer]); it blurs only once the poster has come out from under it.
-    val held = PeekClear.fabHeld
-    val flat = 1f - LocalNav.current.peekAmount * (1f - held)
+    val nav = LocalNav.current
+    val held = if (nav.peek != null) PeekClear.fabHeld else 0f
+    val flat = 1f - nav.peekAmount * (1f - held)
     val face = FabFace(icon, text, expanded)
     androidx.compose.runtime.SideEffect { PeekClear.fabFace = face }
     val elevation = androidx.compose.material3.FloatingActionButtonDefaults.elevation(
@@ -452,7 +453,7 @@ internal fun FoldingFab(expanded: Boolean, icon: ImageVector, text: String, onCl
     )
     androidx.compose.material3.FloatingActionButton(onClick = onClick, elevation = elevation, modifier = modifier.offset { androidx.compose.ui.unit.IntOffset(0, -lift.roundToPx()) }.onGloballyPositioned { PeekClear.fab = it }.aboveFlyingPoster()
         // The real button (blurred with the screen) hides while its sharp copy stands in front of a lift.
-        .graphicsLayer { alpha = 1f - PeekClear.fabHeld }, containerColor = Accent.action, contentColor = Accent.onAction) {
+        .graphicsLayer { alpha = if (nav.peek != null) 1f - PeekClear.fabHeld else 1f }, containerColor = Accent.action, contentColor = Accent.onAction) {
         Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(icon, if (expanded) null else text)
             androidx.compose.animation.AnimatedVisibility(

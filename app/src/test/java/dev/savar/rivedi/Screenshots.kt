@@ -1789,13 +1789,13 @@ class Screenshots {
         val name = "watchlist_switch_${look.name.lowercase()}_${if (black) "black" else "dark"}"
         try {
             shot(name, black) { RivediRoot(preview = true, startTab = Tab.WATCHLIST) }
-            if (look == KindLook.OUTLINED) {
+            if (look == KindLook.OUTLINED_CHIP) {
                 compose.onNode(androidx.compose.ui.test.hasText("Shows")).performTouchInput { click() }
                 compose.mainClock.advanceTimeBy(1_500)
-                capture(name.replace("outlined_", "outlined_shows_"))
+                capture("${name}_shows")
             }
         } finally {
-            kindLook = KindLook.OUTLINED; WatchlistPrefs.segment = Kind.MOVIE; done()
+            kindLook = KindLook.OUTLINED_CHIP; WatchlistPrefs.segment = Kind.MOVIE; done()
         }
     }
 

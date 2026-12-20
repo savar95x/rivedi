@@ -415,9 +415,9 @@ internal val WatchlistTop = QuickBarSpace + KIND_PILL_HEIGHT + 4.dp
 
 /**
  * How the Films | Shows switch looks (1.0.3, the owner: the grey highlight "looks too similar to the search bar"). The
- * search field is a filled grey capsule, so the switch no longer uses a filled grey shape at all: [OUTLINED] is a
- * hairline-outlined segmented control with a film and a TV mark, the way Material 3 draws a choice of two. The other two
- * looks were drawn for the owner to compare (Screenshots.watchlistSwitchLooks) and aren't used in the app.
+ * search field is a filled grey capsule, so the switch in use has no filled grey shape at all: [OUTLINED_CHIP], the
+ * active half in a hairline capsule that slides, each half led by a film or a TV mark. The other two were drawn for the
+ * owner to compare (Screenshots.watchlistSwitch*) and aren't used in the app; switching is one line here.
  */
 internal enum class KindLook {
     /** One hairline outline round both halves, a faint cream fill sliding under the active one. */
@@ -429,7 +429,7 @@ internal enum class KindLook {
 }
 
 /** The look in use. Tests switch it to draw the others. */
-internal var kindLook = KindLook.OUTLINED
+internal var kindLook = KindLook.OUTLINED_CHIP
 
 /** The faint cream fill under the active half in [KindLook.OUTLINED]. */
 internal const val KIND_FILL_ALPHA = 0.10f
@@ -448,12 +448,12 @@ internal fun kindName(k: Kind) = if (k == Kind.TV) "Shows" else "Films"
 
 /**
  * Films | Shows (1.0.3, the owner: the 0.95.17–0.95.32 grey highlight looked too much like the search bar above it):
- * a segmented control, hugging its words, left-aligned under the search field. A hairline outline (`outlineVariant`)
- * round both halves and a faint cream fill under the active one ([KindLook.OUTLINED]), each half led by a film or a TV
- * mark, so it reads as "which kind" and never as a second field. The fill follows the pager pixel for pixel
+ * a two-way switch, hugging its words, left-aligned under the search field, with no fill: the active half sits in a
+ * hairline capsule (muted at 45 %, [KindLook.OUTLINED_CHIP]), each half led by a film or a TV mark, so it reads as
+ * "which kind" and never as a second field. The capsule follows the pager pixel for pixel
  * (`currentPage + currentPageOffsetFraction`), so a swipe visibly moves it, and the words cross-fade a dimmed cream
  * ([KIND_WORD_DIM]) / muted with it. Both halves are the same width. No coral (that stays on the tab bar), no ripple
- * (the fill is the feedback), never focusable. Tap a word or swipe the pages.
+ * (the capsule is the feedback), never focusable. Tap a word or swipe the pages.
  */
 @Composable
 private fun KindPill(
