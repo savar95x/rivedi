@@ -1782,23 +1782,29 @@ class Screenshots {
 
     // ---------- 1.0.3: the Films | Shows switch apart from the search bar; bottom tiles scroll into view ----------
 
-    /** The switch in each look the owner was shown (1.0.3), in the default dark and in Pure black; Shows in the one in use. */
-    @Test
-    fun watchlistSwitchLooks() {
-        for (look in KindLook.entries) for (black in listOf(false, true)) {
-            big(); WatchlistPrefs.set(ctx, ListSort.ADDED_NEW, ListView.GALLERY)
-            kindLook = look
-            shot("watchlist_switch_${look.name.lowercase()}_${if (black) "black" else "dark"}", black) { RivediRoot(preview = true, startTab = Tab.WATCHLIST) }
+    /** The switch in one look (1.0.3), Shows too for the one in use. One render per test (Compose allows one). */
+    private fun switchLook(look: KindLook, black: Boolean) {
+        big(); WatchlistPrefs.set(ctx, ListSort.ADDED_NEW, ListView.GALLERY)
+        kindLook = look
+        val name = "watchlist_switch_${look.name.lowercase()}_${if (black) "black" else "dark"}"
+        try {
+            shot(name, black) { RivediRoot(preview = true, startTab = Tab.WATCHLIST) }
             if (look == KindLook.OUTLINED) {
                 compose.onNode(androidx.compose.ui.test.hasText("Shows")).performTouchInput { click() }
                 compose.mainClock.advanceTimeBy(1_500)
-                capture("watchlist_switch_${look.name.lowercase()}_shows_${if (black) "black" else "dark"}")
+                capture(name.replace("outlined_", "outlined_shows_"))
             }
-            WatchlistPrefs.segment = Kind.MOVIE
-            done()
+        } finally {
+            kindLook = KindLook.OUTLINED; WatchlistPrefs.segment = Kind.MOVIE; done()
         }
-        kindLook = KindLook.OUTLINED
     }
+
+    @Test fun watchlistSwitchOutlinedDark() = switchLook(KindLook.OUTLINED, false)
+    @Test fun watchlistSwitchOutlinedBlack() = switchLook(KindLook.OUTLINED, true)
+    @Test fun watchlistSwitchChipDark() = switchLook(KindLook.OUTLINED_CHIP, false)
+    @Test fun watchlistSwitchChipBlack() = switchLook(KindLook.OUTLINED_CHIP, true)
+    @Test fun watchlistSwitchCreamDark() = switchLook(KindLook.CREAM_CHIP, false)
+    @Test fun watchlistSwitchCreamBlack() = switchLook(KindLook.CREAM_CHIP, true)
 
     private val longTimes = (0L..900L step 17L).filterIndexed { i, _ -> i % 2 == 0 || i < 8 }
 

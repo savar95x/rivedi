@@ -1,7 +1,5 @@
 package dev.savar.rivedi
 
-import androidx.compose.ui.graphics.drawscope.translate
-import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
@@ -242,8 +240,8 @@ internal object PeekClear {
     /** The tab bar ([TabBar]): a list ends at its top. */
     var tabs: androidx.compose.ui.layout.LayoutCoordinates? = null
 
-    /** The floating button's drawing, recorded each frame, so [PeekLayer] can draw a sharp copy of it in front. */
-    var fabLayer: androidx.compose.ui.graphics.layer.GraphicsLayer? = null
+    /** What the floating button shows, so [PeekLayer] can draw a sharp copy of it in front ([FabCopy]). */
+    var fabFace: FabFace? = null
     /** 1 while a lifted element is still under the floating button: the copy shows and the real one hides (1.0.3). */
     var fabHeld by androidx.compose.runtime.mutableFloatStateOf(0f)
 
@@ -558,14 +556,18 @@ internal fun PeekLayer(nav: Nav) {
         // 1.0.3 (the owner): the floating button stays as it is, sharp and in front, while the lifted element is still
         // under it, and only then joins the blur (a 120 ms cross-fade), so it never blurs over a poster coming out from
         // behind it. Closing, the element slides back under it and it sharpens again.
-        val fabCopy = PeekClear.fabLayer
-        if (fab != null && fabCopy != null) {
+        val face = remember(spec) { PeekClear.fabFace }
+        if (fab != null && face != null) {
             val over = e.overlaps(fab)
             val held by androidx.compose.animation.core.animateFloatAsState(if (over) 1f else 0f, tween(FAB_HAND_OFF), label = "fabHeld")
             androidx.compose.runtime.SideEffect { PeekClear.fabHeld = held }
-            Canvas(Modifier.fillMaxSize().graphicsLayer { alpha = held }) {
-                translate(fab.left, fab.top) { drawLayer(fabCopy) }
-            }
+            FabCopy(
+                face,
+                Modifier
+                    .offset { IntOffset(fab.left.roundToInt(), fab.top.roundToInt()) }
+                    .size(with(density) { fab.width.toDp() }, with(density) { fab.height.toDp() })
+                    .graphicsLayer { alpha = held },
+            )
         }
         val gapPx = with(density) { (if (pill) ACTION_PILL_GAP else WINDOW_GAP).toPx() }
         val top = winTop

@@ -3,7 +3,6 @@
 package dev.savar.rivedi
 
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.graphics.layer.drawLayer
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -390,8 +389,7 @@ internal class FabState(private val threshold: Float) {
     val connection = object : androidx.compose.ui.input.nestedscroll.NestedScrollConnection {
         override fun onPreScroll(available: androidx.compose.ui.geometry.Offset, source: androidx.compose.ui.input.nestedscroll.NestedScrollSource): androidx.compose.ui.geometry.Offset {
             val dy = available.y
-            // A tile being scrolled into view before it opens ([Reveal]) doesn't fold the button (1.0.3).
-            if (dy == 0f || Reveal.moving) return androidx.compose.ui.geometry.Offset.Zero
+            if (dy == 0f) return androidx.compose.ui.geometry.Offset.Zero
             if ((dy < 0) != (travel < 0)) travel = 0f
             travel += dy
             if (travel < -threshold) expanded = false else if (travel > threshold) expanded = true
@@ -404,6 +402,30 @@ internal class FabState(private val threshold: Float) {
 internal fun rememberFabState(): FabState {
     val px = with(androidx.compose.ui.platform.LocalDensity.current) { 24.dp.toPx() }
     return remember { FabState(px) }
+}
+
+/** What the floating button shows, so [PeekLayer] can draw it again in front of a lift (1.0.3). */
+@androidx.compose.runtime.Immutable
+internal data class FabFace(val icon: ImageVector, val text: String, val expanded: Boolean)
+
+/**
+ * A still copy of the floating button, at its size: the same cream surface, shadow, icon and label, not clickable.
+ * [PeekLayer] draws it in front of a lifted poster that's still under the button (1.0.3).
+ */
+@Composable
+internal fun FabCopy(face: FabFace, modifier: Modifier = Modifier) {
+    Surface(
+        shape = androidx.compose.material3.FloatingActionButtonDefaults.shape,
+        color = Accent.action,
+        contentColor = Accent.onAction,
+        shadowElevation = 6.dp,
+        modifier = modifier,
+    ) {
+        Row(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(face.icon, null)
+            if (face.expanded) Text(face.text, style = MaterialTheme.typography.labelLarge, maxLines = 1, softWrap = false, modifier = Modifier.padding(start = 12.dp, end = 4.dp))
+        }
+    }
 }
 
 /**
@@ -423,21 +445,14 @@ internal fun FoldingFab(expanded: Boolean, icon: ImageVector, text: String, onCl
     // front of the lift ([PeekClear.fabHeld], [PeekLayer]); it blurs only once the poster has come out from under it.
     val held = PeekClear.fabHeld
     val flat = 1f - LocalNav.current.peekAmount * (1f - held)
-    val copy = androidx.compose.ui.graphics.rememberGraphicsLayer()
-    androidx.compose.runtime.DisposableEffect(copy) {
-        PeekClear.fabLayer = copy
-        onDispose { if (PeekClear.fabLayer === copy) PeekClear.fabLayer = null }
-    }
+    val face = FabFace(icon, text, expanded)
+    androidx.compose.runtime.SideEffect { PeekClear.fabFace = face }
     val elevation = androidx.compose.material3.FloatingActionButtonDefaults.elevation(
         defaultElevation = 6.dp * flat, pressedElevation = 6.dp * flat, focusedElevation = 6.dp * flat, hoveredElevation = 8.dp * flat,
     )
     androidx.compose.material3.FloatingActionButton(onClick = onClick, elevation = elevation, modifier = modifier.offset { androidx.compose.ui.unit.IntOffset(0, -lift.roundToPx()) }.onGloballyPositioned { PeekClear.fab = it }.aboveFlyingPoster()
         // The real button (blurred with the screen) hides while its sharp copy stands in front of a lift.
-        .graphicsLayer { alpha = (1f - PeekClear.fabHeld).coerceAtLeast(0.001f) }
-        .drawWithContent {
-            copy.record(this, layoutDirection, androidx.compose.ui.unit.IntSize(size.width.toInt(), size.height.toInt())) { this@drawWithContent.drawContent() }
-            drawLayer(copy)
-        }, containerColor = Accent.action, contentColor = Accent.onAction) {
+        .graphicsLayer { alpha = 1f - PeekClear.fabHeld }, containerColor = Accent.action, contentColor = Accent.onAction) {
         Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(icon, if (expanded) null else text)
             androidx.compose.animation.AnimatedVisibility(
@@ -663,7 +678,8 @@ internal class QuickBarState(private val foldPx: Float, private val openSpeed: F
             available: androidx.compose.ui.geometry.Offset,
             source: androidx.compose.ui.input.nestedscroll.NestedScrollSource,
         ): androidx.compose.ui.geometry.Offset {
-            if (consumed.y != 0f) track(consumed.y)
+            // A tile being scrolled into view before it opens ([Reveal], 1.0.3) doesn't fold or open the button.
+            if (consumed.y != 0f && !Reveal.moving) track(consumed.y)
             if (!pinned && consumed.y != 0f) moveTo(offset + consumed.y)
             return androidx.compose.ui.geometry.Offset.Zero
         }

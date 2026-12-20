@@ -8,6 +8,7 @@ import androidx.compose.runtime.LaunchedEffect
 import kotlinx.coroutines.launch
 import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.Tv
+import androidx.compose.material.icons.rounded.LocalMovies
 import androidx.compose.foundation.border
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.foundation.layout.ColumnScope
@@ -521,7 +522,7 @@ private fun KindPill(
                 horizontalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
             ) {
                 Icon(
-                    if (k == Kind.TV) Icons.Rounded.Tv else Icons.Rounded.Movie,
+                    if (k == Kind.TV) Icons.Rounded.Tv else Icons.Rounded.LocalMovies,
                     null,
                     tint = ink,
                     modifier = Modifier.size(15.dp),

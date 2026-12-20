@@ -285,11 +285,17 @@ internal class Reveal(val requester: BringIntoViewRequester, private val scope: 
             val rect = if (hiddenAbove) Rect(0f, -(bar!!.size.height + margin), w, h)
             else Rect(0f, 0f, w, h + ((tabs ?: floor!!) - floor!!) + margin)
             moving = true
-            try {
-                runCatching { requester.bringIntoView(rect) }
-            } finally {
-                moving = false
+            val scroll = launch {
+                try { runCatching { requester.bringIntoView(rect) } } finally { moving = false }
             }
+            // Open as soon as the tile is clear (1.0.3): the scroll's last fraction of a pixel took ~120 ms more
+            // and the tap sat still for it. The scroll finishes under the page.
+            fun clear(): Boolean {
+                val c = coords?.takeIf { it.isAttached } ?: return true
+                val y = c.positionInRoot().y
+                return (!hiddenAbove || y >= shown!! + margin - 1f) && (!hiddenBelow || y + c.size.height <= floor!! - margin + 1f)
+            }
+            while (scroll.isActive && !clear()) androidx.compose.runtime.withFrameNanos { }
             open()
         }
     }
