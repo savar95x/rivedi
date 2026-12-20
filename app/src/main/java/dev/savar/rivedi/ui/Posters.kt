@@ -83,6 +83,10 @@ object Images {
 
     private fun file(ctx: Context, url: String) = File(PosterDisk.dir(ctx), PosterDisk.name(url))
 
+    // A poster swapped for a sharper copy on disk (hires v1, 1.0.3): posters on screen key on this and load again.
+    private val revs = androidx.compose.runtime.mutableStateMapOf<String, Int>()
+    fun revision(url: String): Int = revs[url] ?: 0
+
     /** Screenshot tests: no network. */
     @Volatile var offline = false
 
@@ -119,7 +123,7 @@ object Images {
         if (failedAt != null && System.currentTimeMillis() - failedAt < RETRY_MS) return@withContext null
         PosterDisk.ready(ctx)
         val f = file(ctx, url)
-        val bmp = if (persist) stored(ctx, f, url, px) else fresh(f, url, px)
+        val bmp = if (persist) stored(ctx, f, url, px) else fresh(ctx, f, url, px)
         synchronized(failed) { if (bmp == null) failed[url] = System.currentTimeMillis() else failed.remove(url) }
         if (bmp != null) mem.put(key, bmp)
         bmp
@@ -136,19 +140,23 @@ object Images {
             val hit = runCatching { decode(f, px) }.getOrNull()
             if (hit != null) {
                 f.setLastModified(System.currentTimeMillis()) // recently used, for the LRU trim
-                if (PosterDisk.needsRefresh(ctx, f)) refreshLater(ctx, f, url)
+                if (PosterDisk.needsRefresh(ctx, f) || HiresV1.wants(ctx, f.name, url)) refreshLater(ctx, f, url)
                 return hit
             }
         }
         PosterDisk.remove(f)
         val raw = File(f.parentFile, f.name + ".raw")
-        fetch { Http.download(url, raw) }
+        // Hires v1 (1.0.3): a film's poster from IMDb when it has one, else the URL itself.
+        val hires = HiresV1.source(ctx, url, STORED_PX)
+        val fromHires = hires != null && fetch { Http.download(hires, raw) } != null && raw.length() > 0
+        if (!fromHires) fetch { Http.download(url, raw) }
         val ok = raw.exists() && runCatching { shrink(raw, f) }.getOrDefault(false)
         raw.delete()
         if (!ok) {
             f.delete()
             return null
         }
+        if (fromHires || HiresV1.none(url)) HiresV1.fetched(ctx, f.name)
         PosterDisk.added(ctx, f)
         return runCatching { decode(f, px) }.getOrNull()
     }
@@ -167,15 +175,28 @@ object Images {
         Bg.scope.launch(Dispatchers.IO) {
             try {
                 writing.getOrPut(f.name) { kotlinx.coroutines.sync.Mutex() }.withLock {
+                    val small = PosterDisk.needsRefresh(app, f)
+                    // Hires v1 (1.0.3): a film stored from Wikipedia is swapped for IMDb's copy once.
+                    val hires = HiresV1.source(app, url, STORED_PX)
+                    if (hires == null && HiresV1.none(url)) HiresV1.fetched(app, f.name)
+                    if (hires == null && !small) return@withLock // IMDb not reached: the next run tries again
                     val raw = File(f.parentFile, f.name + ".raw")
-                    fetch { Http.download(url, raw) }
+                    val fromHires = hires != null && fetch { Http.download(hires, raw) } != null && raw.length() > 0
+                    if (!fromHires) {
+                        if (!small) return@withLock
+                        fetch { Http.download(url, raw) }
+                    }
                     val ok = raw.exists() && raw.length() > 0 && runCatching { shrink(raw, f, replace = true) }.getOrDefault(false)
                     raw.delete()
                     if (ok) {
                         PosterDisk.refreshed(app, f.name)
+                        if (fromHires) HiresV1.fetched(app, f.name)
                         PosterDisk.resized(app)
                         val prefix = "$url@"
                         mem.snapshot().keys.filter { it.startsWith(prefix) }.forEach { mem.remove(it) }
+                        blurs.snapshot().keys.filter { it.startsWith(prefix) }.forEach { blurs.remove(it) }
+                        // Posters on screen load the new copy, keeping the old picture until it's ready.
+                        withContext(Dispatchers.Main) { revs[url] = (revs[url] ?: 0) + 1 }
                     }
                 }
             } finally {
@@ -184,8 +205,10 @@ object Images {
         }
     }
 
-    private suspend fun fresh(f: File, url: String, px: Int): Bitmap? {
-        val bytes = fetch { Http.bytes(url) }
+    private suspend fun fresh(ctx: Context, f: File, url: String, px: Int): Bitmap? {
+        // Hires v1 (1.0.3): story cards and the like get IMDb's poster at up to 2000 px for a film.
+        val hires = HiresV1.source(ctx, url, px.coerceIn(300, 2000))
+        val bytes = hires?.let { h -> fetch { Http.bytes(h) } } ?: fetch { Http.bytes(url) }
         if (bytes != null) runCatching { decode(bytes, px) }.getOrNull()?.let { return it }
         // Offline or a hiccup: the stored copy, if there is one, beats no poster. Read only, nothing written.
         return if (f.exists() && f.length() > 0) runCatching { decode(f, px) }.getOrNull() else null
@@ -465,7 +488,8 @@ internal object Blur {
 internal fun rememberBlurred(url: String, width: Int, radius: Int): ImageBitmap? {
     val ctx = LocalContext.current
     val inPreview = LocalInspectionMode.current
-    val image by produceState(Images.cachedBlur(url, width, radius)?.asImageBitmap(), url, width, radius) {
+    val rev = Images.revision(url)
+    val image by produceState(Images.cachedBlur(url, width, radius)?.asImageBitmap(), url, width, radius, rev) {
         // Same rule as [rememberImage]: keep the wrapper it started with, or Crossfade dips the backdrop.
         val hit = Images.cachedBlur(url, width, radius) ?: if (!inPreview && url.isNotBlank()) Images.blurred(ctx, url, width, radius) else null
         if (value?.asAndroidBitmap() !== hit) value = hit?.asImageBitmap()
@@ -481,7 +505,8 @@ private fun rememberImage(url: String, px: Int, persist: Boolean = true): ImageB
     // same bitmap is a new state to Crossfade, which then fades the poster out and back in over itself, and the
     // tile's dark background shows through mid-fade (the long-press flicker: the lifted copy is a new Poster).
     // Not cached at this width: the same poster at another width stands in until the sharp copy is ready (0.94.81).
-    val image by produceState((Images.cached(url, px) ?: Images.anySize(url))?.asImageBitmap(), url, px, persist) {
+    val rev = Images.revision(url)
+    val image by produceState((Images.cached(url, px) ?: Images.anySize(url))?.asImageBitmap(), url, px, persist, rev) {
         val hit = Images.cached(url, px) ?: if (!inPreview && url.isNotBlank()) Images.load(ctx, url, px, persist) else null
         if (value?.asAndroidBitmap() !== hit) value = hit?.asImageBitmap()
     }
