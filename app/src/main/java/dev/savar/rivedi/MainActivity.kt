@@ -63,6 +63,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -96,7 +97,7 @@ enum class Tab(val label: String, val icon: ImageVector, val selectedIcon: Image
 internal fun TabBar(tab: Tab, onTab: (Tab) -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val motion = MaterialTheme.motionScheme
-    Column(Modifier.fillMaxWidth().aboveFlyingPoster().background(scheme.surface).navigationBarsPadding()) {
+    Column(Modifier.fillMaxWidth().onGloballyPositioned { PeekClear.tabs = it }.aboveFlyingPoster().background(scheme.surface).navigationBarsPadding()) {
         androidx.compose.material3.HorizontalDivider(thickness = 0.5.dp, color = scheme.outlineVariant.copy(alpha = 0.6f))
         androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth().height(56.dp)) {
             val cell = maxWidth / Tab.entries.size

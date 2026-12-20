@@ -7,6 +7,8 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.LaunchedEffect
 import kotlinx.coroutines.launch
 import androidx.compose.material.icons.rounded.Movie
+import androidx.compose.material.icons.rounded.Tv
+import androidx.compose.foundation.border
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.foundation.layout.ColumnScope
 import android.content.Context
@@ -410,8 +412,26 @@ internal val KIND_PILL_GAP = 8.dp
 /** What the pages pad their tops by: the bar (search field + pill), less the bar's own 8 dp bottom margin, + 4. */
 internal val WatchlistTop = QuickBarSpace + KIND_PILL_HEIGHT + 4.dp
 
-/** How much of `surfaceContainerHighest` the switch's sliding highlight shows (0.95.27 at 60 % was too faint, 0.95.28 at 80 %). */
-internal const val KIND_THUMB_ALPHA = 0.8f
+/**
+ * How the Films | Shows switch looks (1.0.3, the owner: the grey highlight "looks too similar to the search bar"). The
+ * search field is a filled grey capsule, so the switch no longer uses a filled grey shape at all: [OUTLINED] is a
+ * hairline-outlined segmented control with a film and a TV mark, the way Material 3 draws a choice of two. The other two
+ * looks were drawn for the owner to compare (Screenshots.watchlistSwitchLooks) and aren't used in the app.
+ */
+internal enum class KindLook {
+    /** One hairline outline round both halves, a faint cream fill sliding under the active one. */
+    OUTLINED,
+    /** No outline round the switch: the active half alone sits in a hairline capsule that slides. */
+    OUTLINED_CHIP,
+    /** The app's selected-segment look ([Accent.selected]): the active half filled cream, ink on it. */
+    CREAM_CHIP,
+}
+
+/** The look in use. Tests switch it to draw the others. */
+internal var kindLook = KindLook.OUTLINED
+
+/** The faint cream fill under the active half in [KindLook.OUTLINED]. */
+internal const val KIND_FILL_ALPHA = 0.10f
 
 /**
  * How far the active word sits from full `onSurface` toward `onSurfaceVariant` (0.95.32, the owner: at full cream it
@@ -426,13 +446,13 @@ internal val GALLERY_TOP = 12.dp
 internal fun kindName(k: Kind) = if (k == Kind.TV) "Shows" else "Films"
 
 /**
- * Films | Shows as one light segmented switch (0.95.17, the owner's idea; 0.94.17–0.95.16 a quiet line of text per
- * page, 0.76–0.94.8 a `SlidePill`): hugging its words, left-aligned under the search field, with no track (0.95.26;
- * 0.95.17–0.95.25 had a `surfaceContainer` one), only a soft grey thumb (`surfaceContainerHighest` at [KIND_THUMB_ALPHA], 0.95.28) under the active
- * word. The thumb follows the pager pixel for pixel
- * (`currentPage + currentPageOffsetFraction`), so a swipe visibly moves it, and the words cross-fade a dimmed cream ([KIND_WORD_DIM], 0.95.32) / muted with
- * it. Both halves are the same width. No coral (that stays on the tab bar), no ripple (the thumb is the feedback), never
- * focusable. Tap a word or swipe the pages.
+ * Films | Shows (1.0.3, the owner: the 0.95.17–0.95.32 grey highlight looked too much like the search bar above it):
+ * a segmented control, hugging its words, left-aligned under the search field. A hairline outline (`outlineVariant`)
+ * round both halves and a faint cream fill under the active one ([KindLook.OUTLINED]), each half led by a film or a TV
+ * mark, so it reads as "which kind" and never as a second field. The fill follows the pager pixel for pixel
+ * (`currentPage + currentPageOffsetFraction`), so a swipe visibly moves it, and the words cross-fade a dimmed cream
+ * ([KIND_WORD_DIM]) / muted with it. Both halves are the same width. No coral (that stays on the tab bar), no ripple
+ * (the fill is the feedback), never focusable. Tap a word or swipe the pages.
  */
 @Composable
 private fun KindPill(
@@ -442,25 +462,43 @@ private fun KindPill(
     onTap: (Int) -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
-    // 0.95.28 (the owner): at 80 %. 0.95.27's 60 % read as just another dark shape on black.
-    val thumb = scheme.surfaceContainerHighest.copy(alpha = KIND_THUMB_ALPHA)
-    val inset = 3.dp
+    val look = kindLook
+    val cream = look == KindLook.CREAM_CHIP
+    val line = scheme.outlineVariant
+    val chipLine = scheme.onSurfaceVariant.copy(alpha = 0.45f)
+    val fill = if (cream) Accent.selected else scheme.onSurface.copy(alpha = KIND_FILL_ALPHA)
+    val onWord = if (cream) Accent.onSelected
+    else androidx.compose.ui.graphics.lerp(scheme.onSurface, scheme.onSurfaceVariant, KIND_WORD_DIM)
+    val inset = if (look == KindLook.OUTLINED) 3.dp else 0.dp
     Row(
         Modifier.height(KIND_PILL_HEIGHT)
             .width(androidx.compose.foundation.layout.IntrinsicSize.Max)
-            // 0.95.26 (the owner picked "highlight only"): no track behind the two words, only the sliding thumb, so
-            // it sits lighter under the search field (0.95.17's darker track read about as heavy as the field above).
+            .then(
+                if (look == KindLook.OUTLINED) Modifier.border(1.dp, line, androidx.compose.foundation.shape.CircleShape)
+                else Modifier,
+            )
             .padding(inset)
             .drawBehind {
-                // One segment's width; the thumb slides by it as the pages move.
+                // One segment's width; the active half's mark slides by it as the pages move.
                 val seg = size.width / kinds.size
                 val f = (pager.currentPage + pager.currentPageOffsetFraction).coerceIn(0f, (kinds.size - 1).toFloat())
-                drawRoundRect(
-                    thumb,
-                    topLeft = androidx.compose.ui.geometry.Offset(seg * f, 0f),
-                    size = androidx.compose.ui.geometry.Size(seg, size.height),
-                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(size.height / 2f),
-                )
+                if (look == KindLook.OUTLINED_CHIP) {
+                    val w = 1.dp.toPx()
+                    drawRoundRect(
+                        chipLine,
+                        topLeft = androidx.compose.ui.geometry.Offset(seg * f + w / 2f, w / 2f),
+                        size = androidx.compose.ui.geometry.Size(seg - w, size.height - w),
+                        cornerRadius = androidx.compose.ui.geometry.CornerRadius(size.height / 2f),
+                        style = androidx.compose.ui.graphics.drawscope.Stroke(w),
+                    )
+                } else {
+                    drawRoundRect(
+                        fill,
+                        topLeft = androidx.compose.ui.geometry.Offset(seg * f, 0f),
+                        size = androidx.compose.ui.geometry.Size(seg, size.height),
+                        cornerRadius = androidx.compose.ui.geometry.CornerRadius(size.height / 2f),
+                    )
+                }
             },
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -468,6 +506,7 @@ private fun KindPill(
             // How far this word is from the swipe: 0 = active, 1 = the other one.
             val away = { kotlin.math.abs(pager.currentPage + pager.currentPageOffsetFraction - i).coerceIn(0f, 1f) }
             val isOn by remember { derivedStateOf { pager.currentPage == i } }
+            val ink = androidx.compose.ui.graphics.lerp(onWord, scheme.onSurfaceVariant, away())
             Row(
                 Modifier.weight(1f).fillMaxHeight().focusProperties { canFocus = false }
                     .clickable(
@@ -477,26 +516,24 @@ private fun KindPill(
                         onClickLabel = kindName(k),
                     ) { onTap(i) }
                     .semantics { selected = isOn }
-                    .padding(horizontal = 14.dp),
+                    .padding(start = 12.dp, end = 14.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
             ) {
-                Text(
-                    kindName(k),
-                    style = SubtextStyle,
-                    // 0.95.32 (the owner): the active word a notch under full cream ([KIND_WORD_DIM]).
-                    color = androidx.compose.ui.graphics.lerp(
-                        androidx.compose.ui.graphics.lerp(scheme.onSurface, scheme.onSurfaceVariant, KIND_WORD_DIM),
-                        scheme.onSurfaceVariant,
-                        away(),
-                    ),
-                    maxLines = 1,
+                Icon(
+                    if (k == Kind.TV) Icons.Rounded.Tv else Icons.Rounded.Movie,
+                    null,
+                    tint = ink,
+                    modifier = Modifier.size(15.dp),
                 )
+                Spacer(Modifier.width(6.dp))
+                Text(kindName(k), style = SubtextStyle, color = ink, maxLines = 1)
                 Spacer(Modifier.width(6.dp))
                 Text(
                     (counts[k] ?: 0).toString(),
                     style = SubtextCountStyle,
-                    color = scheme.onSurfaceVariant.copy(alpha = 0.75f - 0.2f * away()),
+                    color = if (cream) androidx.compose.ui.graphics.lerp(Accent.onSelected.copy(alpha = 0.7f), scheme.onSurfaceVariant.copy(alpha = 0.55f), away())
+                    else scheme.onSurfaceVariant.copy(alpha = 0.75f - 0.2f * away()),
                     maxLines = 1,
                 )
             }

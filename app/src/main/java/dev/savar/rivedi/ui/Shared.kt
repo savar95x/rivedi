@@ -251,25 +251,52 @@ internal fun Modifier.aboveFlyingPoster(): Modifier {
  * them; what read as a jump was a tile that started (or landed back) partly hidden under the search bar and so passed
  * from behind it to in front. [revealThen] scrolls the list just enough that the tile sits below the search bar as it
  * shows, then opens. On Back the list comes back where it was, with the search bar shown, so the tile lands in view.
+ *
+ * The same at the bottom (1.0.3, the owner: "I would like that scroll behavior over there as well"): a tile cut off by
+ * the tab bar, or (in its column) partly under the floating button, scrolls up until it sits whole above them. At the
+ * very end of a list there may be no room to scroll; it opens from where it is. The button doesn't fold for this
+ * scroll ([moving]): only the user's own scrolling folds it.
  */
 @Stable
 internal class Reveal(val requester: BringIntoViewRequester, private val scope: CoroutineScope, private val margin: Float) {
     var coords: LayoutCoordinates? = null
 
     fun revealThen(open: () -> Unit) {
-        val tile = coords?.takeIf { it.isAttached }
+        val tile = coords?.takeIf { it.isAttached } ?: return open()
+        val top = tile.positionInRoot().y
+        val bottom = top + tile.size.height
+        // Above: the search bar's bottom while it shows (it may be scrolled away now, but it shows again on Back).
         val bar = PeekClear.header?.takeIf { it.isAttached }
         val barTop = bar?.parentLayoutCoordinates?.takeIf { it.isAttached }?.positionInRoot()?.y
-        if (tile == null || bar == null || barTop == null) return open()
-        // The search bar's bottom while it shows (it may be scrolled away now, but it shows again on Back).
-        val shown = barTop + bar.size.height
-        if (tile.positionInRoot().y >= shown + margin) return open()
+        val shown = if (bar != null && barTop != null) barTop + bar.size.height else null
+        // Below: the tab bar's top, or the floating button's top when the tile is in its column.
+        val tabs = PeekClear.tabsTop()
+        val fab = PeekClear.fabRect()
+        val left = tile.positionInRoot().x
+        val underFab = fab != null && left + tile.size.width > fab.left && left < fab.right && bottom > fab.top
+        val floor = listOfNotNull(tabs, fab?.top?.takeIf { underFab }).minOrNull()
+        val hiddenAbove = shown != null && top < shown + margin
+        val hiddenBelow = floor != null && bottom > floor - margin
+        if (!hiddenAbove && !hiddenBelow) return open()
         scope.launch {
-            // Room above the tile for the bar: the list scrolls until this taller rect starts at its top edge.
-            val above = bar.size.height + margin
-            runCatching { requester.bringIntoView(Rect(0f, -above, tile.size.width.toFloat(), tile.size.height.toFloat())) }
+            val w = tile.size.width.toFloat()
+            val h = tile.size.height.toFloat()
+            // A taller rect than the tile, so the list scrolls until it clears the bar above or the bars below.
+            val rect = if (hiddenAbove) Rect(0f, -(bar!!.size.height + margin), w, h)
+            else Rect(0f, 0f, w, h + ((tabs ?: floor!!) - floor!!) + margin)
+            moving = true
+            try {
+                runCatching { requester.bringIntoView(rect) }
+            } finally {
+                moving = false
+            }
             open()
         }
+    }
+
+    companion object {
+        /** True while a tile is being scrolled into view, so the floating button doesn't fold for it. */
+        @Volatile var moving = false
     }
 }
 

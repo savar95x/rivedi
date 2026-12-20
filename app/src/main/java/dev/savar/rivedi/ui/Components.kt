@@ -2,6 +2,8 @@
 
 package dev.savar.rivedi
 
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.layer.drawLayer
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -388,7 +390,8 @@ internal class FabState(private val threshold: Float) {
     val connection = object : androidx.compose.ui.input.nestedscroll.NestedScrollConnection {
         override fun onPreScroll(available: androidx.compose.ui.geometry.Offset, source: androidx.compose.ui.input.nestedscroll.NestedScrollSource): androidx.compose.ui.geometry.Offset {
             val dy = available.y
-            if (dy == 0f) return androidx.compose.ui.geometry.Offset.Zero
+            // A tile being scrolled into view before it opens ([Reveal]) doesn't fold the button (1.0.3).
+            if (dy == 0f || Reveal.moving) return androidx.compose.ui.geometry.Offset.Zero
             if ((dy < 0) != (travel < 0)) travel = 0f
             travel += dy
             if (travel < -threshold) expanded = false else if (travel > threshold) expanded = true
@@ -415,11 +418,26 @@ internal fun FoldingFab(expanded: Boolean, icon: ImageVector, text: String, onCl
     // Behind a lifted poster the screen blurs, and the button's shadow blurred into a dark ring around it (0.94.25,
     // the owner): the shadow fades out as the lift comes in, and back after. In front of a flying poster, like the
     // tab bar (0.95.21, the owner: a Gallery poster under the button "morphs in front of it" as it opens).
-    val flat = 1f - LocalNav.current.peekAmount
+    // 1.0.3 (the owner: the button "starts to get blurry or change its form even before the poster is out of its
+    // view"): while a lifted poster is still under it, the button keeps its shadow and a sharp copy of it is drawn in
+    // front of the lift ([PeekClear.fabHeld], [PeekLayer]); it blurs only once the poster has come out from under it.
+    val held = PeekClear.fabHeld
+    val flat = 1f - LocalNav.current.peekAmount * (1f - held)
+    val copy = androidx.compose.ui.graphics.rememberGraphicsLayer()
+    androidx.compose.runtime.DisposableEffect(copy) {
+        PeekClear.fabLayer = copy
+        onDispose { if (PeekClear.fabLayer === copy) PeekClear.fabLayer = null }
+    }
     val elevation = androidx.compose.material3.FloatingActionButtonDefaults.elevation(
         defaultElevation = 6.dp * flat, pressedElevation = 6.dp * flat, focusedElevation = 6.dp * flat, hoveredElevation = 8.dp * flat,
     )
-    androidx.compose.material3.FloatingActionButton(onClick = onClick, elevation = elevation, modifier = modifier.offset { androidx.compose.ui.unit.IntOffset(0, -lift.roundToPx()) }.onGloballyPositioned { PeekClear.fab = it }.aboveFlyingPoster(), containerColor = Accent.action, contentColor = Accent.onAction) {
+    androidx.compose.material3.FloatingActionButton(onClick = onClick, elevation = elevation, modifier = modifier.offset { androidx.compose.ui.unit.IntOffset(0, -lift.roundToPx()) }.onGloballyPositioned { PeekClear.fab = it }.aboveFlyingPoster()
+        // The real button (blurred with the screen) hides while its sharp copy stands in front of a lift.
+        .graphicsLayer { alpha = (1f - PeekClear.fabHeld).coerceAtLeast(0.001f) }
+        .drawWithContent {
+            copy.record(this, layoutDirection, androidx.compose.ui.unit.IntSize(size.width.toInt(), size.height.toInt())) { this@drawWithContent.drawContent() }
+            drawLayer(copy)
+        }, containerColor = Accent.action, contentColor = Accent.onAction) {
         Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(icon, if (expanded) null else text)
             androidx.compose.animation.AnimatedVisibility(

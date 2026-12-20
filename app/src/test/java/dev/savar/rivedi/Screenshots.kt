@@ -1682,8 +1682,12 @@ class Screenshots {
     }
 
     /** 60 fps frames of [act] (plus one before it), as a sheet of whole screens and one close up around [around]. */
-    private fun frameSheets(name: String, around: androidx.compose.ui.geometry.Rect, act: () -> Unit) {
-        val times = listOf(0L, 17L, 33L, 50L, 67L, 83L, 100L, 117L, 133L, 167L, 200L, 233L, 267L, 300L, 333L, 367L, 420L, 500L)
+    private fun frameSheets(
+        name: String,
+        around: androidx.compose.ui.geometry.Rect,
+        times: List<Long> = listOf(0L, 17L, 33L, 50L, 67L, 83L, 100L, 117L, 133L, 167L, 200L, 233L, 267L, 300L, 333L, 367L, 420L, 500L),
+        act: () -> Unit,
+    ) {
         val frames = mutableListOf<Pair<Long, Bitmap>>()
         frames += -1L to compose.onRoot().captureToImage().asAndroidBitmap()
         act()
@@ -1773,6 +1777,79 @@ class Screenshots {
         frameSheets("gallery_under_bar", androidx.compose.ui.geometry.Rect(w * 0.45f, h * 0.68f, w, h)) {
             compose.onRoot().performTouchInput { click(androidx.compose.ui.geometry.Offset(w * 0.69f, h * 0.93f)) }
         }
+        done()
+    }
+
+    // ---------- 1.0.3: the Films | Shows switch apart from the search bar; bottom tiles scroll into view ----------
+
+    /** The switch in each look the owner was shown (1.0.3), in the default dark and in Pure black; Shows in the one in use. */
+    @Test
+    fun watchlistSwitchLooks() {
+        for (look in KindLook.entries) for (black in listOf(false, true)) {
+            big(); WatchlistPrefs.set(ctx, ListSort.ADDED_NEW, ListView.GALLERY)
+            kindLook = look
+            shot("watchlist_switch_${look.name.lowercase()}_${if (black) "black" else "dark"}", black) { RivediRoot(preview = true, startTab = Tab.WATCHLIST) }
+            if (look == KindLook.OUTLINED) {
+                compose.onNode(androidx.compose.ui.test.hasText("Shows")).performTouchInput { click() }
+                compose.mainClock.advanceTimeBy(1_500)
+                capture("watchlist_switch_${look.name.lowercase()}_shows_${if (black) "black" else "dark"}")
+            }
+            WatchlistPrefs.segment = Kind.MOVIE
+            done()
+        }
+        kindLook = KindLook.OUTLINED
+    }
+
+    private val longTimes = (0L..900L step 17L).filterIndexed { i, _ -> i % 2 == 0 || i < 8 }
+
+    /**
+     * 1.0.3 (the owner): a Gallery tile cut off by the tab bar, or partly under the Add button, scrolls up into view
+     * before it opens, as a tile under the search bar already did. 60 fps frames of the tap, the scroll and the open.
+     */
+    @Test
+    fun galleryRevealBottom() {
+        big(); WatchlistPrefs.set(ctx, ListSort.ADDED_NEW, ListView.GALLERY)
+        shot("gallery_reveal_bottom_start_dark") { RivediRoot(preview = true, startTab = Tab.WATCHLIST) }
+        val size = compose.onRoot().fetchSemanticsNode().size
+        val w = size.width.toFloat(); val h = size.height.toFloat()
+        frameSheets("gallery_reveal_bottom", androidx.compose.ui.geometry.Rect(0f, h * 0.5f, w, h), longTimes) {
+            compose.onRoot().performTouchInput { click(androidx.compose.ui.geometry.Offset(w * 0.17f, h * 0.93f)) }
+        }
+        done()
+    }
+
+    /** The same for the tile partly under the Add button (1.0.3). */
+    @Test
+    fun galleryRevealUnderFab() {
+        big(); WatchlistPrefs.set(ctx, ListSort.ADDED_NEW, ListView.GALLERY)
+        shot("gallery_reveal_fab_start_dark") { RivediRoot(preview = true, startTab = Tab.WATCHLIST) }
+        val size = compose.onRoot().fetchSemanticsNode().size
+        val w = size.width.toFloat(); val h = size.height.toFloat()
+        frameSheets("gallery_reveal_fab", androidx.compose.ui.geometry.Rect(w * 0.45f, h * 0.5f, w, h), longTimes) {
+            compose.onRoot().performTouchInput { click(androidx.compose.ui.geometry.Offset(w * 0.83f, h * 0.84f)) }
+        }
+        done()
+    }
+
+    /**
+     * 1.0.3 (the owner): a long-press on a Gallery tile under the Add button. The tile slides out from behind the
+     * button; the button stays sharp, with its shadow, in front of it until the tile is clear, then joins the blur.
+     * 60 fps frames of the lift, then of the close.
+     */
+    @Test
+    fun galleryLiftUnderFab() {
+        big(); WatchlistPrefs.set(ctx, ListSort.ADDED_NEW, ListView.GALLERY)
+        shot("gallery_lift_fab_start_dark") { RivediRoot(preview = true, startTab = Tab.WATCHLIST) }
+        val size = compose.onRoot().fetchSemanticsNode().size
+        val w = size.width.toFloat(); val h = size.height.toFloat()
+        val corner = androidx.compose.ui.geometry.Rect(w * 0.4f, h * 0.45f, w, h)
+        frameSheets("gallery_lift_fab", corner) {
+            compose.onRoot().performTouchInput { longClick(androidx.compose.ui.geometry.Offset(w * 0.83f, h * 0.84f)) }
+        }
+        compose.mainClock.advanceTimeBy(1_000)
+        // A tap on the dimmed screen above everything closes it.
+        frameSheets("gallery_lift_fab_close", corner) { compose.onRoot().performTouchInput { click(androidx.compose.ui.geometry.Offset(w * 0.5f, h * 0.03f)) } }
+        nav().peek = null
         done()
     }
 }

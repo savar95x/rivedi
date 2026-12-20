@@ -1,5 +1,7 @@
 package dev.savar.rivedi
 
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
@@ -237,6 +239,16 @@ internal object PeekClear {
     var header: androidx.compose.ui.layout.LayoutCoordinates? = null
     /** The floating button ([FoldingFab]). */
     var fab: androidx.compose.ui.layout.LayoutCoordinates? = null
+    /** The tab bar ([TabBar]): a list ends at its top. */
+    var tabs: androidx.compose.ui.layout.LayoutCoordinates? = null
+
+    /** The floating button's drawing, recorded each frame, so [PeekLayer] can draw a sharp copy of it in front. */
+    var fabLayer: androidx.compose.ui.graphics.layer.GraphicsLayer? = null
+    /** 1 while a lifted element is still under the floating button: the copy shows and the real one hides (1.0.3). */
+    var fabHeld by androidx.compose.runtime.mutableFloatStateOf(0f)
+
+    /** The tab bar's top edge in root px. */
+    fun tabsTop(): Float? = tabs?.takeIf { it.isAttached }?.positionInRoot()?.y
 
     /** The header's bottom edge in root px: the search bar's bottom while it shows, else the top bar's. */
     fun headerBottom(): Float? {
@@ -347,6 +359,8 @@ private val PEEK_TAB_BAR = 57.dp
 private val PEEK_TOP_BAR = 64.dp
 /** The floating button's corners (Material 3's FAB: 16 dp), for the hole it keeps in the layer. */
 private val FAB_CORNER = 16.dp
+/** How long the floating button takes to join the blur once a lifted element has come out from under it (1.0.3). */
+private const val FAB_HAND_OFF = 120
 
 @Composable
 internal fun PeekLayer(nav: Nav) {
@@ -362,7 +376,7 @@ internal fun PeekLayer(nav: Nav) {
     val motion = spring<Float>(dampingRatio = 1f, stiffness = Spring.StiffnessMedium)
     LaunchedEffect(spec) { p.animateTo(1f, motion) }
     LaunchedEffect(p) { snapshotFlow { p.value }.collect { nav.peekAmount = it.coerceIn(0f, 1f) } }
-    DisposableEffect(spec) { onDispose { nav.peekAmount = 0f } }
+    DisposableEffect(spec) { onDispose { nav.peekAmount = 0f; PeekClear.fabHeld = 0f } }
     fun close(then: (() -> Unit)? = null, collapse: Boolean = false) {
         if (closing) return
         closing = true
@@ -540,6 +554,18 @@ internal fun PeekLayer(nav: Nav) {
                 spec.lifted(spec.shared) { open() }
             }
         }
+        }
+        // 1.0.3 (the owner): the floating button stays as it is, sharp and in front, while the lifted element is still
+        // under it, and only then joins the blur (a 120 ms cross-fade), so it never blurs over a poster coming out from
+        // behind it. Closing, the element slides back under it and it sharpens again.
+        val fabCopy = PeekClear.fabLayer
+        if (fab != null && fabCopy != null) {
+            val over = e.overlaps(fab)
+            val held by androidx.compose.animation.core.animateFloatAsState(if (over) 1f else 0f, tween(FAB_HAND_OFF), label = "fabHeld")
+            androidx.compose.runtime.SideEffect { PeekClear.fabHeld = held }
+            Canvas(Modifier.fillMaxSize().graphicsLayer { alpha = held }) {
+                translate(fab.left, fab.top) { drawLayer(fabCopy) }
+            }
         }
         val gapPx = with(density) { (if (pill) ACTION_PILL_GAP else WINDOW_GAP).toPx() }
         val top = winTop
