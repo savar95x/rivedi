@@ -34,6 +34,7 @@ import androidx.compose.material.icons.rounded.Backup
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.SignalCellularAlt
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material.icons.rounded.CloudSync
 import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.Contrast
@@ -132,6 +133,8 @@ fun SettingsScreen(onBack: (() -> Unit)? = null) {
         Group {
             // Dark only since 0.93.12: Pure black is the one choice left.
             item { SettingSwitch(Icons.Rounded.Contrast, "Pure black", "For OLED screens", ThemePrefs.pureBlack) { ThemePrefs.setPureBlack(ctx, it) } }
+            // 1.0.4, the owner's ask: three light looks for the Watchlist's switch, his to change between.
+            item { KindLookRow() }
         }
 
         SettingsHeading("Voice memos")
@@ -327,6 +330,32 @@ private fun SettingRow(icon: ImageVector, title: String, line: String?, onClick:
         SettingIcon(icon)
         Spacer(Modifier.width(18.dp))
         SettingText(title, line)
+    }
+}
+
+/** How the Watchlist's Films | Shows switch looks (1.0.4): a row naming the look, a short menu of the three. */
+@Composable
+private fun KindLookRow() {
+    val ctx = LocalContext.current
+    remember { WatchlistPrefs.load(ctx) }
+    var open by remember { mutableStateOf(false) }
+    val now = WatchlistPrefs.kindLook
+    Box {
+        SettingRow(Icons.Rounded.SwapHoriz, "Films and Shows switch", now.label) { open = true }
+        androidx.compose.material3.DropdownMenu(
+            open, onDismissRequest = { open = false },
+            shape = RoundedCornerShape(18.dp),
+            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+            offset = androidx.compose.ui.unit.DpOffset(CONTENT_INSET + 40.dp, 0.dp),
+        ) {
+            KindLook.entries.forEach { look ->
+                androidx.compose.material3.DropdownMenuItem(
+                    text = { Text(look.label) },
+                    onClick = { WatchlistPrefs.setKindLook(ctx, look); open = false },
+                    trailingIcon = if (look == now) ({ Icon(Icons.Rounded.Check, contentDescription = "Chosen") }) else null,
+                )
+            }
+        }
     }
 }
 

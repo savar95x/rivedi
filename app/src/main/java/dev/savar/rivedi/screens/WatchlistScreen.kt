@@ -7,9 +7,6 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.LaunchedEffect
 import kotlinx.coroutines.launch
 import androidx.compose.material.icons.rounded.Movie
-import androidx.compose.material.icons.rounded.Tv
-import androidx.compose.material.icons.rounded.LocalMovies
-import androidx.compose.foundation.border
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.foundation.layout.ColumnScope
 import android.content.Context
@@ -64,7 +61,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -112,6 +108,8 @@ object WatchlistPrefs {
         private set
     var view by mutableStateOf(ListView.GALLERY)
         private set
+    /** How the Films | Shows switch looks (1.0.4, Settings → Look). */
+    var kindLook by mutableStateOf(KindLook.SLIM_CHIP)
 
     /**
      * Segments whose list should start at the top when it next appears (0.91): a sort or view changed while it was
@@ -133,6 +131,7 @@ object WatchlistPrefs {
         view = ListView.entries.firstOrNull { it.name == saved } ?: ListView.GALLERY
         if (!moved) p.edit().putBoolean("gallery_default", true).putString("layout", view.name).apply()
         segment = Kind.entries.firstOrNull { it.name == p.getString("segment", null) } ?: Kind.MOVIE
+        kindLook = KindLook.entries.firstOrNull { it.name == p.getString("kind_look", null) } ?: KindLook.SLIM_CHIP
         // The shows' own pair (0.76–0.90) is gone; a removed sort name is saved back as Recently added.
         p.edit().remove("sort_tv").remove("layout_tv").putString("sort", sort.name).apply()
     }
@@ -141,6 +140,13 @@ object WatchlistPrefs {
     fun choose(ctx: Context, k: Kind) {
         segment = k
         ctx.getSharedPreferences("watchlist", Context.MODE_PRIVATE).edit().putString("segment", k.name).apply()
+    }
+
+    /** Sets the Films | Shows switch's look and remembers it (1.0.4). */
+    fun setKindLook(ctx: Context, look: KindLook) {
+        load(ctx)
+        kindLook = look
+        ctx.getSharedPreferences("watchlist", Context.MODE_PRIVATE).edit().putString("kind_look", look.name).apply()
     }
 
     /** Sets the sort and view for both segments; a change sends both lists to the top. */
@@ -415,39 +421,19 @@ internal val KIND_PILL_GAP = 8.dp
 internal val WatchlistTop = QuickBarSpace + KIND_PILL_HEIGHT + 4.dp
 
 /**
- * How the Films | Shows switch looks (1.0.3, the owner: the grey highlight "looks too similar to the search bar"). The
- * search field is a filled grey capsule, so the switch in use has no filled grey shape at all: [OUTLINED_CHIP], the
- * active half in a hairline capsule that slides, each half led by a film or a TV mark. The other two were drawn for the
- * owner to compare (Screenshots.watchlistSwitch*) and aren't used in the app; switching is one line here.
+ * How the Films | Shows switch looks (1.0.4, the owner: 1.0.3's outlined capsule with film and TV marks was "too heavy";
+ * he picked three lighter looks and asked for a setting to change between them: Settings → Look → Films and Shows).
+ * None uses a filled grey shape: that's the search field's (1.0.3, the owner: the grey highlight "looks too similar
+ * to the search bar").
  */
-internal enum class KindLook {
-    /** One hairline outline round both halves, a faint cream fill sliding under the active one. */
-    OUTLINED,
-    /** No outline round the switch: the active half alone sits in a hairline capsule that slides. */
-    OUTLINED_CHIP,
-    /** The app's selected-segment look ([Accent.selected]): the active half filled cream, ink on it. */
-    CREAM_CHIP,
-    /** 1.0.4 drafts, lighter (the owner: 1.0.3's capsule with marks was "too heavy"). Words only, a slimmer, fainter capsule. */
-    SLIM_CHIP,
-    /** Words only, a small cream dot sliding before the active word. */
-    DOT,
-    /** Words only, no mark: the active word lit, the other dim. */
-    PLAIN,
-    /** Second round (the owner: "think more"). The words in the title's serif, like the big "Watchlist". */
-    SERIF,
-    /** Words only, a short hairline between them, like "Films 36 | Shows 9". */
-    DIVIDER,
-    /** The active word a size up, the other small and dim, as a library's section headings. */
-    SIZE,
-    /** No edge at all: a soft cream glow behind the active word. */
-    GLOW,
+internal enum class KindLook(val label: String) {
+    /** A: the active word in a slim hairline capsule (`outlineVariant`, 4 dp inside the switch's height) that slides. */
+    SLIM_CHIP("Slim capsule"),
+    /** B: a small cream dot before the active word, sliding with it. */
+    DOT("Small dot"),
+    /** C: no mark at all: the active word lit, the other dim. */
+    PLAIN("Words only"),
 }
-
-/** The look in use. Tests switch it to draw the others. */
-internal var kindLook = KindLook.OUTLINED_CHIP
-
-/** The faint cream fill under the active half in [KindLook.OUTLINED]. */
-internal const val KIND_FILL_ALPHA = 0.10f
 
 /**
  * How far the active word sits from full `onSurface` toward `onSurfaceVariant` (0.95.32, the owner: at full cream it
@@ -462,13 +448,12 @@ internal val GALLERY_TOP = 12.dp
 internal fun kindName(k: Kind) = if (k == Kind.TV) "Shows" else "Films"
 
 /**
- * Films | Shows (1.0.3, the owner: the 0.95.17–0.95.32 grey highlight looked too much like the search bar above it):
- * a two-way switch, hugging its words, left-aligned under the search field, with no fill: the active half sits in a
- * hairline capsule (muted at 45 %, [KindLook.OUTLINED_CHIP]), each half led by a film or a TV mark, so it reads as
- * "which kind" and never as a second field. The capsule follows the pager pixel for pixel
+ * Films | Shows: a two-way switch, hugging its words, left-aligned under the search field, in one of three light looks
+ * ([KindLook], the owner's setting, 1.0.4). The mark follows the pager pixel for pixel
  * (`currentPage + currentPageOffsetFraction`), so a swipe visibly moves it, and the words cross-fade a dimmed cream
- * ([KIND_WORD_DIM]) / muted with it. Both halves are the same width. No coral (that stays on the tab bar), no ripple
- * (the capsule is the feedback), never focusable. Tap a word or swipe the pages.
+ * ([KIND_WORD_DIM]) / muted with it. Both halves are the same width. No coral (that stays on the tab bar), no ripple,
+ * never focusable. Tap a word or swipe the pages. 0.95.17–0.95.32 had a grey highlight, 1.0.3 an outlined capsule with
+ * film and TV marks: both rejected.
  */
 @Composable
 private fun KindPill(
@@ -478,75 +463,36 @@ private fun KindPill(
     onTap: (Int) -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
-    val look = kindLook
-    val cream = look == KindLook.CREAM_CHIP
+    val look = WatchlistPrefs.kindLook
     val line = scheme.outlineVariant
-    val chipLine = scheme.onSurfaceVariant.copy(alpha = 0.45f)
-    val fill = if (cream) Accent.selected else scheme.onSurface.copy(alpha = KIND_FILL_ALPHA)
-    val onWord = if (cream) Accent.onSelected
-    else androidx.compose.ui.graphics.lerp(scheme.onSurface, scheme.onSurfaceVariant, KIND_WORD_DIM)
-    val inset = if (look == KindLook.OUTLINED) 3.dp else 0.dp
-    val marks = look == KindLook.OUTLINED || look == KindLook.OUTLINED_CHIP || look == KindLook.CREAM_CHIP
     val dot = scheme.onSurface.copy(alpha = 0.8f)
+    val onWord = androidx.compose.ui.graphics.lerp(scheme.onSurface, scheme.onSurfaceVariant, KIND_WORD_DIM)
+    // Without a mark the inactive word steps further back, so the two still differ at a glance.
+    val offWord = if (look == KindLook.PLAIN) scheme.onSurfaceVariant.copy(alpha = 0.7f) else scheme.onSurfaceVariant
     Row(
         Modifier.height(KIND_PILL_HEIGHT)
             .width(androidx.compose.foundation.layout.IntrinsicSize.Max)
-            .then(
-                if (look == KindLook.OUTLINED) Modifier.border(1.dp, line, androidx.compose.foundation.shape.CircleShape)
-                else Modifier,
-            )
-            .padding(inset)
             .drawBehind {
                 // One segment's width; the active half's mark slides by it as the pages move.
                 val seg = size.width / kinds.size
                 val f = (pager.currentPage + pager.currentPageOffsetFraction).coerceIn(0f, (kinds.size - 1).toFloat())
-                if (look == KindLook.SLIM_CHIP) {
-                    val w = 1.dp.toPx()
-                    val v = 4.dp.toPx()
-                    drawRoundRect(
-                        line,
-                        topLeft = androidx.compose.ui.geometry.Offset(seg * f + w / 2f, v),
-                        size = androidx.compose.ui.geometry.Size(seg - w, size.height - 2 * v),
-                        cornerRadius = androidx.compose.ui.geometry.CornerRadius((size.height - 2 * v) / 2f),
-                        style = androidx.compose.ui.graphics.drawscope.Stroke(w),
+                when (look) {
+                    KindLook.SLIM_CHIP -> {
+                        val w = 1.dp.toPx()
+                        val v = 4.dp.toPx()
+                        drawRoundRect(
+                            line,
+                            topLeft = androidx.compose.ui.geometry.Offset(seg * f + w / 2f, v),
+                            size = androidx.compose.ui.geometry.Size(seg - w, size.height - 2 * v),
+                            cornerRadius = androidx.compose.ui.geometry.CornerRadius((size.height - 2 * v) / 2f),
+                            style = androidx.compose.ui.graphics.drawscope.Stroke(w),
+                        )
+                    }
+                    KindLook.DOT -> drawCircle(
+                        dot, radius = 2.5.dp.toPx(),
+                        center = androidx.compose.ui.geometry.Offset(seg * f + 6.dp.toPx(), size.height / 2f),
                     )
-                } else if (look == KindLook.DOT) {
-                    drawCircle(dot, radius = 2.5.dp.toPx(), center = androidx.compose.ui.geometry.Offset(seg * f + 6.dp.toPx(), size.height / 2f))
-                } else if (look == KindLook.DIVIDER) {
-                    val h = 12.dp.toPx()
-                    drawLine(line.copy(alpha = 1f), androidx.compose.ui.geometry.Offset(seg, (size.height - h) / 2f), androidx.compose.ui.geometry.Offset(seg, (size.height + h) / 2f), strokeWidth = 1.dp.toPx())
-                } else if (look == KindLook.GLOW) {
-                    // An oval of light inside the switch's own height, so it never washes over the search field.
-                    val c = androidx.compose.ui.geometry.Offset(seg * f + seg / 2f, size.height / 2f)
-                    drawOval(
-                        androidx.compose.ui.graphics.Brush.radialGradient(
-                            0f to scheme.onSurface.copy(alpha = 0.16f),
-                            1f to androidx.compose.ui.graphics.Color.Transparent,
-                            center = c, radius = seg * 0.55f,
-                        ),
-                        topLeft = androidx.compose.ui.geometry.Offset(seg * f, 0f),
-                        size = androidx.compose.ui.geometry.Size(seg, size.height),
-                    )
-                } else if (look == KindLook.SERIF || look == KindLook.SIZE) {
-                    // No mark: the type says which.
-                } else if (look == KindLook.PLAIN) {
-                    // No mark: the words alone say which.
-                } else if (look == KindLook.OUTLINED_CHIP) {
-                    val w = 1.dp.toPx()
-                    drawRoundRect(
-                        chipLine,
-                        topLeft = androidx.compose.ui.geometry.Offset(seg * f + w / 2f, w / 2f),
-                        size = androidx.compose.ui.geometry.Size(seg - w, size.height - w),
-                        cornerRadius = androidx.compose.ui.geometry.CornerRadius(size.height / 2f),
-                        style = androidx.compose.ui.graphics.drawscope.Stroke(w),
-                    )
-                } else {
-                    drawRoundRect(
-                        fill,
-                        topLeft = androidx.compose.ui.geometry.Offset(seg * f, 0f),
-                        size = androidx.compose.ui.geometry.Size(seg, size.height),
-                        cornerRadius = androidx.compose.ui.geometry.CornerRadius(size.height / 2f),
-                    )
+                    KindLook.PLAIN -> Unit
                 }
             },
         verticalAlignment = Alignment.CenterVertically,
@@ -555,8 +501,7 @@ private fun KindPill(
             // How far this word is from the swipe: 0 = active, 1 = the other one.
             val away = { kotlin.math.abs(pager.currentPage + pager.currentPageOffsetFraction - i).coerceIn(0f, 1f) }
             val isOn by remember { derivedStateOf { pager.currentPage == i } }
-            val off = if (marks) scheme.onSurfaceVariant else scheme.onSurfaceVariant.copy(alpha = 0.7f)
-            val ink = androidx.compose.ui.graphics.lerp(onWord, off, away())
+            val ink = androidx.compose.ui.graphics.lerp(onWord, offWord, away())
             Row(
                 Modifier.weight(1f).fillMaxHeight().focusProperties { canFocus = false }
                     .clickable(
@@ -567,49 +512,18 @@ private fun KindPill(
                     ) { onTap(i) }
                     .semantics { selected = isOn }
                     .padding(
-                        start = when (look) {
-                            KindLook.DOT -> 14.dp
-                            KindLook.PLAIN, KindLook.SERIF, KindLook.SIZE -> if (i == 0) 2.dp else 10.dp
-                            KindLook.DIVIDER -> if (i == 0) 2.dp else 14.dp
-                            else -> 12.dp
-                        },
-                        end = when (look) {
-                            KindLook.PLAIN, KindLook.DOT, KindLook.SERIF -> 8.dp
-                            KindLook.SIZE -> 16.dp
-                            KindLook.DIVIDER -> 14.dp
-                            KindLook.SLIM_CHIP, KindLook.GLOW -> 12.dp
-                            else -> 14.dp
-                        },
+                        start = when (look) { KindLook.SLIM_CHIP -> 12.dp; KindLook.DOT -> 14.dp; KindLook.PLAIN -> if (i == 0) 2.dp else 10.dp },
+                        end = if (look == KindLook.SLIM_CHIP) 12.dp else 8.dp,
                     ),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
             ) {
-                if (marks) {
-                    Icon(
-                        if (k == Kind.TV) Icons.Rounded.Tv else Icons.Rounded.LocalMovies,
-                        null,
-                        tint = ink,
-                        modifier = Modifier.size(15.dp),
-                    )
-                    Spacer(Modifier.width(6.dp))
-                }
-                val wordStyle = if (look == KindLook.SERIF) SubtextStyle.copy(fontFamily = QuoteFont, fontSize = 18.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Normal)
-                else SubtextStyle
-                Text(
-                    kindName(k), style = wordStyle, color = ink, maxLines = 1,
-                    modifier = if (look == KindLook.SIZE) Modifier.graphicsLayer {
-                        val g = 1f + 0.22f * (1f - away())
-                        scaleX = g; scaleY = g
-                        transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0.5f)
-                    } else Modifier,
-                )
-                if (look == KindLook.SIZE) Spacer(Modifier.width(12.dp * (1f - away())))
+                Text(kindName(k), style = SubtextStyle, color = ink, maxLines = 1)
                 Spacer(Modifier.width(6.dp))
                 Text(
                     (counts[k] ?: 0).toString(),
                     style = SubtextCountStyle,
-                    color = if (cream) androidx.compose.ui.graphics.lerp(Accent.onSelected.copy(alpha = 0.7f), scheme.onSurfaceVariant.copy(alpha = 0.55f), away())
-                    else scheme.onSurfaceVariant.copy(alpha = 0.75f - 0.2f * away()),
+                    color = scheme.onSurfaceVariant.copy(alpha = 0.75f - 0.2f * away()),
                     maxLines = 1,
                 )
             }

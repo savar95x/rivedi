@@ -1782,36 +1782,36 @@ class Screenshots {
 
     // ---------- 1.0.3: the Films | Shows switch apart from the search bar; bottom tiles scroll into view ----------
 
-    /** The switch in one look (1.0.3), Shows too for the one in use. One render per test (Compose allows one). */
+    /** The switch in each of its three looks (1.0.4, Settings → Look), in Pure black and dark; Shows too. One render per test. */
     private fun switchLook(look: KindLook, black: Boolean) {
         big(); WatchlistPrefs.set(ctx, ListSort.ADDED_NEW, ListView.GALLERY)
-        kindLook = look
+        WatchlistPrefs.kindLook = look
         val name = "watchlist_switch_${look.name.lowercase()}_${if (black) "black" else "dark"}"
         try {
             shot(name, black) { RivediRoot(preview = true, startTab = Tab.WATCHLIST) }
-            if (look == KindLook.OUTLINED_CHIP) {
-                compose.onNode(androidx.compose.ui.test.hasText("Shows")).performTouchInput { click() }
-                compose.mainClock.advanceTimeBy(1_500)
-                capture("${name}_shows")
-            }
+            compose.onNode(androidx.compose.ui.test.hasText("Shows")).performTouchInput { click() }
+            compose.mainClock.advanceTimeBy(1_500)
+            capture("${name}_shows")
         } finally {
-            kindLook = KindLook.OUTLINED_CHIP; WatchlistPrefs.segment = Kind.MOVIE; done()
+            WatchlistPrefs.kindLook = KindLook.SLIM_CHIP; WatchlistPrefs.segment = Kind.MOVIE; done()
         }
     }
 
-    @Test fun watchlistSwitchOutlinedDark() = switchLook(KindLook.OUTLINED, false)
-    @Test fun watchlistSwitchOutlinedBlack() = switchLook(KindLook.OUTLINED, true)
-    @Test fun watchlistSwitchChipDark() = switchLook(KindLook.OUTLINED_CHIP, false)
-    @Test fun watchlistSwitchChipBlack() = switchLook(KindLook.OUTLINED_CHIP, true)
-    @Test fun watchlistSwitchCreamDark() = switchLook(KindLook.CREAM_CHIP, false)
-    @Test fun watchlistSwitchCreamBlack() = switchLook(KindLook.CREAM_CHIP, true)
+    /** Settings → Look → Films and Shows switch, its menu open (1.0.4). */
+    @Test fun settingsKindLookMenu() {
+        Fixtures.seed()
+        shot("settings_kind_look_dark", black = true) { RivediRoot(preview = true, startRoute = Route.SettingsPage) }
+        compose.onNode(androidx.compose.ui.test.hasText("Films and Shows switch")).performTouchInput { click() }
+        compose.mainClock.advanceTimeBy(1_000)
+        capture("settings_kind_look_menu_dark")
+    }
+
     @Test fun watchlistSwitchSlimBlack() = switchLook(KindLook.SLIM_CHIP, true)
+    @Test fun watchlistSwitchSlimDark() = switchLook(KindLook.SLIM_CHIP, false)
     @Test fun watchlistSwitchDotBlack() = switchLook(KindLook.DOT, true)
+    @Test fun watchlistSwitchDotDark() = switchLook(KindLook.DOT, false)
     @Test fun watchlistSwitchPlainBlack() = switchLook(KindLook.PLAIN, true)
-    @Test fun watchlistSwitchSerifBlack() = switchLook(KindLook.SERIF, true)
-    @Test fun watchlistSwitchDividerBlack() = switchLook(KindLook.DIVIDER, true)
-    @Test fun watchlistSwitchSizeBlack() = switchLook(KindLook.SIZE, true)
-    @Test fun watchlistSwitchGlowBlack() = switchLook(KindLook.GLOW, true)
+    @Test fun watchlistSwitchPlainDark() = switchLook(KindLook.PLAIN, false)
 
     private val longTimes = (0L..900L step 17L).filterIndexed { i, _ -> i % 2 == 0 || i < 8 }
 

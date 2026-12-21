@@ -283,7 +283,7 @@ Settings and "Add past watches" live in the ⋮ (`TabMenu`) on each tab.
 **Settings** (`SettingsScreen.kt`, 0.52; 0.94.36 in the Diary's look): serif title, headings as the Diary's months
 (`SettingsHeading`: labelLarge, cream, sentence case, at `CONTENT_INSET`; not `Group`'s grey caps), rows local to the
 screen (`SettingRow` / `SettingSwitch`: plain muted 22 dp icon, no `RowIcon` circle, titleMedium over a muted
-bodyMedium line, no chevron), no coral. Look (Pure black only, since 0.93.12: the app is dark only) · Voice memos
+bodyMedium line, no chevron), no coral. Look (Pure black, since 0.93.12 the app is dark only; and the Watchlist's Films and Shows switch, 1.0.4) · Voice memos
 (Transcription language → `Route.LanguagePage`, each language with its `SpeechSupport` status) · Sync (Drive; **`DriveRow`, 0.94.80, the owner's ask (three stacked lines looked cluttered):** the row's one line is the account (or Off / a connect error), then the split switch; while on, a slim strip under it aligned with the text, after an inset hairline: the sync state left ("Synced 2 min ago", Syncing… with the Sync icon turning, Waiting for Wi-Fi, Paused, an error), the space right ("4.6 MB · 26 memos"); 0.95.1: the state never wraps (only an error may take two lines); keep every row's description one line. The space Rivedi takes there ("4.6 MB · 26 voice memos", `Drive.measure`, 0.94.42: sums the app folder's file sizes, remembered in prefs, refreshed on opening Settings; its own "Space in your Drive" row was folded in in 0.94.69, the owner's ask; 0.94.76: a split switch, tapping the row syncs now and the space is measured again after every sync); **Use
 mobile data** = `Net.mobileData` in Http.kt, governing Drive sync and the IMDb file) · Your data (Back up, Restore,
 Export, each saying what it makes) · About (version/updates, **What's new** = `ChangelogPage`, 0.94.42: `Changelog.parse` (logic/Changelog.kt, tested) over CHANGELOG.md, which `changelogAsset` in app/build.gradle.kts copies into the APK's assets, so keep CHANGELOG.md's `## [x.y.z] - date` + `- ` bullet shape; source, the privacy line, data
@@ -351,15 +351,17 @@ hours, top rated with poster, hot take, grew on me, most-used word. No review te
 swipe; back in 0.95.25 after the owner tried it floating over the lists in 0.95.22–0.95.24, with no band, a
 see-through band, then a 4 dp gap, and asked for this one again: don't float it).** `KindPill` sits under the search field inside the `QuickReturnBar` (`KIND_PILL_GAP` 8 dp under it,
 `KIND_PILL_HEIGHT` 32 dp), so both pages share one copy: it comes back with the bar on a scroll up and hides with it.
-Hugging its words, left under the field's start, two equal halves, each a film or TV mark (`LocalMovies` / `Tv`, 15 dp),
-the word and its count ("Films 79" / "Shows 15", `SubtextStyle` words, `SubtextCountStyle` counts; while searching, the
-matching counts). **1.0.3, the owner: the grey highlight "looks too similar to the search bar", so no filled grey
-shape at all:** the active half sits in a hairline capsule (`onSurfaceVariant` at 45 %, `KindLook.OUTLINED_CHIP`) that
+Hugging its words, left under the field's start, two equal halves, the word and its count ("Films 79" / "Shows 15",
+`SubtextStyle` words, `SubtextCountStyle` counts; while searching, the matching counts), no icons. **Three looks, the
+owner's setting (1.0.4, Settings → Look → Films and Shows switch, `WatchlistPrefs.kindLook`, pref `kind_look`):**
+`SLIM_CHIP` (default: a slim `outlineVariant` hairline capsule round the active half, 4 dp inside the switch's height),
+`DOT` (a 2.5 dp cream dot before the active word) and `PLAIN` (no mark: the inactive word at 70 % of muted). The mark
 follows the pager pixel for pixel (`currentPage + currentPageOffsetFraction`), the words cross-fading a dimmed cream
-(`KIND_WORD_DIM`, 0.95.32) / muted with it. Two other looks were drawn for him (`KindLook.OUTLINED`: an outline round
-both halves with a faint cream fill; `CREAM_CHIP`: the active half filled cream); one line switches. Earlier: a
-`surfaceContainer` track (0.95.17–0.95.25), a grey `surfaceContainerHighest` thumb (0.95.26–0.95.32), a thin line
-(0.95.30, rejected). No coral, no ripple, never
+(`KIND_WORD_DIM`, 0.95.32) / muted with it. **Never a filled grey shape: that's the search field's** (1.0.3, the owner:
+the grey highlight "looks too similar to the search bar"). Rejected: a `surfaceContainer` track (0.95.17–0.95.25), a
+grey `surfaceContainerHighest` thumb (0.95.26–0.95.32), a thin line (0.95.30), 1.0.3's outlined capsule with film and TV
+marks ("too heavy"); also drawn for him and not picked: serif words, a hairline between, the active word a size up, a
+soft glow. No coral, no ripple, never
 focusable. **0.94.17–0.95.16 drew a quiet line of text per page that scrolled with each list (0.94.32's per-page
 copies):** swiping from a scrolled page to one at its top, the other's line slid in at another height, from behind the
 posters (the owner, 0.95.17); don't put the switch back into the pages. (0.94.9–0.94.16 underlined pinned tabs,
