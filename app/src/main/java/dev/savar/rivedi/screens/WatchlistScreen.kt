@@ -426,7 +426,7 @@ internal val WatchlistTop = QuickBarSpace + KIND_PILL_HEIGHT + 4.dp
  * None uses a filled grey shape: that's the search field's (1.0.3, the owner: the grey highlight "looks too similar
  * to the search bar").
  */
-internal enum class KindLook(val label: String) {
+enum class KindLook(val label: String) {
     /** A: the active word in a slim hairline capsule (`outlineVariant`, 4 dp inside the switch's height) that slides. */
     SLIM_CHIP("Slim capsule"),
     /** B: a small cream dot before the active word, sliding with it. */
