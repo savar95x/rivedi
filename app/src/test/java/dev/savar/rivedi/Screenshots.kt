@@ -1808,6 +1808,10 @@ class Screenshots {
     @Test fun watchlistSwitchSlimBlack() = switchLook(KindLook.SLIM_CHIP, true)
     @Test fun watchlistSwitchDotBlack() = switchLook(KindLook.DOT, true)
     @Test fun watchlistSwitchPlainBlack() = switchLook(KindLook.PLAIN, true)
+    @Test fun watchlistSwitchSerifBlack() = switchLook(KindLook.SERIF, true)
+    @Test fun watchlistSwitchDividerBlack() = switchLook(KindLook.DIVIDER, true)
+    @Test fun watchlistSwitchSizeBlack() = switchLook(KindLook.SIZE, true)
+    @Test fun watchlistSwitchGlowBlack() = switchLook(KindLook.GLOW, true)
 
     private val longTimes = (0L..900L step 17L).filterIndexed { i, _ -> i % 2 == 0 || i < 8 }
 

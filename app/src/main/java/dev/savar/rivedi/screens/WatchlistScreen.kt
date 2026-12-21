@@ -64,6 +64,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -432,6 +433,14 @@ internal enum class KindLook {
     DOT,
     /** Words only, no mark: the active word lit, the other dim. */
     PLAIN,
+    /** Second round (the owner: "think more"). The words in the title's serif, like the big "Watchlist". */
+    SERIF,
+    /** Words only, a short hairline between them, like "Films 36 | Shows 9". */
+    DIVIDER,
+    /** The active word a size up, the other small and dim, as a library's section headings. */
+    SIZE,
+    /** No edge at all: a soft cream glow behind the active word. */
+    GLOW,
 }
 
 /** The look in use. Tests switch it to draw the others. */
@@ -503,6 +512,21 @@ private fun KindPill(
                     )
                 } else if (look == KindLook.DOT) {
                     drawCircle(dot, radius = 2.5.dp.toPx(), center = androidx.compose.ui.geometry.Offset(seg * f + 6.dp.toPx(), size.height / 2f))
+                } else if (look == KindLook.DIVIDER) {
+                    val h = 12.dp.toPx()
+                    drawLine(line.copy(alpha = 1f), androidx.compose.ui.geometry.Offset(seg, (size.height - h) / 2f), androidx.compose.ui.geometry.Offset(seg, (size.height + h) / 2f), strokeWidth = 1.dp.toPx())
+                } else if (look == KindLook.GLOW) {
+                    val c = androidx.compose.ui.geometry.Offset(seg * f + seg / 2f, size.height / 2f)
+                    drawCircle(
+                        androidx.compose.ui.graphics.Brush.radialGradient(
+                            0f to scheme.onSurface.copy(alpha = 0.13f),
+                            1f to androidx.compose.ui.graphics.Color.Transparent,
+                            center = c, radius = seg * 0.6f,
+                        ),
+                        radius = seg * 0.6f, center = c,
+                    )
+                } else if (look == KindLook.SERIF || look == KindLook.SIZE) {
+                    // No mark: the type says which.
                 } else if (look == KindLook.PLAIN) {
                     // No mark: the words alone say which.
                 } else if (look == KindLook.OUTLINED_CHIP) {
@@ -541,8 +565,19 @@ private fun KindPill(
                     ) { onTap(i) }
                     .semantics { selected = isOn }
                     .padding(
-                        start = when (look) { KindLook.DOT -> 14.dp; KindLook.PLAIN -> if (i == 0) 2.dp else 10.dp; else -> 12.dp },
-                        end = when (look) { KindLook.PLAIN, KindLook.DOT -> 8.dp; KindLook.SLIM_CHIP -> 12.dp; else -> 14.dp },
+                        start = when (look) {
+                            KindLook.DOT -> 14.dp
+                            KindLook.PLAIN, KindLook.SERIF, KindLook.SIZE -> if (i == 0) 2.dp else 10.dp
+                            KindLook.DIVIDER -> if (i == 0) 2.dp else 14.dp
+                            else -> 12.dp
+                        },
+                        end = when (look) {
+                            KindLook.PLAIN, KindLook.DOT, KindLook.SERIF -> 8.dp
+                            KindLook.SIZE -> 16.dp
+                            KindLook.DIVIDER -> 14.dp
+                            KindLook.SLIM_CHIP, KindLook.GLOW -> 12.dp
+                            else -> 14.dp
+                        },
                     ),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
@@ -556,7 +591,17 @@ private fun KindPill(
                     )
                     Spacer(Modifier.width(6.dp))
                 }
-                Text(kindName(k), style = SubtextStyle, color = ink, maxLines = 1)
+                val wordStyle = if (look == KindLook.SERIF) SubtextStyle.copy(fontFamily = QuoteFont, fontSize = 18.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Normal)
+                else SubtextStyle
+                Text(
+                    kindName(k), style = wordStyle, color = ink, maxLines = 1,
+                    modifier = if (look == KindLook.SIZE) Modifier.graphicsLayer {
+                        val g = 1f + 0.22f * (1f - away())
+                        scaleX = g; scaleY = g
+                        transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0.5f)
+                    } else Modifier,
+                )
+                if (look == KindLook.SIZE) Spacer(Modifier.width(12.dp))
                 Spacer(Modifier.width(6.dp))
                 Text(
                     (counts[k] ?: 0).toString(),
