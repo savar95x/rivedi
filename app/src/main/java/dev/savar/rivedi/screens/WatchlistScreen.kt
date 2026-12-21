@@ -426,6 +426,12 @@ internal enum class KindLook {
     OUTLINED_CHIP,
     /** The app's selected-segment look ([Accent.selected]): the active half filled cream, ink on it. */
     CREAM_CHIP,
+    /** 1.0.4 drafts, lighter (the owner: 1.0.3's capsule with marks was "too heavy"). Words only, a slimmer, fainter capsule. */
+    SLIM_CHIP,
+    /** Words only, a small cream dot sliding before the active word. */
+    DOT,
+    /** Words only, no mark: the active word lit, the other dim. */
+    PLAIN,
 }
 
 /** The look in use. Tests switch it to draw the others. */
@@ -471,6 +477,8 @@ private fun KindPill(
     val onWord = if (cream) Accent.onSelected
     else androidx.compose.ui.graphics.lerp(scheme.onSurface, scheme.onSurfaceVariant, KIND_WORD_DIM)
     val inset = if (look == KindLook.OUTLINED) 3.dp else 0.dp
+    val marks = look == KindLook.OUTLINED || look == KindLook.OUTLINED_CHIP || look == KindLook.CREAM_CHIP
+    val dot = scheme.onSurface.copy(alpha = 0.8f)
     Row(
         Modifier.height(KIND_PILL_HEIGHT)
             .width(androidx.compose.foundation.layout.IntrinsicSize.Max)
@@ -483,7 +491,21 @@ private fun KindPill(
                 // One segment's width; the active half's mark slides by it as the pages move.
                 val seg = size.width / kinds.size
                 val f = (pager.currentPage + pager.currentPageOffsetFraction).coerceIn(0f, (kinds.size - 1).toFloat())
-                if (look == KindLook.OUTLINED_CHIP) {
+                if (look == KindLook.SLIM_CHIP) {
+                    val w = 1.dp.toPx()
+                    val v = 4.dp.toPx()
+                    drawRoundRect(
+                        line,
+                        topLeft = androidx.compose.ui.geometry.Offset(seg * f + w / 2f, v),
+                        size = androidx.compose.ui.geometry.Size(seg - w, size.height - 2 * v),
+                        cornerRadius = androidx.compose.ui.geometry.CornerRadius((size.height - 2 * v) / 2f),
+                        style = androidx.compose.ui.graphics.drawscope.Stroke(w),
+                    )
+                } else if (look == KindLook.DOT) {
+                    drawCircle(dot, radius = 2.5.dp.toPx(), center = androidx.compose.ui.geometry.Offset(seg * f + 6.dp.toPx(), size.height / 2f))
+                } else if (look == KindLook.PLAIN) {
+                    // No mark: the words alone say which.
+                } else if (look == KindLook.OUTLINED_CHIP) {
                     val w = 1.dp.toPx()
                     drawRoundRect(
                         chipLine,
@@ -507,7 +529,8 @@ private fun KindPill(
             // How far this word is from the swipe: 0 = active, 1 = the other one.
             val away = { kotlin.math.abs(pager.currentPage + pager.currentPageOffsetFraction - i).coerceIn(0f, 1f) }
             val isOn by remember { derivedStateOf { pager.currentPage == i } }
-            val ink = androidx.compose.ui.graphics.lerp(onWord, scheme.onSurfaceVariant, away())
+            val off = if (marks) scheme.onSurfaceVariant else scheme.onSurfaceVariant.copy(alpha = 0.7f)
+            val ink = androidx.compose.ui.graphics.lerp(onWord, off, away())
             Row(
                 Modifier.weight(1f).fillMaxHeight().focusProperties { canFocus = false }
                     .clickable(
@@ -517,17 +540,22 @@ private fun KindPill(
                         onClickLabel = kindName(k),
                     ) { onTap(i) }
                     .semantics { selected = isOn }
-                    .padding(start = 12.dp, end = 14.dp),
+                    .padding(
+                        start = when (look) { KindLook.DOT -> 14.dp; KindLook.PLAIN -> if (i == 0) 2.dp else 10.dp; else -> 12.dp },
+                        end = when (look) { KindLook.PLAIN, KindLook.DOT -> 8.dp; KindLook.SLIM_CHIP -> 12.dp; else -> 14.dp },
+                    ),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
             ) {
-                Icon(
-                    if (k == Kind.TV) Icons.Rounded.Tv else Icons.Rounded.LocalMovies,
-                    null,
-                    tint = ink,
-                    modifier = Modifier.size(15.dp),
-                )
-                Spacer(Modifier.width(6.dp))
+                if (marks) {
+                    Icon(
+                        if (k == Kind.TV) Icons.Rounded.Tv else Icons.Rounded.LocalMovies,
+                        null,
+                        tint = ink,
+                        modifier = Modifier.size(15.dp),
+                    )
+                    Spacer(Modifier.width(6.dp))
+                }
                 Text(kindName(k), style = SubtextStyle, color = ink, maxLines = 1)
                 Spacer(Modifier.width(6.dp))
                 Text(
