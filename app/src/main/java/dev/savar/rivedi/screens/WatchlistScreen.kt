@@ -516,14 +516,16 @@ private fun KindPill(
                     val h = 12.dp.toPx()
                     drawLine(line.copy(alpha = 1f), androidx.compose.ui.geometry.Offset(seg, (size.height - h) / 2f), androidx.compose.ui.geometry.Offset(seg, (size.height + h) / 2f), strokeWidth = 1.dp.toPx())
                 } else if (look == KindLook.GLOW) {
+                    // An oval of light inside the switch's own height, so it never washes over the search field.
                     val c = androidx.compose.ui.geometry.Offset(seg * f + seg / 2f, size.height / 2f)
-                    drawCircle(
+                    drawOval(
                         androidx.compose.ui.graphics.Brush.radialGradient(
-                            0f to scheme.onSurface.copy(alpha = 0.13f),
+                            0f to scheme.onSurface.copy(alpha = 0.16f),
                             1f to androidx.compose.ui.graphics.Color.Transparent,
-                            center = c, radius = seg * 0.6f,
+                            center = c, radius = seg * 0.55f,
                         ),
-                        radius = seg * 0.6f, center = c,
+                        topLeft = androidx.compose.ui.geometry.Offset(seg * f, 0f),
+                        size = androidx.compose.ui.geometry.Size(seg, size.height),
                     )
                 } else if (look == KindLook.SERIF || look == KindLook.SIZE) {
                     // No mark: the type says which.
@@ -601,7 +603,7 @@ private fun KindPill(
                         transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0.5f)
                     } else Modifier,
                 )
-                if (look == KindLook.SIZE) Spacer(Modifier.width(12.dp))
+                if (look == KindLook.SIZE) Spacer(Modifier.width(12.dp * (1f - away())))
                 Spacer(Modifier.width(6.dp))
                 Text(
                     (counts[k] ?: 0).toString(),
