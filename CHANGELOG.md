@@ -1,5 +1,8 @@
 # Changelog
 
+## [1.0.4] - 2026-12-21
+- Watchlist: the Films | Shows switch is lighter, with no icons, and you choose its look in Settings → Look → Films and Shows switch: Slim capsule (a thin outline round the list you're on, the default), Small dot (a dot before it), or Words only (the list you're on lit, the other dim).
+
 ## [1.0.3] - 2026-12-20
 - Share pages, rebuilt. The card now fills the screen on its own colours. Swipe it or tap a thumbnail for another look, choose what's on it from one line of toggles, and share from the bar at the bottom.
 - Share with friends has two new looks: Lobby card, with the poster beside the film's details and the ratings underneath, and a new Admit two ticket.
