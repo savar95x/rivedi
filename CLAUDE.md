@@ -283,7 +283,7 @@ Settings and "Add past watches" live in the ⋮ (`TabMenu`) on each tab.
 **Settings** (`SettingsScreen.kt`, 0.52; 0.94.36 in the Diary's look): serif title, headings as the Diary's months
 (`SettingsHeading`: labelLarge, cream, sentence case, at `CONTENT_INSET`; not `Group`'s grey caps), rows local to the
 screen (`SettingRow` / `SettingSwitch`: plain muted 22 dp icon, no `RowIcon` circle, titleMedium over a muted
-bodyMedium line, no chevron), no coral. Look (Pure black, since 0.93.12 the app is dark only; ) · Voice memos
+bodyMedium line, no chevron), no coral. Look (Pure black, since 0.93.12 the app is dark only) · Voice memos
 (Transcription language → `Route.LanguagePage`, each language with its `SpeechSupport` status) · Sync (Drive; **`DriveRow`, 0.94.80, the owner's ask (three stacked lines looked cluttered):** the row's one line is the account (or Off / a connect error), then the split switch; while on, a slim strip under it aligned with the text, after an inset hairline: the sync state left ("Synced 2 min ago", Syncing… with the Sync icon turning, Waiting for Wi-Fi, Paused, an error), the space right ("4.6 MB · 26 memos"); 0.95.1: the state never wraps (only an error may take two lines); keep every row's description one line. The space Rivedi takes there ("4.6 MB · 26 voice memos", `Drive.measure`, 0.94.42: sums the app folder's file sizes, remembered in prefs, refreshed on opening Settings; its own "Space in your Drive" row was folded in in 0.94.69, the owner's ask; 0.94.76: a split switch, tapping the row syncs now and the space is measured again after every sync); **Use
 mobile data** = `Net.mobileData` in Http.kt, governing Drive sync and the IMDb file) · Your data (Back up, Restore,
 Export, each saying what it makes) · About (version/updates, **What's new** = `ChangelogPage`, 0.94.42: `Changelog.parse` (logic/Changelog.kt, tested) over CHANGELOG.md, which `changelogAsset` in app/build.gradle.kts copies into the APK's assets, so keep CHANGELOG.md's `## [x.y.z] - date` + `- ` bullet shape; source, the privacy line, data
@@ -349,9 +349,9 @@ hours, top rated with poster, hot take, grew on me, most-used word. No review te
 **Watchlist** (`WatchlistScreen.kt`) = a herd that only grows. Pinned titles first (long-press: the window's Pin / Log / Remove).
 **Films | Shows is one switch in the search bar (0.95.17, the owner's idea: "a pill that is just there", tap or
 swipe; back in 0.95.25 after the owner tried it floating over the lists in 0.95.22–0.95.24, with no band, a
-see-through band, then a 4 dp gap, and asked for this one again: don't float it).** `KindPill` sits under the search field inside the `QuickReturnBar` (`KIND_PILL_GAP` 8 dp under it,
-`KIND_PILL_HEIGHT` 32 dp), so both pages share one copy: it comes back with the bar on a scroll up and hides with it.
-Left-aligned with the title, the word and its count ("Films 79" / "Shows 15",
+see-through band, then a 4 dp gap, and asked for this one again: don't float it).** `KindPill` sits under the search field inside the `QuickReturnBar` (`KIND_PILL_GAP` 4 dp under it,
+`KIND_PILL_HEIGHT` 44 dp), so both pages share one copy: it comes back with the bar on a scroll up and hides with it.
+**Traditional full-width tabs since 1.0.6 (the owner: "use the whole width"):** two equal halves, a hairline from screen edge to edge as the bar's bottom (`QuickReturnBar(bottom = 0.dp)`, so lists slide straight under it); centred in each half, the word and its count ("Films 79" / "Shows 15",
 `SubtextStyle` words, `SubtextCountStyle` counts; while searching, the matching counts), no icons. **A coral bar under the open
 word (1.0.5, the owner's pick, Play Store style):** 3 dp, round on top, as wide as the word and its count, at the
 switch's foot. It is the app's one sliding mark, on the one pair you can swipe between; don't give the tab bar a mark
@@ -372,7 +372,7 @@ switch (the bar draws its title twice; only the titleLarge one takes it). A `Hor
 its own kept scroll position (0.94.14: as a swipe starts with the header slid away, the other page, if nearer its top
 than the hidden height, scrolls to line up under the bar, so nothing jumps when it settles). One `QuickBarState`
 connection for both pages; the search bar says "Search watchlist". Pages pad their tops by `WatchlistTop` (the bar: search field +
-the pill, `QuickBarSpace` + `KIND_PILL_HEIGHT` − 4 dp since 0.95.23, so what comes first starts 8 dp under the pill, the band's gap). **Pinned and Watching have no heading (0.94.32, the owner):** their rows identify themselves (pin badge; "S2 · E3"), so they sit under the pill like the Diary's card (`gap`: 8 dp from the pill, 16 between such groups; scrollbar marks kept); month and IMDb band headings stay. **One `FastScroller` over the pager (0.94.28)** for the page in view (`lists` / `marksOf`); one inside each page never showed. The settled page is remembered in the 0.80 `segment` pref (`WatchlistPrefs.choose`). The search applies to
+the pill, with no margin under the tabs since 1.0.6, + 4 dp). **Pinned and Watching have no heading (0.94.32, the owner):** their rows identify themselves (pin badge; "S2 · E3"), so they sit under the pill like the Diary's card (`gap`: 8 dp from the pill, 16 between such groups; scrollbar marks kept); month and IMDb band headings stay. **One `FastScroller` over the pager (0.94.28)** for the page in view (`lists` / `marksOf`); one inside each page never showed. The settled page is remembered in the 0.80 `segment` pref (`WatchlistPrefs.choose`). The search applies to
 both pages; no auto-switch to the page with matches. Films and Shows share one sort and one view (0.91, prefs
 `sort`/`layout`):** changing either applies to both, and both lists go to the top (the off-screen one via
 `WatchlistPrefs.stale` → `rememberKeptListState(top = true)`). Not a third view or a sort.

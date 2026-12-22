@@ -2,8 +2,7 @@
 
 package dev.savar.rivedi
 
-import androidx.compose.ui.layout.positionInParent
-import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.LaunchedEffect
@@ -311,10 +310,10 @@ fun WatchlistScreen(onAdd: () -> Unit, onPast: () -> Unit) {
                         }
                     }
                     // The search bar alone rides over the pages, moving with the list 1:1 (0.73), as in the Diary.
-                    // 0.95.17, the owner's idea: Films | Shows is one light pill under the search field, in the bar, so
+                    // 0.95.17, the owner's idea: Films | Shows is one switch under the search field, in the bar, so
                     // both pages share it. It comes back with the bar on a scroll up and never sits at a page's own
                     // height (0.94.19–0.95.16 drew a line per page, which slid in at another offset mid-swipe).
-                    QuickReturnBar(fab, pinned = atTop || searching) {
+                    QuickReturnBar(fab, pinned = atTop || searching, bottom = 0.dp) {
                         Column {
                             SearchField(
                                 WatchlistPrefs.query, { WatchlistPrefs.query = it }, "Search watchlist",
@@ -402,17 +401,16 @@ private fun BoxScope.WatchlistSelection(selecting: Boolean) {
 internal val SWITCH_HEIGHT = 28.dp
 
 /**
- * The Films | Shows pill (0.95.17) under the search field, inside the quick-return bar: [KIND_PILL_GAP] under the
- * field, [KIND_PILL_HEIGHT] tall. The pages pad their tops by [WatchlistTop], so the first heading's text (12 dp top)
- * or the Gallery ([GALLERY_TOP]) starts 16 dp under the pill.
+ * The Films | Shows tabs under the search field, inside the quick-return bar: [KIND_PILL_GAP] under the field,
+ * [KIND_PILL_HEIGHT] tall, their hairline the bar's bottom edge, so posters slide straight under it. The pages pad
+ * their tops by [WatchlistTop], so the first heading's text (12 dp top) or the Gallery ([GALLERY_TOP]) starts 16 dp
+ * under the line.
  */
-internal val KIND_PILL_HEIGHT = 32.dp
-internal val KIND_PILL_GAP = 8.dp
-/** Half the space between the two words: each word's tap area takes its half. */
-private val KIND_WORD_GAP = 12.dp
+internal val KIND_PILL_HEIGHT = 44.dp
+internal val KIND_PILL_GAP = 4.dp
 
-/** What the pages pad their tops by: the bar (search field + pill), less the bar's own 8 dp bottom margin, + 4. */
-internal val WatchlistTop = QuickBarSpace + KIND_PILL_HEIGHT + 4.dp
+/** What the pages pad their tops by: the bar (search field and tabs, no margin under them), + 4. */
+internal val WatchlistTop = QuickBarSpace - 8.dp + KIND_PILL_GAP + KIND_PILL_HEIGHT + 4.dp
 
 /**
  * How far the active word sits from full `onSurface` toward `onSurfaceVariant` (0.95.32, the owner: at full cream it
@@ -420,14 +418,15 @@ internal val WatchlistTop = QuickBarSpace + KIND_PILL_HEIGHT + 4.dp
  */
 internal const val KIND_WORD_DIM = 0.35f
 
-/** The Gallery's room under the header (12 dp, so the posters start 16 dp under the pill, as the headings do). */
+/** The Gallery's room under the header (12 dp, so the posters start 16 dp under the tabs, as the headings do). */
 internal val GALLERY_TOP = 12.dp
 
 /** "Films" or "Shows": the pill's words, and the collapsed top bar's title. */
 internal fun kindName(k: Kind) = if (k == Kind.TV) "Shows" else "Films"
 
 /**
- * Films | Shows: two words, left-aligned with the title, over a coral bar under the open one (1.0.5, Play Store style).
+ * Films | Shows: traditional tabs (1.0.6, the owner's ask: "use the whole width"): two equal halves, each word centred
+ * in its own, a hairline from edge to edge and a coral bar on it under the open word (1.0.5, Play Store style).
  * This is the app's one sliding mark, on the one pair of lists you can swipe between; the tab bar gave its mark up so
  * the two don't clash. The bar follows the pager pixel for pixel (`currentPage + currentPageOffsetFraction`), taking
  * each word's own place and width, and the words cross-fade a dimmed cream ([KIND_WORD_DIM]) / muted with it. No
@@ -443,23 +442,32 @@ private fun KindPill(
 ) {
     val scheme = MaterialTheme.colorScheme
     val onWord = androidx.compose.ui.graphics.lerp(scheme.onSurface, scheme.onSurfaceVariant, KIND_WORD_DIM)
-    // Each word's left edge and width in px (word and count, without the tap area's padding), for the bar.
-    val spans = remember(kinds) { androidx.compose.runtime.mutableStateListOf(*Array(kinds.size) { 0f to 0f }) }
-    val gap = with(androidx.compose.ui.platform.LocalDensity.current) { KIND_WORD_GAP.toPx() }
+    val line = scheme.outlineVariant.copy(alpha = 0.6f)
+    // How wide each word and its count are, in px, for the bar.
+    val widths = remember(kinds) { androidx.compose.runtime.mutableStateListOf(*Array(kinds.size) { 0f }) }
     Row(
-        Modifier.height(KIND_PILL_HEIGHT)
+        Modifier.fillMaxWidth().height(KIND_PILL_HEIGHT)
             .drawBehind {
                 val f = (pager.currentPage + pager.currentPageOffsetFraction).coerceIn(0f, (kinds.size - 1).toFloat())
-                val a = spans[f.toInt()]
-                val b = spans[(f.toInt() + 1).coerceAtMost(kinds.size - 1)]
-                val t = f - f.toInt()
+                val a = widths[f.toInt()]
+                val b = widths[(f.toInt() + 1).coerceAtMost(kinds.size - 1)]
+                val w = a + (b - a) * (f - f.toInt())
+                val middle = size.width / kinds.size * (f + 0.5f)
                 val h = 3.dp.toPx()
+                // The tab bar's own hairline, out through the bar's 16 dp margins to both screen edges.
+                val hair = 0.5.dp.toPx()
+                val out = 16.dp.toPx()
+                drawRect(
+                    line,
+                    topLeft = androidx.compose.ui.geometry.Offset(-out, size.height - hair),
+                    size = androidx.compose.ui.geometry.Size(size.width + 2 * out, hair),
+                )
                 // Round on top, flat at the foot, as Material's tab indicator: the lower half is clipped away.
                 clipRect(top = size.height - h) {
                     drawRoundRect(
                         Brand.Coral,
-                        topLeft = androidx.compose.ui.geometry.Offset(a.first + (b.first - a.first) * t, size.height - h),
-                        size = androidx.compose.ui.geometry.Size(a.second + (b.second - a.second) * t, h * 2),
+                        topLeft = androidx.compose.ui.geometry.Offset(middle - w / 2f, size.height - h),
+                        size = androidx.compose.ui.geometry.Size(w, h * 2),
                         cornerRadius = androidx.compose.ui.geometry.CornerRadius(h),
                     )
                 }
@@ -472,12 +480,7 @@ private fun KindPill(
             val isOn by remember { derivedStateOf { pager.currentPage == i } }
             val ink = androidx.compose.ui.graphics.lerp(onWord, scheme.onSurfaceVariant, away())
             Row(
-                Modifier.fillMaxHeight()
-                    .onPlaced {
-                        val lead = if (i == 0) 0f else gap
-                        val span = it.positionInParent().x + lead to it.size.width - lead - gap
-                        if (spans[i] != span) spans[i] = span
-                    }
+                Modifier.weight(1f).fillMaxHeight()
                     .focusProperties { canFocus = false }
                     .clickable(
                         interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
@@ -485,18 +488,20 @@ private fun KindPill(
                         role = androidx.compose.ui.semantics.Role.Tab,
                         onClickLabel = kindName(k),
                     ) { onTap(i) }
-                    .semantics { selected = isOn }
-                    .padding(start = if (i == 0) 0.dp else KIND_WORD_GAP, end = KIND_WORD_GAP),
+                    .semantics { selected = isOn },
                 verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
             ) {
-                Text(kindName(k), style = SubtextStyle, color = ink, maxLines = 1)
-                Spacer(Modifier.width(6.dp))
-                Text(
-                    (counts[k] ?: 0).toString(),
-                    style = SubtextCountStyle,
-                    color = scheme.onSurfaceVariant.copy(alpha = 0.75f - 0.2f * away()),
-                    maxLines = 1,
-                )
+                Row(Modifier.onSizeChanged { widths[i] = it.width.toFloat() }, verticalAlignment = Alignment.CenterVertically) {
+                    Text(kindName(k), style = SubtextStyle, color = ink, maxLines = 1)
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        (counts[k] ?: 0).toString(),
+                        style = SubtextCountStyle,
+                        color = scheme.onSurfaceVariant.copy(alpha = 0.75f - 0.2f * away()),
+                        maxLines = 1,
+                    )
+                }
             }
         }
     }

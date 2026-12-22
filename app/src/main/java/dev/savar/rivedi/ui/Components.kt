@@ -713,10 +713,10 @@ internal const val QUICK_OPEN_SPEED = 1000
 /**
  * A bar (the search field) over the top of a list, following [state] (see [QuickBarState]): it moves 1:1 with the
  * list, fully shown while [pinned] (at the top of the list, or searching). The list pads its top by [QuickBarSpace].
- * Even margins above and below (0.43.1: the top one used to be half the bottom).
+ * Even margins above and below (0.43.1: the top one used to be half the bottom); [bottom] is 0 where tabs end the bar.
  */
 @Composable
-internal fun androidx.compose.foundation.layout.BoxScope.QuickReturnBar(state: QuickBarState, pinned: Boolean, content: @Composable () -> Unit) {
+internal fun androidx.compose.foundation.layout.BoxScope.QuickReturnBar(state: QuickBarState, pinned: Boolean, bottom: androidx.compose.ui.unit.Dp = 8.dp, content: @Composable () -> Unit) {
     androidx.compose.runtime.SideEffect { state.pinned = pinned }
     LaunchedEffect(pinned) { if (pinned) state.settle(0f) }
     androidx.compose.foundation.layout.Box(
@@ -728,7 +728,7 @@ internal fun androidx.compose.foundation.layout.BoxScope.QuickReturnBar(state: Q
             .onGloballyPositioned { PeekClear.header = it }
             .fillMaxWidth()
             .background(MaterialTheme.colorScheme.surface)
-            .padding(horizontal = 16.dp, vertical = 8.dp),
+            .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = bottom),
     ) { content() }
 }
 

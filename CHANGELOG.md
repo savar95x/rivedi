@@ -1,5 +1,8 @@
 # Changelog
 
+## [1.0.6] - 2026-12-22
+- Watchlist: Films and Shows are now full-width tabs. Each takes half the screen with its name in the middle, over a thin line from edge to edge, so there's a bigger area to tap and the list slides straight under them.
+
 ## [1.0.5] - 2026-12-22
 - Watchlist: Films and Shows now have a coral bar under the one you're on, and it slides with your swipe. It replaces the three looks from 1.0.4, so that setting is gone.
 - The sections at the bottom no longer have the small sliding mark, since you tap those rather than swipe. The open one is still the brighter, bolder word.

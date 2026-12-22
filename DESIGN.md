@@ -99,10 +99,10 @@ fixed. Check every change against them. If a change needs to break one, ask the 
   title. Neutral: no coral, no glow.
 - **Show entries (0.80):** the show, not seasons: "Arcane" + the TV mark; "· S3" (or "S3–4") muted after the title
   only when an entry covers part of a show. Never "Season 2" or "Seasons 1–2" on a row.
-- **Watchlist Films | Shows switch (0.95.17, the owner's idea; 1.0.5 the coral bar, his pick):** one two-way
+- **Watchlist Films | Shows switch (0.95.17, the owner's idea; 1.0.5 the coral bar, his pick; 1.0.6 full width, his ask):** one two-way
   switch under the search field, inside the search bar, so it returns with the bar on a scroll up and is shared by
-  both pages. 32 dp, 8 dp under the field, left-aligned with the title, 24 dp between the words. Each: the word and
-  the count, no icons. Under the open one a coral bar, 3 dp, round on top, as wide as the word and its count, sliding
+  both pages. Traditional tabs: 44 dp, 4 dp under the field, two equal halves with the word and its count centred in
+  each, no icons, over a 0.5 dp hairline from screen edge to edge (the tab bar's) that lists slide straight under. Under the open one a coral bar, 3 dp, round on top, as wide as the word and its count, sliding
   with the swipe: the app's one sliding mark, because this is the one place you swipe between lists. The active word a
   notch under full cream (0.95.32), the other `onSurfaceVariant`, cross-fading; counts `SubtextCountStyle` at 75 % of
   muted (55 % inactive). Never a filled grey shape: that's the search field's. No ripple, never focusable. Collapsed,
