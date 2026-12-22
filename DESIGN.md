@@ -99,15 +99,14 @@ fixed. Check every change against them. If a change needs to break one, ask the 
   title. Neutral: no coral, no glow.
 - **Show entries (0.80):** the show, not seasons: "Arcane" + the TV mark; "· S3" (or "S3–4") muted after the title
   only when an entry covers part of a show. Never "Season 2" or "Seasons 1–2" on a row.
-- **Watchlist Films | Shows switch (0.95.17, the owner's idea; 1.0.4 three light looks, his setting):** one two-way
+- **Watchlist Films | Shows switch (0.95.17, the owner's idea; 1.0.5 the coral bar, his pick):** one two-way
   switch under the search field, inside the search bar, so it returns with the bar on a scroll up and is shared by
-  both pages. 32 dp, 8 dp under the field, hugging its words, left under the field's start. Each half: the word and
-  the count, no icons. The look is the owner's choice in Settings → Look: Slim capsule (default; a hairline
-  `outlineVariant` capsule round the active half, no fill), Small dot (a cream dot before the active word) or Words
-  only. The mark slides with the swipe; the active word a notch under full cream (0.95.32), the other
-  `onSurfaceVariant` (70 % of it in Words only), cross-fading; counts `SubtextCountStyle` at 75 % of muted (55 %
-  inactive). Never a filled grey shape: that's the search field's. No coral (it stays on the bottom nav), no ripple,
-  never focusable. Collapsed, the top bar's small title reads "Films" or "Shows" (cross-fade, 180 ms).
+  both pages. 32 dp, 8 dp under the field, left-aligned with the title, 24 dp between the words. Each: the word and
+  the count, no icons. Under the open one a coral bar, 3 dp, round on top, as wide as the word and its count, sliding
+  with the swipe: the app's one sliding mark, because this is the one place you swipe between lists. The active word a
+  notch under full cream (0.95.32), the other `onSurfaceVariant`, cross-fading; counts `SubtextCountStyle` at 75 % of
+  muted (55 % inactive). Never a filled grey shape: that's the search field's. No ripple, never focusable. Collapsed,
+  the top bar's small title reads "Films" or "Shows" (cross-fade, 180 ms).
 - **Labels on cards are muted (0.81):** "This week, 2 years ago", "A line you kept" in `onSurfaceVariant`, never
   coral. Rewind's on-this-day rows carry the same poster glow as the Diary's card slot
   (`Pill(glow = …)`: blurred poster under the surface at 84 %), with no "2 years ago" caption under them.
@@ -195,11 +194,10 @@ fixed. Check every change against them. If a change needs to break one, ask the 
 ## Navigation
 - The tab bar is Rivedi's own (`TabBar` in MainActivity.kt; 0.50's, restored in 0.63, refined in 0.65): Diary ·
   Watchlist · Rewind as plain labels on the page's colour, a thin line above, 56 dp tall; the open label semibold (600) in full
-  cream, the others regular in onSurfaceVariant. Under the open one, low by the bar's bottom edge (5 dp up, like
-  the macOS Dock's open-app mark), a short thin coral pill (18 × 3 dp, fully round) slides to the next tab on the
-  default spatial spring. Taps use the standard ripple. No icons, no background pill. Always shown.
+  cream, the others regular in onSurfaceVariant. No mark under it (1.0.5): these are tapped, not swiped, and a
+  sliding mark says otherwise. Taps use the standard ripple. No icons, no background pill. Always shown.
   - History: 0.50 dot → 0.51–0.59 label-wide coral line (0.52 swapped the ripple for a label dip) → 0.54 soft glow
-    and 0.56–0.57 feathered ripple (dropped) → 0.60 icons in a sliding pill ("too bulky") → 0.63 back to 0.50 → 0.65 bold label, the dot became a low thin pill → 0.71 medium instead of bold (bold was too heavy a change) → 0.72 semibold (medium too quiet).
+    and 0.56–0.57 feathered ripple (dropped) → 0.60 icons in a sliding pill ("too bulky") → 0.63 back to 0.50 → 0.65 bold label, the dot became a low thin pill → 0.71 medium instead of bold (bold was too heavy a change) → 0.72 semibold (medium too quiet) → 1.0.5 the pill gone, words only (it read as swipeable and clashed with Films | Shows).
     Keep it minimal; ask the owner before changing it.
 - Poster to page: the poster you tap grows into its title page's poster and Back shrinks it home (`Shared.kt`), from
   the Diary, Watchlist, Tonight and Rewind.
@@ -211,7 +209,7 @@ fixed. Check every change against them. If a change needs to break one, ask the 
 |---|---|---|
 | Ink | `#0F0F11` | The page, bars and tab bar; the splash and window background. Text on coral and on cream. |
 | Cream | `#EEE7DC` | The primary: Log, Add, Save, selected chips/segments/tabs (never pure white). Story-card paper. Text in the recording view. |
-| Coral | `#E2957A` | The accent: fills (the score pill, pins, the mic, the score slider while editing, insight bars, the tab bar's mark), icons, and any coral text on dark. |
+| Coral | `#E2957A` | The accent: fills (the score pill, pins, the mic, the score slider while editing, insight bars, the bar under Films and Shows), icons, and any coral text on dark. |
 
 ### The scheme (`RivediDark` in Theme.kt, the only one since 0.93.12)
 | Role | Hex | Use |

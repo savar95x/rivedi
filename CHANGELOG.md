@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.0.5] - 2026-12-22
+- Watchlist: Films and Shows now have a coral bar under the one you're on, and it slides with your swipe. It replaces the three looks from 1.0.4, so that setting is gone.
+- The sections at the bottom no longer have the small sliding mark, since you tap those rather than swipe. The open one is still the brighter, bolder word.
+
 ## [1.0.4] - 2026-12-21
 - Watchlist: the Films | Shows switch is lighter, with no icons, and you choose its look in Settings → Look → Films and Shows switch: Slim capsule (a thin outline round the list you're on, the default), Small dot (a dot before it), or Words only (the list you're on lit, the other dim).
 

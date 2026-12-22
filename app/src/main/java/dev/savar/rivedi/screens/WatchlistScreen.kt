@@ -2,6 +2,8 @@
 
 package dev.savar.rivedi
 
+import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.LaunchedEffect
@@ -108,8 +110,6 @@ object WatchlistPrefs {
         private set
     var view by mutableStateOf(ListView.GALLERY)
         private set
-    /** How the Films | Shows switch looks (1.0.4, Settings → Look). */
-    var kindLook by mutableStateOf(KindLook.SLIM_CHIP)
 
     /**
      * Segments whose list should start at the top when it next appears (0.91): a sort or view changed while it was
@@ -131,22 +131,14 @@ object WatchlistPrefs {
         view = ListView.entries.firstOrNull { it.name == saved } ?: ListView.GALLERY
         if (!moved) p.edit().putBoolean("gallery_default", true).putString("layout", view.name).apply()
         segment = Kind.entries.firstOrNull { it.name == p.getString("segment", null) } ?: Kind.MOVIE
-        kindLook = KindLook.entries.firstOrNull { it.name == p.getString("kind_look", null) } ?: KindLook.SLIM_CHIP
-        // The shows' own pair (0.76–0.90) is gone; a removed sort name is saved back as Recently added.
-        p.edit().remove("sort_tv").remove("layout_tv").putString("sort", sort.name).apply()
+        // The shows' own pair (0.76–0.90) and 1.0.4's switch look are gone; a removed sort name is saved back as Recently added.
+        p.edit().remove("kind_look").remove("sort_tv").remove("layout_tv").putString("sort", sort.name).apply()
     }
 
     /** Switches Films | Shows and remembers it (0.80: it read as reset to Films whenever the app was rebuilt). */
     fun choose(ctx: Context, k: Kind) {
         segment = k
         ctx.getSharedPreferences("watchlist", Context.MODE_PRIVATE).edit().putString("segment", k.name).apply()
-    }
-
-    /** Sets the Films | Shows switch's look and remembers it (1.0.4). */
-    fun setKindLook(ctx: Context, look: KindLook) {
-        load(ctx)
-        kindLook = look
-        ctx.getSharedPreferences("watchlist", Context.MODE_PRIVATE).edit().putString("kind_look", look.name).apply()
     }
 
     /** Sets the sort and view for both segments; a change sends both lists to the top. */
@@ -416,24 +408,11 @@ internal val SWITCH_HEIGHT = 28.dp
  */
 internal val KIND_PILL_HEIGHT = 32.dp
 internal val KIND_PILL_GAP = 8.dp
+/** Half the space between the two words: each word's tap area takes its half. */
+private val KIND_WORD_GAP = 12.dp
 
 /** What the pages pad their tops by: the bar (search field + pill), less the bar's own 8 dp bottom margin, + 4. */
 internal val WatchlistTop = QuickBarSpace + KIND_PILL_HEIGHT + 4.dp
-
-/**
- * How the Films | Shows switch looks (1.0.4, the owner: 1.0.3's outlined capsule with film and TV marks was "too heavy";
- * he picked three lighter looks and asked for a setting to change between them: Settings → Look → Films and Shows).
- * None uses a filled grey shape: that's the search field's (1.0.3, the owner: the grey highlight "looks too similar
- * to the search bar").
- */
-enum class KindLook(val label: String) {
-    /** A: the active word in a slim hairline capsule (`outlineVariant`, 4 dp inside the switch's height) that slides. */
-    SLIM_CHIP("Slim capsule"),
-    /** B: a small cream dot before the active word, sliding with it. */
-    DOT("Small dot"),
-    /** C: no mark at all: the active word lit, the other dim. */
-    PLAIN("Words only"),
-}
 
 /**
  * How far the active word sits from full `onSurface` toward `onSurfaceVariant` (0.95.32, the owner: at full cream it
@@ -448,12 +427,12 @@ internal val GALLERY_TOP = 12.dp
 internal fun kindName(k: Kind) = if (k == Kind.TV) "Shows" else "Films"
 
 /**
- * Films | Shows: a two-way switch, hugging its words, left-aligned under the search field, in one of three light looks
- * ([KindLook], the owner's setting, 1.0.4). The mark follows the pager pixel for pixel
- * (`currentPage + currentPageOffsetFraction`), so a swipe visibly moves it, and the words cross-fade a dimmed cream
- * ([KIND_WORD_DIM]) / muted with it. Both halves are the same width. No coral (that stays on the tab bar), no ripple,
- * never focusable. Tap a word or swipe the pages. 0.95.17–0.95.32 had a grey highlight, 1.0.3 an outlined capsule with
- * film and TV marks: both rejected.
+ * Films | Shows: two words, left-aligned with the title, over a coral bar under the open one (1.0.5, Play Store style).
+ * This is the app's one sliding mark, on the one pair of lists you can swipe between; the tab bar gave its mark up so
+ * the two don't clash. The bar follows the pager pixel for pixel (`currentPage + currentPageOffsetFraction`), taking
+ * each word's own place and width, and the words cross-fade a dimmed cream ([KIND_WORD_DIM]) / muted with it. No
+ * ripple, never focusable. Tap a word or swipe the pages. Rejected: a grey highlight (0.95.17–0.95.32), an outlined
+ * capsule with marks (1.0.3); 1.0.4's three looks and their setting went when this was picked.
  */
 @Composable
 private fun KindPill(
@@ -463,36 +442,26 @@ private fun KindPill(
     onTap: (Int) -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
-    val look = WatchlistPrefs.kindLook
-    val line = scheme.outlineVariant
-    val dot = scheme.onSurface.copy(alpha = 0.8f)
     val onWord = androidx.compose.ui.graphics.lerp(scheme.onSurface, scheme.onSurfaceVariant, KIND_WORD_DIM)
-    // Without a mark the inactive word steps further back, so the two still differ at a glance.
-    val offWord = if (look == KindLook.PLAIN) scheme.onSurfaceVariant.copy(alpha = 0.7f) else scheme.onSurfaceVariant
+    // Each word's left edge and width in px (word and count, without the tap area's padding), for the bar.
+    val spans = remember(kinds) { androidx.compose.runtime.mutableStateListOf(*Array(kinds.size) { 0f to 0f }) }
+    val gap = with(androidx.compose.ui.platform.LocalDensity.current) { KIND_WORD_GAP.toPx() }
     Row(
         Modifier.height(KIND_PILL_HEIGHT)
-            .width(androidx.compose.foundation.layout.IntrinsicSize.Max)
             .drawBehind {
-                // One segment's width; the active half's mark slides by it as the pages move.
-                val seg = size.width / kinds.size
                 val f = (pager.currentPage + pager.currentPageOffsetFraction).coerceIn(0f, (kinds.size - 1).toFloat())
-                when (look) {
-                    KindLook.SLIM_CHIP -> {
-                        val w = 1.dp.toPx()
-                        val v = 4.dp.toPx()
-                        drawRoundRect(
-                            line,
-                            topLeft = androidx.compose.ui.geometry.Offset(seg * f + w / 2f, v),
-                            size = androidx.compose.ui.geometry.Size(seg - w, size.height - 2 * v),
-                            cornerRadius = androidx.compose.ui.geometry.CornerRadius((size.height - 2 * v) / 2f),
-                            style = androidx.compose.ui.graphics.drawscope.Stroke(w),
-                        )
-                    }
-                    KindLook.DOT -> drawCircle(
-                        dot, radius = 2.5.dp.toPx(),
-                        center = androidx.compose.ui.geometry.Offset(seg * f + 6.dp.toPx(), size.height / 2f),
+                val a = spans[f.toInt()]
+                val b = spans[(f.toInt() + 1).coerceAtMost(kinds.size - 1)]
+                val t = f - f.toInt()
+                val h = 3.dp.toPx()
+                // Round on top, flat at the foot, as Material's tab indicator: the lower half is clipped away.
+                clipRect(top = size.height - h) {
+                    drawRoundRect(
+                        Brand.Coral,
+                        topLeft = androidx.compose.ui.geometry.Offset(a.first + (b.first - a.first) * t, size.height - h),
+                        size = androidx.compose.ui.geometry.Size(a.second + (b.second - a.second) * t, h * 2),
+                        cornerRadius = androidx.compose.ui.geometry.CornerRadius(h),
                     )
-                    KindLook.PLAIN -> Unit
                 }
             },
         verticalAlignment = Alignment.CenterVertically,
@@ -501,9 +470,15 @@ private fun KindPill(
             // How far this word is from the swipe: 0 = active, 1 = the other one.
             val away = { kotlin.math.abs(pager.currentPage + pager.currentPageOffsetFraction - i).coerceIn(0f, 1f) }
             val isOn by remember { derivedStateOf { pager.currentPage == i } }
-            val ink = androidx.compose.ui.graphics.lerp(onWord, offWord, away())
+            val ink = androidx.compose.ui.graphics.lerp(onWord, scheme.onSurfaceVariant, away())
             Row(
-                Modifier.weight(1f).fillMaxHeight().focusProperties { canFocus = false }
+                Modifier.fillMaxHeight()
+                    .onPlaced {
+                        val lead = if (i == 0) 0f else gap
+                        val span = it.positionInParent().x + lead to it.size.width - lead - gap
+                        if (spans[i] != span) spans[i] = span
+                    }
+                    .focusProperties { canFocus = false }
                     .clickable(
                         interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
                         indication = null,
@@ -511,12 +486,8 @@ private fun KindPill(
                         onClickLabel = kindName(k),
                     ) { onTap(i) }
                     .semantics { selected = isOn }
-                    .padding(
-                        start = when (look) { KindLook.SLIM_CHIP -> 12.dp; KindLook.DOT -> 14.dp; KindLook.PLAIN -> if (i == 0) 2.dp else 10.dp },
-                        end = if (look == KindLook.SLIM_CHIP) 12.dp else 8.dp,
-                    ),
+                    .padding(start = if (i == 0) 0.dp else KIND_WORD_GAP, end = KIND_WORD_GAP),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
             ) {
                 Text(kindName(k), style = SubtextStyle, color = ink, maxLines = 1)
                 Spacer(Modifier.width(6.dp))

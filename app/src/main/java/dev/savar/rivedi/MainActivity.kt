@@ -27,14 +27,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import androidx.compose.material.icons.Icons
@@ -90,28 +87,16 @@ enum class Tab(val label: String, val icon: ImageVector, val selectedIcon: Image
 
 /**
  * The tab bar (0.50, restored in 0.63; 0.65): Rivedi's own. Three plain labels on the page's ink (paper in light), a
- * thin line above. The open label is bold; under it, low by the bar's bottom edge like the macOS Dock's open-app mark,
- * a short thin coral pill slides between tabs. Taps still ripple; each tab reads as a selectable tab to TalkBack.
+ * thin line above. The open label is semibold in full cream, the others regular and muted. No mark (1.0.5): a sliding
+ * one reads as "swipe me" and these are tap only; the coral bar sits on Films | Shows, which does swipe. Taps still
+ * ripple; each tab reads as a selectable tab to TalkBack.
  */
 @Composable
 internal fun TabBar(tab: Tab, onTab: (Tab) -> Unit) {
     val scheme = MaterialTheme.colorScheme
-    val motion = MaterialTheme.motionScheme
     Column(Modifier.fillMaxWidth().onGloballyPositioned { PeekClear.tabs = it }.aboveFlyingPoster().background(scheme.surface).navigationBarsPadding()) {
         androidx.compose.material3.HorizontalDivider(thickness = 0.5.dp, color = scheme.outlineVariant.copy(alpha = 0.6f))
-        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth().height(56.dp)) {
-            val cell = maxWidth / Tab.entries.size
-            // Fade animations v1 (0.95.10, the owner: the screen changes at once, so the mark shouldn't glide): the
-            // mark is under the new tab at once and grows out from its middle in 150 ms, like Material's indicator.
-            val grow = remember { androidx.compose.animation.core.Animatable(1f) }
-            var first by remember { mutableStateOf(true) }
-            LaunchedEffect(tab) {
-                if (first) { first = false; return@LaunchedEffect }
-                if (FadeV1.ON) { grow.snapTo(FadeV1.MARK_FROM); grow.animateTo(1f, tween(FadeV1.MARK, easing = FadeV1.Emphasized)) }
-            }
-            val markWidth = if (FadeV1.ON) MarkWidth * grow.value else MarkWidth
-            val glideX by androidx.compose.animation.core.animateDpAsState(cell * tab.ordinal + (cell - MarkWidth) / 2, motion.defaultSpatialSpec(), label = "dot")
-            val dotX = if (FadeV1.ON) cell * tab.ordinal + (cell - markWidth) / 2 else glideX
+        Box(Modifier.fillMaxWidth().height(56.dp)) {
             Row(Modifier.fillMaxSize().selectableGroup()) {
                 Tab.entries.forEach { t ->
                     val on = t == tab
@@ -132,14 +117,9 @@ internal fun TabBar(tab: Tab, onTab: (Tab) -> Unit) {
                     }
                 }
             }
-            Box(Modifier.offset(x = dotX, y = 56.dp - MarkHeight - 5.dp).size(markWidth, MarkHeight).clip(CircleShape).background(Brand.Coral))
         }
     }
 }
-
-/** The open tab's mark: a short, thin pill near the bar's bottom edge. */
-private val MarkWidth = 18.dp
-private val MarkHeight = 3.dp
 
 /** Full-screen pages that open over the tabs. */
 sealed interface Route {

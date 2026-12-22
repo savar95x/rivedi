@@ -41,10 +41,6 @@ internal object FadeV1 {
     const val PAGE = 320
     const val PAGE_BACK = 280
 
-    /** The tab bar's mark (0.95.10): under the new tab at once, growing from this share of its width in [MARK] ms. */
-    const val MARK = 150
-    const val MARK_FROM = 0.4f
-
     /** Material 3's emphasized curve: quick away, long gentle settle. */
     val Emphasized = CubicBezierEasing(0.2f, 0f, 0f, 1f)
 
