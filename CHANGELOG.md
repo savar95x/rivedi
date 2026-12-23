@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.0.7] - 2026-12-23
+- Logging starts from your watchlist: "What did you watch?" lists it before you type, pinned titles first, and narrows it as you type while the wider search runs. One tap opens the log.
+- Log and Edit: Save stays at the bottom, under your thumb and above the keyboard. It replaces the small Save in the top corner and the button after the last chip. Every card, heading and chip now lines up, and "Tap to rate" no longer shows twice.
+- Search results look like the rest of your lists, under the same slim search bar.
+- "When did you watch it?": Date, Year and Don't know are quiet words like Rewind's, Year is a grid instead of a long list, and Done stays in one place.
+- Year page: films and shows side by side, each with its hours, and your best five as Diary rows with the score on the right.
+- A film's lines: the name shows once, and lines show up to six rows before folding instead of two.
+- Tonight: the year, runtime and "Seen" line are easier to read over the poster's light.
+- Bin: the days left come first, so a long name can't cut them off, and the delete icons are quieter.
+- The last few page titles in the plain font now use the serif too: search, the date page, the share pages and Which film?
+- Fixed: the date page said undated watches go under "Earlier". They go under "Date unknown".
+
 ## [1.0.6] - 2026-12-22
 - Watchlist: Films and Shows are now full-width tabs. Each takes half the screen with its name in the middle, over a thin line from edge to edge, so there's a bigger area to tap and the list slides straight under them.
 

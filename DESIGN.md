@@ -68,7 +68,7 @@ fixed. Check every change against them. If a change needs to break one, ask the 
 
 ## Type
 - Page titles: the big serif (Newsreader), left-aligned, collapsing to a smaller serif (`Page(serif = true)`): Diary,
-  Watchlist, Rewind, Tonight, Lines, the year page. Log and Edit (0.64): a small fixed bar with the serif at title size
+  Watchlist, Rewind, Tonight, Lines, the year page. Log, Edit and every other small-bar page (search, the date page, the share pages, Which film?; 1.0.7) (0.64): a small fixed bar with the serif at title size
   (`Page(serif = true, small = true)`), no large title, since they're task screens. Other utility pages (Settings,
   Scores) keep the sans.
 - Body text, labels, buttons: DM Sans, bundled and fixed (0.93.6: the Font setting was removed). The serif never
@@ -267,6 +267,14 @@ coral stays `Brand.Coral` / `CoralDeep`, the one accent, never a large area.
   hint points to Rewind → Lines), then How you watched: **Energy**, **Setup** (Cinema · Home theatre · TV / laptop ·
   Phone, starting on the last one chosen), **Attention** (Locked in · Mostly · Half-watching) and **With** (Alone ·
   Someone · Group) as one row of chips each, optional, tap again to clear. Nothing else: no extra scores or what it asks.
+
+- **Task pages end in one fixed button (1.0.7):** the log's Save (`SaveBar`), the date page's Done and Keep a line's
+  Keep it: 58 dp, fully round, cream, 16 dp from the sides and the bottom, above the keyboard. The log's has a hairline
+  above it while there's more to scroll to, and rises over a message. Never a second Save in the top bar.
+- **The log's column (1.0.7):** every card is flush with the page's 16 dp margin; headings, row text and the one-tap
+  chips start at `CONTENT_INSET`.
+- **Choosing between two or three things on a page is `QuietSwitch`** (Rewind's period, Lines, the year page's years, the
+  date page's Date / Year / Don't know since 1.0.7), not chips or segmented buttons.
 
 ## Long-press window (0.93.11)
 **One family (0.94.31, the owner):** every List row (Diary, Watchlist, Watching) lifts with the action pill
