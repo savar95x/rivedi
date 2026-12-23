@@ -79,6 +79,9 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -840,6 +843,8 @@ internal fun QuietSwitch(words: List<String>, active: Int, modifier: Modifier = 
                         indication = null,
                         onClickLabel = w,
                     ) { onTap(i) }
+                    // Read out as a choice, with the open one marked (1.0.7): cream against muted says it only to the eye.
+                    .semantics { selected = i == active; role = androidx.compose.ui.semantics.Role.Tab }
                     .padding(horizontal = 8.dp),
                 contentAlignment = Alignment.CenterStart,
             ) {

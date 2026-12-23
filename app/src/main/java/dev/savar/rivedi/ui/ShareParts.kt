@@ -89,7 +89,7 @@ internal fun SharePage(
     others: List<ShareAction>,
 ) {
     val current = image(look)
-    Page(title, onBack = onBack, small = true, backdrop = { ShareBackdrop(current) }) { pad ->
+    Page(title, onBack = onBack, serif = true, small = true, backdrop = { ShareBackdrop(current) }) { pad ->
         Column(Modifier.fillMaxSize().padding(pad).navigationBarsPadding().padding(bottom = 12.dp)) {
             // The card, as large as the screen allows. Swipe sideways for the next look.
             val threshold = with(LocalDensity.current) { 56.dp.toPx() }

@@ -18,6 +18,8 @@ import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
@@ -168,6 +170,22 @@ class Screenshots {
 
     /** The sheets that became pages (0.81). */
     @Test fun searchPage() { Fixtures.seed(); shot("page_search_dark") { WithNav { SearchPage(SearchFor.LOG, {}, {}) } } }
+
+    /** Logging from your watchlist (1.0.7): it's there before you type, and narrows with the words. */
+    @Test fun searchPageWatchlist() { big(); shot("page_search_watchlist_dark") { WithNav { SearchPage(SearchFor.LOG, {}, {}) } }; done() }
+
+    @Test fun searchPageTyped() {
+        big()
+        shot("page_search_typed_dark") { WithNav { SearchPage(SearchFor.LOG, {}, {}) } }
+        compose.onNode(androidx.compose.ui.test.hasSetTextAction()).performTextInput("god")
+        compose.mainClock.advanceTimeBy(100)
+        compose.onNodeWithText("The Godfather").assertExists()
+        capture("page_search_typed_dark")
+        done()
+    }
+
+    /** The date page's Year (1.0.7): the calendar's grid of years, not a list of radio buttons. */
+    @Test fun whenPageYear() { Fixtures.seed(); shot("page_when_year_dark") { WithNav { WhenPage(Fixtures.watchInterstellar.copy(precision = Precision.YEAR), {}, { _, _ -> }) } } }
 
     @Test fun storyPage() {
         Fixtures.seed(); Images.fake = { url -> if (url.isBlank()) null else fakePoster(url) }

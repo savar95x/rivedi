@@ -105,17 +105,18 @@ private fun BinRow(it: Bin.Item, shape: androidx.compose.ui.graphics.Shape, modi
         is Bin.Item.TitleItem -> (year + listOfNotNull(if (it.watches > 0) "${it.watches} " + (if (it.watches == 1) "watch" else "watches") else null)).joinToString(" · ")
         is Bin.Item.Unlisted -> year.joinToString(" · ")
     }
-    // Short (0.94.43): "30 days left" was cut off after a year and a director.
-    val days = if (left <= 0) "today" else "${left}d"
+    // The days first (1.0.7): last, a long director's name cut off the one thing that runs out.
+    val days = if (left <= 0) "Goes today" else if (left == 1) "1 day left" else "$left days left"
     Box(modifier) {
         PosterRow(
             it.title, shape, onClick = {},
             title = it.title.name + (if (it is Bin.Item.WatchItem && it.title.kind == Kind.TV) Shows.part(it.watch, it.title).ifBlank { null }?.let { p -> " · $p" } ?: "" else ""),
-            line = { Text(listOf(what, days).filter { s -> s.isNotBlank() }.joinToString(" · "), style = rowSub(), color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+            line = { Text(listOf(days, what).filter { s -> s.isNotBlank() }.joinToString(" · "), style = rowSub(), color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis) },
             trailing = {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     IconButton(onClick = onRestore) { Icon(Icons.Rounded.RestoreFromTrash, "Restore") }
-                    IconButton(onClick = onForever) { Icon(Icons.Rounded.DeleteForever, "Delete for good", tint = MaterialTheme.colorScheme.error) }
+                    IconButton(onClick = onForever) { // Muted (1.0.7): a coral bin on every row outshouted Restore; the confirm it opens is coral.
+                        Icon(Icons.Rounded.DeleteForever, "Delete for good", tint = MaterialTheme.colorScheme.onSurfaceVariant) }
                 }
             },
         )

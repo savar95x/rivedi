@@ -352,7 +352,8 @@ private fun LineRow(
                     "“" + l.text + "”",
                     style = MaterialTheme.typography.bodyLarge,
                     fontFamily = QuoteFont,
-                    maxLines = if (open) Int.MAX_VALUE else 2,
+                    // Six lines, not two, on the film's own page (1.0.7): it's where you read them.
+                    maxLines = if (open) Int.MAX_VALUE else if (preview) 2 else 6,
                     overflow = TextOverflow.Ellipsis,
                     onTextLayout = { if (!open) long = it.hasVisualOverflow },
                 )
@@ -384,20 +385,17 @@ fun FilmLinesPage(titleId: String) {
     val lines = t.lines.sortedByDescending { it.createdAt }
     val fab = rememberFabState()
     Box(Modifier.fillMaxSize().nestedScroll(fab.connection)) {
-        Page(t.name, onBack = { nav.back() }, subtitle = if (lines.size == 1) "1 line" else "${lines.size} lines") { pad ->
+        // "Lines" in the serif, the film in the card under it (1.0.7): the name stood twice, once in the sans.
+        Page("Lines", onBack = { nav.back() }, serif = true) { pad ->
             LazyColumn(Modifier.fillMaxSize().padding(pad), state = rememberKeptListState("film-lines"), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 112.dp)) {
                 item("film") {
                     // One key both ways (0.95.2): the poster you came from (Rewind's line card, a film in Lines) grows
                     // into this one, and this one grows into the title page.
-                    Pill(onClick = { nav.open(Route.TitlePage(t.id, from = "lines:" + t.id)) }, shape = RoundedCornerShape(24.dp)) {
-                        Poster(t, 44.dp, corner = 6.dp, showName = false, shared = "lines:" + t.id)
-                        Spacer(Modifier.width(14.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text(t.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            YearLine(t)
-                        }
-                        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, "Open", tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
+                    PosterRow(
+                        t, RoundedCornerShape(24.dp), onClick = { nav.open(Route.TitlePage(t.id, from = "lines:" + t.id)) }, shared = "lines:" + t.id,
+                        line = { YearLine(t, extra = if (lines.size == 1) "1 line" else "${lines.size} lines", mark = false, style = rowSub()) },
+                        trailing = { Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, "Open", tint = MaterialTheme.colorScheme.onSurfaceVariant) },
+                    )
                 }
                 item("gap") { Spacer(Modifier.height(16.dp)) }
                 lines.forEachIndexed { i, l ->

@@ -71,6 +71,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -282,6 +283,9 @@ internal fun SearchField(
     options: (@Composable ColumnScope.(close: () -> Unit) -> Unit)? = null,
     /** What the options button says: the current sort ("Date", "A–Z") or view ("Stage"). */
     optionsLabel: String = "",
+    /** Search pages (1.0.7): focused by the page, and Enter searches at once instead of putting the keyboard away. */
+    focusRequester: androidx.compose.ui.focus.FocusRequester? = null,
+    onSearch: (() -> Unit)? = null,
 ) {
     val focus = LocalFocusManager.current
     val scheme = MaterialTheme.colorScheme
@@ -302,8 +306,8 @@ internal fun SearchField(
                     textStyle = style.copy(color = scheme.onSurface),
                     cursorBrush = SolidColor(scheme.primary),
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                    keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() }),
-                    modifier = Modifier.fillMaxWidth(),
+                    keyboardActions = KeyboardActions(onSearch = { if (onSearch != null) onSearch() else focus.clearFocus() }),
+                    modifier = Modifier.fillMaxWidth().then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier),
                 )
             }
             if (value.isNotEmpty()) IconButton(onClick = { onChange("") }) { Icon(Icons.Rounded.Close, "Clear search", tint = scheme.onSurfaceVariant, modifier = Modifier.size(20.dp)) }

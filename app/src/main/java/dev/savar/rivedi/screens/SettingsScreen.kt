@@ -150,7 +150,7 @@ fun SettingsScreen(onBack: (() -> Unit)? = null) {
                 // 0.94.80, the owner's ask: the row read as three stacked lines. Now the row says who it syncs as, one
                 // line like every other row, and a slim strip under it says how sync stands and what it takes in Drive.
                 DriveRow(
-                    line = if (!Drive.on) driveMessage ?: "Off · everything stays on this phone" else Drive.email.ifBlank { "Connected" },
+                    line = if (!Drive.on) driveMessage ?: "Off · only on this phone" else Drive.email.ifBlank { "Connected" },
                     status = when {
                         driveMessage != null -> driveMessage!!
                         Drive.needsConsent -> "Paused · approve again"

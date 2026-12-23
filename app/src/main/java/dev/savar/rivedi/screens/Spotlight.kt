@@ -22,7 +22,6 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -429,7 +428,7 @@ fun YearPage(start: Int) {
     Page(year.toString(), onBack = { nav.back() }, serif = true, actions = {
         // The year as a story card (0.46).
         if (ofYear.any { !it.watching }) {
-            FilledTonalButton(onClick = { nav.open(Route.YearCard(year)) }, contentPadding = PaddingValues(horizontal = 16.dp), modifier = Modifier.height(36.dp)) {
+            FilledTonalButton(onClick = { nav.open(Route.YearCard(year)) }, contentPadding = PaddingValues(horizontal = 16.dp), modifier = Modifier.padding(end = 12.dp).height(36.dp)) {
                 Text("Share your year")
             }
         }
@@ -442,24 +441,19 @@ fun YearPage(start: Int) {
         ) {
             if (years.size > 1) {
                 item("years") {
-                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        years.forEach { y -> FilterChip(selected = y == year, onClick = { year = y }, label = { Text(y.toString()) }, colors = chipColors()) }
+                    // Rewind's quiet period line (1.0.7), not chips; it slides sideways once there are many years.
+                    Box(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
+                        QuietSwitch(years.map { it.toString() }, years.indexOf(year), Modifier.padding(bottom = 12.dp)) { year = years[it] }
                     }
                 }
             }
             item("card") {
-                Surface(color = MaterialTheme.colorScheme.secondaryContainer, shape = RoundedCornerShape(28.dp), modifier = Modifier.fillMaxWidth()) {
-                    // Films and shows counted apart (0.76): films and their hours, then shows (0.81, not seasons) and theirs.
-                    Column(Modifier.padding(horizontal = 24.dp, vertical = 20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                        Row {
-                            YearStat(n.films, if (n.films == 1) "film" else "films", Modifier.weight(1f))
-                            YearStat(n.filmHours, if (n.filmHours == 1) "hour of film" else "hours of film", Modifier.weight(1f))
-                        }
-                        if (n.shows > 0) Row {
-                            YearStat(n.shows, if (n.shows == 1) "show" else "shows", Modifier.weight(1f))
-                            if (n.showHours > 0) YearStat(n.showHours, if (n.showHours == 1) "hour of shows" else "hours of shows", Modifier.weight(1f))
-                            else Spacer(Modifier.weight(1f))
-                        }
+                Surface(color = MaterialTheme.colorScheme.surfaceContainer, shape = RoundedCornerShape(28.dp), modifier = Modifier.fillMaxWidth()) {
+                    // Films and shows counted apart (0.76), side by side since 1.0.7, each over its own hours: Rewind's
+                    // card and figures, and no hole where the shows' hours aren't known.
+                    Row(Modifier.padding(horizontal = 24.dp, vertical = 22.dp)) {
+                        YearStat(n.films, if (n.films == 1) "film" else "films", n.filmHours, Modifier.weight(1f))
+                        if (n.shows > 0) YearStat(n.shows, if (n.shows == 1) "show" else "shows", n.showHours, Modifier.weight(1f))
                     }
                 }
             }
@@ -474,7 +468,7 @@ fun YearPage(start: Int) {
                 item(key = "f:$k") {
                     Box(Modifier.padding(bottom = if (i == facts.lastIndex) 0.dp else ListGap)) {
                         Surface(color = MaterialTheme.colorScheme.surfaceContainer, shape = groupShape(i, facts.size), modifier = Modifier.fillMaxWidth()) {
-                            Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Row(Modifier.padding(horizontal = CONTENT_INSET, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Text(k, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
                                 Text(v, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
@@ -495,7 +489,19 @@ fun YearPage(start: Int) {
                     val t = Store.title(w.titleId) ?: return@forEachIndexed
                     item(key = "b:" + w.id) {
                         Box(Modifier.padding(bottom = if (i == best.lastIndex) 0.dp else ListGap)) {
-                            DiaryRow(t, w, shape = groupShape(i, best.size)) { nav.open(Route.TitlePage(t.id, from = "r:" + w.id)) }
+                            // The Diary's row since 1.0.7, as everywhere else: the old one put the score under the date.
+                            PosterRow(
+                                t, groupShape(i, best.size), onClick = { nav.open(Route.TitlePage(t.id, from = "r:" + w.id)) }, shared = "r:" + w.id,
+                                line = {
+                                    val sub = listOfNotNull(
+                                        Fmt.day(w.date).takeIf { w.dated },
+                                        Shows.part(w, t).takeIf { t.kind == Kind.TV && it.isNotBlank() },
+                                        "Rewatch".takeIf { w.id in Store.rewatchIds() },
+                                    ).joinToString(" · ").ifBlank { t.year?.toString() ?: t.kind.label }
+                                    Text(sub, style = rowSub(), color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                },
+                                trailing = { Store.settings.headlineOf(w)?.let { ScorePill(Scores.text(it)) } },
+                            )
                         }
                     }
                 }
@@ -505,10 +511,12 @@ fun YearPage(start: Int) {
 }
 
 @Composable
-private fun YearStat(n: Int, label: String, modifier: Modifier) {
+private fun YearStat(n: Int, label: String, hours: Int, modifier: Modifier) {
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
     Column(modifier) {
-        Text(n.toString(), style = MaterialTheme.typography.displaySmall, color = MaterialTheme.colorScheme.onSecondaryContainer)
-        Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSecondaryContainer)
+        Text(n.toString(), style = MaterialTheme.typography.displayMedium, maxLines = 1)
+        Text(label, style = MaterialTheme.typography.bodyLarge)
+        if (hours > 0) Text(if (hours == 1) "1 hour" else "$hours hours", style = MaterialTheme.typography.bodyMedium, color = muted)
     }
 }
 

@@ -446,7 +446,7 @@ private fun FilmPicker(onBack: () -> Unit, onPick: (Title) -> Unit) {
         (shelf + logged + Store.watchlist()).distinctBy { it.id }
     }
     val shown = remember(titles, query) { Query(query).let { q -> if (q.blank) titles else titles.filter { q.hits(haystack(titleText(it))) } } }
-    Page("Which film?", onBack = onBack) { pad ->
+    Page("Which film?", onBack = onBack, serif = true, small = true) { pad ->
         LazyColumn(Modifier.fillMaxSize().padding(pad).imePadding(), state = rememberKeptListState("line-film"), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 32.dp)) {
             item("search") { SearchField(query, { query = it }, "Search your titles", Modifier.padding(top = 4.dp, bottom = 12.dp)) }
             shown.forEachIndexed { i, t ->

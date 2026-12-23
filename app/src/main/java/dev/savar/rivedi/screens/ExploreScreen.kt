@@ -600,7 +600,8 @@ private fun Stage(shown: List<Found>, onPager: (androidx.compose.foundation.page
                             Fmt.length(f.title),
                         ).joinToString(" · "),
                         style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        // Cream at 80 %, not the page's muted grey (1.0.7): it sits on the poster's light, where grey sank.
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f),
                         textAlign = TextAlign.Center,
                         maxLines = 1,
                         modifier = Modifier.padding(top = 4.dp),
@@ -624,7 +625,7 @@ private fun Stage(shown: List<Found>, onPager: (androidx.compose.foundation.page
                         Text(
                             listOfNotNull("Seen", f.score?.let(Scores::text), f.last?.takeIf { it.precision != Precision.UNKNOWN }?.let { "last watched " + lastWatched(it) }).joinToString(" · "),
                             style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant, // scores aren't coral (0.84)
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f), // scores aren't coral (0.84)
                             textAlign = TextAlign.Center,
                             maxLines = 1,
                             modifier = Modifier.padding(top = 4.dp),

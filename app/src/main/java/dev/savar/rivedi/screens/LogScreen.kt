@@ -45,6 +45,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -82,13 +83,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.material3.RadioButton
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.ui.semantics.Role
 import androidx.compose.material.icons.rounded.PlayCircle
 import androidx.compose.material3.AssistChip
 import androidx.compose.material.icons.rounded.Add
@@ -333,6 +328,7 @@ fun LogScreen(titleId: String, watchId: String?, finish: Boolean = false, previe
     BackHandler { if (dirty) discard = true else close(false) }
 
     val scroll = rememberScrollState()
+    val haptics = LocalHapticFeedback.current
     Box(Modifier.fillMaxSize()) {
     // The log fades out before a subpage or the recording view comes in, and back after (0.81): never both at once.
     Box(Modifier.fillMaxSize().hiddenWhile(recording || datePicker)) {
@@ -343,10 +339,12 @@ fun LogScreen(titleId: String, watchId: String?, finish: Boolean = false, previe
         onBack = { if (dirty) discard = true else close(false) },
         serif = true,
         small = true,
-        actions = { TextButton(onClick = { close(true) }, enabled = !recording) { Text("Save") } },
     ) { pad ->
+        // Save stays at the bottom, under your thumb and above the keyboard (1.0.7, as on Keep a line): one Save, always
+        // in reach, instead of a small word in the top corner and a button after the last chip.
+        Column(Modifier.fillMaxSize().padding(pad).imePadding()) {
         Column(
-            Modifier.fillMaxSize().padding(pad).imePadding().verticalScroll(scroll).padding(horizontal = 16.dp).padding(top = 8.dp, bottom = 32.dp),
+            Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll).padding(horizontal = 16.dp).padding(top = 8.dp, bottom = 28.dp),
             verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
             // Tonight's film, logged tonight (0.62): no date row or From memory, just the film and "Today", so the next
@@ -573,7 +571,7 @@ fun LogScreen(titleId: String, watchId: String?, finish: Boolean = false, previe
             // How you watched (0.93.16): two optional one-tap choices, nothing to set up. An older watch shows what its
             // detailed setup reads as; tapping the chosen one again clears it.
             Section("How you watched") {
-                Column(Modifier.padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(Modifier.padding(start = CONTENT_INSET), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     // Going in: your energy (back in 0.93.17). One tap, optional.
                     OneTap("Energy", Watching.ENERGY, draft.energy.ifBlank { null }, { Opts.label(it) }) { draft = draft.copy(energy = it.orEmpty()) }
                     // Setup (0.93.19): what you watched it on, each implying how immersive it was; then how much of you it got.
@@ -582,10 +580,11 @@ fun LogScreen(titleId: String, watchId: String?, finish: Boolean = false, previe
                     OneTap("With", WatchCompany.entries, HowWatched.company(draft), { it.label }) { draft = HowWatched.withCompany(draft, it) }
                 }
             }
-
-            Button(onClick = { close(true) }, enabled = !recording, modifier = Modifier.fillMaxWidth().height(56.dp)) {
-                Text(if (existing == null) "Save to diary" else "Save")
-            }
+        }
+        SaveBar(if (existing == null) "Save to diary" else "Save", enabled = !recording, more = scroll.canScrollForward) {
+            haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+            close(true)
+        }
         }
     }
     }
@@ -653,11 +652,28 @@ private fun Modifier.optional(key: String, focusNext: String?, onFocusDone: () -
     }
 }
 
+/**
+ * The log's Save, fixed at the bottom (1.0.7). A hairline above it while there's more to scroll to; a message (Undo)
+ * pushes it up like the floating button, never covers it.
+ */
+@Composable
+private fun SaveBar(label: String, enabled: Boolean, more: Boolean, onSave: () -> Unit) {
+    val lift by androidx.compose.animation.core.animateDpAsState(LocalNav.current.lift, MaterialTheme.motionScheme.defaultEffectsSpec(), label = "saveLift")
+    val line by animateFloatAsState(if (more) 1f else 0f, label = "saveLine")
+    Box(Modifier.fillMaxWidth().height(0.5.dp).background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = line)))
+    Button(
+        onClick = onSave,
+        enabled = enabled,
+        shape = CircleShape,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 12.dp, bottom = 16.dp + lift).height(58.dp),
+    ) { Text(label, style = MaterialTheme.typography.titleMedium) }
+}
+
 @Composable
 private fun Section(title: String, content: @Composable () -> Unit) {
     Column {
-        Text(title, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(start = 16.dp, bottom = 8.dp))
-        Box(Modifier.padding(horizontal = 4.dp)) { content() }
+        Text(title, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(start = CONTENT_INSET, bottom = 8.dp))
+        content()
     }
 }
 
@@ -706,7 +722,8 @@ private fun ScoreRow(
             Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
             if (value != null) {
                 Text(Scores.text(value), style = MaterialTheme.typography.titleMedium, color = Accent.text)
-            } else {
+            } else if (!open) {
+                // Open, the bar under it says so itself (1.0.7: it was there twice).
                 Text("Tap to rate", style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
             }
         }
@@ -808,7 +825,7 @@ private fun ExpressiveTrack(state: androidx.compose.material3.SliderState) {
 @Composable
 private fun <T> OneTap(label: String, options: List<T>, value: T?, name: (T) -> String, onPick: (T?) -> Unit) {
     Column {
-        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 4.dp, bottom = 4.dp))
+        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 4.dp))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             options.forEach { o -> Chip(value == o, { onPick(if (value == o) null else o) }) { Text(name(o)) } }
         }
@@ -823,46 +840,33 @@ internal fun WhenPage(w: Watch, onDismiss: () -> Unit, onPick: (day: Long, preci
     var year by remember { mutableIntStateOf(w.year ?: today.year) }
     var picked by remember { mutableStateOf(if (w.dated) LocalDate.ofEpochDay(w.day) else today) }
     BackHandler { onDismiss() }
-    Page("When did you watch it?", onBack = onDismiss, small = true) { pad ->
-        Column(Modifier.fillMaxSize().padding(pad).padding(horizontal = 16.dp).padding(top = 8.dp, bottom = 24.dp)) {
-            Segmented(
-                Precision.entries, mode,
-                {
+    // 1.0.7: the serif bar, the quiet words Rewind uses for its period, and Done fixed at the bottom, so it doesn't move
+    // between the three.
+    Page("When did you watch it?", onBack = onDismiss, serif = true, small = true) { pad ->
+        Column(Modifier.fillMaxSize().padding(pad).padding(horizontal = 16.dp).padding(top = 8.dp, bottom = 16.dp)) {
+            QuietSwitch(
+                Precision.entries.map {
                     when (it) {
                         Precision.DAY -> "Date"
                         Precision.YEAR -> "Year"
                         Precision.UNKNOWN -> "Don't know"
                     }
                 },
-            ) { mode = it }
-            Spacer(Modifier.height(8.dp))
-            when (mode) {
-                Precision.DAY -> MonthCalendar(picked, today) { picked = it }
-                Precision.YEAR -> {
-                    val years = (today.year downTo 1930).toList()
-                    val list = rememberLazyListState(initialFirstVisibleItemIndex = (years.indexOf(year) - 2).coerceAtLeast(0))
-                    LazyColumn(Modifier.fillMaxWidth().height(320.dp), state = list) {
-                        items(years) { y ->
-                            Row(
-                                Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).selectable(selected = y == year, role = Role.RadioButton) { year = y }
-                                    .padding(horizontal = 12.dp, vertical = 12.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                RadioButton(selected = y == year, onClick = null)
-                                Spacer(Modifier.width(16.dp))
-                                Text(y.toString(), style = MaterialTheme.typography.bodyLarge)
-                            }
-                        }
-                    }
+                mode.ordinal,
+                Modifier.padding(bottom = 16.dp),
+            ) { mode = Precision.entries[it] }
+            Box(Modifier.weight(1f).fillMaxWidth()) {
+                when (mode) {
+                    Precision.DAY -> Column(Modifier.verticalScroll(rememberScrollState())) { MonthCalendar(picked, today) { picked = it } }
+                    Precision.YEAR -> YearGrid(year, today, Modifier.fillMaxSize()) { year = it }
+                    Precision.UNKNOWN -> Text(
+                        "It goes under Date unknown in your diary and isn't counted in any year. You can add the date later.",
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = CONTENT_INSET, vertical = 8.dp),
+                    )
                 }
-                Precision.UNKNOWN -> Text(
-                    "It goes under Earlier in your diary and isn't counted in any year. You can add the date later.",
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 24.dp),
-                )
             }
-            Spacer(Modifier.height(16.dp))
             Button(
                 onClick = {
                     when (mode) {
@@ -871,8 +875,38 @@ internal fun WhenPage(w: Watch, onDismiss: () -> Unit, onPick: (day: Long, preci
                         Precision.UNKNOWN -> onPick(0, Precision.UNKNOWN)
                     }
                 },
-                modifier = Modifier.fillMaxWidth().height(56.dp),
-            ) { Text("Done") }
+                shape = CircleShape,
+                modifier = Modifier.fillMaxWidth().padding(top = 12.dp).height(58.dp),
+            ) { Text("Done", style = MaterialTheme.typography.titleMedium) }
+        }
+    }
+}
+
+/** Years, four across, newest first, the chosen one filled: the calendar's jump to a year and the page's Year (1.0.7). */
+@Composable
+private fun YearGrid(selected: Int, today: LocalDate, modifier: Modifier, onPick: (Int) -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    val all = remember(today) { (today.year downTo 1930).toList() }
+    val grid = androidx.compose.foundation.lazy.grid.rememberLazyGridState(initialFirstVisibleItemIndex = (all.indexOf(selected) - 4).coerceAtLeast(0))
+    androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
+        columns = androidx.compose.foundation.lazy.grid.GridCells.Fixed(4),
+        state = grid,
+        modifier = modifier,
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        items(all.size) { i ->
+            val y = all[i]
+            val on = y == selected
+            Surface(
+                onClick = { onPick(y) },
+                shape = CircleShape,
+                color = if (on) scheme.primary else Color.Transparent,
+                contentColor = if (on) scheme.onPrimary else scheme.onSurface,
+                modifier = Modifier.height(44.dp),
+            ) {
+                Box(contentAlignment = Alignment.Center) { Text(y.toString(), style = MaterialTheme.typography.bodyLarge) }
+            }
         }
     }
 }
@@ -919,31 +953,9 @@ internal fun MonthCalendar(selected: LocalDate, today: LocalDate, onSelect: (Loc
             val cell = maxWidth / 7
             val height = cell * 6 + 32.dp
             if (years) {
-                val all = (today.year downTo 1930).toList()
-                val grid = androidx.compose.foundation.lazy.grid.rememberLazyGridState(initialFirstVisibleItemIndex = (all.indexOf(shown.year) - 4).coerceAtLeast(0))
-                androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
-                    columns = androidx.compose.foundation.lazy.grid.GridCells.Fixed(4),
-                    state = grid,
-                    modifier = Modifier.fillMaxWidth().height(height),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    items(all.size) { i ->
-                        val y = all[i]
-                        val on = y == shown.year
-                        Surface(
-                            onClick = {
-                                shown = java.time.YearMonth.of(y, shown.monthValue).let { if (it > thisMonth) thisMonth else it }
-                                years = false
-                            },
-                            shape = CircleShape,
-                            color = if (on) scheme.primary else Color.Transparent,
-                            contentColor = if (on) scheme.onPrimary else scheme.onSurface,
-                            modifier = Modifier.height(44.dp),
-                        ) {
-                            Box(contentAlignment = Alignment.Center) { Text(y.toString(), style = MaterialTheme.typography.bodyLarge) }
-                        }
-                    }
+                YearGrid(shown.year, today, Modifier.fillMaxWidth().height(height)) { y ->
+                    shown = java.time.YearMonth.of(y, shown.monthValue).let { if (it > thisMonth) thisMonth else it }
+                    years = false
                 }
             } else {
                 Column(Modifier.fillMaxWidth().height(height)) {
@@ -1234,10 +1246,11 @@ private fun FilmCard(t: Title, onToday: (() -> Unit)?) {
                     Text(Fmt.meta(t, short = true), style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     if (onToday != null) {
                         Text(
-                            "Today",
-                            style = MaterialTheme.typography.bodyMedium.copy(textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline),
+                            // The app's quiet link (1.0.7), not an underlined word, with a bigger target; starts at the title's edge.
+                            "Today  ›",
+                            style = MaterialTheme.typography.bodyMedium,
                             color = scheme.onSurface,
-                            modifier = Modifier.padding(top = 2.dp).clip(RoundedCornerShape(6.dp)).clickable(onClick = onToday).padding(vertical = 4.dp, horizontal = 2.dp),
+                            modifier = Modifier.offset(x = (-8).dp).clip(RoundedCornerShape(10.dp)).clickable(onClickLabel = "Change the date", onClick = onToday).padding(vertical = 8.dp, horizontal = 8.dp),
                         )
                     }
                 }

@@ -2,37 +2,29 @@
 
 package dev.savar.rivedi
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -54,9 +46,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
@@ -119,6 +108,19 @@ fun SearchPage(purpose: SearchFor, onDismiss: () -> Unit, onPicked: (Title) -> U
         r.onSuccess { hits = it; error = null }.onFailure { error = describeLookup(it) }
         answered = q
     }
+    // Logging, what you watched is most often already on your watchlist (1.0.7): it's there before you type, a tap away
+    // with no lookup, and narrows as you type, ahead of the search's answer. Pinned first; nothing that isn't out yet.
+    val waiting = remember(purpose, Store.titles) {
+        if (purpose != SearchFor.LOG) emptyList()
+        else Store.watchlist().filter { it.isOut() }.sortedByDescending { it.pinnedAt != null }.map { it to haystack(listOf(it.name)) }
+    }
+    val mine = remember(waiting, query) {
+        val q = Query(query)
+        if (q.blank) waiting.map { it.first } else waiting.filter { q.hits(it.second) }.take(3).map { it.first }
+    }
+    val mineIds = remember(mine) { mine.map { it.id }.toSet() }
+    val found = hits.filter { it.id !in mineIds }
+
     // The keyboard comes up once the page is in (0.81.1), not ahead of it over the screen fading out.
     LaunchedEffect(Unit) { delay(Through.SETTLE); runCatching { focus.requestFocus() } }
 
@@ -164,6 +166,7 @@ fun SearchPage(purpose: SearchFor, onDismiss: () -> Unit, onPicked: (Title) -> U
             SearchFor.PAST -> "Add past watches"
         },
         onBack = { close() },
+        serif = true,
         small = true,
         actions = {
             if (many) {
@@ -175,29 +178,39 @@ fun SearchPage(purpose: SearchFor, onDismiss: () -> Unit, onPicked: (Title) -> U
         },
     ) { pad ->
         Column(Modifier.fillMaxSize().padding(pad).imePadding().padding(top = 4.dp)) {
-            OutlinedTextField(
-                value = query,
-                onValueChange = { query = it },
-                singleLine = true,
-                shape = RoundedCornerShape(28.dp),
-                placeholder = { Text("Films and shows") },
-                leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
-                trailingIcon = {
-                    if (query.isNotEmpty()) IconButton(onClick = { query = "" }) { Icon(Icons.Rounded.Close, "Clear") }
-                },
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                keyboardActions = KeyboardActions(onSearch = { now++ }),
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).focusRequester(focus),
+            SearchField(
+                query, { query = it }, "Films and shows", Modifier.padding(horizontal = 16.dp),
+                focusRequester = focus, onSearch = { now++ },
             )
             // A thin bar in a fixed slot while searching: the results stay put instead of jumping under a spinner.
             Box(Modifier.fillMaxWidth().height(8.dp).padding(horizontal = 28.dp), contentAlignment = Alignment.Center) {
                 if (searching) LinearProgressIndicator(Modifier.fillMaxWidth())
             }
-            LazyColumn(Modifier.fillMaxWidth().weight(1f), contentPadding = PaddingValues(bottom = 24.dp)) {
+            val nav0 = androidx.compose.foundation.layout.WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+            LazyColumn(Modifier.fillMaxWidth().weight(1f), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp + nav0)) {
                 error?.let { e ->
-                    item { Text(e, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp)) }
+                    item { Text(e, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(horizontal = CONTENT_INSET, vertical = 8.dp)) }
                 }
-                items(hits, key = { it.id }) { h ->
+                if (mine.isNotEmpty()) {
+                    item("mine") {
+                        Text(
+                            "On your watchlist",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.padding(start = CONTENT_INSET, top = 8.dp, bottom = 8.dp),
+                        )
+                    }
+                    itemsIndexed(mine, key = { _, t -> "m:" + t.id }) { i, t ->
+                        Box(Modifier.padding(bottom = if (i == mine.lastIndex) 0.dp else ListGap)) {
+                            PosterRow(
+                                t, groupShape(i, mine.size), onClick = { onPicked(t) },
+                                line = { YearLine(t, extra = t.credit.ifBlank { null }, mark = t.kind == Kind.TV, style = rowSub()) },
+                            )
+                        }
+                    }
+                    item("minegap") { Spacer(Modifier.height(16.dp)) }
+                }
+                itemsIndexed(found, key = { _, h -> h.id }) { i, h ->
                     val mark = when {
                         h.id in added -> Mark.ADDED
                         past && Store.watchesOf(h.id).isNotEmpty() -> Mark.WATCHED
@@ -205,19 +218,23 @@ fun SearchPage(purpose: SearchFor, onDismiss: () -> Unit, onPicked: (Title) -> U
                         purpose == SearchFor.LOG && Store.title(h.id) != null -> Mark.WATCHED
                         else -> Mark.NONE
                     }
-                    HitRow(h, busy = h.id in opening, mark = mark) { pick(h) }
+                    Box(Modifier.padding(bottom = if (i == found.lastIndex) 0.dp else ListGap)) {
+                        HitRow(h, groupShape(i, found.size), busy = h.id in opening, mark = mark) { pick(h) }
+                    }
                 }
                 // Only once a search has come back (or failed): "Not on Wikipedia" is wrong while it's still looking.
                 if (query.trim().length >= 2 && !searching && answered == query.trim()) {
-                    item {
-                        HorizontalDivider(Modifier.padding(vertical = 8.dp))
-                        ListItem(
-                            modifier = Modifier.clickable { manual = true },
-                            leadingContent = { Icon(Icons.Rounded.Add, null, tint = MaterialTheme.colorScheme.primary) },
-                            headlineContent = { Text("Add “${query.trim()}” by hand") },
-                            supportingContent = { Text("Not on Wikipedia, or no connection") },
-                            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                        )
+                    item("manual") {
+                        Box(Modifier.padding(top = if (found.isEmpty()) 0.dp else 16.dp)) {
+                            Pill(onClick = { manual = true }, padding = PaddingValues(start = CONTENT_INSET, end = 16.dp, top = 14.dp, bottom = 14.dp)) {
+                                Box(Modifier.width(ROW_POSTER), contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Add, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) }
+                                Spacer(Modifier.width(14.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text("Add “${query.trim()}” by hand", style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text("Not on Wikipedia, or no connection", style = rowSub(), color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 3.dp))
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -245,25 +262,25 @@ private enum class Mark { NONE, WATCHED, ADDED }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun HitRow(h: Wiki.Hit, busy: Boolean, mark: Mark, onClick: () -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().heightIn(min = 88.dp).clickable(enabled = !busy, onClick = onClick).padding(horizontal = 24.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
+private fun HitRow(h: Wiki.Hit, shape: androidx.compose.ui.graphics.Shape, busy: Boolean, mark: Mark, onClick: () -> Unit) {
+    // The lists' row since 1.0.7: the same poster, paddings and type as the Diary's and the Watchlist's.
+    Pill(onClick = { if (!busy) onClick() }, shape = shape, padding = PaddingValues(start = CONTENT_INSET, end = 12.dp, top = ROW_PAD, bottom = ROW_PAD)) {
         // Memory only (0.94.48): a search result never leaves its poster on disk; a title once added is stored as usual.
-        Poster(Title(h.id, h.kind, h.name, h.year, poster = h.poster), 48.dp, corner = 8.dp, showName = false, persist = false)
-        Spacer(Modifier.width(16.dp))
+        Poster(Title(h.id, h.kind, h.name, h.year, poster = h.poster), ROW_POSTER, corner = 10.dp, showName = false, persist = false)
+        Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
-            Text(h.name, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(h.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Spacer(Modifier.height(3.dp))
             // Wikipedia's own one-liner ("2014 film by Christopher Nolan") tells same-named titles apart.
             Text(
                 h.description.replaceFirstChar { it.uppercase() },
-                style = MaterialTheme.typography.bodyMedium,
+                style = rowSub(),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
         }
+        Spacer(Modifier.width(8.dp))
         Box(Modifier.size(32.dp), contentAlignment = Alignment.Center) {
             when {
                 busy -> LoadingIndicator(Modifier.size(32.dp))

@@ -29,7 +29,6 @@ import androidx.compose.material.icons.rounded.AutoStories
 import androidx.compose.material.icons.rounded.CloudDownload
 import androidx.compose.material.icons.rounded.CloudOff
 import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.Tv
 import androidx.compose.material.icons.rounded.Share
@@ -547,39 +546,6 @@ internal fun groupByRating(list: List<Watch>, headline: String?): List<Pair<Stri
         .map { (band, ws) ->
             band.label to ws.sortedWith(compareByDescending<Watch> { score(it) ?: -1 }.thenByDescending { it.date }.thenByDescending { it.createdAt })
         }
-}
-
-@Composable
-fun DiaryRow(t: Title, w: Watch, byDate: Boolean = true, shape: androidx.compose.ui.graphics.Shape = RoundedCornerShape(24.dp), glow: Boolean = false, onClick: () -> Unit) {
-    val rewatch = (w.id in Store.rewatchIds())
-    Pill(onClick = onClick, shape = shape, glow = t.takeIf { glow }) {
-        // Opened with `Route.TitlePage(t.id, from = "r:" + w.id)`, the poster grows into the page (0.50).
-        Poster(t, 52.dp, corner = 12.dp, showName = false, shared = "r:" + w.id)
-        Spacer(Modifier.width(16.dp))
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(t.name, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text(
-                listOfNotNull(
-                    // In "Date unknown" and "Sometime in 2019" the group already says when.
-                    (if (w.watching) "Since " + Fmt.day(w.date) else Fmt.day(w.date)).takeIf { w.dated }
-                        ?: w.date.year.toString().takeIf { w.precision == Precision.YEAR && !byDate },
-                    Shows.partWithEpisodes(w, t).takeIf { t.kind == Kind.TV && it.isNotBlank() },
-                    "Rewatch".takeIf { rewatch },
-                ).joinToString(" · ").ifBlank { t.year?.toString() ?: t.kind.label },
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            // The headline score, as the coral pill (0.85): "7.1".
-            val verdict = scoreLine(w)
-            if (verdict.isNotBlank()) ScorePill(verdict, Modifier.padding(top = 4.dp))
-        }
-        if (w.memos.isNotEmpty()) {
-            Spacer(Modifier.width(8.dp))
-            Icon(Icons.Rounded.Mic, "Voice memo", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
-        }
-    }
 }
 
 /** Empty state: icon in a tonal circle, a line, a sentence, one button. */
