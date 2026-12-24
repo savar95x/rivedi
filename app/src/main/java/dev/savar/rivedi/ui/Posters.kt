@@ -40,6 +40,7 @@ import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -614,20 +615,23 @@ fun PosterBackdrop(title: Title, modifier: Modifier = Modifier, blur: Dp = 0.dp,
  */
 @Composable
 fun PosterViewer(title: Title, onDismiss: () -> Unit) {
-    var shown by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
-    androidx.compose.ui.window.Dialog({ shown = false }, androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
-        androidx.compose.runtime.LaunchedEffect(Unit) { shown = true }
-        // Fades in, and out again before it goes (1.0.8; it used to spring up and then vanish in one frame).
-        val fade by androidx.compose.animation.core.animateFloatAsState(
-            if (shown) 1f else 0f, androidx.compose.animation.core.tween(160), label = "fade",
-            finishedListener = { if (it == 0f) onDismiss() },
-        )
+    // Fades in, and out again before it goes (1.0.8; it used to spring up and then vanish in one frame).
+    val fade = androidx.compose.runtime.remember { androidx.compose.animation.core.Animatable(0f) }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    var closing by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    fun close() {
+        if (closing) return
+        closing = true
+        scope.launch { fade.animateTo(0f, androidx.compose.animation.core.tween(160)); onDismiss() }
+    }
+    androidx.compose.ui.window.Dialog({ close() }, androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
+        androidx.compose.runtime.LaunchedEffect(Unit) { fade.animateTo(1f, androidx.compose.animation.core.tween(160)) }
         var zoom by androidx.compose.runtime.remember { androidx.compose.runtime.mutableFloatStateOf(1f) }
         var pan by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
         androidx.compose.foundation.layout.BoxWithConstraints(
             Modifier.fillMaxSize()
-                .background(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.85f * fade))
-                .clickable(interactionSource = null, indication = null) { shown = false },
+                .drawBehind { drawRect(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.85f * fade.value)) }
+                .clickable(interactionSource = null, indication = null) { close() },
             contentAlignment = Alignment.Center,
         ) {
             val density = androidx.compose.ui.platform.LocalDensity.current
@@ -665,7 +669,7 @@ fun PosterViewer(title: Title, onDismiss: () -> Unit) {
                             .graphicsLayer {
                                 scaleX = zoom; scaleY = zoom
                                 translationX = pan.x; translationY = pan.y
-                                alpha = fade
+                                alpha = fade.value
                             }
                             .clip(RoundedCornerShape(16.dp / zoom)),
                     )

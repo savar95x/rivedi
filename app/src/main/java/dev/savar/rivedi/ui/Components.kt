@@ -2,7 +2,6 @@
 
 package dev.savar.rivedi
 
-import androidx.compose.ui.draw.drawWithContent
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -38,11 +37,9 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
@@ -58,15 +55,11 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -150,81 +143,7 @@ internal fun groupShape(i: Int, count: Int): RoundedCornerShape {
 /** Padding for free-form content (chips, pickers) inside a group row. */
 @Composable
 internal fun Pad(content: @Composable ColumnScope.() -> Unit) {
-    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 16.dp), content = content)
-}
-
-/** Leading icon in a tonal circle, as in Android 16 Settings. */
-@Composable
-internal fun RowIcon(
-    icon: ImageVector,
-    container: Color = MaterialTheme.colorScheme.secondaryContainer,
-    tint: Color = MaterialTheme.colorScheme.onSecondaryContainer,
-) {
-    Box(
-        Modifier.size(40.dp).clip(CircleShape).background(container),
-        contentAlignment = Alignment.Center,
-    ) { Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(22.dp)) }
-}
-
-/** List row: icon, title, current value, chevron. Opens a sub-page. */
-@Composable
-internal fun NavRow(icon: ImageVector, title: String, value: String, onClick: () -> Unit) {
-    ListItem(
-        modifier = Modifier.clickable(onClick = onClick),
-        leadingContent = { RowIcon(icon) },
-        headlineContent = { Text(title) },
-        supportingContent = if (value.isBlank()) null else ({ Text(value, maxLines = 1, overflow = TextOverflow.Ellipsis) }),
-        trailingContent = {
-            Icon(
-                Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        },
-        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-    )
-}
-
-@Composable
-internal fun SwitchRow(
-    label: String,
-    checked: Boolean,
-    enabled: Boolean = true,
-    icon: ImageVector? = null,
-    summary: String? = null,
-    onChange: (Boolean) -> Unit,
-) {
-    val content = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .heightIn(min = 64.dp)
-            .toggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = onChange)
-            .padding(horizontal = 16.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (icon != null) {
-            RowIcon(icon)
-            Spacer(Modifier.width(16.dp))
-        }
-        Column(Modifier.weight(1f)) {
-            Text(label, style = MaterialTheme.typography.bodyLarge, color = content)
-            if (summary != null) {
-                Text(summary, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-        }
-        Spacer(Modifier.width(12.dp))
-        Switch(
-            checked = checked,
-            onCheckedChange = null, // the whole row toggles
-            enabled = enabled,
-            thumbContent = if (checked) {
-                { Icon(Icons.Rounded.Check, contentDescription = null, modifier = Modifier.size(SwitchDefaults.IconSize)) }
-            } else {
-                null
-            },
-        )
-    }
+    Column(Modifier.fillMaxWidth().padding(start = CONTENT_INSET, end = 16.dp, top = 16.dp, bottom = 16.dp), content = content)
 }
 
 /** Material 3 single-choice segmented buttons. */
@@ -285,8 +204,6 @@ internal fun Page(
     /** Makes the subtitle a link ("14 films in 2026 ›"). */
     onSubtitle: (() -> Unit)? = null,
     actions: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {},
-    /** The bar keeps the page's colour when scrolled, so headers that stick under it read as part of it. */
-    flat: Boolean = false,
     /** A big serif title, smaller serif once collapsed (0.50): the tabs, Tonight, Lines and the year page. */
     serif: Boolean = false,
     /** Drawn behind the whole page, under the bar (a film's glow); the bar goes clear over it. */
@@ -302,7 +219,6 @@ internal fun Page(
 ) {
     val scroll = if (small) TopAppBarDefaults.pinnedScrollBehavior() else TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val scheme = MaterialTheme.colorScheme
-    val black = ThemePrefs.pureBlack
     val type = MaterialTheme.typography
     val barType = remember(type, serif) {
         if (!serif) type else type.copy(
@@ -332,10 +248,10 @@ internal fun Page(
                 // Clear over the glow at the top; the page's own colour once content scrolls under it (0.59), so nothing
                 // runs under the title (the glow has scrolled away by then).
                 TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent, scrolledContainerColor = scheme.surface)
-            } else if (black || flat) {
-                TopAppBarDefaults.topAppBarColors(containerColor = scheme.surface, scrolledContainerColor = scheme.surface)
             } else {
-                TopAppBarDefaults.topAppBarColors()
+                // The page's own colour, scrolled or not (1.0.8). Material's scrolled tint made the bar a grey block over
+                // an ink search bar and ink tabs; Pure black already did without it.
+                TopAppBarDefaults.topAppBarColors(containerColor = scheme.surface, scrolledContainerColor = scheme.surface)
             }
             val backArrow: @Composable () -> Unit = {
                 if (onBack != null) IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") }

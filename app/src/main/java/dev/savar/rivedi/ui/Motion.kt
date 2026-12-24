@@ -47,8 +47,8 @@ import kotlinx.coroutines.launch
  */
 internal object Motion {
     /** A page coming in, and going off. Closing is quicker than opening. */
-    const val OPEN = 300
-    const val BACK = 240
+    const val OPEN = 320
+    const val BACK = 280
 
     /** How far the page underneath drifts, as a share of the width, and how much it dims. */
     const val DRIFT = 0.25f

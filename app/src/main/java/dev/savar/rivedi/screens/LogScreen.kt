@@ -374,11 +374,11 @@ fun LogScreen(titleId: String, watchId: String?, finish: Boolean = false, previe
             FilmCard(t, onToday = if (quiet) ({ datePicker = true }) else null)
             // When.
             Group {
-                if (!quiet) item { NavRow(Icons.Rounded.CalendarMonth, if (draft.watching) "Started" else "Watched", Fmt.watched(draft)) { datePicker = true } }
+                if (!quiet) item { SettingRow(Icons.Rounded.CalendarMonth, if (draft.watching) "Started" else "Watched", Fmt.watched(draft)) { datePicker = true } }
                 if (!draft.watching && !quiet) {
                     item {
                         // Kept apart in analysis: scores given from memory aren't the same as scores given that night.
-                        SwitchRow("From memory", draft.backfill, icon = Icons.Rounded.History) { on ->
+                        SettingSwitch(Icons.Rounded.History, "From memory", null, draft.backfill) { on ->
                             backfillSet = true
                             draft = draft.copy(backfill = on)
                         }
@@ -412,11 +412,7 @@ fun LogScreen(titleId: String, watchId: String?, finish: Boolean = false, previe
                         }
                     }
                     item {
-                        SwitchRow(
-                            "Still watching",
-                            draft.watching,
-                            icon = Icons.Rounded.PlayCircle,
-                        ) { on ->
+                        SettingSwitch(Icons.Rounded.PlayCircle, "Still watching", null, draft.watching) { on ->
                             // Turning it off means you just finished: that's today.
                             draft = if (on) draft.copy(watching = true) else draft.copy(watching = false, day = LocalDate.now().toEpochDay(), precision = Precision.DAY)
                         }

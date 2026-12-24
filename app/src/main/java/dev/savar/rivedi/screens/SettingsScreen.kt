@@ -317,9 +317,9 @@ private fun RowScope.SettingText(title: String, line: String?) {
     }
 }
 
-/** A row that opens or does something. No chevron: the Diary's rows don't need one to be tapped. */
+/** A row that opens or does something, here and on the log (1.0.8). No chevron: the Diary's rows don't need one to be tapped. */
 @Composable
-private fun SettingRow(icon: ImageVector, title: String, line: String?, onClick: () -> Unit) {
+internal fun SettingRow(icon: ImageVector, title: String, line: String?, onClick: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().heightIn(min = 68.dp).clickable(onClick = onClick).padding(start = CONTENT_INSET, end = 20.dp, top = 12.dp, bottom = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -332,7 +332,7 @@ private fun SettingRow(icon: ImageVector, title: String, line: String?, onClick:
 
 /** A row with a switch; the whole row toggles. */
 @Composable
-private fun SettingSwitch(
+internal fun SettingSwitch(
     icon: ImageVector, title: String, line: String?, checked: Boolean,
     onChange: (Boolean) -> Unit,
 ) {

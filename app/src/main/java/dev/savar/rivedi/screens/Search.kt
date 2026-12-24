@@ -170,7 +170,7 @@ fun SearchPage(purpose: SearchFor, onDismiss: () -> Unit, onPicked: (Title) -> U
         small = true,
         actions = {
             if (many) {
-                androidx.compose.material3.Button(onClick = { close() }, modifier = Modifier.padding(end = 8.dp)) {
+                androidx.compose.material3.Button(onClick = { close() }, modifier = Modifier.padding(end = 12.dp)) {
                     val n = added.size + opening.size
                     Text(if (n == 0) "Done" else "Done · $n")
                 }
