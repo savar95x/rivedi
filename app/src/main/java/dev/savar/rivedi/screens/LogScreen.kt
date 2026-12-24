@@ -610,6 +610,7 @@ fun LogScreen(titleId: String, watchId: String?, finish: Boolean = false, previe
         }
     }
     }
+    }
 
     if (discard) {
         AlertDialog(
