@@ -121,8 +121,7 @@ fun SearchPage(purpose: SearchFor, onDismiss: () -> Unit, onPicked: (Title) -> U
     val mineIds = remember(mine) { mine.map { it.id }.toSet() }
     val found = hits.filter { it.id !in mineIds }
 
-    // The keyboard comes up once the page is in (0.81.1), not ahead of it over the screen fading out.
-    LaunchedEffect(Unit) { delay(Through.SETTLE); runCatching { focus.requestFocus() } }
+    FocusWhenIn(focus)
 
     /** Adds in this sheet (past watches, watchlist); the log hands the title back instead. */
     fun take(t: Title) {
@@ -158,7 +157,8 @@ fun SearchPage(purpose: SearchFor, onDismiss: () -> Unit, onPicked: (Title) -> U
     }
 
     // A full page since 0.81 (the owner found sheets jittery): a small bar with Back, and Done when adding several.
-    androidx.activity.compose.BackHandler { close() }
+    // Only when there's something to say on the way out; otherwise Back is the page's own, and follows the finger.
+    androidx.activity.compose.BackHandler(enabled = past && added.size + opening.size > 0) { close() }
     Page(
         when (purpose) {
             SearchFor.LOG -> "What did you watch?"

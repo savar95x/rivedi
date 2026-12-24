@@ -11,7 +11,9 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asAndroidBitmap
@@ -31,6 +33,7 @@ import androidx.compose.ui.test.click
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.Rule
 import org.junit.Test
@@ -543,7 +546,13 @@ class Screenshots {
         var closed = false
         ThemePrefs.force(false)
         compose.mainClock.autoAdvance = false
-        compose.setContent { RivediTheme { PosterViewer(Fixtures.interstellar.copy(poster = "https://example/small")) { closed = true } } }
+        var opened by androidx.compose.runtime.mutableIntStateOf(0)
+        compose.setContent {
+            RivediTheme {
+                // It fades out before it closes (1.0.8), so the test opens another for the next step.
+                androidx.compose.runtime.key(opened) { PosterViewer(Fixtures.interstellar.copy(poster = "https://example/small")) { closed = true; opened++ } }
+            }
+        }
         compose.mainClock.advanceTimeBy(1_000)
         val dialog = compose.onNode(androidx.compose.ui.test.isDialog())
         fun grab() = dialog.captureToImage().asAndroidBitmap()
@@ -561,7 +570,7 @@ class Screenshots {
             if (k % 4 == 0) drag += "${k * 16}" to grab()
         }
         dialog.performTouchInput { up() }
-        compose.mainClock.advanceTimeBy(500)
+        compose.mainClock.advanceTimeBy(1_500)
         drag += "up" to grab()
         sheet("poster_viewer_drag_at_1x_frames", drag)
         org.junit.Assert.assertTrue("a drag at 1x still closes the viewer, as before", closed)
@@ -1476,7 +1485,7 @@ class Screenshots {
 
     @Test fun pastSheet() {
         Fixtures.seed()
-        shot("past_sheet_dark") { RivediRoot(preview = true, startSearch = SearchFor.PAST) }
+        shot("past_sheet_dark") { RivediRoot(preview = true, startRoute = Route.Search(SearchFor.PAST)) }
     }
 
     @Test fun logShowWatching() {
@@ -1623,8 +1632,8 @@ class Screenshots {
         return b
     }
 
-    // Fade animations v1 (0.95.9, FadeV1): frame strips of each new transition, so motion can be checked without a
-    // phone. Each strip is the screen at the times printed above it (ms after the change), a third of its size.
+    // Frame strips of how the app moves (1.0.8, [Motion]), so it can be checked without a phone. Each strip is the
+    // screen at the times printed above it (ms after the change), a third of its size.
     private fun strip(name: String, times: List<Long>, act: () -> Unit) {
         act()
         val frames = mutableListOf<Pair<Long, Bitmap>>()
@@ -1652,50 +1661,110 @@ class Screenshots {
 
     private val pageTimes = listOf(16L, 48L, 80L, 112L, 144L, 176L, 224L, 272L, 336L, 420L)
 
+    private fun tapText(text: String) = compose.onAllNodes(androidx.compose.ui.test.hasText(text) and androidx.compose.ui.test.hasClickAction())[0]
+        .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+
     @Test
-    fun fadeV1Tabs() {
+    fun motionTabs() {
         big(); WatchlistPrefs.set(ctx, ListSort.ADDED_NEW, ListView.GALLERY)
-        shot("fadev1_tabs_start_dark") { RivediRoot(preview = true) }
-        strip("fadev1_tabs_to_watchlist", listOf(0L, 16L, 33L, 50L, 66L, 83L, 100L, 150L)) {
-            compose.onAllNodes(androidx.compose.ui.test.hasText("Watchlist") and androidx.compose.ui.test.hasClickAction())[0]
+        shot("motion_tabs_start_dark") { RivediRoot(preview = true) }
+        strip("motion_tabs_to_watchlist", listOf(0L, 16L, 33L, 50L, 66L, 83L, 100L, 150L)) { tapText("Watchlist") }
+        done()
+    }
+
+    /** One rule for every page: from a poster, a menu, a search and a card alike it slides in, and Back slides it off. */
+    @Test
+    fun motionPages() {
+        big(); WatchlistPrefs.set(ctx, ListSort.ADDED_NEW, ListView.GALLERY)
+        shot("motion_start_dark") { RivediRoot(preview = true, startTab = Tab.WATCHLIST) }
+        val size = compose.onRoot().fetchSemanticsNode().size
+        strip("motion_poster_open", pageTimes) {
+            compose.onRoot().performTouchInput { click(androidx.compose.ui.geometry.Offset(size.width * 0.17f, size.height * 0.45f)) }
+        }
+        org.junit.Assert.assertTrue(nav().openKey.startsWith("TitlePage"))
+        strip("motion_poster_back", pageTimes) { nav().back() }
+        strip("motion_search_open", pageTimes) { nav().open(Route.Search(SearchFor.WATCHLIST)) }
+        // Search → Log: the log slides over the search, and Back from it goes to the Watchlist, not the search.
+        nav().replace(Route.Log(Fixtures.bigWatchlist.first().id))
+        compose.mainClock.advanceTimeBy(1_000)
+        org.junit.Assert.assertEquals(1, nav().layers.size)
+        nav().back()
+        compose.mainClock.advanceTimeBy(1_000)
+        org.junit.Assert.assertEquals("tabs", nav().openKey)
+        org.junit.Assert.assertEquals(listOf("tabs"), nav().layers.map { it.key })
+        done()
+    }
+
+    /** Pressed quickly, a move carries on from where things are: open, Back half way, open again, two at once. */
+    @Test
+    fun motionInterrupted() {
+        big(); WatchlistPrefs.set(ctx, ListSort.ADDED_NEW, ListView.GALLERY)
+        shot("motion_interrupted_start_dark") { RivediRoot(preview = true, startTab = Tab.WATCHLIST) }
+        val a = Route.TitlePage(Fixtures.bigSeen[0].id)
+        val b = Route.TitlePage(Fixtures.bigSeen[1].id)
+        fun wait(ms: Long) = compose.mainClock.advanceTimeBy(ms)
+        nav().open(a); wait(100); nav().back(); wait(60); nav().open(a); wait(100)
+        nav().open(b); wait(60); nav().back(); wait(30); nav().back(); wait(30); nav().open(b); wait(1_000)
+        org.junit.Assert.assertEquals(b.toString(), nav().openKey)
+        org.junit.Assert.assertEquals(listOf(b.toString()), nav().layers.map { it.key })
+        nav().back(); wait(50); nav().back(); wait(1_000) // one Back too many does nothing
+        org.junit.Assert.assertEquals(listOf("tabs"), nav().layers.map { it.key })
+        capture("motion_interrupted_end_dark")
+        done()
+    }
+
+    /** Android's back swipe: the page follows the finger with the Watchlist showing under it; let go and it settles back,
+     *  carry it through and it goes. */
+    @Test
+    fun motionBackSwipe() {
+        big(); WatchlistPrefs.set(ctx, ListSort.ADDED_NEW, ListView.GALLERY)
+        shot("motion_swipe_start_dark") { RivediRoot(preview = true, startTab = Tab.WATCHLIST) }
+        nav().open(Route.TitlePage(Fixtures.bigSeen[0].id))
+        compose.mainClock.advanceTimeBy(1_000)
+        val swipe = kotlinx.coroutines.flow.MutableSharedFlow<androidx.activity.BackEventCompat>(replay = 1)
+        val scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Main.immediate)
+        fun at(p: Float) = androidx.activity.BackEventCompat(0f, 0f, p, androidx.activity.BackEventCompat.EDGE_LEFT)
+        val job = scope.launch { nav().backSwipe(swipe) }
+        val frames = mutableListOf<Pair<String, Bitmap>>()
+        for (p in listOf(0f, 0.1f, 0.25f, 0.5f, 1f)) {
+            swipe.tryEmit(at(p)); compose.mainClock.advanceTimeBy(32)
+            frames += "held ${(p * 100).toInt()}%" to compose.onRoot().captureToImage().asAndroidBitmap()
+        }
+        job.cancel()
+        compose.mainClock.advanceTimeBy(1_000)
+        frames += "let go" to compose.onRoot().captureToImage().asAndroidBitmap()
+        sheet("motion_back_swipe", frames)
+        org.junit.Assert.assertEquals(1, nav().layers.size)
+        org.junit.Assert.assertTrue(nav().openKey.startsWith("TitlePage"))
+        scope.launch { nav().backSwipe(kotlinx.coroutines.flow.flowOf(at(0f), at(0.4f))) }
+        compose.mainClock.advanceTimeBy(1_000)
+        org.junit.Assert.assertEquals(listOf("tabs"), nav().layers.map { it.key })
+        done()
+    }
+
+    /** The log's date page slides over the log, as a page does. */
+    @Test
+    fun motionDatePage() {
+        Fixtures.seed()
+        shot("motion_date_start_dark") { RivediRoot(preview = true, startRoute = Route.Log(Fixtures.dunkirk.id)) }
+        strip("motion_date_open", pageTimes) {
+            compose.onNode(androidx.compose.ui.test.hasText("Today", substring = true) and androidx.compose.ui.test.hasClickAction())
                 .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
         }
-        done()
+        compose.onNodeWithText("When did you watch it?").assertExists()
     }
 
+    /** Tapping the open tab again takes its list, and its big title, back to the top. */
     @Test
-    fun fadeV1Page() {
+    fun tabTappedAgain() {
         big(); WatchlistPrefs.set(ctx, ListSort.ADDED_NEW, ListView.GALLERY)
-        shot("fadev1_page_start_dark") { RivediRoot(preview = true, startTab = Tab.WATCHLIST) }
-        strip("fadev1_page_open_settings", pageTimes) { nav().open(Route.SettingsPage) }
-        strip("fadev1_page_back", pageTimes) { nav().back() }
-        done()
-    }
-
-    @Test
-    @Config(sdk = [35], qualifiers = "w411dp-h2000dp-xxhdpi")
-    fun fadeV1Rewind() {
-        rewindSeed()
-        shot("fadev1_rewind_start_dark") { RivediRoot(preview = true, startTab = Tab.REWIND) }
-        strip("fadev1_rewind_open_bands", pageTimes) { nav().open(Route.RewindDetail("bands")) }
-        strip("fadev1_rewind_back", pageTimes) { nav().back() }
-        Imdb.ratings.clear(); done()
-    }
-
-    @Test
-    @Config(sdk = [35], qualifiers = "w411dp-h1200dp-xxhdpi")
-    fun fadeV1DiaryCard() {
-        big(); pending(); DiaryPrefs.set(ctx, view = DiaryView.LIST)
-        shot("fadev1_card_start_dark") { RivediRoot(preview = true) }
-        val spot = Spotlight.pick(Store.diary(), Store.settings, java.time.LocalDate.now(), SpotPrefs.dismissed, Store.lines())!!
-        val route = when (spot) {
-            is Spot.KeptLine -> Route.FilmLines(spot.t.id)
-            is Spot.Memory -> Route.TitlePage(spot.w.titleId, from = HERO_KEY + spot.w.titleId)
-            is Spot.Unrated -> Route.TitlePage(spot.w.titleId, from = HERO_KEY + spot.w.titleId)
-            is Spot.StillWithYou -> Route.TitlePage(spot.w.titleId, from = HERO_KEY + spot.w.titleId)
-        }
-        strip("fadev1_card_open", pageTimes) { nav().open(route) }
-        strip("fadev1_card_back", pageTimes) { nav().back() }
+        shot("tab_again_start_dark") { RivediRoot(preview = true, startTab = Tab.WATCHLIST) }
+        compose.onRoot().performTouchInput { swipeUp(startY = bottom * 0.8f, endY = bottom * 0.2f, durationMillis = 300) }
+        compose.mainClock.advanceTimeBy(1_500)
+        capture("tab_again_scrolled_dark")
+        tapText("Watchlist")
+        compose.mainClock.advanceTimeBy(2_000)
+        capture("tab_again_top_dark")
         done()
     }
 
@@ -1744,10 +1813,7 @@ class Screenshots {
         compose.mainClock.advanceTimeBy(1_000)
     }
 
-    /**
-     * Opening a lifted Gallery poster (0.95.11, the owner: its cream edge vanished and it snapped smaller before
-     * growing into the page; 0.95.13: the edge should turn into the page's thin highlight). 60 fps frames of the open.
-     */
+    /** Opening a lifted Gallery poster (1.0.8): the page slides in while the lift settles back under it. */
     @Test
     fun galleryLiftOpen() {
         big(); WatchlistPrefs.set(ctx, ListSort.ADDED_NEW, ListView.GALLERY)
@@ -1756,49 +1822,14 @@ class Screenshots {
         compose.onRoot().performTouchInput { longClick(androidx.compose.ui.geometry.Offset(80f * d, 350f * d)) }
         compose.mainClock.advanceTimeBy(1_000)
         val spec = nav().peek!!
-        // The same open a tap on the lifted poster runs.
-        frameSheets("gallery_lift_open", spec.from) { spec.onOpen() }
-        // And Back home from its page (0.95.13, the owner: a Gallery poster's corners snapped on the way back).
-        // The lift lets go once the page is there (PeekLayer's open(); onOpen alone leaves it up).
-        nav().peek = null
-        compose.mainClock.advanceTimeBy(1_000)
-        frameSheets("gallery_back", spec.from) { nav().back() }
-        done()
-    }
-
-
-    /**
-     * Opening a Gallery poster that sits under the floating button and the tab bar (0.95.21, the owner: it "morphs in
-     * front of it before it starts to do the animation"; the bar and the button should always stay in front). Taps the
-     * third column's tile half under the button, then the one under the bar, 60 fps frames of each open.
-     */
-    @Test
-    fun galleryOpenUnderBars() {
-        big(); WatchlistPrefs.set(ctx, ListSort.ADDED_NEW, ListView.GALLERY)
-        shot("gallery_under_bars_start_dark") { RivediRoot(preview = true, startTab = Tab.WATCHLIST) }
-        val size = compose.onRoot().fetchSemanticsNode().size
-        val w = size.width.toFloat(); val h = size.height.toFloat()
-        val corner = androidx.compose.ui.geometry.Rect(w * 0.45f, h * 0.68f, w, h)
-        frameSheets("gallery_under_fab", corner) {
-            compose.onRoot().performTouchInput { click(androidx.compose.ui.geometry.Offset(w * 0.69f, h * 0.75f)) }
+        strip("gallery_lift_open", pageTimes) {
+            compose.onRoot().performTouchInput { click(spec.from.center) }
         }
+        org.junit.Assert.assertNull("the lift is gone once the page is in", nav().peek)
         done()
     }
 
-    /** The same, for the tile half under the tab bar (0.95.21). */
-    @Test
-    fun galleryOpenUnderBar() {
-        big(); WatchlistPrefs.set(ctx, ListSort.ADDED_NEW, ListView.GALLERY)
-        shot("gallery_under_bar_start_dark") { RivediRoot(preview = true, startTab = Tab.WATCHLIST) }
-        val size = compose.onRoot().fetchSemanticsNode().size
-        val w = size.width.toFloat(); val h = size.height.toFloat()
-        frameSheets("gallery_under_bar", androidx.compose.ui.geometry.Rect(w * 0.45f, h * 0.68f, w, h)) {
-            compose.onRoot().performTouchInput { click(androidx.compose.ui.geometry.Offset(w * 0.69f, h * 0.93f)) }
-        }
-        done()
-    }
-
-    // ---------- 1.0.3: the Films | Shows switch apart from the search bar; bottom tiles scroll into view ----------
+    // ---------- 1.0.3: the Films | Shows switch apart from the search bar ----------
 
     /** Films | Shows with its coral bar, and the tab bar without a mark (1.0.5), in Pure black and dark; Shows too. */
     private fun switchBar(black: Boolean) {
@@ -1816,37 +1847,6 @@ class Screenshots {
 
     @Test fun watchlistSwitchBlack() = switchBar(true)
     @Test fun watchlistSwitchDark() = switchBar(false)
-
-    private val longTimes = (0L..900L step 17L).filterIndexed { i, _ -> i % 2 == 0 || i < 8 }
-
-    /**
-     * 1.0.3 (the owner): a Gallery tile cut off by the tab bar, or partly under the Add button, scrolls up into view
-     * before it opens, as a tile under the search bar already did. 60 fps frames of the tap, the scroll and the open.
-     */
-    @Test
-    fun galleryRevealBottom() {
-        big(); WatchlistPrefs.set(ctx, ListSort.ADDED_NEW, ListView.GALLERY)
-        shot("gallery_reveal_bottom_start_dark") { RivediRoot(preview = true, startTab = Tab.WATCHLIST) }
-        val size = compose.onRoot().fetchSemanticsNode().size
-        val w = size.width.toFloat(); val h = size.height.toFloat()
-        frameSheets("gallery_reveal_bottom", androidx.compose.ui.geometry.Rect(0f, h * 0.5f, w, h), longTimes) {
-            compose.onRoot().performTouchInput { click(androidx.compose.ui.geometry.Offset(w * 0.17f, h * 0.93f)) }
-        }
-        done()
-    }
-
-    /** The same for the tile partly under the Add button (1.0.3). */
-    @Test
-    fun galleryRevealUnderFab() {
-        big(); WatchlistPrefs.set(ctx, ListSort.ADDED_NEW, ListView.GALLERY)
-        shot("gallery_reveal_fab_start_dark") { RivediRoot(preview = true, startTab = Tab.WATCHLIST) }
-        val size = compose.onRoot().fetchSemanticsNode().size
-        val w = size.width.toFloat(); val h = size.height.toFloat()
-        frameSheets("gallery_reveal_fab", androidx.compose.ui.geometry.Rect(w * 0.45f, h * 0.5f, w, h), longTimes) {
-            compose.onRoot().performTouchInput { click(androidx.compose.ui.geometry.Offset(w * 0.83f, h * 0.84f)) }
-        }
-        done()
-    }
 
     /**
      * 1.0.3 (the owner): a long-press on a Gallery tile under the Add button. The tile slides out from behind the

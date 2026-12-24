@@ -97,7 +97,7 @@ import kotlin.math.roundToInt
  *    surface is tinted with the poster's glow colour on the edge facing the poster, fading to plain on the far edge.
  *  - Inside: the name in the serif, a muted meta line, your part ([PeekContent.yours]), then three equal buttons
  *    ([PeekAction]: icon over label; [PeekStyle.PRIMARY] filled cream, [PeekStyle.DESTRUCTIVE] in coral).
- *  - Tap the lifted poster: the title page (poster-to-page from it). Tap outside, Back, or swipe the window: dismiss.
+ *  - Tap the lifted poster: the title page, which slides in while the lift settles under it. Tap outside or Back: dismiss.
  *  - A [PeekAction.collapses] action (Remove) dismisses the window, shrinks the poster away, then acts (Undo toast).
  */
 
@@ -110,6 +110,8 @@ class PeekAction(
     val icon: ImageVector,
     val style: PeekStyle = PeekStyle.PLAIN,
     val collapses: Boolean = false,
+    /** Opens a page (1.0.8): it comes in at once, over the lift settling back, instead of after it. */
+    val opens: Boolean = false,
     val onClick: () -> Unit,
 )
 
@@ -134,8 +136,8 @@ enum class PeekAnchor { POSTER, ROW, PILL }
 
 /**
  * A lifted poster or row ([Nav.peek]). [from]: its full rect in root coordinates (not `boundsInRoot`, which is
- * clipped for one half off screen, 0.93.8). [lifted] draws it again over the blur, at its size: with [shared] as its
- * poster's shared key (so tapping it flies the poster into the page), and [open] for a tap on it.
+ * clipped for one half off screen, 0.93.8). [lifted] draws it again over the blur, at its size, given what a tap on it
+ * does.
  */
 /**
  * How far the lifted copy is lifted (0.94.13): 0 in place, 1 lifted, on the lift's own spring, out and back. A copy
@@ -166,7 +168,6 @@ internal fun LiftedRow(t: Title, row: @Composable (color: Color, tint: Color?) -
 
 class PeekSpec(
     val key: String,
-    val shared: String?,
     val title: Title,
     val from: Rect,
     /** The element's corners where it sits, and lifted; animated corner by corner with the lift (0.93.15). */
@@ -175,7 +176,7 @@ class PeekSpec(
     val content: PeekContent,
     val onOpen: () -> Unit,
     val anchor: PeekAnchor = PeekAnchor.POSTER,
-    val lifted: @Composable (shared: String?, open: () -> Unit) -> Unit,
+    val lifted: @Composable (open: () -> Unit) -> Unit,
 )
 
 /** Four corner radii, top start, top end, bottom end, bottom start. */
@@ -352,11 +353,11 @@ private class Placement {
 }
 
 private val ACTION_PILL_GAP = 10.dp
-/** The tabs' bar at the bottom (56 dp and its hairline), and a collapsed top bar: what a lifted row must clear. */
-private val PEEK_TAB_BAR = 57.dp
+/** The tab bar and its hairline, and a collapsed top bar: what a lifted row must clear. */
+private val PEEK_TAB_BAR = TAB_BAR_HEIGHT + 1.dp
 private val PEEK_TOP_BAR = 64.dp
-/** The floating button's corners (Material 3's FAB: 16 dp), for the hole it keeps in the layer. */
-private val FAB_CORNER = 16.dp
+/** The floating button's corners (a pill, half its 56 dp), for the hole it keeps in the layer. */
+private val FAB_CORNER = 28.dp
 /** How long the floating button takes to join the blur once a lifted element has come out from under it (1.0.3). */
 private const val FAB_HAND_OFF = 120
 
@@ -390,16 +391,14 @@ internal fun PeekLayer(nav: Nav) {
             if (nav.peek === spec) nav.peek = null
         }
     }
-    fun open() {
+    /** Opens a page from the lift: the page comes in now and the lift settles back under it, gone once it's covered ([Nav]). */
+    fun leave(open: () -> Unit) {
         if (closing) return
         closing = true
-        // The page opens over us; the poster flies from the lifted copy (shared key). Let go once the page is there.
-        spec.onOpen()
-        Bg.scope.launch {
-            kotlinx.coroutines.delay(600)
-            if (nav.peek === spec) nav.peek = null
-        }
+        open()
+        scope.launch { launch { slide.animateTo(0f, tween(200)) }; p.animateTo(0f, motion) }
     }
+    fun open() = leave(spec.onOpen)
     // Buttons, by index, where they are on screen; the one under a held finger is lit.
     val rects = remember(spec) { mutableMapOf<Int, Rect>() }
     val hot by remember(spec) {
@@ -408,7 +407,7 @@ internal fun PeekLayer(nav: Nav) {
             if (!PeekTouch.moved) null else rects.entries.firstOrNull { it.value.contains(f) }?.key
         }
     }
-    fun act(a: PeekAction) = close(then = a.onClick, collapse = a.collapses)
+    fun act(a: PeekAction) = if (a.opens) leave(a.onClick) else close(then = a.onClick, collapse = a.collapses)
     DisposableEffect(spec) {
         PeekTouch.onRelease = { at ->
             // Released after a drag: on a button runs it, anywhere else closes. Without a drag, it stays open.
@@ -521,11 +520,7 @@ internal fun PeekLayer(nav: Nav) {
             a0.right > maxW * 0.8f -> 1f
             else -> 0.5f
         }
-        // A poster is laid out at its lifted size rather than scaled up to it (0.95.11, the owner: opening a lifted
-        // Gallery poster, its cream edge went and it snapped smaller before growing into the page). The flight starts
-        // from the poster's laid-out bounds, which a scale doesn't change, so it set off from the tile's size; and the
-        // edge was drawn here, where the poster leaves. Now the copy is as big as it looks, draws its own edge
-        // ([PeekSpec.lifted], [Poster]'s edge) and its corners scale with it, so the flight starts where it is.
+        // A poster is laid out at its lifted size rather than scaled up to it (0.95.11), and draws its own cream edge.
         val grow = if (poster) lift else 1f
         val shapeNow = spec.shape.at(t, grow)
         val e = Rect(
@@ -549,7 +544,7 @@ internal fun PeekLayer(nav: Nav) {
         ) {
             // The copy can follow the lift (0.94.13): its surface and glow blend in and out with it, never snapping.
             androidx.compose.runtime.CompositionLocalProvider(LocalLiftProgress provides p.value.coerceIn(0f, 1f)) {
-                spec.lifted(spec.shared) { open() }
+                spec.lifted { open() }
             }
         }
         }

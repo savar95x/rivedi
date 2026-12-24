@@ -1,4 +1,4 @@
-@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class, androidx.compose.animation.ExperimentalSharedTransitionApi::class)
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 
 package dev.savar.rivedi
 
@@ -12,15 +12,11 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
-import androidx.compose.foundation.background
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -34,15 +30,6 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.History
-import androidx.compose.material.icons.outlined.History
-import androidx.compose.material.icons.outlined.AutoStories
-import androidx.compose.material.icons.outlined.BookmarkBorder
-import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material.icons.rounded.AutoStories
-import androidx.compose.material.icons.rounded.Bookmark
-import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.ScaffoldDefaults
@@ -77,54 +64,72 @@ class RivediApp : Application() {
     }
 }
 
-enum class Tab(val label: String, val icon: ImageVector, val selectedIcon: ImageVector) {
-    DIARY("Diary", Icons.Outlined.AutoStories, Icons.Rounded.AutoStories),
-    WATCHLIST("Watchlist", Icons.Outlined.BookmarkBorder, Icons.Rounded.Bookmark),
+enum class Tab(val label: String, val icon: ImageVector, val openIcon: ImageVector) {
+    DIARY("Diary", TabIcons.Diary, TabIcons.DiaryOpen),
+    WATCHLIST("Watchlist", TabIcons.Watchlist, TabIcons.WatchlistOpen),
     // Explore folded into the Watchlist in 0.38 (its Tonight mode). The third tab was Lines (0.38–0.39); since 0.40
     // it's Rewind, for looking back: on this day, your lines, your numbers.
-    REWIND("Rewind", Icons.Outlined.History, Icons.Rounded.History),
+    REWIND("Rewind", TabIcons.Rewind, TabIcons.RewindOpen),
 }
 
 /**
- * The tab bar (0.50, restored in 0.63; 0.65): Rivedi's own. Three plain labels on the page's ink (paper in light), a
- * thin line above. The open label is semibold in full cream, the others regular and muted. No mark (1.0.5): a sliding
- * one reads as "swipe me" and these are tap only; the coral bar sits on Films | Shows, which does swipe. Taps still
- * ripple; each tab reads as a selectable tab to TalkBack.
+ * The tab bar (1.0.8): three fine line icons of Rivedi's own ([TabIcons]) over their names, on the page's ink with a
+ * hairline above. The open one is filled in coral with its name in cream. Nothing slides: the colour changes in place,
+ * which says "tap me", while the coral bar that slides belongs to Films | Shows, the one pair you can swipe. Tapping
+ * the open tab again takes its list back to the top ([Nav.toTop]).
  */
 @Composable
 internal fun TabBar(tab: Tab, onTab: (Tab) -> Unit) {
     val scheme = MaterialTheme.colorScheme
-    Column(Modifier.fillMaxWidth().onGloballyPositioned { PeekClear.tabs = it }.aboveFlyingPoster().background(scheme.surface).navigationBarsPadding()) {
+    Column(Modifier.fillMaxWidth().onGloballyPositioned { PeekClear.tabs = it }.background(scheme.surface).navigationBarsPadding()) {
         androidx.compose.material3.HorizontalDivider(thickness = 0.5.dp, color = scheme.outlineVariant.copy(alpha = 0.6f))
-        Box(Modifier.fillMaxWidth().height(56.dp)) {
-            Row(Modifier.fillMaxSize().selectableGroup()) {
-                Tab.entries.forEach { t ->
-                    val on = t == tab
-                    val target = if (on) scheme.onSurface else scheme.onSurfaceVariant
-                    val faded by androidx.compose.animation.animateColorAsState(target, label = "tab")
-                    val color = if (FadeV1.ON) target else faded
-                    Box(
-                        Modifier.weight(1f).fillMaxHeight()
-                            .selectable(selected = on, onClick = { onTab(t) }, role = androidx.compose.ui.semantics.Role.Tab),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            t.label,
-                            style = MaterialTheme.typography.labelLarge.copy(fontSize = 14.sp),
-                            fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
-                            color = color,
-                        )
-                    }
+        Row(Modifier.fillMaxWidth().height(TAB_BAR_HEIGHT).selectableGroup()) {
+            Tab.entries.forEach { t ->
+                val on = t == tab
+                Column(
+                    Modifier.weight(1f).fillMaxHeight()
+                        .selectable(
+                            selected = on,
+                            onClick = { onTab(t) },
+                            role = androidx.compose.ui.semantics.Role.Tab,
+                            interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+                            // Round, from the icon: a third of the bar lighting up as a block looked crude.
+                            indication = androidx.compose.material3.ripple(bounded = false, radius = 44.dp),
+                        ),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
+                ) {
+                    androidx.compose.material3.Icon(
+                        if (on) t.openIcon else t.icon,
+                        contentDescription = null, // the name is right under it
+                        tint = if (on) Accent.fill else scheme.onSurfaceVariant,
+                        modifier = Modifier.size(24.dp),
+                    )
+                    androidx.compose.foundation.layout.Spacer(Modifier.height(4.dp))
+                    Text(
+                        t.label,
+                        style = MaterialTheme.typography.labelMedium.copy(fontSize = 12.sp, lineHeight = 16.sp),
+                        fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
+                        color = if (on) scheme.onSurface else scheme.onSurfaceVariant,
+                    )
                 }
             }
         }
     }
 }
 
+/** The tab bar without its hairline and the system's own bar. */
+internal val TAB_BAR_HEIGHT = 64.dp
+
 /** Full-screen pages that open over the tabs. */
 sealed interface Route {
-    /** [from]: the key of the poster it was opened from, for the poster-to-page transition (Shared.kt). */
-    data class TitlePage(val id: String, val from: String? = null) : Route
+    data class TitlePage(val id: String) : Route
+    /** Find a title to log, add to the watchlist or mark as seen (a page like any other since 1.0.8). */
+    data class Search(val purpose: SearchFor) : Route
+    /** A watch as a story card. */
+    data class Story(val watchId: String) : Route
+    /** A title as a card for friends. */
+    data class Invite(val titleId: String) : Route
     data object LanguagePage : Route
     data object ChangelogPage : Route
     /** Settings → Bin (0.94.39): what was deleted, restorable for 30 days. */
@@ -155,8 +160,8 @@ sealed interface Route {
     /** Your year in film, the shareable card (0.46). */
     data class YearCard(val year: Int) : Route
     /** A show in progress (0.76): +1 episode, set season and episode, Finished season, Stop watching. */
-    data class Progress(val watchId: String, val from: String? = null) : Route
-    /** The ending after logging a new watch (0.62): over its title page; Done or Back returns there. */
+    data class Progress(val watchId: String) : Route
+    /** The ending after logging a new watch (0.62); Done or Back returns to where you started logging. */
     data class Closing(val watchId: String) : Route
     /** One entry on its own page (0.94), from the title page's entry card and rows. */
     data class Entry(val watchId: String) : Route
@@ -168,34 +173,98 @@ class Nav(
     val snackbar: SnackbarHostState,
     private val scope: CoroutineScope,
 ) {
-    /** Direction of the last move, for the page transition. */
-    var forward = true
-        private set
+    /**
+     * What's on screen (1.0.8, drawn by [PageStack]): the open page last, and while something moves, what's under it.
+     * Every change to the stack goes through [enter] or [leave], so every page moves the same way, and a move started
+     * before the last one finished carries on from where things are.
+     */
+    val layers = mutableStateListOf(PageLayer(stack.lastOrNull(), 0f))
+
+    val canGoBack: Boolean get() = stack.isNotEmpty()
+
+    /** The open page's key ([LocalRouteKey]). */
+    val openKey: String get() = stack.lastOrNull()?.toString() ?: "tabs"
 
     /** Never the same page twice in a row (0.78). */
-    fun open(r: Route) { if (stack.lastOrNull() == r) return; forward = true; stack += r }
-    fun back() { forward = false; if (stack.isNotEmpty()) stack.removeAt(stack.lastIndex) }
-    /** Replaces the top page (Log → its title page after saving). */
-    fun replace(r: Route) { if (stack.isNotEmpty()) stack.removeAt(stack.lastIndex); forward = true; stack += r }
+    fun open(r: Route) { if (stack.lastOrNull() == r) return; stack += r; enter() }
+
+    fun back() { if (stack.isEmpty()) return; stack.removeAt(stack.lastIndex); leave() }
+
+    /** The new page slides over the open one, which is gone from the stack: Back goes to what was under that. */
+    fun replace(r: Route) { if (stack.isNotEmpty()) stack.removeAt(stack.lastIndex); stack += r; enter() }
+
     /**
-     * After saving a log (0.78): the log comes off the stack and nothing else goes on, so you're back where you
-     * started logging (the Diary, the Watchlist, Tonight, or the title page if you logged from there). The ending
-     * page or the story card then opens over that. (Until 0.77 it pushed the title page, a second copy when you'd
-     * come from one opened by a poster, so Back showed the same page again.)
+     * After saving a log (0.78): the log comes off the stack, so you're back where you started logging (the Diary, the
+     * Watchlist, Tonight, or the title page). [then], the ending page or the story card, takes its place, and Back from
+     * that goes there too.
      */
-    fun afterSave() {
-        if (stack.isNotEmpty() && stack.last() is Route.Log) stack.removeAt(stack.lastIndex)
-        forward = false
+    fun afterSave(then: Route? = null) {
+        if (stack.lastOrNull() !is Route.Log) { if (then != null) open(then); return }
+        if (then != null) replace(then) else back()
     }
 
-    /**
-     * A watch whose story card opens as an overlay over whatever screen is showing (0.78: app-wide, not only the title
-     * page): a backfill just logged, Share story on the ending page. Back closes it, and you're where you were.
-     */
-    var storyFor by mutableStateOf<String?>(null)
+    private fun move(l: PageLayer, to: Float, open: Boolean, then: () -> Unit) {
+        l.job?.cancel()
+        l.job = scope.launch { l.x.animateTo(to, Motion.page(open)); then() }
+    }
 
-    /** A title whose "Share with friends" page is open (0.81: a page over any screen, like the story card). */
-    var inviteFor by mutableStateOf<String?>(null)
+    /** Once [l] is in place, whatever it covers goes. */
+    private fun settle(l: PageLayer) = move(l, 0f, true) {
+        val i = layers.indexOf(l)
+        if (i > 0) {
+            layers.removeRange(0, i)
+            peek = null // a lifted poster it was opened from
+        }
+    }
+
+    private fun enter() {
+        val r = stack.last()
+        // The same page still on its way off comes back from where it is.
+        val l = layers.lastOrNull { it.route == r }?.also { layers.remove(it) } ?: PageLayer(r, 1f)
+        l.leaving = false
+        layers += l
+        settle(l)
+    }
+
+    /** [r]'s layer in place, put under everything if it isn't on screen. */
+    private fun underneath(r: Route?): PageLayer {
+        // A copy of it still sliding off would be the same page twice.
+        layers.filter { it.leaving && it.route == r }.forEach { it.job?.cancel(); layers.remove(it) }
+        return layers.firstOrNull { it.route == r } ?: PageLayer(r, 0f).also { layers.add(0, it) }
+    }
+
+    private fun leave() {
+        val under = underneath(stack.lastOrNull())
+        layers.drop(layers.indexOf(under) + 1).filter { !it.leaving }.forEach { l ->
+            l.leaving = true
+            move(l, 1f, false) { layers.remove(l) }
+        }
+    }
+
+    /** Android's back swipe: the page follows the finger, then goes, or settles back if you let go of the idea. */
+    suspend fun backSwipe(swipe: kotlinx.coroutines.flow.Flow<androidx.activity.BackEventCompat>) {
+        val r = stack.lastOrNull() ?: return
+        val l = layers.lastOrNull { !it.leaving && it.route == r }
+        var held = false
+        try {
+            swipe.collect { e ->
+                if (l == null) return@collect
+                if (!held) {
+                    held = true
+                    l.job?.cancel()
+                    underneath(stack.getOrNull(stack.lastIndex - 1))
+                }
+                l.x.snapTo(Motion.follow(e.progress))
+            }
+            if (stack.lastOrNull() == r) back()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            if (held && l != null) settle(l)
+            throw e
+        }
+    }
+
+    /** Counts taps on the tab that's already open: its list goes back to the top ([TopOnReselect]). */
+    var toTop by androidx.compose.runtime.mutableIntStateOf(0)
 
     /** A Gallery poster lifted into its floating card (0.93.2, [PeekLayer]); null when none is. */
     var peek by mutableStateOf<PeekSpec?>(null)
@@ -265,12 +334,10 @@ fun RivediRoot(
     preview: Boolean = false,
     startTab: Tab = Tab.DIARY,
     startRoute: Route? = null,
-    startSearch: SearchFor? = null,
 ) {
     val ctx = LocalContext.current
     var tab by rememberSaveable { mutableStateOf(startTab) }
     val stack = remember { mutableStateListOf<Route>().apply { startRoute?.let { add(it) } } }
-    var search by remember { mutableStateOf(startSearch) }
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val nav = remember { Nav(stack, snackbar, scope) }
@@ -301,78 +368,28 @@ fun RivediRoot(
     LaunchedEffect(Launch.keepLine) {
         if (Launch.keepLine) {
             Launch.keepLine = false
-            search = null
-            nav.storyFor = null
-            nav.inviteFor = null
             nav.open(Route.KeepLine(quick = true))
         }
     }
 
     lastNav = nav
     CompositionLocalProvider(LocalNav provides nav) {
-        // Tabs and pages are one stack, so opening a page moves both screens together (Material's shared X axis,
-        // as in Hiatus's editor): the new one slides in from the side while the old one slides away and fades.
+        // Tabs and pages are one stack ([PageStack]): the tabs at the bottom, each page over what it was opened from.
         // The tabs keep their scroll position while a page is open.
         val saved = rememberSaveableStateHolder()
-        val top = stack.lastOrNull()
         // Each page keeps its saved state (scroll position above all) while it's in the stack, so coming back from
         // Edit lands where you were. Popped pages forget theirs, so opening a title again starts at the top.
         val kept = remember { mutableSetOf<String>() }
-        LaunchedEffect(stack.toList()) {
-            val live = stack.map { it.toString() }.toSet()
+        LaunchedEffect(stack.toList(), nav.layers.toList()) {
+            // Once it's off the screen too: a list writes down where it was as it goes.
+            val live = stack.map { it.toString() }.toSet() + nav.layers.map { it.key }
             (kept - live).forEach { saved.removeState(it); ListMemory.forget(it); kept.remove(it) }
         }
-        // Pages over everything (0.81, replacing bottom sheets): search, the story card, sharing with friends. They fade
-        // through like any page: what's under them fades out first and is hidden while they're open.
-        var storyReady by remember { mutableStateOf<String?>(null) }
-        LaunchedEffect(nav.storyFor) {
-            val s = nav.storyFor
-            // Once a page change under it has settled (Share story goes back first, then opens).
-            if (s != null) kotlinx.coroutines.delay(Through.OUT + Through.IN.toLong())
-            storyReady = s
-        }
-        val layer: Any? = search ?: storyReady?.let { StoryLayer(it) } ?: nav.inviteFor?.let { InviteLayer(it) }
-        // When a layer closes (the search field had focus), focus mustn't land on whatever is under it (0.86: a poster
-        // tile showed a stuck grey state behind its caption).
+        // Opening or closing a page lets go of the keyboard, and focus never lands on what's under it (0.86: a poster
+        // tile showed a stuck grey state). A page that wants the keyboard asks once it's in ([FocusWhenIn]).
         val focus = androidx.compose.ui.platform.LocalFocusManager.current
-        LaunchedEffect(layer == null) { if (layer == null) focus.clearFocus(force = true) }
-        Box(Modifier.fillMaxSize().hiddenWhile(layer != null)) {
-        // Poster-to-page (0.50, Shared.kt): the stack sits in a SharedTransitionLayout, each page gets its scope.
-        androidx.compose.animation.SharedTransitionLayout { CompositionLocalProvider(LocalShared provides this) {
-        AnimatedContent(
-            top,
-            transitionSpec = {
-                // Opening a title from its poster (or going back to it): the pages cross-fade in place while the
-                // poster grows or shrinks between them; sliding them as well would pull the poster sideways.
-                // Everything else fades through (0.81): the old page is gone before the new one comes in, never both.
-                val hero = (targetState as? Route.TitlePage)?.from != null || (initialState as? Route.TitlePage)?.from != null ||
-                    // A show you're watching flies its poster to its progress page too (0.94.81, the owner).
-                    (targetState as? Route.Progress)?.from != null || (initialState as? Route.Progress)?.from != null
-                // An entry opens from its card on the title page (0.94.40): the same cross-fade in place, while the card
-                // grows into the page (Shared.kt, entryShared) and shrinks back on Back.
-                val entry = (targetState is Route.Entry && initialState is Route.TitlePage) || (initialState is Route.Entry && targetState is Route.TitlePage)
-                // A Rewind card grows into its page, and a line's poster into its film's lines (0.95.2): the same.
-                val rewind = (targetState is Route.RewindDetail && initialState == null) || (initialState is Route.RewindDetail && targetState == null)
-                val lines = (targetState is Route.FilmLines && (initialState == null || initialState is Route.AllLines)) ||
-                    (initialState is Route.FilmLines && (targetState == null || targetState is Route.AllLines))
-                // Fade animations v1 (FadeV1, 0.95.12): Rewind's pages slide like any page, all but the crowd.
-                val slide = rewind && FadeV1.slides(((targetState as? Route.RewindDetail) ?: (initialState as? Route.RewindDetail))!!.id)
-                if (slide) {
-                    FadeV1.page(nav.forward)
-                } else if (entry || rewind || lines) {
-                    fadeIn(tween(Through.IN + 40, delayMillis = Through.OUT)).togetherWith(fadeOut(tween(Through.OUT)))
-                } else if (hero) {
-                    // In step with the poster's flight (0.95.14, [PosterTiming]): 300 ms to open, 200 ms back.
-                    PosterTiming.page(nav.forward)
-                } else if (FadeV1.ON) {
-                    FadeV1.page(nav.forward)
-                } else {
-                    Through.transform
-                }
-            },
-            label = "page",
-            modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface),
-        ) { r -> CompositionLocalProvider(LocalPageScope provides this, LocalRouteKey provides (r?.toString() ?: "tabs")) {
+        LaunchedEffect(stack.lastOrNull()) { focus.clearFocus(force = true) }
+        PageStack(nav) { r -> CompositionLocalProvider(LocalRouteKey provides (r?.toString() ?: "tabs")) {
             if (r == null) {
                 saved.SaveableStateProvider("tabs") { Box(Modifier.fillMaxSize()) {
                     Scaffold(
@@ -383,40 +400,53 @@ fun RivediRoot(
                         snackbarHost = { RivediSnackbarHost(snackbar) },
                         // Each tab's top bar pads for the status bar itself (and colours it).
                         contentWindowInsets = ScaffoldDefaults.contentWindowInsets.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom),
-                        bottomBar = { TabBar(tab) { tab = it } },
+                        bottomBar = { TabBar(tab) { if (it == tab) nav.toTop++ else tab = it } },
                     ) { padding ->
                         Box(Modifier.fillMaxSize().padding(padding)) {
                             // Each tab keeps its own saved state (0.51), so switching tabs and back lands where you were.
                             val tabSaved = rememberSaveableStateHolder()
-                            AnimatedContent(tab, transitionSpec = { if (FadeV1.ON) FadeV1.tabs else Through.transform }, label = "tab") { t ->
+                            AnimatedContent(tab, transitionSpec = { Motion.tabs }, label = "tab") { t ->
                                 tabSaved.SaveableStateProvider(t.name) {
                                     when (t) {
-                                        Tab.DIARY -> DiaryScreen(onLog = { search = SearchFor.LOG }, onPast = { search = SearchFor.PAST })
-                                        Tab.WATCHLIST -> WatchlistScreen(onAdd = { search = SearchFor.WATCHLIST }, onPast = { search = SearchFor.PAST })
-                                        Tab.REWIND -> RewindScreen(onPast = { search = SearchFor.PAST })
+                                        Tab.DIARY -> DiaryScreen(onLog = { nav.open(Route.Search(SearchFor.LOG)) }, onPast = { nav.open(Route.Search(SearchFor.PAST)) })
+                                        Tab.WATCHLIST -> WatchlistScreen(onAdd = { nav.open(Route.Search(SearchFor.WATCHLIST)) }, onPast = { nav.open(Route.Search(SearchFor.PAST)) })
+                                        Tab.REWIND -> RewindScreen(onPast = { nav.open(Route.Search(SearchFor.PAST)) })
                                     }
                                 }
                             }
                         }
                     }
-                    // A lifted Gallery poster (0.93.2), over the tabs and the tab bar. Inside the tabs' page (0.93.4) so
-                    // its poster takes part in poster-to-page: tapping the card flies the poster from there.
+                    // A lifted Gallery poster (0.93.2), over the tabs and the tab bar, inside the tabs' page so it slides
+                    // away with it when it opens one.
                     PeekLayer(nav)
                 } }
             } else {
-                BackHandler { nav.back() }
                 Scaffold(
                     containerColor = MaterialTheme.colorScheme.surface,
                     snackbarHost = { RivediSnackbarHost(snackbar) },
-                    // The title page draws its header under the status bar and pads itself.
-                    contentWindowInsets = if (r is Route.TitlePage || r is Route.Entry) WindowInsets(0, 0, 0, 0) else ScaffoldDefaults.contentWindowInsets.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom),
+                    // The title page draws its header under the status bar, and these pad themselves.
+                    contentWindowInsets = if (r is Route.TitlePage || r is Route.Entry || r is Route.Search || r is Route.Story || r is Route.Invite) WindowInsets(0, 0, 0, 0) else ScaffoldDefaults.contentWindowInsets.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom),
                 ) { pad ->
-                    Box(Modifier.fillMaxSize().padding(pad)) {
+                    // Consumed, so a page's own keyboard or navigation bar padding doesn't add it a second time.
+                    Box(Modifier.fillMaxSize().padding(pad).consumeWindowInsets(pad)) {
                         val key = r.toString()
                         kept += key
                         saved.SaveableStateProvider(key) {
                             when (r) {
-                                is Route.TitlePage -> TitleScreen(r.id, r.from)
+                                is Route.TitlePage -> TitleScreen(r.id)
+                                is Route.Search -> SearchPage(r.purpose, onDismiss = { nav.back() }) { title ->
+                                    // Not if you've gone back while its details were still loading.
+                                    if (nav.openKey == key) nav.replace(Route.Log(title.id))
+                                }
+                                is Route.Story -> {
+                                    val w = Store.watch(r.watchId)
+                                    val t = w?.let { Store.title(it.titleId) }
+                                    if (w == null || t == null) BackWhenGone() else StoryPage(t, w) { nav.back() }
+                                }
+                                is Route.Invite -> {
+                                    val t = Store.title(r.titleId)
+                                    if (t == null) BackWhenGone() else InvitePage(t) { nav.back() }
+                                }
                                 is Route.Log -> LogScreen(r.titleId, r.watchId, finish = r.finish)
                                 Route.SettingsPage -> SettingsScreen(onBack = { nav.back() })
                                 is Route.KeepLine -> KeepLinePage(r.titleId, r.watchId, r.lineId, r.quick)
@@ -429,7 +459,7 @@ fun RivediRoot(
                                 is Route.DetailCard -> DetailCardPage(r.id)
                                 is Route.YearCard -> YearCardPage(r.year)
                                 is Route.Closing -> ClosingScreen(r.watchId)
-                                is Route.Progress -> ProgressPage(r.watchId, r.from)
+                                is Route.Progress -> ProgressPage(r.watchId)
                                 is Route.Entry -> EntryPage(r.watchId)
                                 Route.LanguagePage -> LanguagePage()
                                 Route.ChangelogPage -> ChangelogPage()
@@ -440,35 +470,5 @@ fun RivediRoot(
                 }
             }
         } }
-        } }
-        }
-
-        AnimatedContent(layer, transitionSpec = { Through.transform }, label = "layer", modifier = Modifier.fillMaxSize()) { k ->
-            when (k) {
-                is SearchFor -> SearchPage(k, onDismiss = { search = null }) { title ->
-                    search = null
-                    when (k) {
-                        SearchFor.LOG -> nav.open(Route.Log(title.id))
-                        // These add inside the page and stay open for the next one.
-                        SearchFor.WATCHLIST, SearchFor.PAST -> Unit
-                    }
-                }
-                is StoryLayer -> {
-                    val w = Store.watch(k.watchId)
-                    val t = w?.let { Store.title(it.titleId) }
-                    if (w == null || t == null) LaunchedEffect(k) { nav.storyFor = null }
-                    else StoryPage(t, w) { nav.storyFor = null }
-                }
-                is InviteLayer -> {
-                    val t = Store.title(k.titleId)
-                    if (t == null) LaunchedEffect(k) { nav.inviteFor = null } else InvitePage(t) { nav.inviteFor = null }
-                }
-            }
-        }
     }
 }
-
-/** The layers over every screen (0.81). */
-private data class StoryLayer(val watchId: String)
-private data class InviteLayer(val titleId: String)
-

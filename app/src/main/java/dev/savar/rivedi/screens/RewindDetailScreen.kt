@@ -58,47 +58,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
 
-/**
- * A Rewind card grows into its page (0.95.2, the owner: "smoother transitions… expanding, good transitions everywhere
- * that you can"). The card and the page (or, for You and the crowd, the page's head card) carry "rewind:<id>"; the
- * bounds morph on the shared spring while the card's content fades out and the page's fades in, the same specs as an
- * entry card growing into its page ([entryShared]). Pages cross-fade in place meanwhile (MainActivity).
- */
-@OptIn(androidx.compose.animation.ExperimentalSharedTransitionApi::class)
-@Composable
-internal fun Modifier.rewindShared(id: String, corner: androidx.compose.ui.unit.Dp = 28.dp, isPage: Boolean = false): Modifier {
-    val shared = LocalShared.current ?: return this
-    val page = LocalPageScope.current ?: return this
-    // Fade animations v1 (FadeV1, 0.95.12): these pages slide in like any other, so nothing is shared.
-    if (FadeV1.slides(id)) return this
-    return with(shared) {
-        this@rewindShared.sharedBounds(
-            rememberSharedContentState("rewind:$id"),
-            page,
-            enter = androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(220, delayMillis = 60)),
-            exit = androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(120)),
-            clipInOverlayDuringTransition = OverlayClip(RoundedCornerShape(corner)),
-        )
-    }
-}
-
-/**
- * The crowd graph itself moves between the card and its page (0.95.2, the owner: "why can't we just transition into
- * the next graph? That's literally the same graph"): it's drawn the same size in both, so it slides into place whole.
- */
-@OptIn(androidx.compose.animation.ExperimentalSharedTransitionApi::class)
-@Composable
-private fun Modifier.graphShared(part: String = "graph"): Modifier {
-    val shared = LocalShared.current ?: return this
-    val page = LocalPageScope.current ?: return this
-    return with(shared) { this@graphShared.sharedElement(rememberSharedContentState("rewind:crowd:$part"), page) }
-}
-
 /** A detail page worked out off the main thread for [span]; `first` is false while it's still working. */
 @Composable
 internal fun rememberDetail(id: String, span: Span): Pair<Boolean, RewindDetails.Detail?> {
     // Kept like Rewind's own result (0.95.5): coming back to a page, or opening one whose card already worked it out,
-    // its rows are there on the first frame, so a poster or card flying back has somewhere to land.
+    // its rows are there on the first frame, so nothing pops in while the page slides.
     val key = DetailCache.Key(id, Store.watches, Store.titles, Store.settings, span)
     val state by produceState(DetailCache.get(key), id, span, Store.watches, Store.titles, Store.settings) {
         DetailCache.get(key)?.let { value = it; return@produceState }
@@ -129,8 +93,6 @@ fun RewindDetailPage(id: String) {
     val span = InsightPrefs.span
     val (ready, d) = rememberDetail(id, span)
     val open = remember(id, span) { androidx.compose.runtime.mutableStateMapOf<Int, Boolean>() }
-    // Every page but the crowd's grows out of its card; the crowd's head card does instead, its graph moving whole.
-    Box(if (id == "crowd") Modifier.fillMaxSize() else Modifier.rewindShared(id, isPage = true).fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
     Page(RewindDetails.title(id), onBack = { nav.back() }, serif = true, actions = {
         if (d != null) IconButton(onClick = { nav.open(Route.DetailCard(id)) }) { Icon(Icons.Rounded.Share, "Share as a story card") }
     }) { pad ->
@@ -165,7 +127,7 @@ fun RewindDetailPage(id: String) {
                 val n = rows.size + if (more) 1 else 0
                 rows.forEachIndexed { k, r ->
                     item("g$gi:$k") {
-                        Box(Modifier.padding(top = if (k == 0) 0.dp else ListGap)) { DetailRow(r, groupShape(k, n), "rd$gi:$k:") }
+                        Box(Modifier.padding(top = if (k == 0) 0.dp else ListGap)) { DetailRow(r, groupShape(k, n)) }
                     }
                 }
                 if (more) item("g$gi:more") {
@@ -175,7 +137,6 @@ fun RewindDetailPage(id: String) {
         }
     }
 }
-}
 
 /** The sentence in the serif; one word set apart: coral, or (beside the scatter's coral dot) italic. */
 @Composable
@@ -183,7 +144,7 @@ private fun DetailHead(d: RewindDetails.Detail, chart: List<Pair<String, Int>>) 
     val scheme = MaterialTheme.colorScheme
     val coral = Accent.text
     val scatter = d.points.size >= 2
-    Surface(shape = RoundedCornerShape(28.dp), color = scheme.surfaceContainer, modifier = (if (d.id == "crowd") Modifier.rewindShared("crowd") else Modifier).fillMaxWidth()) {
+    Surface(shape = RoundedCornerShape(28.dp), color = scheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(start = 24.dp, end = 24.dp, top = 22.dp, bottom = 22.dp)) {
             d.phrase?.let { p ->
                 val text = remember(p, coral, scatter) {
@@ -193,7 +154,7 @@ private fun DetailHead(d: RewindDetails.Detail, chart: List<Pair<String, Int>>) 
                         append(p.after)
                     }
                 }
-                Text(text, style = MaterialTheme.typography.headlineSmall.copy(fontFamily = QuoteFont), modifier = if (d.id == "crowd") Modifier.graphShared("phrase") else Modifier)
+                Text(text, style = MaterialTheme.typography.headlineSmall.copy(fontFamily = QuoteFont))
             }
             if (scatter) {
                 Spacer(Modifier.height(20.dp))
@@ -290,9 +251,7 @@ internal fun Scatter(points: List<RewindDetails.Point>, hot: String?, interactiv
         }
     }
     Column {
-        // The axis names and the plot move as one (0.95.7, the owner: the words faded out and back in while the graph
-        // moved; "this line does not need to respawn, same for the You and IMDb axes").
-        Column(Modifier.graphShared()) {
+        Column {
         Text("YOU", style = axis, modifier = Modifier.padding(start = 22.dp, bottom = 6.dp))
         // A square plot (0.94.82, the owner: "why is the size of the graph not the same in both pages, why is the scale
         // changing, why is the scale not symmetric"): a point on IMDb's axis is as long as one on yours, the diagonal
@@ -360,14 +319,12 @@ internal fun Scatter(points: List<RewindDetails.Point>, hot: String?, interactiv
             } else {
                 // 0.94.79 (the owner: the film under the graph felt congested): a Diary row, its poster, the name and
                 // both scores, with room above it.
-                // Its poster grows into the title page (0.95.2).
-                val key = "rc:" + p.titleId
                 Surface(
-                    onClick = { nav.open(Route.TitlePage(p.titleId, from = key)) }, shape = RoundedCornerShape(20.dp),
+                    onClick = { nav.open(Route.TitlePage(p.titleId)) }, shape = RoundedCornerShape(20.dp),
                     color = scheme.surfaceContainerHigh, modifier = Modifier.fillMaxWidth().padding(top = 18.dp),
                 ) {
                     Row(Modifier.padding(start = 14.dp, end = 8.dp, top = ROW_PAD, bottom = ROW_PAD), verticalAlignment = Alignment.CenterVertically) {
-                        Store.title(p.titleId)?.let { Poster(it, 44.dp, corner = 6.dp, showName = false, shared = key); Spacer(Modifier.width(14.dp)) }
+                        Store.title(p.titleId)?.let { Poster(it, 44.dp, corner = 6.dp, showName = false); Spacer(Modifier.width(14.dp)) }
                         Column(Modifier.weight(1f)) {
                             Text(p.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Spacer(Modifier.height(3.dp))
@@ -388,7 +345,7 @@ internal fun Scatter(points: List<RewindDetails.Point>, hot: String?, interactiv
 @Composable
 internal fun CrowdCard(d: RewindDetails.Detail, onOpen: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
-    Surface(onClick = onOpen, shape = RoundedCornerShape(28.dp), color = scheme.surfaceContainer, modifier = Modifier.rewindShared("crowd").fillMaxWidth()) {
+    Surface(onClick = onOpen, shape = RoundedCornerShape(28.dp), color = scheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(start = 24.dp, end = 24.dp, top = 22.dp, bottom = 22.dp)) {
             d.phrase?.let { p ->
                 Text(
@@ -398,7 +355,6 @@ internal fun CrowdCard(d: RewindDetails.Detail, onOpen: () -> Unit) {
                         append(p.after)
                     },
                     style = MaterialTheme.typography.headlineSmall.copy(fontFamily = QuoteFont),
-                    modifier = Modifier.graphShared("phrase"),
                 )
                 Spacer(Modifier.height(20.dp))
             }
@@ -416,16 +372,13 @@ private fun GroupHeading(label: String, aside: String) {
 }
 
 @Composable
-private fun DetailRow(r: RewindDetails.Row, shape: androidx.compose.ui.graphics.Shape, keyPrefix: String) {
+private fun DetailRow(r: RewindDetails.Row, shape: androidx.compose.ui.graphics.Shape) {
     val nav = LocalNav.current
     val scheme = MaterialTheme.colorScheme
     val t = r.titleId?.let { Store.titles[it] }
     if (t != null) {
         PosterRow(
-            // The poster grows into the title page (0.95.2). A title can sit in two groups, and twice in one (your voice
-            // lists memos, a film can have several), so the group and the row are in its key: two posters on a page
-            // with one key never settled (0.95.3).
-            t, shape, onClick = { nav.open(Route.TitlePage(t.id, from = keyPrefix + t.id)) }, shared = keyPrefix + t.id, title = r.label,
+            t, shape, onClick = { nav.open(Route.TitlePage(t.id)) }, title = r.label,
             line = if (r.sub.isEmpty()) null else ({ Text(r.sub, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis) }),
             trailing = if (r.score == null && r.delta == null) null else ({
                 Row(verticalAlignment = Alignment.CenterVertically) {

@@ -179,10 +179,9 @@ internal fun SpotCard(spot: Spot, t: Title, modifier: Modifier = Modifier) {
     when (spot) {
         is Spot.Memory -> {
             val ago = Rewind.yearsAgo(spot.w, LocalDate.now())
-            MemoryHero(t, spot.w, if (spot.exact) ago else "This week, " + ago.replaceFirstChar { it.lowercase() }, modifier, shared = HERO_KEY + t.id)
+            MemoryHero(t, spot.w, if (spot.exact) ago else "This week, " + ago.replaceFirstChar { it.lowercase() }, modifier)
         }
-        // The poster flies to the film's lines page, whose header carries "lines:<title>" (0.95.9).
-        is Spot.KeptLine -> HeroCard(t, onClick = { nav.open(Route.FilmLines(t.id)) }, modifier = modifier, shared = "lines:" + t.id) {
+        is Spot.KeptLine -> HeroCard(t, onClick = { nav.open(Route.FilmLines(t.id)) }, modifier = modifier) {
             HeroLabel("A line you kept")
             HeroTitle(t.name, lines = 1)
             Text(
@@ -205,9 +204,8 @@ internal fun SpotCard(spot: Spot, t: Title, modifier: Modifier = Modifier) {
             }
             HeroCard(
                 t,
-                onClick = { nav.open(Route.TitlePage(t.id, from = HERO_KEY + t.id)) },
+                onClick = { nav.open(Route.TitlePage(t.id)) },
                 modifier = modifier,
-                shared = HERO_KEY + t.id,
                 // Only actions can be closed (0.42): memories aren't a task, they just change each day.
                 trailing = { IconButton(onClick = { SpotPrefs.dismiss(ctx, spot.key); nav.undo("Card hidden") { SpotPrefs.undismiss(ctx, spot.key) } }) { Icon(Icons.Rounded.Close, "Hide", Modifier.size(20.dp), tint = quiet) } },
             ) {
@@ -237,16 +235,15 @@ internal fun SpotCard(spot: Spot, t: Title, modifier: Modifier = Modifier) {
  * watched it and your score. No review text. A memo plays from the corner.
  */
 @Composable
-internal fun MemoryHero(t: Title, w: Watch, label: String, modifier: Modifier = Modifier, talked: Boolean = false, shared: String? = null) {
+internal fun MemoryHero(t: Title, w: Watch, label: String, modifier: Modifier = Modifier, talked: Boolean = false) {
     val nav = LocalNav.current
     val memo = w.memos.firstOrNull()
     // Rewind's on-this-day (0.94.51): how long you talked about it, on a line of its own; the name keeps to one line.
     val talk = if (talked) w.memos.sumOf { it.durationMs }.takeIf { it > 0 }?.let { "You talked for " + Fmt.talk(it) } else null
     HeroCard(
         t,
-        onClick = { nav.open(Route.TitlePage(t.id, from = shared)) },
+        onClick = { nav.open(Route.TitlePage(t.id)) },
         modifier = modifier,
-        shared = shared,
         trailing = memo?.let { m -> { MemoPlay(m) } },
     ) {
         HeroLabel(label)
@@ -273,12 +270,6 @@ internal fun heroDate(w: Watch): String? = when {
     else -> null
 }
 
-/**
- * The card slot's poster flies to the title page (0.95.9, the owner's ask), keyed apart from the Diary's own rows
- * ("d:<watch>"), so the same film in the card and in the list never share a key.
- */
-internal const val HERO_KEY = "hero:"
-
 /** A row's height (52 dp poster at 2:3 + 12 dp above and below = 102 dp), times one and a half. */
 internal val HERO_HEIGHT = 152.dp
 
@@ -293,21 +284,16 @@ internal fun HeroCard(
     t: Title,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    shared: String? = null,
     trailing: (@Composable () -> Unit)? = null,
     content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
-    // The poster's shadow stays behind while it flies (0.95.9, as on the title page): it belongs to the card, not the
-    // flying poster, so it would sit there empty. It comes back once the poster has landed.
-    val flying = shared != null && LocalShared.current?.isTransitionActive == true && PosterFlight.flying
-    val landed by androidx.compose.animation.core.animateFloatAsState(if (flying) 0f else 1f, androidx.compose.animation.core.tween(if (flying) 0 else 220), label = "heroLanded")
     Surface(onClick = onClick, color = scheme.surfaceContainer, contentColor = scheme.onSurface, shape = RoundedCornerShape(24.dp), modifier = modifier.fillMaxWidth().height(HERO_HEIGHT)) {
         // Tinted by the poster's glow: its score pills are solid (0.93.13).
         Box(Modifier.fillMaxSize().heroGlow(t, scheme.surfaceContainer, scheme.surface)) { PillOn(PillSurface.TINTED) {
             Row(Modifier.fillMaxSize().padding(start = 16.dp, top = 16.dp, bottom = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 // As tall as the card allows: 120 dp, 80 across.
-                Poster(t, (HERO_HEIGHT - 32.dp) / 1.5f, Modifier.shadow(6.dp * landed, RoundedCornerShape(12.dp)), corner = 12.dp, showName = false, shared = shared)
+                Poster(t, (HERO_HEIGHT - 32.dp) / 1.5f, Modifier.shadow(6.dp, RoundedCornerShape(12.dp)), corner = 12.dp, showName = false)
                 Spacer(Modifier.width(18.dp))
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center, content = content)
                 if (trailing != null) Box(Modifier.align(Alignment.Top)) { trailing() } else Spacer(Modifier.width(16.dp))
@@ -491,7 +477,7 @@ fun YearPage(start: Int) {
                         Box(Modifier.padding(bottom = if (i == best.lastIndex) 0.dp else ListGap)) {
                             // The Diary's row since 1.0.7, as everywhere else: the old one put the score under the date.
                             PosterRow(
-                                t, groupShape(i, best.size), onClick = { nav.open(Route.TitlePage(t.id, from = "r:" + w.id)) }, shared = "r:" + w.id,
+                                t, groupShape(i, best.size), onClick = { nav.open(Route.TitlePage(t.id)) },
                                 line = {
                                     val sub = listOfNotNull(
                                         Fmt.day(w.date).takeIf { w.dated },

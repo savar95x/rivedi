@@ -8,10 +8,6 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.animation.scaleOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.fadeIn
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
@@ -118,7 +114,7 @@ fun LogScreen(titleId: String, watchId: String?, finish: Boolean = false, previe
     val scope = rememberCoroutineScope()
     val t = Store.title(titleId)
     if (t == null) {
-        LaunchedEffect(Unit) { nav.back() }
+        BackWhenGone()
         return
     }
     val existing = remember { watchId?.let { Store.watch(it) } }
@@ -316,22 +312,47 @@ fun LogScreen(titleId: String, watchId: String?, finish: Boolean = false, previe
             // No banner: the entry is right there on the page you land on. A new log (0.62) closes on a quiet ending
             // page over the title page, where sharing the story is a choice; a backfill opens its story card as before.
             val closing = existing == null && !draft.watching && !draft.backfill
-            if (existing == null && !draft.watching && !closing) nav.storyFor = draft.id
-            nav.afterSave()
-            if (closing) nav.open(Route.Closing(draft.id))
+            nav.afterSave(
+                when {
+                    closing -> Route.Closing(draft.id)
+                    existing == null && !draft.watching -> Route.Story(draft.id)
+                    else -> null
+                },
+            )
         } else {
             recordedHere.forEach { Store.memoFile(ctx, it).delete() }
             nav.back()
         }
     }
 
-    BackHandler { if (dirty) discard = true else close(false) }
+    // Only when leaving would lose something (1.0.8); otherwise Back is the page's own, and follows the finger.
+    BackHandler(enabled = dirty || recordedHere.isNotEmpty()) { if (dirty) discard = true else close(false) }
 
     val scroll = rememberScrollState()
     val haptics = LocalHapticFeedback.current
-    Box(Modifier.fillMaxSize()) {
-    // The log fades out before a subpage or the recording view comes in, and back after (0.81): never both at once.
-    Box(Modifier.fillMaxSize().hiddenWhile(recording || datePicker)) {
+    // The recording view and the date page slide over the log like any page; the log keeps its place under them.
+    // Back while recording stops (and keeps) the memo rather than leaving the log.
+    OverPage(open = recording, onBack = { stopRecording() }, over = {
+        RecordingView(
+            t,
+            elapsedMs = if (previewRecording) 83_000 else recorder.elapsedMs,
+            level = { recorder.level },
+            paused = recorder.paused,
+            words = memoText[file?.name ?: "preview"].orEmpty(),
+            partial = partial,
+            preview = previewRecording,
+            onPause = { if (recorder.paused) recorder.resume() else recorder.pause() },
+            onStop = { stopRecording() },
+        )
+    }) {
+    OverPage(open = datePicker, onBack = { datePicker = false }, over = {
+        WhenPage(draft, onDismiss = { datePicker = false }) { day, precision ->
+            draft = draft.copy(day = day, precision = precision).let {
+                if (backfillSet) it else it.copy(backfill = Watch.looksBackfilled(day, precision, System.currentTimeMillis()))
+            }
+            datePicker = false
+        }
+    }) {
     // A task screen (0.64): a small bar, the plain page (no page glow), content right below. The film's colour lives
     // in the film card at the top, as in the Diary's card slot.
     Page(
@@ -544,11 +565,12 @@ fun LogScreen(titleId: String, watchId: String?, finish: Boolean = false, previe
                         if (draft.mood.isBlank() && OptField.MOOD !in revealed) add(OptField.MOOD)
                     }
                     if (chips.isNotEmpty()) {
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        FlowRow(Modifier.padding(start = CONTENT_INSET), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             chips.forEach { o ->
                                 AssistChip(
                                     onClick = { revealed = revealed + o; focusNext = o.name },
                                     label = { Text(o.chip) },
+                                    shape = CircleShape,
                                     leadingIcon = { Icon(Icons.Rounded.Add, null, Modifier.size(18.dp)) },
                                 )
                             }
@@ -589,40 +611,6 @@ fun LogScreen(titleId: String, watchId: String?, finish: Boolean = false, previe
     }
     }
 
-
-    // The recording view, over everything while the mic is open (0.44).
-    androidx.compose.animation.AnimatedVisibility(
-        recording,
-        enter = fadeIn(androidx.compose.animation.core.tween(Through.IN + 100, delayMillis = Through.OUT)) + scaleIn(androidx.compose.animation.core.tween(Through.IN + 160, delayMillis = Through.OUT), initialScale = 0.96f),
-        exit = fadeOut(androidx.compose.animation.core.tween(Through.OUT + 40)) + scaleOut(androidx.compose.animation.core.tween(Through.OUT + 40), targetScale = 0.97f),
-    ) {
-        RecordingView(
-            t,
-            elapsedMs = if (previewRecording) 83_000 else recorder.elapsedMs,
-            level = { recorder.level },
-            paused = recorder.paused,
-            words = memoText[file?.name ?: "preview"].orEmpty(),
-            partial = partial,
-            preview = previewRecording,
-            onPause = { if (recorder.paused) recorder.resume() else recorder.pause() },
-            onStop = { stopRecording() },
-        )
-    }
-    }
-    // Back while recording stops (and keeps) the memo rather than leaving the log.
-    BackHandler(enabled = recorder.recording) { stopRecording() }
-
-    // "When did you watch it?" is a page over the log since 0.81 (it was a bottom sheet), fading through like the others.
-    androidx.compose.animation.AnimatedContent(datePicker, transitionSpec = { Through.transform using null }, label = "when") { open ->
-        if (open) {
-            WhenPage(draft, onDismiss = { datePicker = false }) { day, precision ->
-                draft = draft.copy(day = day, precision = precision).let {
-                    if (backfillSet) it else it.copy(backfill = Watch.looksBackfilled(day, precision, System.currentTimeMillis()))
-                }
-                datePicker = false
-            }
-        }
-    }
     if (discard) {
         AlertDialog(
             onDismissRequest = { discard = false },
@@ -839,7 +827,6 @@ internal fun WhenPage(w: Watch, onDismiss: () -> Unit, onPick: (day: Long, preci
     var mode by remember { mutableStateOf(w.precision) }
     var year by remember { mutableIntStateOf(w.year ?: today.year) }
     var picked by remember { mutableStateOf(if (w.dated) LocalDate.ofEpochDay(w.day) else today) }
-    BackHandler { onDismiss() }
     // 1.0.7: the serif bar, the quiet words Rewind uses for its period, and Done fixed at the bottom, so it doesn't move
     // between the three.
     Page("When did you watch it?", onBack = onDismiss, serif = true, small = true) { pad ->
@@ -1300,7 +1287,7 @@ fun ClosingScreen(watchId: String) {
     val w = Store.watch(watchId)
     val t = w?.let { Store.title(it.titleId) }
     if (w == null || t == null) {
-        LaunchedEffect(Unit) { nav.back() }
+        BackWhenGone()
         return
     }
     val scheme = MaterialTheme.colorScheme
@@ -1415,7 +1402,7 @@ fun ClosingScreen(watchId: String) {
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     androidx.compose.material3.FilledTonalButton(
-                        onClick = { nav.storyFor = w.id; nav.back() },
+                        onClick = { nav.replace(Route.Story(w.id)) },
                         modifier = Modifier.weight(1f).height(56.dp),
                     ) { Text("Share story") }
                     Button(onClick = { nav.back() }, modifier = Modifier.weight(1f).height(56.dp)) { Text("Done") }

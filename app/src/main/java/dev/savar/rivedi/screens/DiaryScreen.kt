@@ -292,8 +292,8 @@ private fun DiaryBody(
                             ix.grid(rows, 3, { "g:" + it.second.id }, gap = GALLERY_GAP, mark = { it.third }) { (t, w), m ->
                                 val nav = LocalNav.current
                                 val selected = Select.state(SELECT_DIARY, "d:" + w.id)
-                                GalleryTile(t, m, shared = "d:" + w.id, peek = { diaryPeek(nav, t, w) }, selected = selected) {
-                                    if (selected != null) Select.toggle("d:" + w.id) else nav.open(Route.TitlePage(t.id, from = "d:" + w.id))
+                                GalleryTile(t, m, key = "d:" + w.id, peek = { diaryPeek(nav, t, w) }, selected = selected) {
+                                    if (selected != null) Select.toggle("d:" + w.id) else nav.open(Route.TitlePage(t.id))
                                 }
                             }
                         }
@@ -401,7 +401,7 @@ private fun diaryGroup(
         ix.item("$label:" + w.id) {
             val nav = LocalNav.current
             Box(Modifier.padding(bottom = if (i == rows.lastIndex) 0.dp else ListGap)) {
-                ListRow(t, w, byDate, groupShape(i, rows.size)) { nav.open(Route.TitlePage(t.id, from = "d:" + w.id)) }
+                ListRow(t, w, byDate, groupShape(i, rows.size)) { nav.open(Route.TitlePage(t.id)) }
             }
         }
     }
@@ -442,18 +442,18 @@ private fun ListRow(t: Title, w: Watch, byDate: Boolean, shape: androidx.compose
     val selected = Select.state(SELECT_DIARY, "d:" + w.id)
     val tap = if (selected != null) ({ Select.toggle("d:" + w.id) }) else onClick
     // 0.94.1: the action pill instead of the window, the row lifted on a lighter surface; the press drags onto it.
-    ListRowContent(t, w, byDate, shape, if (lifted) null else key, tap, Modifier.liftAnchor(anchor, lifted).liftDrag(nav, key, anchor), onLongClick = {
-        nav.lift(haptics, PeekSpec(key, key, t, anchor.rect, LiftShape(corners, ROW_LIFT_CORNERS), 1.03f, diaryPeek(nav, t, w), onClick, PeekAnchor.PILL) { sh, open ->
+    ListRowContent(t, w, byDate, shape, tap, Modifier.liftAnchor(anchor, lifted).liftDrag(nav, key, anchor), onLongClick = {
+        nav.lift(haptics, PeekSpec(key, t, anchor.rect, LiftShape(corners, ROW_LIFT_CORNERS), 1.03f, diaryPeek(nav, t, w), onClick, PeekAnchor.PILL) { open ->
             // Square: the layer clips the copy to the animated corners; lighter, lit from the poster's side ([LiftedRow]).
             LiftedRow(t) { color, tint ->
-                ListRowContent(t, w, byDate, androidx.compose.ui.graphics.RectangleShape, sh, open, Modifier, null, color = color, tint = tint)
+                ListRowContent(t, w, byDate, androidx.compose.ui.graphics.RectangleShape, open, Modifier, null, color = color, tint = tint)
             }
         })
     }, selected = selected)
 }
 
 @androidx.compose.runtime.Composable
-private fun ListRowContent(t: Title, w: Watch, byDate: Boolean, shape: androidx.compose.ui.graphics.Shape, shared: String?, onClick: () -> Unit, modifier: Modifier, onLongClick: (() -> Unit)?, color: androidx.compose.ui.graphics.Color? = null, tint: androidx.compose.ui.graphics.Color? = null, selected: Boolean? = null) {
+private fun ListRowContent(t: Title, w: Watch, byDate: Boolean, shape: androidx.compose.ui.graphics.Shape, onClick: () -> Unit, modifier: Modifier, onLongClick: (() -> Unit)?, color: androidx.compose.ui.graphics.Color? = null, tint: androidx.compose.ui.graphics.Color? = null, selected: Boolean? = null) {
     val v = scoreLine(w)
     val part = if (t.kind == Kind.TV) Shows.part(w, t).ifBlank { null } else null
     // Poster · title + the day · score (0.89: the day back, muted; no review text): "Fri 11" under its month
@@ -461,7 +461,6 @@ private fun ListRowContent(t: Title, w: Watch, byDate: Boolean, shape: androidx.
     val day = whenOf(w, byDate)
     PosterRow(
         t, shape, onClick, onLongClick = onLongClick,
-        shared = shared,
         modifier = modifier,
         color = color,
         tint = tint,
@@ -503,8 +502,8 @@ private fun diaryPeek(nav: Nav, t: Title, w: Watch): PeekContent {
         yours = if (v.isBlank() && date == null) null else yours,
         rowLine = peekRowLine(t),
         actions = listOf(
-            PeekAction("Story", Icons.Rounded.Share) { nav.storyFor = w.id },
-            PeekAction("Edit", Icons.Rounded.Edit) { nav.open(Route.Log(t.id, w.id)) },
+            PeekAction("Story", Icons.Rounded.Share, opens = true) { nav.open(Route.Story(w.id)) },
+            PeekAction("Edit", Icons.Rounded.Edit, opens = true) { nav.open(Route.Log(t.id, w.id)) },
             // 0.94.41, the owner: Delete in place of Log again (which didn't fit the Gallery window; a rewatch is
             // logged from the title page). Into the bin, with Undo.
             PeekAction("Delete", Icons.Rounded.Delete, PeekStyle.DESTRUCTIVE, collapses = true) {

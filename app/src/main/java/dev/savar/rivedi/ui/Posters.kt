@@ -519,7 +519,6 @@ private fun rememberImage(url: String, px: Int, persist: Boolean = true): ImageB
  */
 @Composable
 /**
- * [shared]: a key for the poster-to-page transition (see Shared.kt); null when this poster doesn't open a page.
  * [persist] = false: kept in memory only, never on disk (search results, 0.94.48).
  */
 fun Poster(
@@ -528,11 +527,10 @@ fun Poster(
     modifier: Modifier = Modifier,
     corner: Dp = 10.dp,
     showName: Boolean = true,
-    shared: String? = null,
     persist: Boolean = true,
     /** The width the picture is loaded at, if not [width] (0.95.11: a lifted Gallery poster, laid out as it grows). */
     loadWidth: Dp = width,
-    /** An outline drawn on the poster itself, so it flies with it (0.95.11: a lifted Gallery poster's cream edge). */
+    /** An outline drawn over the picture (a lifted Gallery poster's cream edge, the title page's thin highlight). */
     edge: androidx.compose.foundation.BorderStroke? = null,
 ) {
     val height = width * 1.5f
@@ -541,18 +539,10 @@ fun Poster(
     val url = title?.poster.orEmpty()
     key(url) {
         val img = rememberImage(url, px, persist)
-        // The corners ease between the tile's and the page's while the poster flies (0.95.6, [posterShape]): the
-        // flight is clipped as a whole, so this copy's own corner steps aside meanwhile.
-        val flightShape = posterShape(shared, corner, width)
-        // Only once the flight's own clip is on (0.95.13, [FlightClip]): before that, dropping this corner showed a
-        // square-cornered poster for a frame as Back began.
-        val inFlight = shared != null && LocalShared.current?.isTransitionActive == true && PosterFlight.flying &&
-            "poster:$shared" in PosterCorners.clipped
+        val shape = RoundedCornerShape(corner)
         Box(
-            modifier.posterShared(shared, flightShape).size(width, height)
-                .clip(if (inFlight) androidx.compose.ui.graphics.RectangleShape else RoundedCornerShape(corner)).background(MaterialTheme.colorScheme.surfaceContainerHighest)
-                // Over the picture, inside the flight's clip: it leaves with the poster and fades with this copy.
-                .then(if (edge != null) Modifier.border(edge, if (inFlight) flightShape else RoundedCornerShape(corner)) else Modifier),
+            modifier.size(width, height).clip(shape).background(MaterialTheme.colorScheme.surfaceContainerHighest)
+                .then(if (edge != null) Modifier.border(edge, shape) else Modifier),
             contentAlignment = Alignment.Center,
         ) {
             // Fades only from the empty tile to a picture (0.94.81): the stand-in giving way to the sharp copy is
@@ -624,17 +614,20 @@ fun PosterBackdrop(title: Title, modifier: Modifier = Modifier, blur: Dp = 0.dp,
  */
 @Composable
 fun PosterViewer(title: Title, onDismiss: () -> Unit) {
-    androidx.compose.ui.window.Dialog(onDismiss, androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
-        var shown by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    var shown by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    androidx.compose.ui.window.Dialog({ shown = false }, androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
         androidx.compose.runtime.LaunchedEffect(Unit) { shown = true }
-        val grow by androidx.compose.animation.core.animateFloatAsState(if (shown) 1f else 0.9f, androidx.compose.animation.core.spring(dampingRatio = 0.7f, stiffness = 400f), label = "grow")
-        val fade by androidx.compose.animation.core.animateFloatAsState(if (shown) 1f else 0f, label = "fade")
+        // Fades in, and out again before it goes (1.0.8; it used to spring up and then vanish in one frame).
+        val fade by androidx.compose.animation.core.animateFloatAsState(
+            if (shown) 1f else 0f, androidx.compose.animation.core.tween(160), label = "fade",
+            finishedListener = { if (it == 0f) onDismiss() },
+        )
         var zoom by androidx.compose.runtime.remember { androidx.compose.runtime.mutableFloatStateOf(1f) }
         var pan by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
         androidx.compose.foundation.layout.BoxWithConstraints(
             Modifier.fillMaxSize()
                 .background(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.85f * fade))
-                .clickable(interactionSource = null, indication = null, onClick = onDismiss),
+                .clickable(interactionSource = null, indication = null) { shown = false },
             contentAlignment = Alignment.Center,
         ) {
             val density = androidx.compose.ui.platform.LocalDensity.current
@@ -670,7 +663,7 @@ fun PosterViewer(title: Title, onDismiss: () -> Unit) {
                         modifier = Modifier
                             .size(w, h)
                             .graphicsLayer {
-                                scaleX = grow * zoom; scaleY = grow * zoom
+                                scaleX = zoom; scaleY = zoom
                                 translationX = pan.x; translationY = pan.y
                                 alpha = fade
                             }

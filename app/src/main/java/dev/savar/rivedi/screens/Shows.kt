@@ -180,12 +180,12 @@ object Shows {
  * can still be picked there) and Stop watching (off the shelf; nothing is lost). A page, not a sheet.
  */
 @Composable
-fun ProgressPage(watchId: String, from: String? = null) {
+fun ProgressPage(watchId: String) {
     val nav = LocalNav.current
     val w = Store.watch(watchId)
     val t = w?.let { Store.title(it.titleId) }
     if (w == null || t == null || !w.watching) {
-        LaunchedEffect(Unit) { nav.back() }
+        BackWhenGone()
         return
     }
     LaunchedEffect(t.id) { Shows.ensureEpisodes(t) }
@@ -203,7 +203,7 @@ fun ProgressPage(watchId: String, from: String? = null) {
             verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Poster(t, 88.dp, corner = 12.dp, showName = false, shared = from)
+                Poster(t, 88.dp, corner = 12.dp, showName = false)
                 Spacer(Modifier.width(20.dp))
                 Column {
                     Text("Season ${p.season}", style = MaterialTheme.typography.headlineSmall.copy(fontFamily = QuoteFont))

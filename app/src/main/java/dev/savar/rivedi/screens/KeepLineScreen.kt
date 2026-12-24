@@ -47,7 +47,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -62,12 +61,10 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontStyle
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import java.time.LocalDate
@@ -193,14 +190,17 @@ fun KeepLinePage(titleId: String?, watchId: String?, lineId: String?, quick: Boo
     var discard by remember { mutableStateOf(false) }
     val dirty = text.trim() != editing?.text.orEmpty().trim() || who.trim() != editing?.who.orEmpty().trim() || note.trim() != editing?.note.orEmpty().trim()
 
-    if (picking) {
-        FilmPicker(onBack = { if (t == null) nav.back() else picking = false }) { filmId = it.id; picking = false }
+    if (t == null && !picking) {
+        BackWhenGone()
         return
     }
-    if (t == null) {
-        LaunchedEffect(Unit) { nav.back() }
-        return
-    }
+    // "Which film?" slides over the line like any page; with no film yet there's nothing under it, so Back leaves.
+    OverPage(
+        open = picking,
+        onBack = { picking = false },
+        back = t != null,
+        over = { FilmPicker(onBack = { if (t == null) nav.back() else picking = false }) { filmId = it.id; picking = false } },
+    ) { if (t != null) {
 
     // ---------- hold to say it ----------
     var listening by remember { mutableStateOf(false) }
@@ -283,12 +283,12 @@ fun KeepLinePage(titleId: String?, watchId: String?, lineId: String?, quick: Boo
 
                 // The words, big: they're the point of the page.
                 val focus = remember { FocusRequester() }
-                if (editing == null && !quick) LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+                if (editing == null && !quick && !picking) FocusWhenIn(focus)
                 val big = MaterialTheme.typography.headlineMedium.copy(
                     fontFamily = QuoteFont, fontStyle = FontStyle.Italic, fontSize = 27.sp, lineHeight = 36.sp, color = scheme.onSurface,
                 )
                 val shown = if (listening) listOf(before.trimEnd(), heard).filter { it.isNotBlank() }.joinToString(" ") else text
-                Box(Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, top = 28.dp)) {
+                Box(Modifier.fillMaxWidth().padding(start = CONTENT_INSET, end = CONTENT_INSET, top = 28.dp)) {
                     BasicTextField(
                         shown,
                         { if (!listening) text = it },
@@ -303,10 +303,10 @@ fun KeepLinePage(titleId: String?, watchId: String?, lineId: String?, quick: Boo
                     }
                 }
 
-                Caps("Who said it", Modifier.padding(top = 34.dp))
+                Heading("Who said it", Modifier.padding(top = 34.dp))
                 SoftField(
                     who, { who = it.take(60) },
-                    placeholder = { Text("Who said it") },
+                    placeholder = { Text("A name") },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
                     modifier = Modifier.fillMaxWidth(),
@@ -314,7 +314,7 @@ fun KeepLinePage(titleId: String?, watchId: String?, lineId: String?, quick: Boo
                 val names = remember(t.id) { KeepLine.who(t) }
                 if (names.isNotEmpty()) {
                     FlowRow(
-                        Modifier.fillMaxWidth().padding(top = 10.dp, start = 4.dp),
+                        Modifier.fillMaxWidth().padding(top = 10.dp, start = CONTENT_INSET),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         names.forEach { n ->
@@ -323,13 +323,14 @@ fun KeepLinePage(titleId: String?, watchId: String?, lineId: String?, quick: Boo
                                 selected = on,
                                 onClick = { who = if (on) "" else n },
                                 label = { Text(n, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                                shape = CircleShape,
                                 colors = chipColors(),
                             )
                         }
                     }
                 }
 
-                Caps("The moment", Modifier.padding(top = 26.dp), optional = true)
+                Heading("The moment", Modifier.padding(top = 26.dp), optional = true)
                 SoftField(
                     note, { note = it.take(80) },
                     placeholder = { Text(if (t.kind == Kind.TV) "S2 E3, the trial" else "The docking scene") },
@@ -339,13 +340,14 @@ fun KeepLinePage(titleId: String?, watchId: String?, lineId: String?, quick: Boo
                 )
 
                 if (candidate != null) {
-                    Row(Modifier.padding(top = 22.dp, start = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.padding(top = 22.dp, start = CONTENT_INSET), verticalAlignment = Alignment.CenterVertically) {
                         Text("Goes with", style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
                         Spacer(Modifier.width(12.dp))
                         FilterChip(
                             selected = attach,
                             onClick = { attach = !attach },
                             label = { Text("Your watch · " + KeepLine.label(candidate, today)) },
+                            shape = CircleShape,
                             colors = chipColors(),
                         )
                     }
@@ -392,6 +394,7 @@ fun KeepLinePage(titleId: String?, watchId: String?, lineId: String?, quick: Boo
             }
         }
     }
+    } }
 }
 
 /** The film at the top, styled like the log's film card (the poster blurred under the card at 84 %), with Change. */
@@ -419,16 +422,12 @@ private fun LineFilmCard(t: Title, onChange: () -> Unit) {
     }
 }
 
-/** A section label: small spaced caps, muted, 24 dp from the screen's edge like the title page's. */
+/** A section's heading, the log's (1.0.8; it had the title page's spaced capitals): both are pages you fill in. */
 @Composable
-private fun Caps(text: String, modifier: Modifier = Modifier, optional: Boolean = false) {
-    Row(modifier.padding(start = 8.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(
-            text.uppercase(),
-            style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.5.sp, letterSpacing = 0.2.em, fontWeight = FontWeight.Medium),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        if (optional) Text("  ·  optional", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f))
+private fun Heading(text: String, modifier: Modifier = Modifier, optional: Boolean = false) {
+    Row(modifier.padding(start = CONTENT_INSET, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(text, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+        if (optional) Text("  ·  optional", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -438,7 +437,6 @@ private fun Caps(text: String, modifier: Modifier = Modifier, optional: Boolean 
  */
 @Composable
 private fun FilmPicker(onBack: () -> Unit, onPick: (Title) -> Unit) {
-    BackHandler { onBack() }
     var query by remember { mutableStateOf("") }
     val titles = remember(Store.titles) {
         val shelf = Store.shelf().mapNotNull { Store.title(it.titleId) }

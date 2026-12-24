@@ -82,7 +82,6 @@ fun StoryPage(t: Title, w: Watch, onDismiss: () -> Unit) {
         if (w.line.isNotBlank()) add(ShareToggle("Your line", opt.line) { opt = opt.copy(line = !opt.line) })
     }
 
-    androidx.activity.compose.BackHandler { onDismiss() }
     val (main, others) = storyActions(bmps[looks[look]], "${t.name} ${if (w.dated) w.date.toString() else ""}")
     SharePage(
         title = "Share to your story",

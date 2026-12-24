@@ -49,7 +49,6 @@ fun InvitePage(t: Title, onDismiss: () -> Unit) {
     val ready = bmp != null && activity != null
     val text = t.name + (t.year?.let { " ($it)" } ?: "")
 
-    androidx.activity.compose.BackHandler { onDismiss() }
     SharePage(
         title = "Share with friends",
         onBack = onDismiss,

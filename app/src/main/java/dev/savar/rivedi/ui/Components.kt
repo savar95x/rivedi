@@ -21,6 +21,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.offset
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.gestures.draggable
 import kotlin.math.roundToInt
@@ -254,6 +255,7 @@ internal fun Chip(selected: Boolean, onClick: () -> Unit, label: @Composable () 
         selected = selected,
         onClick = onClick,
         label = label,
+        shape = CircleShape,
         colors = chipColors(),
         leadingIcon = if (selected) {
             { Icon(Icons.Rounded.Check, contentDescription = null, modifier = Modifier.size(FilterChipDefaults.IconSize)) }
@@ -310,6 +312,14 @@ internal fun Page(
             titleLarge = type.titleLarge.copy(fontFamily = QuoteFont, fontSize = 24.sp, fontWeight = FontWeight.Normal),
         )
     }
+    // The open tab tapped again ([TopOnReselect]): scrolling a list from code doesn't move the bar, so it opens here.
+    val nav = LocalNav.current
+    LaunchedEffect(scroll) {
+        androidx.compose.runtime.snapshotFlow { nav.toTop }.drop(1).collect {
+            androidx.compose.animation.core.animate(scroll.state.heightOffset, 0f, animationSpec = Motion.page(true)) { v, _ -> scroll.state.heightOffset = v }
+            scroll.state.contentOffset = 0f
+        }
+    }
     if (backdrop != null) Box(Modifier.fillMaxSize().background(scheme.surface)) { backdrop() }
     Scaffold(
         modifier = Modifier.fillMaxSize().nestedScroll(scroll.nestedScrollConnection),
@@ -327,13 +337,13 @@ internal fun Page(
             } else {
                 TopAppBarDefaults.topAppBarColors()
             }
-            val nav: @Composable () -> Unit = {
+            val backArrow: @Composable () -> Unit = {
                 if (onBack != null) IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") }
             }
             if (small) {
                 androidx.compose.material3.TopAppBar(
                     title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                    navigationIcon = nav,
+                    navigationIcon = backArrow,
                     actions = actions,
                     scrollBehavior = scroll,
                     windowInsets = TopAppBarDefaults.windowInsets,
@@ -350,7 +360,7 @@ internal fun Page(
                             modifier = if (onSubtitle != null) Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onSubtitle) else Modifier,
                         )
                     },
-                    navigationIcon = nav,
+                    navigationIcon = backArrow,
                     actions = actions,
                     scrollBehavior = scroll,
                     windowInsets = TopAppBarDefaults.windowInsets,
@@ -368,7 +378,7 @@ internal fun Page(
                             }
                         } else Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     },
-                    navigationIcon = nav,
+                    navigationIcon = backArrow,
                     actions = actions,
                     scrollBehavior = scroll,
                     // The bar reaches up behind the status bar, so its colour (black, or the scrolled tint) fills it too.
@@ -418,7 +428,7 @@ internal data class FabFace(val icon: ImageVector, val text: String, val expande
 @Composable
 internal fun FabCopy(face: FabFace, modifier: Modifier = Modifier) {
     Surface(
-        shape = androidx.compose.material3.FloatingActionButtonDefaults.shape,
+        shape = CircleShape,
         color = Accent.action,
         contentColor = Accent.onAction,
         shadowElevation = 6.dp,
@@ -441,8 +451,7 @@ internal fun FoldingFab(expanded: Boolean, icon: ImageVector, text: String, onCl
     // Rises over a message at the bottom and settles back after (0.93.1, as Gmail does), never covered by it.
     val lift by androidx.compose.animation.core.animateDpAsState(LocalNav.current.lift, motion.defaultSpatialSpec(), label = "lift")
     // Behind a lifted poster the screen blurs, and the button's shadow blurred into a dark ring around it (0.94.25,
-    // the owner): the shadow fades out as the lift comes in, and back after. In front of a flying poster, like the
-    // tab bar (0.95.21, the owner: a Gallery poster under the button "morphs in front of it" as it opens).
+    // the owner): the shadow fades out as the lift comes in, and back after.
     // 1.0.3 (the owner: the button "starts to get blurry or change its form even before the poster is out of its
     // view"): while a lifted poster is still under it, the button keeps its shadow and a sharp copy of it is drawn in
     // front of the lift ([PeekClear.fabHeld], [PeekLayer]); it blurs only once the poster has come out from under it.
@@ -454,7 +463,7 @@ internal fun FoldingFab(expanded: Boolean, icon: ImageVector, text: String, onCl
     val elevation = androidx.compose.material3.FloatingActionButtonDefaults.elevation(
         defaultElevation = 6.dp * flat, pressedElevation = 6.dp * flat, focusedElevation = 6.dp * flat, hoveredElevation = 8.dp * flat,
     )
-    androidx.compose.material3.FloatingActionButton(onClick = onClick, elevation = elevation, modifier = modifier.offset { androidx.compose.ui.unit.IntOffset(0, -lift.roundToPx()) }.onGloballyPositioned { PeekClear.fab = it }.aboveFlyingPoster()
+    androidx.compose.material3.FloatingActionButton(onClick = onClick, elevation = elevation, shape = CircleShape, modifier = modifier.offset { androidx.compose.ui.unit.IntOffset(0, -lift.roundToPx()) }.onGloballyPositioned { PeekClear.fab = it }
         // The real button (blurred with the screen) hides while its sharp copy stands in front of a lift.
         .graphicsLayer { alpha = if (nav.peek != null) 1f - PeekClear.fabHeld else 1f }, containerColor = Accent.action, contentColor = Accent.onAction) {
         Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -682,8 +691,7 @@ internal class QuickBarState(private val foldPx: Float, private val openSpeed: F
             available: androidx.compose.ui.geometry.Offset,
             source: androidx.compose.ui.input.nestedscroll.NestedScrollSource,
         ): androidx.compose.ui.geometry.Offset {
-            // A tile being scrolled into view before it opens ([Reveal], 1.0.3) doesn't fold or open the button.
-            if (consumed.y != 0f && !Reveal.moving) track(consumed.y)
+            if (consumed.y != 0f) track(consumed.y)
             if (!pinned && consumed.y != 0f) moveTo(offset + consumed.y)
             return androidx.compose.ui.geometry.Offset.Zero
         }
@@ -733,40 +741,6 @@ internal fun androidx.compose.foundation.layout.BoxScope.QuickReturnBar(state: Q
             .background(MaterialTheme.colorScheme.surface)
             .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = bottom),
     ) { content() }
-}
-
-/**
- * Fade-through (0.81, the owner's bug: two screens drawn over each other mid-transition): the old screen is fully
- * gone (90 ms) before the new one comes in (120 ms, from 97 % scale). Used for pages, tabs and the log's subpages, so
- * two screens' content is never visible at once.
- */
-internal object Through {
-    const val OUT = 90
-    const val IN = 120
-
-    /** When to raise the keyboard on a page that opens with it: once it has finished coming in. */
-    const val SETTLE = 220L
-
-    // No size animation (0.81.1): AnimatedContent's default one grew a layer out of nothing from the top left,
-    // clipped, so "What did you watch?" opened as a sliver widening across the screen.
-    val transform: androidx.compose.animation.ContentTransform
-        get() = androidx.compose.animation.ContentTransform(
-            androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(IN, delayMillis = OUT, easing = androidx.compose.animation.core.LinearOutSlowInEasing)) +
-                androidx.compose.animation.scaleIn(androidx.compose.animation.core.tween(IN, delayMillis = OUT, easing = androidx.compose.animation.core.LinearOutSlowInEasing), initialScale = 0.97f),
-            androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(OUT, easing = androidx.compose.animation.core.FastOutLinearInEasing)),
-            sizeTransform = null,
-        )
-}
-
-/** Fades this content out (90 ms) while something covers it, and back in (120 ms, after 90) when it's gone: [Through]. */
-@Composable
-internal fun Modifier.hiddenWhile(hidden: Boolean): Modifier {
-    val a by androidx.compose.animation.core.animateFloatAsState(
-        if (hidden) 0f else 1f,
-        if (hidden) androidx.compose.animation.core.tween(Through.OUT) else androidx.compose.animation.core.tween(Through.IN, delayMillis = Through.OUT),
-        label = "hidden",
-    )
-    return this.graphicsLayer { alpha = a }
 }
 
 /**

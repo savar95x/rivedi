@@ -54,6 +54,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -441,7 +442,6 @@ internal fun PosterRow(
     shape: androidx.compose.ui.graphics.Shape,
     onClick: () -> Unit,
     onLongClick: (() -> Unit)? = null,
-    shared: String? = null,
     title: String = t.name,
     // One line and "…" in every list (0.93, the owner's ask: the Watchlist wrapped where the Diary cut).
     titleLines: Int = 1,
@@ -458,11 +458,8 @@ internal fun PosterRow(
 ) {
     // Leaner since 0.93.11 (the owner: the List is for reading and scrolling, the Gallery shows the posters): a 44 dp
     // poster (was 52) and 10 dp above and below (was 12), 86 dp a row instead of 102.
-    // Out from under the search bar before it flies (0.94.78, [Reveal]); not while selecting, where a tap ticks.
-    val reveal = rememberReveal()
-    val tap = if (shared != null && selected == null) ({ reveal.revealThen(onClick) }) else onClick
-    Pill(onClick = tap, modifier = modifier.reveal(reveal), shape = shape, onLongClick = onLongClick, color = color ?: selectedRow(selected), tint = tint, padding = androidx.compose.foundation.layout.PaddingValues(start = CONTENT_INSET, end = 16.dp, top = ROW_PAD, bottom = ROW_PAD)) {
-        RowPoster(t, shared, selected)
+    Pill(onClick = onClick, modifier = modifier, shape = shape, onLongClick = onLongClick, color = color ?: selectedRow(selected), tint = tint, padding = androidx.compose.foundation.layout.PaddingValues(start = CONTENT_INSET, end = 16.dp, top = ROW_PAD, bottom = ROW_PAD)) {
+        RowPoster(t, selected)
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -483,9 +480,9 @@ internal fun PosterRow(
 
 /** A row's small poster, with the selection tick over it while selecting (0.94.37). */
 @Composable
-internal fun RowPoster(t: Title, shared: String?, selected: Boolean?) {
+internal fun RowPoster(t: Title, selected: Boolean?) {
     Box(if (selected != null) Modifier.clip(RoundedCornerShape(10.dp)) else Modifier) {
-        Poster(t, ROW_POSTER, corner = 10.dp, showName = false, shared = shared)
+        Poster(t, ROW_POSTER, corner = 10.dp, showName = false)
         if (selected != null) SelectMark(selected, corner = false)
     }
 }
@@ -508,14 +505,14 @@ internal val GALLERY_GAP = 2.dp
 /**
  * One poster in the Gallery view (0.93): the poster alone, filling its cell, small corners, no caption, badge or
  * heading. Long-press lifts it in place and opens the anchored window over the blurred wall (0.93.11, [PeekLayer]),
- * saying [peek]'s content. While lifted it's hidden here (its copy is drawn over the blur, carrying the shared key).
+ * saying [peek]'s content. While lifted it's hidden here (its copy is drawn over the blur).
  */
 @Composable
 internal fun GalleryTile(
     t: Title,
     modifier: Modifier,
-    shared: String? = null,
-    key: String = shared ?: t.id,
+    /** Which tile this is, for the long-press ("d:<watch>", "w:<title>", "watching:<watch>"): once on a screen. */
+    key: String,
     /** The window's content; null, no long-press. */
     peek: (() -> PeekContent)? = null,
     /** While selecting (0.94.37): whether this tile is ticked; null when not selecting. */
@@ -527,29 +524,24 @@ internal fun GalleryTile(
     val density = androidx.compose.ui.platform.LocalDensity.current
     val anchor = rememberLiftAnchor()
     val lifted = nav.isLifted(key)
-    // Out from under the search bar before it flies (0.94.78, [Reveal]); not while selecting, where a tap ticks.
-    val reveal = rememberReveal()
-    val tap = if (shared != null && selected == null) ({ reveal.revealThen(onClick) }) else onClick
     BoxWithConstraints(
         modifier
-            .reveal(reveal)
             .liftAnchor(anchor, lifted)
             // Once lifted, the rest of the press belongs to the window: no scrolling, press-drag-release (0.94.1).
             .liftDrag(nav, key, anchor)
             .clip(RoundedCornerShape(GALLERY_CORNER)).focusProperties { canFocus = false }
             .combinedClickable(
-                onClick = tap,
+                onClick = onClick,
                 onLongClick = if (peek == null) null else ({
                     val w = with(density) { anchor.rect.width.toDp() }
-                    nav.lift(haptics, PeekSpec(key, shared, t, anchor.rect, LiftShape(Corners.all(GALLERY_CORNER), Corners.all(GALLERY_LIFT_CORNER)), GALLERY_LIFT_SCALE, peek(), onClick) { sh, open ->
-                        // Laid out at the size it's lifted to (0.95.11, [PeekLayer]), still loaded at the tile's width,
-                        // with its corners and cream edge on the poster itself, so they leave with it when it opens.
+                    nav.lift(haptics, PeekSpec(key, t, anchor.rect, LiftShape(Corners.all(GALLERY_CORNER), Corners.all(GALLERY_LIFT_CORNER)), GALLERY_LIFT_SCALE, peek(), onClick) { open ->
+                        // Laid out at the size it's lifted to (0.95.11, [PeekLayer]), still loaded at the tile's width.
                         val l = LocalLiftProgress.current
                         val grow = 1f + (GALLERY_LIFT_SCALE - 1f) * l
                         BoxWithConstraints(Modifier.fillMaxSize().clickable(onClick = open)) {
                             Poster(
                                 t, maxWidth, corner = androidx.compose.ui.unit.lerp(GALLERY_CORNER, GALLERY_LIFT_CORNER, l) * grow,
-                                showName = true, shared = sh, loadWidth = w,
+                                showName = true, loadWidth = w,
                                 edge = androidx.compose.foundation.BorderStroke(1.5.dp * grow, Brand.Cream.copy(alpha = 0.85f * l)),
                             )
                         }
@@ -557,7 +549,7 @@ internal fun GalleryTile(
                 }),
             ),
     ) {
-        Poster(t, maxWidth, corner = GALLERY_CORNER, showName = true, shared = shared.takeIf { !lifted })
+        Poster(t, maxWidth, corner = GALLERY_CORNER, showName = true)
         if (selected != null && !lifted) SelectMark(selected, corner = true)
     }
 }
@@ -967,7 +959,7 @@ internal class Indexer(val scope: LazyListScope, val marks: Marks = Marks()) {
  * (the system does that), then Back clears the search and restores the list, and only then navigates as usual.
  */
 @Composable
-internal fun ListManners(list: androidx.compose.foundation.lazy.LazyListState, order: String, query: String, clear: () -> Unit) {
+internal fun ListManners(list: androidx.compose.foundation.lazy.LazyListState, order: String, query: String, active: () -> Boolean = { true }, clear: () -> Unit) {
     var lastOrder by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(order) }
     LaunchedEffect(order) {
         if (order != lastOrder) {
@@ -997,10 +989,20 @@ internal fun ListManners(list: androidx.compose.foundation.lazy.LazyListState, o
             list.scrollToItem(to, off)
         }
     }
+    TopOnReselect(list, active)
     val focus = androidx.compose.ui.platform.LocalFocusManager.current
     androidx.activity.compose.BackHandler(enabled = searching) {
         focus.clearFocus()
         clear()
+    }
+}
+
+/** Tapping the open tab again takes its list back to the top (1.0.8), and its big title back with it ([Page]). */
+@Composable
+internal fun TopOnReselect(list: androidx.compose.foundation.lazy.LazyListState, active: () -> Boolean = { true }) {
+    val nav = LocalNav.current
+    LaunchedEffect(list) {
+        androidx.compose.runtime.snapshotFlow { nav.toTop }.drop(1).collect { if (active()) list.animateScrollToItem(0) }
     }
 }
 

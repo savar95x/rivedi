@@ -450,6 +450,7 @@ private fun MenuChip(label: String, selected: Boolean, options: List<Pair<String
             onClick = { open = true },
             label = { Text(label) },
             trailingIcon = { Icon(Icons.Rounded.ArrowDropDown, null, Modifier.size(18.dp)) },
+            shape = androidx.compose.foundation.shape.CircleShape,
             colors = chipColors(),
             // 0.95.18 (the owner found the borders "a bit weird"): the default outline is an opaque grey that reads
             // as a dull line on the poster's light; a see-through cream hairline instead, as on the Watchlist's
@@ -570,11 +571,11 @@ private fun Stage(shown: List<Found>, onPager: (androidx.compose.foundation.page
                         },
                     ) {
                         Poster(
-                            f.title, w, corner = STAGE_CORNER, shared = "t:$page",
+                            f.title, w, corner = STAGE_CORNER,
                             modifier = Modifier.clip(RoundedCornerShape(STAGE_CORNER)).clickable {
                                 if (page != pager.currentPage) scope.launch { pager.animateScrollToPage(page) }
                                 else if (f.watchId != null) nav.open(Route.Progress(f.watchId))
-                                else nav.open(Route.TitlePage(f.title.id, from = "t:$page"))
+                                else nav.open(Route.TitlePage(f.title.id))
                             },
                         )
                         // Seen titles wear your score (0.47), as the coral pill on posters (0.85).

@@ -120,12 +120,12 @@ import kotlinx.coroutines.withContext
  * isn't known: a missing piece hides its row.
  */
 @Composable
-fun TitleScreen(id: String, from: String? = null) {
+fun TitleScreen(id: String) {
     val nav = LocalNav.current
     val ctx = LocalContext.current
     val t = Store.title(id)
     if (t == null) {
-        LaunchedEffect(Unit) { nav.back() }
+        BackWhenGone()
         return
     }
     val watches = Store.watchesOf(id).sortedWith(compareByDescending<Watch> { it.day }.thenByDescending { it.createdAt })
@@ -178,7 +178,7 @@ fun TitleScreen(id: String, from: String? = null) {
     var allEntries by remember(t.id) { mutableStateOf(false) }
     Box(Modifier.fillMaxSize()) {
         LazyColumn(Modifier.fillMaxSize(), state = list, userScrollEnabled = scrollable) {
-            item(key = "hero") { StageHero(t, from, top = statusTop + TitleBarHeight + 12.dp) { nameBottom = it } }
+            item(key = "hero") { StageHero(t, top = statusTop + TitleBarHeight + 12.dp) { nameBottom = it } }
 
             val ratings = TitlePage.ratings(t, Imdb.rating(t.imdb))
             if (ratings.isNotEmpty()) item(key = "ratings") {
@@ -196,9 +196,9 @@ fun TitleScreen(id: String, from: String? = null) {
                 shown.forEachIndexed { i, w ->
                     item(key = "w:" + w.id) {
                         if (i == 0) {
-                            LatestEntry(t, w, Modifier.padding(horizontal = 20.dp), onStory = { nav.storyFor = w.id }) { nav.open(Route.Entry(w.id)) }
+                            LatestEntry(t, w, Modifier.padding(horizontal = 20.dp), onStory = { nav.open(Route.Story(w.id)) }) { nav.open(Route.Entry(w.id)) }
                         } else {
-                            EntryRow(t, w, Modifier.padding(horizontal = 20.dp).padding(top = 8.dp), onStory = { nav.storyFor = w.id }) { nav.open(Route.Entry(w.id)) }
+                            EntryRow(t, w, Modifier.padding(horizontal = 20.dp).padding(top = 8.dp), onStory = { nav.open(Route.Story(w.id)) }) { nav.open(Route.Entry(w.id)) }
                         }
                     }
                 }
@@ -383,7 +383,7 @@ private val Dot = Color(0xFF6A665F)
  * genres, the name (balanced lines, never cut short) and the date line. [onName] gets where the name ends, in the window.
  */
 @Composable
-private fun StageHero(t: Title, from: String?, top: androidx.compose.ui.unit.Dp, onName: (Float) -> Unit) {
+private fun StageHero(t: Title, top: androidx.compose.ui.unit.Dp, onName: (Float) -> Unit) {
     var viewer by remember { mutableStateOf(false) }
     if (viewer) PosterViewer(t) { viewer = false }
     val glow = rememberGlow(t)
@@ -407,20 +407,11 @@ private fun StageHero(t: Title, from: String?, top: androidx.compose.ui.unit.Dp,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Spacer(Modifier.height(top))
-        // The poster's shadow waits for it to land (0.94.81, the owner: "a shadowed outline of the poster" ran ahead
-        // of it). It belongs to the page, not to the flying poster, so it stood at the landing spot before the poster
-        // got there; now it's off while it flies and comes up once it's in place.
-        val sharedScope = LocalShared.current
-        val flying = sharedScope?.isTransitionActive == true && PosterFlight.flying
-        val landed by animateFloatAsState(if (flying) 0f else 1f, androidx.compose.animation.core.tween(if (flying) 0 else 220), label = "posterLanded")
         Poster(
-            t, posterW, corner = 14.dp, shared = from,
-            // The thin highlight is on the poster itself (0.95.13, the owner: it came up abruptly after the poster
-            // landed). It flies in with this copy, fading in as the open starts, and over a lifted Gallery poster it
-            // takes over from the cream edge as that copy fades: one edge turning into the other.
+            t, posterW, corner = 14.dp,
             edge = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.06f)),
             modifier = Modifier
-                .shadow(28.dp * landed, shape, ambientColor = Color.Black, spotColor = Color.Black)
+                .shadow(28.dp, shape, ambientColor = Color.Black, spotColor = Color.Black)
                 .clip(shape)
                 .clickable(onClickLabel = "View poster") { viewer = true },
         )
@@ -574,7 +565,7 @@ internal fun entryDate(t: Title, w: Watch): String {
 private fun LatestEntry(t: Title, w: Watch, modifier: Modifier = Modifier, onStory: () -> Unit, onOpen: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val head = Store.settings.headlineOf(w)
-    Surface(onClick = onOpen, color = scheme.surfaceContainer, shape = RoundedCornerShape(24.dp), modifier = modifier.entryShared(w.id).fillMaxWidth()) {
+    Surface(onClick = onOpen, color = scheme.surfaceContainer, shape = RoundedCornerShape(24.dp), modifier = modifier.fillMaxWidth()) {
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (head != null) {
@@ -610,7 +601,7 @@ private fun EntryRow(t: Title, w: Watch, modifier: Modifier = Modifier, onStory:
     val head = Store.settings.headlineOf(w)
     val shape = RoundedCornerShape(20.dp)
     Row(
-        modifier.entryShared(w.id).fillMaxWidth().clip(shape).background(scheme.surfaceContainer)
+        modifier.fillMaxWidth().clip(shape).background(scheme.surfaceContainer)
             .combinedClickable(
                 onClickLabel = "Open entry",
                 onLongClickLabel = "Share to story",
@@ -709,7 +700,7 @@ fun EntryPage(watchId: String) {
     val w = Store.watch(watchId)
     val t = w?.let { Store.title(it.titleId) }
     if (w == null || t == null) {
-        LaunchedEffect(Unit) { nav.back() }
+        BackWhenGone()
         return
     }
     var delete by remember { mutableStateOf(false) }
@@ -738,8 +729,7 @@ fun EntryPage(watchId: String) {
     )
     val said = w.why.isNotBlank() || w.thoughts.isNotBlank() || w.memos.isNotEmpty()
 
-    // The page is the entry card grown to fill the screen (0.94.40): opaque, so it reads as one surface while it grows.
-    Box(Modifier.entryShared(w.id).fillMaxSize().background(scheme.surface)) {
+    Box(Modifier.fillMaxSize().background(scheme.surface)) {
         Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
             // The stage, smaller than the title page's: this page is about one evening, not the film.
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -790,7 +780,7 @@ fun EntryPage(watchId: String) {
                         Spacer(Modifier.width(8.dp))
                         Text("Edit", maxLines = 1)
                     }
-                    FilledTonalButton(onClick = { nav.storyFor = w.id }, shape = CircleShape, modifier = Modifier.weight(1f).height(50.dp)) {
+                    FilledTonalButton(onClick = { nav.open(Route.Story(w.id)) }, shape = CircleShape, modifier = Modifier.weight(1f).height(50.dp)) {
                         Icon(Icons.Rounded.Share, null, Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))
                         Text("Story", maxLines = 1)
@@ -870,7 +860,7 @@ fun EntryPage(watchId: String) {
                 }
                 .statusBarsPadding(),
         ) {
-            EntryBar(t, name, onEdit = { nav.open(Route.Log(t.id, w.id)) }, onStory = { nav.storyFor = w.id }, onDelete = { delete = true })
+            EntryBar(t, name, onEdit = { nav.open(Route.Log(t.id, w.id)) }, onStory = { nav.open(Route.Story(w.id)) }, onDelete = { delete = true })
         }
     }
     if (delete) {
@@ -1004,7 +994,7 @@ private fun TitleBar(t: Title, onDelete: () -> Unit, onLink: () -> Unit, name: F
                 DropdownMenuItem(
                     text = { Text("Share with friends") },
                     leadingIcon = { Icon(Icons.Rounded.Share, null) },
-                    onClick = { menu = false; nav.inviteFor = t.id },
+                    onClick = { menu = false; nav.open(Route.Invite(t.id)) },
                 )
                 if (t.qid.isNotBlank()) {
                     DropdownMenuItem(
