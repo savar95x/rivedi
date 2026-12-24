@@ -1695,6 +1695,25 @@ class Screenshots {
         done()
     }
 
+    /** A page you've left forgets where its list was, so opening it again starts at the top (1.0.8). */
+    @Test
+    fun poppedPageForgetsItsScroll() {
+        big()
+        shot("motion_lines_start_dark") { RivediRoot(preview = true, startTab = Tab.REWIND) }
+        nav().open(Route.AllLines)
+        compose.mainClock.advanceTimeBy(1_000)
+        compose.onRoot().performTouchInput { swipeUp(startY = bottom * 0.8f, endY = bottom * 0.3f, durationMillis = 300) }
+        compose.mainClock.advanceTimeBy(1_500)
+        nav().open(Route.SettingsPage)
+        compose.mainClock.advanceTimeBy(1_000)
+        org.junit.Assert.assertTrue("kept while a page is over it", (ListMemory.get("AllLines|lines") ?: (0 to 0)) != (0 to 0))
+        nav().back(); compose.mainClock.advanceTimeBy(1_000)
+        nav().back(); compose.mainClock.advanceTimeBy(1_000)
+        compose.waitForIdle()
+        org.junit.Assert.assertNull("forgotten once it's closed", ListMemory.get("AllLines|lines"))
+        done()
+    }
+
     /** Pressed quickly, a move carries on from where things are: open, Back half way, open again, two at once. */
     @Test
     fun motionInterrupted() {
