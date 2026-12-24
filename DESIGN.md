@@ -16,7 +16,7 @@ fixed. Check every change against them. If a change needs to break one, ask the 
    `BAND_TINTS` in RewindScreen.kt, Goated coral; nowhere else in the app.
 2. **Coral is the one accent: scores (as the pill), voice and insights.** At most one coral highlight per card (an
    insight card's hot bar, lead dot, top word or key figure; the rest neutral; one owner-asked exception since 0.94.75: Rewind's rhythm grid shows watched days in three coral steps, today ringed in cream). Coral is for: scores, the mic and
-   recording view, waveforms, Rewind insight highlights, the tab underline, pins, the score slider while editing, and
+   recording view, waveforms, Rewind insight highlights, the open tab's icon, pins, the score slider while editing, and
    error text. Never on surfaces, bars or large areas.
    **Scores are a coral pill (`ScorePill`; 0.84's serif-and-cream was tried and reverted, 0.85's filled pill was
    too heavy; 0.94.67's coral for 9+ only, grey pills for the rest, was reverted in 0.94.73 at the owner's ask).
@@ -143,7 +143,7 @@ fixed. Check every change against them. If a change needs to break one, ask the 
 - **Keep a line (0.94.47, `KeepLinePage`): a task page like Log.** Small fixed serif bar ("Keep a line" / "Edit line",
   Delete in it when editing, with Undo), no page glow. The film card (the log's `FilmCard` look, blurred poster under
   the surface at 84 %, "Change" muted at its end; tap → "Which film?"). 28 dp, the words in the serif italic 27 / 36 sp,
-  cream, cream cursor, borderless; placeholder muted at 60 %. Labels in small spaced caps 24 dp from the edge, 34 dp
+  cream, cream cursor, borderless; placeholder muted at 60 %. Headings as on the log (labelLarge, cream, at `CONTENT_INSET`; 1.0.8, spaced caps until then), 34 dp
   then 26 dp above: Who said it (a `SoftField` + up to 6 cream-selected `FilterChip`s), The moment · optional (a
   `SoftField`). "Goes with" muted + a chip "Your watch · Today". Bottom, above the keyboard: a muted hint line, then a
   58 dp coral circle with the ink mic (hold to say it, grows 1.12 while listening; the one coral thing on the page) and
@@ -158,9 +158,6 @@ fixed. Check every change against them. If a change needs to break one, ask the 
   score (DM Sans 17.5 / 26 sp Medium, as on the entry card), Thoughts (16 / 25 sp), Voice memos (`MemoStack`), How you
   watched (`FactRow`: label muted left, value cream right, white 6 % hairlines), State of mind, On your story. The
   serif is for the name only, as on the title page. The old `WatchCard` is gone.
-  **Opening (0.94.40):** the tapped card or row grows into the page (`entryShared`, a shared-bounds container
-  transform clipped to 24 dp corners; the card's content fades out in 120 ms, the page's in over 220 ms after 60);
-  Back shrinks it home. The rest of the title page cross-fades in place, as for poster-to-page.
 - **Diary List row (0.89, the default view):** poster · title + the day · score, the Watchlist's `PosterRow`:
   52 dp poster with 12 dp corners at `CONTENT_INSET`, 16 dp, the title (titleMedium, one line; a show's 14 dp TV mark
   inline after it and "· S3" muted for part of a show) over the day in muted bodyMedium (`whenOf`: "Fri 11" under
@@ -192,15 +189,18 @@ fixed. Check every change against them. If a change needs to break one, ask the 
 - Same rules as every page: serif title, grouped pills, grey-caps headers, no coral; switches on are cream. Pickers open as pages, never sheets.
 
 ## Navigation
-- The tab bar is Rivedi's own (`TabBar` in MainActivity.kt; 0.50's, restored in 0.63, refined in 0.65): Diary ·
-  Watchlist · Rewind as plain labels on the page's colour, a thin line above, 56 dp tall; the open label semibold (600) in full
-  cream, the others regular in onSurfaceVariant. No mark under it (1.0.5): these are tapped, not swiped, and a
-  sliding mark says otherwise. Taps use the standard ripple. No icons, no background pill. Always shown.
-  - History: 0.50 dot → 0.51–0.59 label-wide coral line (0.52 swapped the ripple for a label dip) → 0.54 soft glow
-    and 0.56–0.57 feathered ripple (dropped) → 0.60 icons in a sliding pill ("too bulky") → 0.63 back to 0.50 → 0.65 bold label, the dot became a low thin pill → 0.71 medium instead of bold (bold was too heavy a change) → 0.72 semibold (medium too quiet) → 1.0.5 the pill gone, words only (it read as swipeable and clashed with Films | Shows).
-    Keep it minimal; ask the owner before changing it.
-- Poster to page: the poster you tap grows into its title page's poster and Back shrinks it home (`Shared.kt`), from
-  the Diary, Watchlist, Tonight and Rewind.
+- **The tab bar (1.0.8)** is Rivedi's own (`TabBar` in MainActivity.kt, `TabIcons.kt`): Diary (an open book), Watchlist
+  (a bookmark), Rewind (two triangles), 24 dp icons drawn as one 1.5-unit line with round ends, 4 dp over a 12 sp name;
+  64 dp tall under a 0.5 dp hairline, on the page's colour. The open one: the icon's filled twin in coral, its name
+  semibold in cream; the others muted. It changes in place, at once. **No mark that slides, no pill behind the icon:** these
+  are tapped, not swiped. A round ripple. Always shown. Tapped again, the open tab scrolls to its top.
+  - History: 0.50 dot → 0.51–0.59 label-wide coral line → 0.60 Material icons in a sliding pill ("too heavy": the icons'
+    weight, not the idea of icons) → 0.63–1.0.4 words with a small sliding mark (read as swipeable, clashed with
+    Films | Shows) → 1.0.5 words only (no accent, no weight) → 1.0.8 lean icons, the open one lit.
+- **One way to move (1.0.8):** every page slides in from the right over the last (which drifts a quarter left and dims to
+  55 %) and Back slides it off, following the finger during a back swipe. 320 ms in, 280 ms back, Material's emphasized
+  curve. It never depends on what was tapped, and no page gets a transition of its own. Tabs switch at once. A long-press
+  lifts. Nothing else moves between screens (`Motion.kt`).
 
 ## Colours
 
@@ -259,6 +259,9 @@ coral stays `Brand.Coral` / `CoralDeep`, the one accent, never a large area.
   full-bleed square, for the Play Store listing and the README). One icon only; no icon picker.
 
 ## Shapes and surfaces
+- **What you press is fully round (1.0.8):** buttons, chips, the floating button (a pill that folds to a circle). Cards and
+  rows are what has corners.
+- **Top bars stay the page's colour** when content scrolls under them (1.0.8), so bar, search bar and tabs are one surface.
 - Material 3 Expressive components, shapes and motion. Pages, not bottom sheets, for browsing.
 - Lists are Material list groups: rows of one block, big corners at the ends and small ones between, 2 dp apart.
 - Text fields in the log are softly filled and borderless, so the log reads like a journal and not a form.

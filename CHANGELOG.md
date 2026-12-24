@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.0.8] - 2026-12-24
+- One way to move. Every page now slides in from the right and Back slides it off, whether you tapped a poster, a row, a card, a button or a menu. Posters no longer zoom into some pages while others slide, and search, sharing, the date page and recording no longer fade in their own way.
+- Back follows your finger. Swipe back slowly and the page moves with you, with the one you came from showing under it; let go early and it settles back.
+- New bottom bar: Diary, Watchlist and Rewind have fine line icons drawn for Rivedi, and the open one fills with coral. Nothing slides down there, since you tap those; the sliding coral bar stays with Films and Shows, which you can swipe.
+- Tap the tab you're already on to go back to the top of its list.
+- Posters open the moment you tap them. One cut off by a bar used to scroll into view first. From the long-press menu, Story, Edit and Log open at once too, instead of waiting for the menu to close.
+- One shape for everything you press: chips and the Log and Add button are now fully round, like the other buttons.
+- The top bar keeps the page's colour when you scroll, so it no longer sits as a grey block above the search bar.
+- Log, Edit and Keep a line use the same headings, margins and rows as the rest of the app.
+- The full-screen poster fades out when you close it instead of vanishing.
+- Fixed: "Saved to Pictures" was hidden behind the share page.
+- Fixed: Lines and Rewind's pages could open part way down, where you had left them last time.
+
 ## [1.0.7] - 2026-12-23
 - Logging starts from your watchlist: "What did you watch?" lists it before you type, pinned titles first, and narrows it as you type while the wider search runs. One tap opens the log.
 - Log and Edit: Save stays at the bottom, under your thumb and above the keyboard. It replaces the small Save in the top corner and the button after the last chip. Every card, heading and chip now lines up, and "Tap to rate" no longer shows twice.
