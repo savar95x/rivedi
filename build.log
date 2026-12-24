@@ -1,0 +1,415 @@
+Starting a Gradle Daemon (subsequent builds will be faster)
+> Task :app:preBuild UP-TO-DATE
+> Task :app:preReleaseBuild UP-TO-DATE
+> Task :app:mergeReleaseJniLibFolders
+> Task :app:mergeReleaseNativeLibs
+> Task :app:generateReleaseResources
+> Task :app:checkReleaseDuplicateClasses
+
+> Task :app:stripReleaseDebugSymbols
+Unable to strip the following libraries, packaging them as they are: libandroidx.graphics.path.so. Run with --info option to learn more.
+
+> Task :app:packageReleaseResources
+> Task :app:extractReleaseNativeSymbolTables
+> Task :app:processReleaseNavigationResources
+> Task :app:mergeReleaseNativeDebugMetadata NO-SOURCE
+> Task :app:javaPreCompileRelease
+> Task :app:mergeReleaseArtProfile
+> Task :app:mapReleaseSourceSetPaths
+> Task :app:checkReleaseAarMetadata
+> Task :app:compileReleaseNavigationResources
+> Task :app:parseReleaseLocalResources
+> Task :app:createReleaseCompatibleScreenManifests
+> Task :app:extractDeepLinksRelease
+> Task :app:generateReleaseRFile
+> Task :app:mergeReleaseResources
+> Task :app:processReleaseMainManifest
+> Task :app:processReleaseManifest
+> Task :app:extractProguardFiles
+> Task :app:mergeReleaseStartupProfile
+> Task :app:changelogAsset
+> Task :app:generateReleaseAssets UP-TO-DATE
+> Task :app:mergeReleaseAssets
+> Task :app:processReleaseManifestForPackage
+> Task :app:compressReleaseAssets
+> Task :app:extractReleaseVersionControlInfo
+> Task :app:collectReleaseDependencies
+> Task :app:processReleaseResources
+> Task :app:sdkReleaseDependencyData
+> Task :app:validateSigningRelease
+> Task :app:writeReleaseAppMetadata
+> Task :app:writeReleaseSigningConfigVersions
+
+> Task :app:compileReleaseKotlin
+e: file:///home/runner/work/rivedi/rivedi/app/src/main/java/dev/savar/rivedi/MainActivity.kt:84:81 Unresolved reference 'background' on receiver of type 'Modifier'.
+e: file:///home/runner/work/rivedi/rivedi/app/src/main/java/dev/savar/rivedi/MainActivity.kt:461:53 Unresolved reference 'ClosingScreen'.
+e: file:///home/runner/work/rivedi/rivedi/app/src/main/java/dev/savar/rivedi/screens/KeepLineScreen.kt:307:17 Unresolved reference 'SoftField'.
+e: file:///home/runner/work/rivedi/rivedi/app/src/main/java/dev/savar/rivedi/screens/KeepLineScreen.kt:308:34 Unresolved reference 'it'.
+e: file:///home/runner/work/rivedi/rivedi/app/src/main/java/dev/savar/rivedi/screens/KeepLineScreen.kt:309:37 @Composable invocations can only happen from the context of a @Composable function
+e: file:///home/runner/work/rivedi/rivedi/app/src/main/java/dev/savar/rivedi/screens/KeepLineScreen.kt:334:17 Unresolved reference 'SoftField'.
+e: file:///home/runner/work/rivedi/rivedi/app/src/main/java/dev/savar/rivedi/screens/KeepLineScreen.kt:335:36 Unresolved reference 'it'.
+e: file:///home/runner/work/rivedi/rivedi/app/src/main/java/dev/savar/rivedi/screens/KeepLineScreen.kt:336:37 @Composable invocations can only happen from the context of a @Composable function
+e: file:///home/runner/work/rivedi/rivedi/app/src/main/java/dev/savar/rivedi/screens/LogScreen.kt:144:21 Cannot infer type for type parameter 'T'. Specify it explicitly.
+e: file:///home/runner/work/rivedi/rivedi/app/src/main/java/dev/savar/rivedi/screens/LogScreen.kt:144:32 Cannot infer type for type parameter 'T'. Specify it explicitly.
+e: file:///home/runner/work/rivedi/rivedi/app/src/main/java/dev/savar/rivedi/screens/LogScreen.kt:144:32 Inapplicable candidate(s): fun <T> mutableStateOf(value: T, policy: SnapshotMutationPolicy<T> = ...): MutableState<T>
+e: file:///home/runner/work/rivedi/rivedi/app/src/main/java/dev/savar/rivedi/screens/LogScreen.kt:144:56 Unresolved reference 'OptField'.
+e: file:///home/runner/work/rivedi/rivedi/app/src/main/java/dev/savar/rivedi/screens/LogScreen.kt:182:9 Unresolved reference 'SPOKEN_LINE'.
+e: file:///home/runner/work/rivedi/rivedi/app/src/main/java/dev/savar/rivedi/screens/LogScreen.kt:182:32 Cannot infer type for type parameter 'T'. Specify it explicitly.
+e: file:///home/runner/work/rivedi/rivedi/app/src/main/java/dev/savar/rivedi/screens/LogScreen.kt:182:32 Cannot infer type for type parameter 'R'. Specify it explicitly.
+e: file:///home/runner/work/rivedi/rivedi/app/src/main/java/dev/savar/rivedi/screens/LogScreen.kt:182:32 Candidate 'fun <T, R> T.let(block: (T) -> R): R' is inapplicable because of a receiver type mismatch.
+e: file:///home/runner/work/rivedi/rivedi/app/src/main/java/dev/savar/rivedi/screens/LogScreen.kt:182:38 Cannot infer type for type parameter 'T'. Specify it explicitly.
+e: file:///home/runner/work/rivedi/rivedi/app/src/main/java/dev/savar/rivedi/screens/LogScreen.kt:182:57 Cannot infer type for type parameter 'V'. Specify it explicitly.
+e: file:///home/runner/work/rivedi/rivedi/app/src/main/java/dev/savar/rivedi/screens/LogScreen.kt:182:59 Unresolved reference 'groupValues'.
+e: file:///home/runner/work/rivedi/rivedi/app/src/main/java/dev/savar/rivedi/screens/LogScreen.kt:182:82 Unresolved reference 'END_QUOTE'.
+e: file:///home/runner/work/rivedi/rivedi/app/src/main/java/dev/savar/rivedi/screens/LogScreen.kt:243:9 Unresolved reference 'buzz'.
+e: file:///home/runner/work/rivedi/rivedi/app/src/main/java/dev/savar/rivedi/screens/LogScreen.kt:249:9 Unresolved reference 'buzz'.
+e: file:///home/runner/work/rivedi/rivedi/app/src/main/java/dev/savar/rivedi/screens/LogScreen.kt:336:9 Unresolved reference 'RecordingView'.
+e: file:///home/runner/work/rivedi/rivedi/app/src/main/java/dev/savar/rivedi/screens/LogScreen.kt:349:9 Unresolved reference 'WhenPage'.
+e: file:///home/runner/work/rivedi/rivedi/app/src/main/java/dev/savar/rivedi/screens/LogScreen.kt:349:63 Cannot infer type for value parameter 'day'. Specify it explicitly.
+e: file:///home/runner/work/rivedi/rivedi/app/src/main/java/dev/savar/rivedi/screens/LogScreen.kt:349:68 Cannot infer type for value parameter 'precision'. Specify it explicitly.
+e: file:///home/runner/work/rivedi/rivedi/app/src/main/java/dev/savar/rivedi/screens/LogScreen.kt:374:13 Unresolved reference 'FilmCard'.
+e: file:///home/runner/work/rivedi/rivedi/app/src/main/java/dev/savar/rivedi/screens/LogScreen.kt:405:29 Unresolved reference 'SoftField'.
+e: file:///home/runner/work/rivedi/rivedi/app/src/main/java/dev/savar/rivedi/screens/LogScreen.kt:406:81 Unresolved reference 'it'.
+e: file:///home/runner/work/rivedi/rivedi/app/src/main/java/dev/savar/rivedi/screens/LogScreen.kt:407:43 @Composable invocations can only happen from the context of a @Composable function
+e: file:///home/runner/work/rivedi/rivedi/app/src/main/java/dev/savar/rivedi/screens/LogScreen.kt:408:49 @Composable invocations can only happen from the context of a @Composable function
+e: file:///home/runner/work/rivedi/rivedi/app/src/main/java/dev/savar/rivedi/screens/LogScreen.kt:501:17 Unresolved reference 'Section'.
+e: file:///home/runner/work/rivedi/rivedi/app/src/main/java/dev/savar/rivedi/screens/LogScreen.kt:502:21 @Composable invocations can only happen from the context of a @Composable function
+e: file:///home/runner/work/rivedi/rivedi/app/src/main/java/dev/savar/rivedi/screens/LogScreen.kt:508:37 Unresolved reference 'ScoreRow'.
+e: file:///home/runner/work/rivedi/rivedi/app/src/main/java/dev/savar/rivedi/screens/LogScreen.kt:521:41 Cannot infer type for value parameter 'v'. Specify it explicitly.
+e: file:///home/runner/work/rivedi/rivedi/app/src/main/java/dev/savar/rivedi/screens/LogScreen.kt:531:13 Unresolved reference 'Section'.
+e: file:///home/runner/work/rivedi/rivedi/app/src/main/java/dev/savar/rivedi/screens/LogScreen.kt:532:17 @Composable invocations can only happen from the context of a @Composable function
+e: file:///home/runner/work/rivedi/rivedi/app/src/main/java/dev/savar/rivedi/screens/LogScreen.kt:533:21 Unresolved reference 'SoftField'.
+e: file:///home/runner/work/rivedi/rivedi/app/src/main/java/dev/savar/rivedi/screens/LogScreen.kt:534:73 Unresolved reference 'it'.
+e: file:///home/runner/work/rivedi/rivedi/app/src/main/java/dev/savar/rivedi/screens/LogScreen.kt:535:35 @Composable invocations can only happen from the context of a @Composable function
+e: file:///home/runner/work/rivedi/rivedi/app/src/main/java/dev/savar/rivedi/screens/LogScreen.kt:536:41 @Composable invocations can only happen from the context of a @Composable function
+e: file:///home/runner/work/rivedi/rivedi/app/src/main/java/dev/savar/rivedi/screens/LogScreen.kt:542:51 Unresolved reference 'OptField'.
+e: file:///home/runner/work/rivedi/rivedi/app/src/main/java/dev/savar/rivedi/screens/LogScreen.kt:543:25 Unresolved reference 'SoftField'.
+e: file:///home/runner/work/rivedi/rivedi/app/src/main/java/dev/savar/rivedi/screens/LogScreen.kt:544:67 Unresolved reference 'it'.
+e: file:///home/runner/work/rivedi/rivedi/app/src/main/java/dev/savar/rivedi/screens/LogScreen.kt:545:39 @Composable invocations can only happen from the context of a @Composable function
+e: file:///home/runner/work/rivedi/rivedi/app/src/main/java/dev/savar/rivedi/screens/LogScreen.kt:546:45 @Composable invocations can only happen from the context of a @Composable function
+e: file:///home/runner/work/rivedi/rivedi/app/src/main/java/dev/savar/rivedi/screens/LogScreen.kt:549:64 Unresolved reference 'optional' on receiver of type 'Modifier'.
+e: file:///home/runner/work/rivedi/rivedi/app/src/main/java/dev/savar/rivedi/screens/LogScreen.kt:549:73 Unresolved reference 'OptField'.
+e: file:///home/runner/work/rivedi/rivedi/app/src/main/java/dev/savar/rivedi/screens/LogScreen.kt:549:174 Unresolved reference 'OptField'.
+e: file:///home/runner/work/rivedi/rivedi/app/src/main/java/dev/savar/rivedi/screens/LogScreen.kt:553:52 Unresolved reference 'OptField'.
+e: file:///home/runner/work/rivedi/rivedi/app/src/main/java/dev/savar/rivedi/screens/LogScreen.kt:554:25 Unresolved reference 'SoftField'.
+e: file:///home/runner/work/rivedi/rivedi/app/src/main/java/dev/savar/rivedi/screens/LogScreen.kt:555:69 Unresolved reference 'it'.
+e: file:///home/runner/work/rivedi/rivedi/app/src/main/java/dev/savar/rivedi/screens/LogScreen.kt:556:39 @Composable invocations can only happen from the context of a @Composable function
+e: file:///home/runner/work/rivedi/rivedi/app/src/main/java/dev/savar/rivedi/screens/LogScreen.kt:557:45 @Composable invocations can only happen from the context of a @Composable function
+e: file:///home/runner/work/rivedi/rivedi/app/src/main/java/dev/savar/rivedi/screens/LogScreen.kt:559:64 Unresolved reference 'optional' on receiver of type 'Modifier'.
+e: file:///home/runner/work/rivedi/rivedi/app/src/main/java/dev/savar/rivedi/screens/LogScreen.kt:559:73 Unresolved reference 'OptField'.
+e: file:///home/runner/work/rivedi/rivedi/app/src/main/java/dev/savar/rivedi/screens/LogScreen.kt:559:176 Unresolved reference 'OptField'.
+e: file:///home/runner/work/rivedi/rivedi/app/src/main/java/dev/savar/rivedi/screens/LogScreen.kt:563:33 Cannot infer type for type parameter 'E'. Specify it explicitly.
+e: file:///home/runner/work/rivedi/rivedi/app/src/main/java/dev/savar/rivedi/screens/LogScreen.kt:564:52 Unresolved reference 'OptField'.
+e: file:///home/runner/work/rivedi/rivedi/app/src/main/java/dev/savar/rivedi/screens/LogScreen.kt:564:65 Unresolved reference 'not' for operator '!'.
+e: file:///home/runner/work/rivedi/rivedi/app/src/main/java/dev/savar/rivedi/screens/LogScreen.kt:564:83 Unresolved reference 'OptField'.
+e: file:///home/runner/work/rivedi/rivedi/app/src/main/java/dev/savar/rivedi/screens/LogScreen.kt:565:53 Unresolved reference 'OptField'.
+e: file:///home/runner/work/rivedi/rivedi/app/src/main/java/dev/savar/rivedi/screens/LogScreen.kt:565:67 Unresolved reference 'not' for operator '!'.
+e: file:///home/runner/work/rivedi/rivedi/app/src/main/java/dev/savar/rivedi/screens/LogScreen.kt:565:85 Unresolved reference 'OptField'.
+e: file:///home/runner/work/rivedi/rivedi/app/src/main/java/dev/savar/rivedi/screens/LogScreen.kt:567:31 Cannot infer type for type parameter 'T'. Specify it explicitly.
+e: file:///home/runner/work/rivedi/rivedi/app/src/main/java/dev/savar/rivedi/screens/LogScreen.kt:569:35 Cannot infer type for type parameter 'T'. Specify it explicitly.
+e: file:///home/runner/work/rivedi/rivedi/app/src/main/java/dev/savar/rivedi/screens/LogScreen.kt:569:45 Cannot infer type for type parameter 'T'. Specify it explicitly.
+e: file:///home/runner/work/rivedi/rivedi/app/src/main/java/dev/savar/rivedi/screens/LogScreen.kt:571:88 Unresolved reference 'name'.
+e: file:///home/runner/work/rivedi/rivedi/app/src/main/java/dev/savar/rivedi/screens/LogScreen.kt:572:54 Unresolved reference 'chip'.
+e: file:///home/runner/work/rivedi/rivedi/app/src/main/java/dev/savar/rivedi/screens/LogScreen.kt:595:13 Unresolved reference 'Section'.
+e: file:///home/runner/work/rivedi/rivedi/app/src/main/java/dev/savar/rivedi/screens/LogScreen.kt:596:17 @Composable invocations can only happen from the context of a @Composable function
+e: file:///home/runner/work/rivedi/rivedi/app/src/main/java/dev/savar/rivedi/screens/LogScreen.kt:598:21 Unresolved reference 'OneTap'.
+e: file:///home/runner/work/rivedi/rivedi/app/src/main/java/dev/savar/rivedi/screens/LogScreen.kt:598:99 Unresolved reference 'it'.
+e: file:///home/runner/work/rivedi/rivedi/app/src/main/java/dev/savar/rivedi/screens/LogScreen.kt:598:136 Unresolved reference 'it'.
+e: file:///home/runner/work/rivedi/rivedi/app/src/main/java/dev/savar/rivedi/screens/LogScreen.kt:600:21 Unresolved reference 'OneTap'.
+e: file:///home/runner/work/rivedi/rivedi/app/src/main/java/dev/savar/rivedi/screens/LogScreen.kt:600:84 Unresolved reference 'it'.
+e: file:///home/runner/work/rivedi/rivedi/app/src/main/java/dev/savar/rivedi/screens/LogScreen.kt:600:134 Unresolved reference 'it'.
+e: file:///home/runner/work/rivedi/rivedi/app/src/main/java/dev/savar/rivedi/screens/LogScreen.kt:601:21 Unresolved reference 'OneTap'.
+e: file:///home/runner/work/rivedi/rivedi/app/src/main/java/dev/savar/rivedi/screens/LogScreen.kt:601:96 Unresolved reference 'it'.
+e: file:///home/runner/work/rivedi/rivedi/app/src/main/java/dev/savar/rivedi/screens/LogScreen.kt:601:150 Unresolved reference 'it'.
+e: file:///home/runner/work/rivedi/rivedi/app/src/main/java/dev/savar/rivedi/screens/LogScreen.kt:602:21 Unresolved reference 'OneTap'.
+e: file:///home/runner/work/rivedi/rivedi/app/src/main/java/dev/savar/rivedi/screens/LogScreen.kt:602:87 Unresolved reference 'it'.
+e: file:///home/runner/work/rivedi/rivedi/app/src/main/java/dev/savar/rivedi/screens/LogScreen.kt:602:139 Unresolved reference 'it'.
+e: file:///home/runner/work/rivedi/rivedi/app/src/main/java/dev/savar/rivedi/screens/LogScreen.kt:606:9 Unresolved reference 'SaveBar'.
+e: file:///home/runner/work/rivedi/rivedi/app/src/main/java/dev/savar/rivedi/screens/LogScreen.kt:626:1 Modifier 'internal' is not applicable to 'local class'.
+e: file:///home/runner/work/rivedi/rivedi/app/src/main/java/dev/savar/rivedi/screens/LogScreen.kt:626:10 Modifier 'enum' is not applicable to 'local class'.
+e: file:///home/runner/work/rivedi/rivedi/app/src/main/java/dev/savar/rivedi/screens/LogScreen.kt:633:1 Modifier 'private' is not applicable to 'local function'.
+e: file:///home/runner/work/rivedi/rivedi/app/src/main/java/dev/savar/rivedi/screens/LogScreen.kt:648:1 Modifier 'private' is not applicable to 'local function'.
+e: file:///home/runner/work/rivedi/rivedi/app/src/main/java/dev/savar/rivedi/screens/LogScreen.kt:661:1 Modifier 'private' is not applicable to 'local function'.
+e: file:///home/runner/work/rivedi/rivedi/app/src/main/java/dev/savar/rivedi/screens/LogScreen.kt:669:1 Modifier 'private' is not applicable to 'local variable'.
+e: file:///home/runner/work/rivedi/rivedi/app/src/main/java/dev/savar/rivedi/screens/LogScreen.kt:669:9 Modifier 'const' is not applicable to 'local variable'.
+e: file:///home/runner/work/rivedi/rivedi/app/src/main/java/dev/savar/rivedi/screens/LogScreen.kt:681:1 Modifier 'private' is not applicable to 'local function'.
+e: file:///home/runner/work/rivedi/rivedi/app/src/main/java/dev/savar/rivedi/screens/LogScreen.kt:748:35 Unresolved reference 'ExpressiveThumb'.
+e: file:///home/runner/work/rivedi/rivedi/app/src/main/java/dev/savar/rivedi/screens/LogScreen.kt:749:41 Unresolved reference 'ExpressiveTrack'.
+e: file:///home/runner/work/rivedi/rivedi/app/src/main/java/dev/savar/rivedi/screens/LogScreen.kt:777:1 Modifier 'private' is not applicable to 'local function'.
+e: file:///home/runner/work/rivedi/rivedi/app/src/main/java/dev/savar/rivedi/screens/LogScreen.kt:787:1 Modifier 'private' is not applicable to 'local function'.
+e: file:///home/runner/work/rivedi/rivedi/app/src/main/java/dev/savar/rivedi/screens/LogScreen.kt:814:1 Modifier 'private' is not applicable to 'local function'.
+e: file:///home/runner/work/rivedi/rivedi/app/src/main/java/dev/savar/rivedi/screens/LogScreen.kt:825:1 Modifier 'internal' is not applicable to 'local function'.
+e: file:///home/runner/work/rivedi/rivedi/app/src/main/java/dev/savar/rivedi/screens/LogScreen.kt:847:95 Unresolved reference 'MonthCalendar'.
+e: file:///home/runner/work/rivedi/rivedi/app/src/main/java/dev/savar/rivedi/screens/LogScreen.kt:847:135 Unresolved reference 'it'.
+e: file:///home/runner/work/rivedi/rivedi/app/src/main/java/dev/savar/rivedi/screens/LogScreen.kt:848:39 Unresolved reference 'YearGrid'.
+e: file:///home/runner/work/rivedi/rivedi/app/src/main/java/dev/savar/rivedi/screens/LogScreen.kt:848:94 Unresolved reference 'it'.
+e: file:///home/runner/work/rivedi/rivedi/app/src/main/java/dev/savar/rivedi/screens/LogScreen.kt:874:1 Modifier 'private' is not applicable to 'local function'.
+e: file:///home/runner/work/rivedi/rivedi/app/src/main/java/dev/savar/rivedi/screens/LogScreen.kt:909:1 Modifier 'internal' is not applicable to 'local function'.
+e: file:///home/runner/work/rivedi/rivedi/app/src/main/java/dev/savar/rivedi/screens/LogScreen.kt:1005:1 Modifier 'internal' is not applicable to 'local function'.
+e: file:///home/runner/work/rivedi/rivedi/app/src/main/java/dev/savar/rivedi/screens/LogScreen.kt:1064:1 Modifier 'internal' is not applicable to 'local variable'.
+e: file:///home/runner/work/rivedi/rivedi/app/src/main/java/dev/savar/rivedi/screens/LogScreen.kt:1065:1 Modifier 'internal' is not applicable to 'local variable'.
+e: file:///home/runner/work/rivedi/rivedi/app/src/main/java/dev/savar/rivedi/screens/LogScreen.kt:1068:1 Modifier 'private' is not applicable to 'local function'.
+e: file:///home/runner/work/rivedi/rivedi/app/src/main/java/dev/savar/rivedi/screens/LogScreen.kt:1077:1 Modifier 'internal' is not applicable to 'local function'.
+e: file:///home/runner/work/rivedi/rivedi/app/src/main/java/dev/savar/rivedi/screens/LogScreen.kt:1085:1 Modifier 'private' is not applicable to 'local function'.
+e: file:///home/runner/work/rivedi/rivedi/app/src/main/java/dev/savar/rivedi/screens/LogScreen.kt:1147:34 Unresolved reference 'FadeInText'.
+e: file:///home/runner/work/rivedi/rivedi/app/src/main/java/dev/savar/rivedi/screens/LogScreen.kt:1201:1 Modifier 'private' is not applicable to 'local function'.
+e: file:///home/runner/work/rivedi/rivedi/app/src/main/java/dev/savar/rivedi/screens/LogScreen.kt:1219:1 Modifier 'private' is not applicable to 'local function'.
+e: file:///home/runner/work/rivedi/rivedi/app/src/main/java/dev/savar/rivedi/screens/LogScreen.kt:1250:1 Modifier 'internal' is not applicable to 'local function'.
+e: file:///home/runner/work/rivedi/rivedi/app/src/main/java/dev/savar/rivedi/screens/LogScreen.kt:1263:1 Modifier 'internal' is not applicable to 'local function'.
+e: file:///home/runner/work/rivedi/rivedi/app/src/main/java/dev/savar/rivedi/screens/LogScreen.kt:1325:17 Unresolved reference 'FadeUp'.
+e: file:///home/runner/work/rivedi/rivedi/app/src/main/java/dev/savar/rivedi/screens/LogScreen.kt:1325:34 @Composable invocations can only happen from the context of a @Composable function
+e: file:///home/runner/work/rivedi/rivedi/app/src/main/java/dev/savar/rivedi/screens/LogScreen.kt:1326:17 Unresolved reference 'FadeUp'.
+e: file:///home/runner/work/rivedi/rivedi/app/src/main/java/dev/savar/rivedi/screens/LogScreen.kt:1327:21 @Composable invocations can only happen from the context of a @Composable function
+e: file:///home/runner/work/rivedi/rivedi/app/src/main/java/dev/savar/rivedi/screens/LogScreen.kt:1329:47 @Composable invocations can only happen from the context of a @Composable function
+e: file:///home/runner/work/rivedi/rivedi/app/src/main/java/dev/savar/rivedi/screens/LogScreen.kt:1334:43 Unresolved reference 'FadeUp'.
+e: file:///home/runner/work/rivedi/rivedi/app/src/main/java/dev/savar/rivedi/screens/LogScreen.kt:1335:21 @Composable invocations can only happen from the context of a @Composable function
+e: file:///home/runner/work/rivedi/rivedi/app/src/main/java/dev/savar/rivedi/screens/LogScreen.kt:1337:47 @Composable invocations can only happen from the context of a @Composable function
+e: file:///home/runner/work/rivedi/rivedi/app/src/main/java/dev/savar/rivedi/screens/LogScreen.kt:1343:36 Unresolved reference 'FadeUp'.
+e: file:///home/runner/work/rivedi/rivedi/app/src/main/java/dev/savar/rivedi/screens/LogScreen.kt:1344:21 @Composable invocations can only happen from the context of a @Composable function
+e: file:///home/runner/work/rivedi/rivedi/app/src/main/java/dev/savar/rivedi/screens/LogScreen.kt:1357:36 Unresolved reference 'FadeUp'.
+e: file:///home/runner/work/rivedi/rivedi/app/src/main/java/dev/savar/rivedi/screens/LogScreen.kt:1358:21 @Composable invocations can only happen from the context of a @Composable function
+e: file:///home/runner/work/rivedi/rivedi/app/src/main/java/dev/savar/rivedi/screens/LogScreen.kt:1360:47 @Composable invocations can only happen from the context of a @Composable function
+e: file:///home/runner/work/rivedi/rivedi/app/src/main/java/dev/savar/rivedi/screens/LogScreen.kt:1366:17 Unresolved reference 'FadeUp'.
+e: file:///home/runner/work/rivedi/rivedi/app/src/main/java/dev/savar/rivedi/screens/LogScreen.kt:1367:21 @Composable invocations can only happen from the context of a @Composable function
+e: file:///home/runner/work/rivedi/rivedi/app/src/main/java/dev/savar/rivedi/screens/LogScreen.kt:1372:35 Unresolved reference 'FadeUp'.
+e: file:///home/runner/work/rivedi/rivedi/app/src/main/java/dev/savar/rivedi/screens/LogScreen.kt:1373:21 @Composable invocations can only happen from the context of a @Composable function
+e: file:///home/runner/work/rivedi/rivedi/app/src/main/java/dev/savar/rivedi/screens/LogScreen.kt:1399:13 Unresolved reference 'FadeUp'.
+e: file:///home/runner/work/rivedi/rivedi/app/src/main/java/dev/savar/rivedi/screens/LogScreen.kt:1400:17 @Composable invocations can only happen from the context of a @Composable function
+e: file:///home/runner/work/rivedi/rivedi/app/src/main/java/dev/savar/rivedi/screens/LogScreen.kt:1417:1 Modifier 'private' is not applicable to 'local function'.
+e: file:///home/runner/work/rivedi/rivedi/app/src/main/java/dev/savar/rivedi/screens/LogScreen.kt:1424:2 Syntax error: Expecting '}'.
+e: file:///home/runner/work/rivedi/rivedi/app/src/main/java/dev/savar/rivedi/screens/TitleScreen.kt:284:9 Unresolved reference 'TextDialog'.
+e: file:///home/runner/work/rivedi/rivedi/app/src/main/java/dev/savar/rivedi/screens/TitleScreen.kt:284:129 Cannot infer type for value parameter 'input'. Specify it explicitly.
+
+> Task :app:compileReleaseKotlin FAILED
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_2-1798118183826.json
+
+[Incubating] Problems report is available at: file:///home/runner/work/rivedi/rivedi/build/reports/problems/problems-report.html
+
+FAILURE: Build failed with an exception.
+
+* What went wrong:
+Execution failed for task ':app:compileReleaseKotlin' (registered by plugin 'com.android.internal.application').
+> A failure occurred while executing org.jetbrains.kotlin.compilerRunner.btapi.BuildToolsApiCompilationWork
+   > Kotlin compiler: UNRESOLVED_REFERENCE
+       Kotlin compiler error
+         Unresolved reference 'background' on receiver of type 'Modifier'.
+         Location: /home/runner/work/rivedi/rivedi/app/src/main/java/dev/savar/rivedi/MainActivity.kt:84
+
+* Try:
+> Run with --info or --debug option to get more log output.
+> Run with --scan to get full insights from a Build Scan (powered by Develocity).
+> Get more help at https://help.gradle.org.
+
+* Exception is:
+org.gradle.api.tasks.TaskExecutionException: Execution failed for task ':app:compileReleaseKotlin' (registered by plugin 'com.android.internal.application').
+	at org.gradle.api.internal.tasks.execution.DefaultTaskNodeExecutor.lambda$doExecute$1(DefaultTaskNodeExecutor.java:367)
+	at org.gradle.internal.Try$Failure.ifSuccessfulOrElse(Try.java:288)
+	at org.gradle.api.internal.tasks.execution.DefaultTaskNodeExecutor.doExecute(DefaultTaskNodeExecutor.java:365)
+	at org.gradle.api.internal.tasks.execution.DefaultTaskNodeExecutor.executeTrackingTaskIdentity(DefaultTaskNodeExecutor.java:332)
+	at org.gradle.api.internal.tasks.execution.DefaultTaskNodeExecutor.executeFinalizingProperties(DefaultTaskNodeExecutor.java:318)
+	at org.gradle.api.internal.tasks.execution.DefaultTaskNodeExecutor.executeSkippingWithNoActions(DefaultTaskNodeExecutor.java:289)
+	at org.gradle.api.internal.tasks.execution.DefaultTaskNodeExecutor.executeSkippingOnlyIf(DefaultTaskNodeExecutor.java:272)
+	at org.gradle.api.internal.tasks.execution.DefaultTaskNodeExecutor.executeCatchingFailures(DefaultTaskNodeExecutor.java:228)
+	at org.gradle.api.internal.tasks.execution.DefaultTaskNodeExecutor.executeWithFallbackOperationId(DefaultTaskNodeExecutor.java:197)
+	at org.gradle.api.internal.tasks.execution.DefaultTaskNodeExecutor.executeWithLifecycle(DefaultTaskNodeExecutor.java:171)
+	at org.gradle.api.internal.tasks.execution.DefaultTaskNodeExecutor.access$000(DefaultTaskNodeExecutor.java:67)
+	at org.gradle.api.internal.tasks.execution.DefaultTaskNodeExecutor$1.run(DefaultTaskNodeExecutor.java:136)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner$1.execute(DefaultBuildOperationRunner.java:30)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner$1.execute(DefaultBuildOperationRunner.java:27)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner$2.execute(DefaultBuildOperationRunner.java:67)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner$2.execute(DefaultBuildOperationRunner.java:60)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner.execute(DefaultBuildOperationRunner.java:167)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner.execute(DefaultBuildOperationRunner.java:60)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner.run(DefaultBuildOperationRunner.java:48)
+	at org.gradle.api.internal.tasks.execution.DefaultTaskNodeExecutor.execute(DefaultTaskNodeExecutor.java:133)
+	at org.gradle.execution.plan.LocalTaskNode.execute(LocalTaskNode.java:229)
+	at org.gradle.execution.DefaultBuildWorkExecutor.lambda$executePlan$0(DefaultBuildWorkExecutor.java:153)
+	at org.gradle.execution.plan.DefaultPlanExecutor$ExecutorWorker.lambda$execute$0(DefaultPlanExecutor.java:476)
+	at org.gradle.internal.operations.CurrentBuildOperationRef.with(CurrentBuildOperationRef.java:85)
+	at org.gradle.execution.plan.DefaultPlanExecutor$ExecutorWorker.execute(DefaultPlanExecutor.java:475)
+	at org.gradle.execution.plan.DefaultPlanExecutor$ExecutorWorker.run(DefaultPlanExecutor.java:392)
+	at org.gradle.execution.plan.DefaultPlanExecutor.process(DefaultPlanExecutor.java:118)
+	at org.gradle.execution.DefaultBuildWorkExecutor.executePlan(DefaultBuildWorkExecutor.java:143)
+	at org.gradle.execution.DefaultBuildWorkExecutor.displayOrExecutePlan(DefaultBuildWorkExecutor.java:128)
+	at org.gradle.execution.DefaultBuildWorkExecutor$1.call(DefaultBuildWorkExecutor.java:79)
+	at org.gradle.execution.DefaultBuildWorkExecutor$1.call(DefaultBuildWorkExecutor.java:75)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner$CallableBuildOperationWorker.execute(DefaultBuildOperationRunner.java:210)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner$CallableBuildOperationWorker.execute(DefaultBuildOperationRunner.java:205)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner$2.execute(DefaultBuildOperationRunner.java:67)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner$2.execute(DefaultBuildOperationRunner.java:60)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner.execute(DefaultBuildOperationRunner.java:167)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner.execute(DefaultBuildOperationRunner.java:60)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner.call(DefaultBuildOperationRunner.java:54)
+	at org.gradle.execution.DefaultBuildWorkExecutor.execute(DefaultBuildWorkExecutor.java:75)
+	at org.gradle.internal.build.DefaultBuildLifecycleController.lambda$executeTasks$0(DefaultBuildLifecycleController.java:322)
+	at org.gradle.internal.model.StateTransitionController.doTransition(StateTransitionController.java:324)
+	at org.gradle.internal.model.StateTransitionController.lambda$tryTransition$0(StateTransitionController.java:235)
+	at org.gradle.internal.work.DefaultSynchronizer.withLock(DefaultSynchronizer.java:45)
+	at org.gradle.internal.model.StateTransitionController.tryTransition(StateTransitionController.java:235)
+	at org.gradle.internal.build.DefaultBuildLifecycleController.executeTasks(DefaultBuildLifecycleController.java:313)
+	at org.gradle.internal.build.DefaultBuildWorkGraphController$DefaultBuildWorkGraph.runWork(DefaultBuildWorkGraphController.java:207)
+	at org.gradle.internal.work.DefaultWorkerLeaseService.lambda$runAndReleaseLocks$0(DefaultWorkerLeaseService.java:291)
+	at org.gradle.internal.work.ResourceLockStatistics$1.measure(ResourceLockStatistics.java:43)
+	at org.gradle.internal.work.DefaultWorkerLeaseService.runAndReleaseLocks(DefaultWorkerLeaseService.java:289)
+	at org.gradle.internal.work.DefaultWorkerLeaseService.withLocksAcquired(DefaultWorkerLeaseService.java:285)
+	at org.gradle.internal.work.DefaultWorkerLeaseService.withLocks(DefaultWorkerLeaseService.java:277)
+	at org.gradle.internal.work.DefaultWorkerLeaseService.runAsWorkerThread(DefaultWorkerLeaseService.java:128)
+	at org.gradle.composite.internal.DefaultBuildController.doRun(DefaultBuildController.java:182)
+	at org.gradle.composite.internal.DefaultBuildController$BuildOpRunnable.lambda$run$0(DefaultBuildController.java:199)
+	at org.gradle.internal.operations.CurrentBuildOperationRef.with(CurrentBuildOperationRef.java:85)
+	at org.gradle.composite.internal.DefaultBuildController$BuildOpRunnable.run(DefaultBuildController.java:199)
+	at org.gradle.internal.concurrent.ExecutorPolicy$CatchAndRecordFailures.onExecute(ExecutorPolicy.java:65)
+	at org.gradle.internal.concurrent.AbstractManagedExecutor$1.run(AbstractManagedExecutor.java:47)
+Caused by: org.gradle.workers.internal.DefaultWorkerExecutor$WorkExecutionException: A failure occurred while executing org.jetbrains.kotlin.compilerRunner.btapi.BuildToolsApiCompilationWork
+	at org.gradle.workers.internal.DefaultWorkerExecutor$WorkItemExecution.waitForCompletion(DefaultWorkerExecutor.java:273)
+	at org.gradle.internal.work.DefaultAsyncWorkTracker.lambda$waitForItemsAndGatherFailures$2(DefaultAsyncWorkTracker.java:132)
+	at org.gradle.internal.Factories$1.create(Factories.java:30)
+	at org.gradle.internal.work.DefaultWorkerLeaseService.lambda$withoutLocksBlocking$0(DefaultWorkerLeaseService.java:401)
+	at org.gradle.internal.work.ResourceLockStatistics$1.measure(ResourceLockStatistics.java:43)
+	at org.gradle.internal.work.DefaultWorkerLeaseService.withoutLocksBlocking(DefaultWorkerLeaseService.java:396)
+	at org.gradle.internal.work.DefaultWorkerLeaseService.blocking(DefaultWorkerLeaseService.java:256)
+	at org.gradle.internal.work.DefaultWorkerLeaseService.blocking(DefaultWorkerLeaseService.java:238)
+	at org.gradle.internal.work.DefaultAsyncWorkTracker.lambda$waitForItemsAndGatherFailures$1(DefaultAsyncWorkTracker.java:128)
+	at org.gradle.internal.Factories$1.create(Factories.java:30)
+	at org.gradle.internal.resources.MultiLockRegistry.whileDisallowingLockChanges(MultiLockRegistry.java:83)
+	at org.gradle.internal.work.DefaultWorkerLeaseService.whileDisallowingProjectLockChanges(DefaultWorkerLeaseService.java:261)
+	at org.gradle.internal.work.DefaultAsyncWorkTracker.waitForItemsAndGatherFailures(DefaultAsyncWorkTracker.java:127)
+	at org.gradle.internal.work.DefaultAsyncWorkTracker.waitForItemsAndGatherFailures(DefaultAsyncWorkTracker.java:93)
+	at org.gradle.internal.work.DefaultAsyncWorkTracker.waitForAll(DefaultAsyncWorkTracker.java:79)
+	at org.gradle.internal.work.DefaultAsyncWorkTracker.waitForCompletion(DefaultAsyncWorkTracker.java:67)
+	at org.gradle.api.internal.tasks.execution.TaskExecution$3.run(TaskExecution.java:282)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner$1.execute(DefaultBuildOperationRunner.java:30)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner$1.execute(DefaultBuildOperationRunner.java:27)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner$2.execute(DefaultBuildOperationRunner.java:67)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner$2.execute(DefaultBuildOperationRunner.java:60)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner.execute(DefaultBuildOperationRunner.java:167)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner.execute(DefaultBuildOperationRunner.java:60)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner.run(DefaultBuildOperationRunner.java:48)
+	at org.gradle.api.internal.tasks.execution.TaskExecution.executeAction(TaskExecution.java:259)
+	at org.gradle.api.internal.tasks.execution.TaskExecution.executeActions(TaskExecution.java:242)
+	at org.gradle.api.internal.tasks.execution.TaskExecution.executeWithPreviousOutputFiles(TaskExecution.java:225)
+	at org.gradle.api.internal.tasks.execution.TaskExecution.execute(TaskExecution.java:191)
+	at org.gradle.internal.execution.steps.ExecuteStep.executeInternal(ExecuteStep.java:167)
+	at org.gradle.internal.execution.steps.ExecuteStep.access$000(ExecuteStep.java:47)
+	at org.gradle.internal.execution.steps.ExecuteStep$1.call(ExecuteStep.java:137)
+	at org.gradle.internal.execution.steps.ExecuteStep$1.call(ExecuteStep.java:134)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner$CallableBuildOperationWorker.execute(DefaultBuildOperationRunner.java:210)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner$CallableBuildOperationWorker.execute(DefaultBuildOperationRunner.java:205)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner$2.execute(DefaultBuildOperationRunner.java:67)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner$2.execute(DefaultBuildOperationRunner.java:60)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner.execute(DefaultBuildOperationRunner.java:167)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner.execute(DefaultBuildOperationRunner.java:60)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner.call(DefaultBuildOperationRunner.java:54)
+	at org.gradle.internal.execution.steps.ExecuteStep.execute(ExecuteStep.java:134)
+	at org.gradle.internal.execution.steps.ExecuteStep$Mutable.execute(ExecuteStep.java:80)
+	at org.gradle.internal.execution.steps.CancelExecutionStep.execute(CancelExecutionStep.java:42)
+	at org.gradle.internal.execution.steps.TimeoutStep.executeWithoutTimeout(TimeoutStep.java:75)
+	at org.gradle.internal.execution.steps.TimeoutStep.execute(TimeoutStep.java:55)
+	at org.gradle.internal.execution.steps.PreCreateOutputParentsStep.execute(PreCreateOutputParentsStep.java:51)
+	at org.gradle.internal.execution.steps.PreCreateOutputParentsStep.execute(PreCreateOutputParentsStep.java:29)
+	at org.gradle.internal.execution.steps.RemovePreviousOutputsStep.executeMutable(RemovePreviousOutputsStep.java:67)
+	at org.gradle.internal.execution.steps.RemovePreviousOutputsStep.executeMutable(RemovePreviousOutputsStep.java:39)
+	at org.gradle.internal.execution.steps.MutableStep.execute(MutableStep.java:26)
+	at org.gradle.internal.execution.steps.BroadcastChangingOutputsStep.execute(BroadcastChangingOutputsStep.java:42)
+	at org.gradle.internal.execution.steps.BroadcastChangingOutputsStep.execute(BroadcastChangingOutputsStep.java:24)
+	at org.gradle.internal.execution.steps.CaptureOutputsAfterExecutionStep.execute(CaptureOutputsAfterExecutionStep.java:69)
+	at org.gradle.internal.execution.steps.CaptureOutputsAfterExecutionStep.execute(CaptureOutputsAfterExecutionStep.java:46)
+	at org.gradle.internal.execution.steps.ResolveInputChangesStep.executeMutable(ResolveInputChangesStep.java:39)
+	at org.gradle.internal.execution.steps.ResolveInputChangesStep.executeMutable(ResolveInputChangesStep.java:28)
+	at org.gradle.internal.execution.steps.MutableStep.execute(MutableStep.java:26)
+	at org.gradle.internal.execution.steps.BuildCacheStep.executeWithoutCache(BuildCacheStep.java:189)
+	at org.gradle.internal.execution.steps.BuildCacheStep.lambda$execute$1(BuildCacheStep.java:76)
+	at org.gradle.internal.Either$Right.fold(Either.java:176)
+	at org.gradle.internal.execution.caching.CachingState.fold(CachingState.java:62)
+	at org.gradle.internal.execution.steps.BuildCacheStep.execute(BuildCacheStep.java:74)
+	at org.gradle.internal.execution.steps.BuildCacheStep.execute(BuildCacheStep.java:49)
+	at org.gradle.internal.execution.steps.StoreExecutionStateStep.executeMutable(StoreExecutionStateStep.java:46)
+	at org.gradle.internal.execution.steps.StoreExecutionStateStep.executeMutable(StoreExecutionStateStep.java:35)
+	at org.gradle.internal.execution.steps.MutableStep.execute(MutableStep.java:26)
+	at org.gradle.internal.execution.steps.SkipUpToDateStep.executeBecause(SkipUpToDateStep.java:75)
+	at org.gradle.internal.execution.steps.SkipUpToDateStep.lambda$execute$2(SkipUpToDateStep.java:53)
+	at org.gradle.internal.execution.steps.SkipUpToDateStep.execute(SkipUpToDateStep.java:53)
+	at org.gradle.internal.execution.steps.SkipUpToDateStep.execute(SkipUpToDateStep.java:35)
+	at org.gradle.internal.execution.steps.legacy.MarkSnapshottingInputsFinishedStep.execute(MarkSnapshottingInputsFinishedStep.java:37)
+	at org.gradle.internal.execution.steps.legacy.MarkSnapshottingInputsFinishedStep.execute(MarkSnapshottingInputsFinishedStep.java:27)
+	at org.gradle.internal.execution.steps.ResolveMutableCachingStateStep.executeDelegate(ResolveMutableCachingStateStep.java:70)
+	at org.gradle.internal.execution.steps.ResolveMutableCachingStateStep.executeDelegate(ResolveMutableCachingStateStep.java:32)
+	at org.gradle.internal.execution.steps.AbstractResolveCachingStateStep.execute(AbstractResolveCachingStateStep.java:69)
+	at org.gradle.internal.execution.steps.AbstractResolveCachingStateStep.execute(AbstractResolveCachingStateStep.java:37)
+	at org.gradle.internal.execution.steps.ResolveChangesStep.executeMutable(ResolveChangesStep.java:63)
+	at org.gradle.internal.execution.steps.ResolveChangesStep.executeMutable(ResolveChangesStep.java:34)
+	at org.gradle.internal.execution.steps.MutableStep.execute(MutableStep.java:26)
+	at org.gradle.internal.execution.steps.ValidateStep$Mutable.executeDelegate(ValidateStep.java:78)
+	at org.gradle.internal.execution.steps.ValidateStep$Mutable.executeDelegate(ValidateStep.java:64)
+	at org.gradle.internal.execution.steps.ValidateStep.execute(ValidateStep.java:104)
+	at org.gradle.internal.execution.steps.ValidateStep$Mutable.execute(ValidateStep.java:64)
+	at org.gradle.internal.execution.steps.CaptureMutableStateBeforeExecutionStep.executeMutable(CaptureMutableStateBeforeExecutionStep.java:86)
+	at org.gradle.internal.execution.steps.CaptureMutableStateBeforeExecutionStep.execute(CaptureMutableStateBeforeExecutionStep.java:65)
+	at org.gradle.internal.execution.steps.CaptureMutableStateBeforeExecutionStep.execute(CaptureMutableStateBeforeExecutionStep.java:45)
+	at org.gradle.internal.execution.steps.SkipEmptyMutableWorkStep.executeWithNonEmptySources(SkipEmptyMutableWorkStep.java:210)
+	at org.gradle.internal.execution.steps.SkipEmptyMutableWorkStep.executeMutable(SkipEmptyMutableWorkStep.java:90)
+	at org.gradle.internal.execution.steps.SkipEmptyMutableWorkStep.executeMutable(SkipEmptyMutableWorkStep.java:53)
+	at org.gradle.internal.execution.steps.MutableStep.execute(MutableStep.java:26)
+	at org.gradle.internal.execution.steps.legacy.MarkSnapshottingInputsStartedStep.execute(MarkSnapshottingInputsStartedStep.java:38)
+	at org.gradle.internal.execution.steps.LoadPreviousExecutionStateStep.executeMutable(LoadPreviousExecutionStateStep.java:36)
+	at org.gradle.internal.execution.steps.LoadPreviousExecutionStateStep.executeMutable(LoadPreviousExecutionStateStep.java:23)
+	at org.gradle.internal.execution.steps.MutableStep.execute(MutableStep.java:26)
+	at org.gradle.internal.execution.steps.HandleStaleOutputsStep.executeMutable(HandleStaleOutputsStep.java:77)
+	at org.gradle.internal.execution.steps.HandleStaleOutputsStep.executeMutable(HandleStaleOutputsStep.java:43)
+	at org.gradle.internal.execution.steps.MutableStep.execute(MutableStep.java:26)
+	at org.gradle.internal.execution.steps.AssignMutableWorkspaceStep.lambda$executeMutable$0(AssignMutableWorkspaceStep.java:34)
+	at org.gradle.api.internal.tasks.execution.TaskExecution$4.withWorkspace(TaskExecution.java:320)
+	at org.gradle.internal.execution.steps.AssignMutableWorkspaceStep.executeMutable(AssignMutableWorkspaceStep.java:30)
+	at org.gradle.internal.execution.steps.AssignMutableWorkspaceStep.executeMutable(AssignMutableWorkspaceStep.java:21)
+	at org.gradle.internal.execution.steps.MutableStep.execute(MutableStep.java:26)
+	at org.gradle.internal.execution.steps.ChoosePipelineStep.execute(ChoosePipelineStep.java:40)
+	at org.gradle.internal.execution.steps.ChoosePipelineStep.execute(ChoosePipelineStep.java:23)
+	at org.gradle.internal.execution.steps.ExecuteWorkBuildOperationFiringStep.lambda$execute$2(ExecuteWorkBuildOperationFiringStep.java:67)
+	at org.gradle.internal.execution.steps.ExecuteWorkBuildOperationFiringStep.execute(ExecuteWorkBuildOperationFiringStep.java:67)
+	at org.gradle.internal.execution.steps.ExecuteWorkBuildOperationFiringStep.execute(ExecuteWorkBuildOperationFiringStep.java:39)
+	at org.gradle.internal.execution.steps.IdentityCacheStep.execute(IdentityCacheStep.java:46)
+	at org.gradle.internal.execution.steps.IdentityCacheStep.execute(IdentityCacheStep.java:34)
+	at org.gradle.internal.execution.steps.IdentifyStep.execute(IdentifyStep.java:56)
+	at org.gradle.internal.execution.steps.IdentifyStep.execute(IdentifyStep.java:38)
+	at org.gradle.internal.execution.impl.DefaultExecutionEngine$1.execute(DefaultExecutionEngine.java:68)
+	at org.gradle.api.internal.tasks.execution.DefaultTaskNodeExecutor.doExecute(DefaultTaskNodeExecutor.java:364)
+	... 55 more
+Caused by: org.jetbrains.kotlin.gradle.tasks.CompilationErrorException: Unresolved reference 'background' on receiver of type 'Modifier'.
+	at org.jetbrains.kotlin.gradle.plugin.diagnostics.DefaultCompilerDiagnosticsProblemsReporter.reportCompilerMessage(CompilerDiagnosticsProblemsReporter.kt:63)
+	at org.jetbrains.kotlin.compilerRunner.btapi.ProblemsApiCompilerMessageRenderer.replayTo(ProblemsApiCompilerMessageRenderer.kt:88)
+	at org.jetbrains.kotlin.compilerRunner.btapi.BuildToolsApiCompilationWork.execute(BuildToolsApiCompilationWork.kt:251)
+	at org.gradle.workers.internal.DefaultWorkerServer.execute(DefaultWorkerServer.java:68)
+	at org.gradle.workers.internal.NoIsolationWorkerFactory$1$1.create(NoIsolationWorkerFactory.java:64)
+	at org.gradle.workers.internal.NoIsolationWorkerFactory$1$1.create(NoIsolationWorkerFactory.java:61)
+	at org.gradle.internal.classloader.ClassLoaderUtils.executeInClassloader(ClassLoaderUtils.java:103)
+	at org.gradle.workers.internal.NoIsolationWorkerFactory$1.lambda$execute$0(NoIsolationWorkerFactory.java:61)
+	at org.gradle.workers.internal.AbstractWorker$1.call(AbstractWorker.java:44)
+	at org.gradle.workers.internal.AbstractWorker$1.call(AbstractWorker.java:41)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner$CallableBuildOperationWorker.execute(DefaultBuildOperationRunner.java:210)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner$CallableBuildOperationWorker.execute(DefaultBuildOperationRunner.java:205)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner$2.execute(DefaultBuildOperationRunner.java:67)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner$2.execute(DefaultBuildOperationRunner.java:60)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner.execute(DefaultBuildOperationRunner.java:167)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner.execute(DefaultBuildOperationRunner.java:60)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner.call(DefaultBuildOperationRunner.java:54)
+	at org.gradle.workers.internal.AbstractWorker.executeWrappedInBuildOperation(AbstractWorker.java:41)
+	at org.gradle.workers.internal.NoIsolationWorkerFactory$1.execute(NoIsolationWorkerFactory.java:58)
+	at org.gradle.workers.internal.DefaultWorkerExecutor.lambda$submitWork$1(DefaultWorkerExecutor.java:169)
+	at org.gradle.internal.work.DefaultConditionalExecutionQueue$ExecutionRunner.runExecution(DefaultConditionalExecutionQueue.java:191)
+	at org.gradle.internal.work.DefaultConditionalExecutionQueue$ExecutionRunner.access$600(DefaultConditionalExecutionQueue.java:112)
+	at org.gradle.internal.work.DefaultConditionalExecutionQueue$ExecutionRunner$1.run(DefaultConditionalExecutionQueue.java:168)
+	at org.gradle.internal.Factories$1.create(Factories.java:30)
+	at org.gradle.internal.work.DefaultWorkerLeaseService.lambda$runAndReleaseLocks$0(DefaultWorkerLeaseService.java:291)
+	at org.gradle.internal.work.ResourceLockStatistics$1.measure(ResourceLockStatistics.java:43)
+	at org.gradle.internal.work.DefaultWorkerLeaseService.runAndReleaseLocks(DefaultWorkerLeaseService.java:289)
+	at org.gradle.internal.work.DefaultWorkerLeaseService.withLocksAcquired(DefaultWorkerLeaseService.java:285)
+	at org.gradle.internal.work.DefaultWorkerLeaseService.withLocks(DefaultWorkerLeaseService.java:277)
+	at org.gradle.internal.work.DefaultWorkerLeaseService.runAsWorkerThread(DefaultWorkerLeaseService.java:128)
+	at org.gradle.internal.work.DefaultWorkerLeaseService.runAsWorkerThread(DefaultWorkerLeaseService.java:134)
+	at org.gradle.internal.work.DefaultConditionalExecutionQueue$ExecutionRunner.runBatch(DefaultConditionalExecutionQueue.java:163)
+	at org.gradle.internal.work.DefaultConditionalExecutionQueue$ExecutionRunner.run(DefaultConditionalExecutionQueue.java:125)
+	... 2 more
+
+
+BUILD FAILED in 55s
+34 actionable tasks: 34 executed
