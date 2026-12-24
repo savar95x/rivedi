@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="dev.savar.rivedi.HiresV1Shots" tests="1" skipped="0" failures="0" errors="0" timestamp="2026-12-24T13:37:13.843Z" hostname="runnervmee2he" time="8.666">
+  <properties/>
+  <testcase name="compare" classname="dev.savar.rivedi.HiresV1Shots" time="5.694"/>
+  <system-out><![CDATA[HiresV1Shots interstellar: ok
+HiresV1Shots dunkirk: ok
+HiresV1Shots 3_idiots: ok
+HiresV1Shots oppenheimer: ok
+]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

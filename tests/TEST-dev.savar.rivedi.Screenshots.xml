@@ -1,0 +1,160 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="dev.savar.rivedi.Screenshots" tests="142" skipped="0" failures="0" errors="0" timestamp="2026-12-24T13:37:30.753Z" hostname="runnervmee2he" time="68.559">
+  <properties/>
+  <testcase name="titlePage" classname="dev.savar.rivedi.Screenshots" time="1.831"/>
+  <testcase name="titleShow" classname="dev.savar.rivedi.Screenshots" time="0.29"/>
+  <testcase name="languagePage" classname="dev.savar.rivedi.Screenshots" time="0.25"/>
+  <testcase name="detailCards" classname="dev.savar.rivedi.Screenshots" time="0.381"/>
+  <testcase name="bigWatchlistGrid" classname="dev.savar.rivedi.Screenshots" time="0.569"/>
+  <testcase name="bigWatchlistImdb" classname="dev.savar.rivedi.Screenshots" time="0.344"/>
+  <testcase name="bigWatchlistMenu" classname="dev.savar.rivedi.Screenshots" time="0.157"/>
+  <testcase name="watchlistSwitchBlack" classname="dev.savar.rivedi.Screenshots" time="0.564"/>
+  <testcase name="heroCardsDark" classname="dev.savar.rivedi.Screenshots" time="0.843"/>
+  <testcase name="bigTitleWatchlist" classname="dev.savar.rivedi.Screenshots" time="0.488"/>
+  <testcase name="linesFeed" classname="dev.savar.rivedi.Screenshots" time="0.507"/>
+  <testcase name="rewindRestoring" classname="dev.savar.rivedi.Screenshots" time="0.205"/>
+  <testcase name="rewindDetailDirector" classname="dev.savar.rivedi.Screenshots" time="0.373"/>
+  <testcase name="bigWatchlistScrolledBack" classname="dev.savar.rivedi.Screenshots" time="0.605"/>
+  <testcase name="galleryPeekUnderFab" classname="dev.savar.rivedi.Screenshots" time="0.773"/>
+  <testcase name="searchPageWatchlist" classname="dev.savar.rivedi.Screenshots" time="0.283"/>
+  <testcase name="closingKeepLine" classname="dev.savar.rivedi.Screenshots" time="0.185"/>
+  <testcase name="rewindEmpty" classname="dev.savar.rivedi.Screenshots" time="0.187"/>
+  <testcase name="yearCard" classname="dev.savar.rivedi.Screenshots" time="0.198"/>
+  <testcase name="diaryPostersRating" classname="dev.savar.rivedi.Screenshots" time="0.179"/>
+  <testcase name="snackbarLift" classname="dev.savar.rivedi.Screenshots" time="0.329"/>
+  <testcase name="diaryPillBottom" classname="dev.savar.rivedi.Screenshots" time="0.601"/>
+  <testcase name="bigWatchlistFilms" classname="dev.savar.rivedi.Screenshots" time="0.362"/>
+  <testcase name="bigWatchlist" classname="dev.savar.rivedi.Screenshots" time="0.442"/>
+  <testcase name="bigWatchlistShows" classname="dev.savar.rivedi.Screenshots" time="0.39"/>
+  <testcase name="stageNoRuntime" classname="dev.savar.rivedi.Screenshots" time="0.287"/>
+  <testcase name="rewindDetailBands" classname="dev.savar.rivedi.Screenshots" time="0.344"/>
+  <testcase name="rewindDetailCrowd" classname="dev.savar.rivedi.Screenshots" time="0.359"/>
+  <testcase name="rewindDetailGenre" classname="dev.savar.rivedi.Screenshots" time="0.358"/>
+  <testcase name="rewindDetailVoice" classname="dev.savar.rivedi.Screenshots" time="0.288"/>
+  <testcase name="motionBackSwipe" classname="dev.savar.rivedi.Screenshots" time="0.945"/>
+  <testcase name="filmLines" classname="dev.savar.rivedi.Screenshots" time="0.203"/>
+  <testcase name="bigDiaryCardCompact" classname="dev.savar.rivedi.Screenshots" time="0.338"/>
+  <testcase name="searchPageTyped" classname="dev.savar.rivedi.Screenshots" time="0.301"/>
+  <testcase name="logShowWatching" classname="dev.savar.rivedi.Screenshots" time="0.268"/>
+  <testcase name="stageWatched" classname="dev.savar.rivedi.Screenshots" time="0.391"/>
+  <testcase name="diaryRestoring" classname="dev.savar.rivedi.Screenshots" time="0.156"/>
+  <testcase name="watchlistTabsHeader" classname="dev.savar.rivedi.Screenshots" time="0.825"/>
+  <testcase name="pastSheet" classname="dev.savar.rivedi.Screenshots" time="0.147"/>
+  <testcase name="logRecording" classname="dev.savar.rivedi.Screenshots" time="0.208"/>
+  <testcase name="watchlistSwitchDark" classname="dev.savar.rivedi.Screenshots" time="0.466"/>
+  <testcase name="bigDiaryPostersBusy" classname="dev.savar.rivedi.Screenshots" time="0.719"/>
+  <testcase name="bigDiaryPostersDate" classname="dev.savar.rivedi.Screenshots" time="0.377"/>
+  <testcase name="motionPages" classname="dev.savar.rivedi.Screenshots" time="2.653"/>
+  <testcase name="rewindDetailRuntime" classname="dev.savar.rivedi.Screenshots" time="0.336"/>
+  <testcase name="update" classname="dev.savar.rivedi.Screenshots" time="0.183"/>
+  <testcase name="galleryPressDragRelease" classname="dev.savar.rivedi.Screenshots" time="0.72"/>
+  <testcase name="watchlistRestoreFailed" classname="dev.savar.rivedi.Screenshots" time="0.168"/>
+  <testcase name="motionTabs" classname="dev.savar.rivedi.Screenshots" time="0.778"/>
+  <testcase name="searchPage" classname="dev.savar.rivedi.Screenshots" time="0.152"/>
+  <testcase name="bigWatchlistTitles" classname="dev.savar.rivedi.Screenshots" time="0.343"/>
+  <testcase name="watchlistTabsSearch" classname="dev.savar.rivedi.Screenshots" time="0.226"/>
+  <testcase name="settingsDrive" classname="dev.savar.rivedi.Screenshots" time="0.346"/>
+  <testcase name="entryPage" classname="dev.savar.rivedi.Screenshots" time="0.271"/>
+  <testcase name="bigWatchlistFilmsPosters" classname="dev.savar.rivedi.Screenshots" time="0.33"/>
+  <testcase name="watchlist" classname="dev.savar.rivedi.Screenshots" time="0.194"/>
+  <testcase name="bigTonightShows" classname="dev.savar.rivedi.Screenshots" time="0.601"/>
+  <testcase name="tabTappedAgain" classname="dev.savar.rivedi.Screenshots" time="0.588"/>
+  <testcase name="bigWatchlistSelectingPosters" classname="dev.savar.rivedi.Screenshots" time="0.332"/>
+  <testcase name="entryPageBare" classname="dev.savar.rivedi.Screenshots" time="0.14"/>
+  <testcase name="calendar" classname="dev.savar.rivedi.Screenshots" time="0.086"/>
+  <testcase name="logNewShow" classname="dev.savar.rivedi.Screenshots" time="0.163"/>
+  <testcase name="galleryLiftUnderFab" classname="dev.savar.rivedi.Screenshots" time="4.923"/>
+  <testcase name="bigYear" classname="dev.savar.rivedi.Screenshots" time="0.251"/>
+  <testcase name="binPage" classname="dev.savar.rivedi.Screenshots" time="0.194"/>
+  <testcase name="galleryPeekTopUnscrolled" classname="dev.savar.rivedi.Screenshots" time="0.517"/>
+  <testcase name="diaryEmpty" classname="dev.savar.rivedi.Screenshots" time="0.148"/>
+  <testcase name="keepLineNew" classname="dev.savar.rivedi.Screenshots" time="0.183"/>
+  <testcase name="diarySpotlightAction" classname="dev.savar.rivedi.Screenshots" time="0.161"/>
+  <testcase name="watchlistRowPeek" classname="dev.savar.rivedi.Screenshots" time="0.648"/>
+  <testcase name="diaryPillTop" classname="dev.savar.rivedi.Screenshots" time="0.637"/>
+  <testcase name="bigDiaryCompactRating" classname="dev.savar.rivedi.Screenshots" time="0.387"/>
+  <testcase name="linesSearch" classname="dev.savar.rivedi.Screenshots" time="0.163"/>
+  <testcase name="watchlistTabsSwipe" classname="dev.savar.rivedi.Screenshots" time="0.7"/>
+  <testcase name="logFull" classname="dev.savar.rivedi.Screenshots" time="0.418"/>
+  <testcase name="diarySpotlightMemory" classname="dev.savar.rivedi.Screenshots" time="0.154"/>
+  <testcase name="bigDiaryPosters" classname="dev.savar.rivedi.Screenshots" time="0.318"/>
+  <testcase name="bigDiaryMenu" classname="dev.savar.rivedi.Screenshots" time="0.088"/>
+  <testcase name="bigDiaryTall" classname="dev.savar.rivedi.Screenshots" time="0.462"/>
+  <testcase name="bigDiarySelecting" classname="dev.savar.rivedi.Screenshots" time="0.34"/>
+  <testcase name="settingsTall" classname="dev.savar.rivedi.Screenshots" time="0.251"/>
+  <testcase name="stageWatchlist" classname="dev.savar.rivedi.Screenshots" time="0.341"/>
+  <testcase name="bigDiaryGallery" classname="dev.savar.rivedi.Screenshots" time="0.321"/>
+  <testcase name="bigExplorePicked" classname="dev.savar.rivedi.Screenshots" time="0.622"/>
+  <testcase name="bigDiarySearch" classname="dev.savar.rivedi.Screenshots" time="0.185"/>
+  <testcase name="stageFullDate" classname="dev.savar.rivedi.Screenshots" time="0.241"/>
+  <testcase name="bigDiary" classname="dev.savar.rivedi.Screenshots" time="0.342"/>
+  <testcase name="motionInterrupted" classname="dev.savar.rivedi.Screenshots" time="0.44"/>
+  <testcase name="progressPage" classname="dev.savar.rivedi.Screenshots" time="0.14"/>
+  <testcase name="bigTitle" classname="dev.savar.rivedi.Screenshots" time="0.45"/>
+  <testcase name="poppedPageForgetsItsScroll" classname="dev.savar.rivedi.Screenshots" time="0.366"/>
+  <testcase name="titleScrolled" classname="dev.savar.rivedi.Screenshots" time="0.168"/>
+  <testcase name="watchlistPillFrames" classname="dev.savar.rivedi.Screenshots" time="1.192"/>
+  <testcase name="bigDiaryListBusy" classname="dev.savar.rivedi.Screenshots" time="0.548"/>
+  <testcase name="stageOngoing" classname="dev.savar.rivedi.Screenshots" time="0.233"/>
+  <testcase name="motionDatePage" classname="dev.savar.rivedi.Screenshots" time="0.411"/>
+  <testcase name="bigExplore" classname="dev.savar.rivedi.Screenshots" time="0.633"/>
+  <testcase name="posterViewerZoomFrames" classname="dev.savar.rivedi.Screenshots" time="1.292"/>
+  <testcase name="bigRewind" classname="dev.savar.rivedi.Screenshots" time="0.538"/>
+  <testcase name="stageLongTitle" classname="dev.savar.rivedi.Screenshots" time="0.354"/>
+  <testcase name="galleryPeekShow" classname="dev.savar.rivedi.Screenshots" time="0.413"/>
+  <testcase name="bigWatchlistGallery" classname="dev.savar.rivedi.Screenshots" time="0.23"/>
+  <testcase name="stageEnded" classname="dev.savar.rivedi.Screenshots" time="0.236"/>
+  <testcase name="titleKeepLine" classname="dev.savar.rivedi.Screenshots" time="0.3"/>
+  <testcase name="watchlistList" classname="dev.savar.rivedi.Screenshots" time="0.149"/>
+  <testcase name="watchlistPeek" classname="dev.savar.rivedi.Screenshots" time="0.447"/>
+  <testcase name="lineCard" classname="dev.savar.rivedi.Screenshots" time="0.286"/>
+  <testcase name="invitePage" classname="dev.savar.rivedi.Screenshots" time="3.32"/>
+  <testcase name="galleryPeekBottomEdge" classname="dev.savar.rivedi.Screenshots" time="0.482"/>
+  <testcase name="entryPageScrolled" classname="dev.savar.rivedi.Screenshots" time="0.261"/>
+  <testcase name="settings" classname="dev.savar.rivedi.Screenshots" time="0.168"/>
+  <testcase name="titleLongWatch" classname="dev.savar.rivedi.Screenshots" time="0.287"/>
+  <testcase name="rewindDetailDecade" classname="dev.savar.rivedi.Screenshots" time="0.276"/>
+  <testcase name="diaryDark" classname="dev.savar.rivedi.Screenshots" time="0.149"/>
+  <testcase name="whenPageYear" classname="dev.savar.rivedi.Screenshots" time="0.179"/>
+  <testcase name="diaryCompact" classname="dev.savar.rivedi.Screenshots" time="0.149"/>
+  <testcase name="bigRewindAllTime" classname="dev.savar.rivedi.Screenshots" time="0.861"/>
+  <testcase name="keepLineQuick" classname="dev.savar.rivedi.Screenshots" time="0.138"/>
+  <testcase name="bigWatchlistShowsPosters" classname="dev.savar.rivedi.Screenshots" time="0.29"/>
+  <testcase name="storyCard" classname="dev.savar.rivedi.Screenshots" time="1.495"/>
+  <testcase name="storyPage" classname="dev.savar.rivedi.Screenshots" time="3.298"/>
+  <testcase name="bigRewindWhole" classname="dev.savar.rivedi.Screenshots" time="0.862"/>
+  <testcase name="bigDiaryScrolledBack" classname="dev.savar.rivedi.Screenshots" time="0.283"/>
+  <testcase name="bigDiaryCompact" classname="dev.savar.rivedi.Screenshots" time="0.386"/>
+  <testcase name="allLines" classname="dev.savar.rivedi.Screenshots" time="0.235"/>
+  <testcase name="stageBare" classname="dev.savar.rivedi.Screenshots" time="0.298"/>
+  <testcase name="stageShow" classname="dev.savar.rivedi.Screenshots" time="0.389"/>
+  <testcase name="rewindDetailRhythm" classname="dev.savar.rivedi.Screenshots" time="0.243"/>
+  <testcase name="bigDiaryCardPosters" classname="dev.savar.rivedi.Screenshots" time="0.242"/>
+  <testcase name="rewindDetailSetups" classname="dev.savar.rivedi.Screenshots" time="0.223"/>
+  <testcase name="galleryLiftOpen" classname="dev.savar.rivedi.Screenshots" time="1.62"/>
+  <testcase name="changelogPage" classname="dev.savar.rivedi.Screenshots" time="0.162"/>
+  <testcase name="logQuick" classname="dev.savar.rivedi.Screenshots" time="0.252"/>
+  <testcase name="titlePageFull" classname="dev.savar.rivedi.Screenshots" time="0.301"/>
+  <testcase name="diaryRowPeek" classname="dev.savar.rivedi.Screenshots" time="0.565"/>
+  <testcase name="whenPage" classname="dev.savar.rivedi.Screenshots" time="0.21"/>
+  <testcase name="bigTonightSeen" classname="dev.savar.rivedi.Screenshots" time="0.581"/>
+  <testcase name="titleTranscript" classname="dev.savar.rivedi.Screenshots" time="0.219"/>
+  <testcase name="stageYearOnly" classname="dev.savar.rivedi.Screenshots" time="0.228"/>
+  <testcase name="rewindDetailWatchlist" classname="dev.savar.rivedi.Screenshots" time="0.248"/>
+  <testcase name="keepLineEdit" classname="dev.savar.rivedi.Screenshots" time="0.143"/>
+  <testcase name="galleryPeek" classname="dev.savar.rivedi.Screenshots" time="0.742"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[System.logW: A resource failed to call SpeechRecognizer#destroy(). 
+System.logW: A resource failed to call SpeechRecognizer#destroy(). 
+System.logW: A resource failed to call SpeechRecognizer#destroy(). 
+System.logW: A resource failed to call SpeechRecognizer#destroy(). 
+System.logW: A resource failed to call SpeechRecognizer#destroy(). 
+System.logW: A resource failed to call SpeechRecognizer#destroy(). 
+System.logW: A resource failed to call SpeechRecognizer#destroy(). 
+System.logW: A resource failed to call SpeechRecognizer#destroy(). 
+System.logW: A resource failed to call SpeechRecognizer#destroy(). 
+System.logW: A resource failed to call SpeechRecognizer#destroy(). 
+System.logW: A resource failed to call SpeechRecognizer#destroy(). 
+System.logW: A resource failed to call SpeechRecognizer#destroy(). 
+]]></system-err>
+</testsuite>

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="dev.savar.rivedi.PosterViewerTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-12-24T13:37:30.683Z" hostname="runnervmee2he" time="0.003">
+  <properties/>
+  <testcase name="oneAxisCanPanBeforeTheOther" classname="dev.savar.rivedi.PosterViewerTest" time="0.003"/>
+  <testcase name="edgesStayOutsideTheScreen" classname="dev.savar.rivedi.PosterViewerTest" time="0.0"/>
+  <testcase name="centredWhileSmallerThanTheScreen" classname="dev.savar.rivedi.PosterViewerTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

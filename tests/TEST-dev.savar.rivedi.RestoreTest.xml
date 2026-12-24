@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="dev.savar.rivedi.RestoreTest" tests="7" skipped="0" failures="0" errors="0" timestamp="2026-12-24T13:37:30.687Z" hostname="runnervmee2he" time="0.011">
+  <properties/>
+  <testcase name="aFailedRestoreOffersTryAgainAndClears" classname="dev.savar.rivedi.RestoreTest" time="0.009"/>
+  <testcase name="aFirstRestoreShowsProgressAndEndsAtTheMerge" classname="dev.savar.rivedi.RestoreTest" time="0.0"/>
+  <testcase name="nothingInDriveNeverShows" classname="dev.savar.rivedi.RestoreTest" time="0.001"/>
+  <testcase name="laterRoutineSyncsNeverShow" classname="dev.savar.rivedi.RestoreTest" time="0.0"/>
+  <testcase name="aFailureClearsWhenSyncWorksOrTurnsOff" classname="dev.savar.rivedi.RestoreTest" time="0.0"/>
+  <testcase name="aPhoneWithAnythingOnItNeverShows" classname="dev.savar.rivedi.RestoreTest" time="0.0"/>
+  <testcase name="turningSyncOffMidRestoreClearsIt" classname="dev.savar.rivedi.RestoreTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>
