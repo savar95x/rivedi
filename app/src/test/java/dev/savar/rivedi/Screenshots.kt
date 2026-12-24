@@ -1698,7 +1698,7 @@ class Screenshots {
     /** A page you've left forgets where its list was, so opening it again starts at the top (1.0.8). */
     @Test
     fun poppedPageForgetsItsScroll() {
-        big()
+        big(); feedLines()
         shot("motion_lines_start_dark") { RivediRoot(preview = true, startTab = Tab.REWIND) }
         nav().open(Route.AllLines)
         compose.mainClock.advanceTimeBy(1_000)
