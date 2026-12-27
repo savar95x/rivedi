@@ -2,6 +2,11 @@
 
 package dev.savar.rivedi
 
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.outlined.Movie
+import androidx.compose.material.icons.outlined.Tv
 import androidx.compose.runtime.key
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -88,6 +93,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontStyle
@@ -102,13 +109,16 @@ import java.io.File
 import java.time.LocalDate
 import java.util.UUID
 
+/** What the log opens on, from an entry with nothing said yet (1.1.0): recording, or the Thoughts field. */
+enum class LogStart { TALK, WRITE }
+
 /**
  * Log (or edit) one watch. The heart of it is "Talk about it": one tap records a voice memo and, on Android 13+,
  * writes what you say into Thoughts as you speak. Everything else is optional.
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun LogScreen(titleId: String, watchId: String?, finish: Boolean = false, previewRecording: Boolean = false) {
+fun LogScreen(titleId: String, watchId: String?, finish: Boolean = false, previewRecording: Boolean = false, start: LogStart? = null) {
     val ctx = LocalContext.current
     val nav = LocalNav.current
     val scope = rememberCoroutineScope()
@@ -281,6 +291,20 @@ fun LogScreen(titleId: String, watchId: String?, finish: Boolean = false, previe
     val mic = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
         if (ok) startRecording() else voiceNote = "Rivedi needs the microphone to record"
     }
+    fun talk() {
+        if (ContextCompat.checkSelfPermission(ctx, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) startRecording()
+        else mic.launch(Manifest.permission.RECORD_AUDIO)
+    }
+
+    // Once, and only when the page is in.
+    val thoughtsFocus = remember { FocusRequester() }
+    var started by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        if (start == null || started) return@LaunchedEffect
+        started = true
+        kotlinx.coroutines.delay(Motion.OPEN.toLong())
+        if (start == LogStart.TALK) talk() else runCatching { thoughtsFocus.requestFocus() }
+    }
 
     DisposableEffect(Unit) {
         onDispose {
@@ -371,53 +395,39 @@ fun LogScreen(titleId: String, watchId: String?, finish: Boolean = false, previe
             // Tonight's film, logged tonight (0.62): no date row or From memory, just the film and "Today", so the next
             // thing is your voice. A date that isn't today (or From memory, Still watching, Edit) brings the rows back.
             val quiet = existing == null && draft.dated && draft.day == LocalDate.now().toEpochDay() && !draft.backfill && !draft.watching
-            FilmCard(t, onToday = if (quiet) ({ datePicker = true }) else null)
-            // When.
-            Group {
-                if (!quiet) item { SettingRow(Icons.Rounded.CalendarMonth, if (draft.watching) "Started" else "Watched", Fmt.watched(draft)) { datePicker = true } }
-                if (!draft.watching && !quiet) {
-                    item {
-                        // Kept apart in analysis: scores given from memory aren't the same as scores given that night.
-                        SettingSwitch(Icons.Rounded.History, "From memory", null, draft.backfill) { on ->
-                            backfillSet = true
-                            draft = draft.copy(backfill = on)
+            FilmHead(t, draft)
+            // When: its day is beside the film; these are the words that change it, in line with the name.
+            FlowRow(Modifier.offset(y = (-14).dp).padding(start = DIARY_INSET + RAIL + RAIL_SPACE - 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                WordButton(
+                    when { quiet -> "Today  ›"; draft.dated -> "Change the date"; else -> Fmt.watched(draft) },
+                    on = true, tick = false, label = "Change the date",
+                ) { datePicker = true }
+                // Kept apart in analysis: scores given from memory aren't the same as scores given that night.
+                if (!draft.watching && !quiet) WordButton("From memory", on = draft.backfill, toggle = true) {
+                    backfillSet = true
+                    draft = draft.copy(backfill = !draft.backfill)
+                }
+                // Turning it off means you just finished: that's today.
+                if (t.kind == Kind.TV) WordButton("Still watching", on = draft.watching, toggle = true) {
+                    draft = if (!draft.watching) draft.copy(watching = true) else draft.copy(watching = false, day = LocalDate.now().toEpochDay(), precision = Precision.DAY)
+                }
+            }
+            if (t.kind == Kind.TV) Section("Seasons") {
+                Column(Modifier.padding(horizontal = DIARY_INSET)) {
+                    // Wikidata's season count when known; otherwise one more than the highest picked, so there's always
+                    // a next one to tap.
+                    val count = maxOf(t.seasons ?: ((draft.seasons.maxOrNull() ?: 0) + 1), draft.seasons.maxOrNull() ?: 0, 1)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Chip(draft.whole, { draft = draft.copy(whole = !draft.whole, seasons = emptyList()) }) { Text("Whole show") }
+                        (1..count).forEach { n ->
+                            Chip(n in draft.seasons, {
+                                val next = if (n in draft.seasons) draft.seasons - n else (draft.seasons + n).sorted()
+                                draft = draft.copy(seasons = next, whole = false)
+                            }) { Text("$n", fontFamily = MonoFont) }
                         }
                     }
                 }
-                if (t.kind == Kind.TV) {
-                    item {
-                        Pad {
-                            Text("Seasons", style = MaterialTheme.typography.bodyLarge)
-                            Spacer(Modifier.height(8.dp))
-                            // Wikidata's season count when known; otherwise one more than the highest picked, so
-                            // there's always a next one to tap.
-                            val count = maxOf(t.seasons ?: ((draft.seasons.maxOrNull() ?: 0) + 1), draft.seasons.maxOrNull() ?: 0, 1)
-                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Chip(draft.whole, { draft = draft.copy(whole = !draft.whole, seasons = emptyList()) }) { Text("Whole show") }
-                                (1..count).forEach { n ->
-                                    Chip(n in draft.seasons, {
-                                        val next = if (n in draft.seasons) draft.seasons - n else (draft.seasons + n).sorted()
-                                        draft = draft.copy(seasons = next, whole = false)
-                                    }) { Text("$n") }
-                                }
-                            }
-                            Spacer(Modifier.height(12.dp))
-                            SoftField(
-                                draft.episodes, { draft = draft.copy(episodes = it) },
-                                label = { Text("Episodes · optional") },
-                                placeholder = { Text("Ep 1–4, the finale…") },
-                                singleLine = true,
-                                modifier = Modifier.fillMaxWidth(),
-                            )
-                        }
-                    }
-                    item {
-                        SettingSwitch(Icons.Rounded.PlayCircle, "Still watching", null, draft.watching) { on ->
-                            // Turning it off means you just finished: that's today.
-                            draft = if (on) draft.copy(watching = true) else draft.copy(watching = false, day = LocalDate.now().toEpochDay(), precision = Precision.DAY)
-                        }
-                    }
-                }
+                PageField(draft.episodes, { draft = draft.copy(episodes = it) }, "Episodes", "Ep 1–4, the finale…", Modifier.padding(top = 18.dp), singleLine = true)
             }
 
             // Three layers (0.40). Quick: what, when, the score and your voice, about ten seconds. Optional: thoughts,
@@ -426,8 +436,8 @@ fun LogScreen(titleId: String, watchId: String?, finish: Boolean = false, previe
             // Talk about it (0.44): the signature moment, so it looks like one. Above the score since 0.49: talk
             // first, rate after. The mic opens a full-screen
             // recording view; back here, each memo is a waveform chip.
-            Surface(color = MaterialTheme.colorScheme.surfaceContainer, shape = RoundedCornerShape(28.dp), modifier = Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(20.dp).animateContentSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+            Box(Modifier.fillMaxWidth()) {
+                Column(Modifier.fillMaxWidth().animateContentSize(), horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
                         if (draft.memos.isEmpty()) "Talk about it" else "Say more",
                         style = MaterialTheme.typography.headlineSmall.copy(fontFamily = QuoteFont, fontStyle = FontStyle.Italic),
@@ -435,11 +445,7 @@ fun LogScreen(titleId: String, watchId: String?, finish: Boolean = false, previe
                     Spacer(Modifier.height(16.dp))
                     FilledIconButton(
                         onClick = {
-                            when {
-                                recording -> stopRecording()
-                                ContextCompat.checkSelfPermission(ctx, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED -> startRecording()
-                                else -> mic.launch(Manifest.permission.RECORD_AUDIO)
-                            }
+                            if (recording) stopRecording() else talk()
                         },
                         enabled = transcribing == null,
                         modifier = Modifier.size(80.dp),
@@ -495,10 +501,11 @@ fun LogScreen(titleId: String, watchId: String?, finish: Boolean = false, previe
                 // One row open at a time (0.61): a new log opens on the headline, Edit opens on none.
                 var open by remember { mutableStateOf(if (existing == null) axes.first().id else null) }
                 Section(if (axes.size == 1) "Score" else "Scores") {
-                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Group {
-                            axes.filter { it.id in listed }.forEach { a ->
-                                item {
+                    Column {
+                        axes.filter { it.id in listed }.forEachIndexed { k, a ->
+                            if (k > 0) Box(Modifier.fillMaxWidth().padding(horizontal = DIARY_INSET).height(1.dp).background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)))
+                            run {
+                                run {
                                     // Your other films on this same score, built once per score while the screen is open.
                                     val ladder = remember(a.id) { Ladder.of(a.id, Store.watches, Store.titles, except = draft.id) }
                                     ScoreRow(
@@ -524,35 +531,23 @@ fun LogScreen(titleId: String, watchId: String?, finish: Boolean = false, previe
 
             // Optional: all of it can wait, or never come. Thoughts is always a field; the rest are small "+" chips
             // until they hold something (0.61), and an emptied one folds back into its chip when you leave it.
-            Section("If you like") {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    SoftField(
-                        draft.thoughts, { draft = draft.copy(thoughts = it) },
-                        label = { Text("Thoughts") },
-                        placeholder = { Text("Speak above, or type") },
-                        minLines = 4,
-                        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-                        modifier = Modifier.fillMaxWidth(),
+            Column(verticalArrangement = Arrangement.spacedBy(24.dp)) {
+                    PageField(
+                        draft.thoughts, { draft = draft.copy(thoughts = it) }, "Thoughts", "Speak above, or type",
+                        Modifier.focusRequester(thoughtsFocus),
                     )
                     // The reasoning behind the number (0.37, the owner's ask): what earned it, what held it back.
                     if (draft.why.isNotBlank() || OptField.WHY in revealed) {
-                        SoftField(
-                            draft.why, { draft = draft.copy(why = it) },
-                            label = { Text("Why this score") },
-                            placeholder = { Text("What earned it, what held it back") },
-                            minLines = 2,
-                            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-                            modifier = Modifier.fillMaxWidth().optional(OptField.WHY.name, focusNext, { focusNext = null }, { draft.why.isBlank() }) { revealed = revealed - OptField.WHY },
+                        PageField(
+                            draft.why, { draft = draft.copy(why = it) }, "Why this score", "What earned it, what held it back",
+                            Modifier.optional(OptField.WHY.name, focusNext, { focusNext = null }, { draft.why.isBlank() }) { revealed = revealed - OptField.WHY },
                         )
                     }
                     // State of mind (back in 0.93.17, the owner's call): free text, how you were going in.
                     if (draft.mood.isNotBlank() || OptField.MOOD in revealed) {
-                        SoftField(
-                            draft.mood, { draft = draft.copy(mood = it) },
-                            label = { Text("State of mind") },
-                            placeholder = { Text("How you were, going in") },
-                            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-                            modifier = Modifier.fillMaxWidth().optional(OptField.MOOD.name, focusNext, { focusNext = null }, { draft.mood.isBlank() }) { revealed = revealed - OptField.MOOD },
+                        PageField(
+                            draft.mood, { draft = draft.copy(mood = it) }, "State of mind", "How you were, going in",
+                            Modifier.optional(OptField.MOOD.name, focusNext, { focusNext = null }, { draft.mood.isBlank() }) { revealed = revealed - OptField.MOOD },
                         )
                     }
                     // What isn't there yet, as small chips in one row.
@@ -561,14 +556,15 @@ fun LogScreen(titleId: String, watchId: String?, finish: Boolean = false, previe
                         if (draft.mood.isBlank() && OptField.MOOD !in revealed) add(OptField.MOOD)
                     }
                     if (chips.isNotEmpty()) {
-                        FlowRow(Modifier.padding(start = CONTENT_INSET), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             chips.forEach { o ->
-                                AssistChip(
-                                    onClick = { revealed = revealed + o; focusNext = o.name },
-                                    label = { Text(o.chip) },
-                                    shape = CircleShape,
-                                    leadingIcon = { Icon(Icons.Rounded.Add, null, Modifier.size(18.dp)) },
-                                )
+                                Row(
+                                    Modifier.clip(RoundedCornerShape(12.dp)).clickable { revealed = revealed + o; focusNext = o.name }.padding(horizontal = DIARY_INSET, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Icon(Icons.Rounded.Add, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text(o.chip, style = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp, letterSpacing = 0.sp), color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 6.dp))
+                                }
                             }
                         }
                     }
@@ -580,16 +576,15 @@ fun LogScreen(titleId: String, watchId: String?, finish: Boolean = false, previe
                             if (adoptable == 1) "The line you kept goes with this watch." else "The $adoptable lines you kept go with this watch.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(start = 4.dp, top = 2.dp),
+                            modifier = Modifier.padding(start = DIARY_INSET),
                         )
                     }
-                }
             }
 
             // How you watched (0.93.16): two optional one-tap choices, nothing to set up. An older watch shows what its
             // detailed setup reads as; tapping the chosen one again clears it.
             Section("How you watched") {
-                Column(Modifier.padding(start = CONTENT_INSET), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(Modifier.padding(start = DIARY_INSET), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     // Going in: your energy (back in 0.93.17). One tap, optional.
                     OneTap("Energy", Watching.ENERGY, draft.energy.ifBlank { null }, { Opts.label(it) }) { draft = draft.copy(energy = it.orEmpty()) }
                     // Setup (0.93.19): what you watched it on, each implying how immersive it was; then how much of you it got.
@@ -657,7 +652,7 @@ private fun SaveBar(label: String, enabled: Boolean, more: Boolean, onSave: () -
 @Composable
 private fun Section(title: String, content: @Composable () -> Unit) {
     Column {
-        Text(title, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(start = CONTENT_INSET, bottom = 8.dp))
+        Text(title, style = MaterialTheme.typography.titleSmall.copy(fontSize = 15.sp, letterSpacing = 0.sp), color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(start = DIARY_INSET, bottom = 8.dp))
         content()
     }
 }
@@ -701,18 +696,18 @@ private fun ScoreRow(
     }
     Column(Modifier.fillMaxWidth().animateContentSize()) {
         Row(
-            Modifier.fillMaxWidth().clickable(onClick = onToggle).heightIn(min = 56.dp).padding(horizontal = 20.dp),
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable(onClick = onToggle).heightIn(min = 54.dp).padding(horizontal = DIARY_INSET),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
             if (value != null) {
-                Text(Scores.text(value), style = MaterialTheme.typography.titleMedium, color = Accent.text)
+                Text(Scores.text(value), style = MaterialTheme.typography.titleMedium.copy(fontFamily = MonoFont, fontSize = 18.sp, letterSpacing = (-0.3).sp), color = Accent.text)
             } else if (!open) {
                 // Open, the bar under it says so itself (1.0.7: it was there twice).
                 Text("Tap to rate", style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
             }
         }
-        if (open) Column(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 12.dp)) {
+        if (open) Column(Modifier.fillMaxWidth().padding(bottom = 12.dp)) {
             if (value == null) {
                 // Unrated (0.44): an invitation. Tap anywhere along it to rate there (left is 1, right is 10, snapped
                 // to halves); the slider takes over from that point.
@@ -828,13 +823,15 @@ internal fun WhenPage(w: Watch, onDismiss: () -> Unit, onPick: (day: Long, preci
     // between the three.
     Page("When did you watch it?", onBack = onDismiss, serif = true, small = true) { pad ->
         Column(Modifier.fillMaxSize().padding(pad).padding(horizontal = 16.dp).padding(top = 8.dp, bottom = 16.dp)) {
-            QuietSwitch(
+            SwitchBar(
                 Precision.entries.map {
-                    when (it) {
-                        Precision.DAY -> "Date"
-                        Precision.YEAR -> "Year"
-                        Precision.UNKNOWN -> "Don't know"
-                    }
+                    SwitchOption(
+                        when (it) {
+                            Precision.DAY -> "Date"
+                            Precision.YEAR -> "Year"
+                            Precision.UNKNOWN -> "Don't know"
+                        },
+                    )
                 },
                 mode.ordinal,
                 Modifier.padding(bottom = 16.dp),
@@ -1207,40 +1204,60 @@ private fun FadeInText(text: String, color: Color) {
 }
 
 
-/**
- * The film at the top of the log (0.64), styled as the Diary's card slot: the poster blurred and mostly veiled inside
- * the card (its colour, nothing more), the poster, title, and year · director · runtime. The only glow on this screen.
- * [onToday]: a fresh log for tonight (0.62) shows "Today" under it, which opens the date page.
- */
+/** The film at the top of the log, as the Diary's row (1.1.0): the day on the left, the name, then a mark, year and length. */
 @Composable
-private fun FilmCard(t: Title, onToday: (() -> Unit)?) {
-    val scheme = MaterialTheme.colorScheme
-    val container = scheme.surfaceContainer
-    Surface(color = container, contentColor = scheme.onSurface, shape = RoundedCornerShape(28.dp), modifier = Modifier.fillMaxWidth()) {
-        Box {
-            if (t.poster.isNotBlank()) {
-                PosterBackdrop(t, Modifier.matchParentSize(), blur = 24.dp, placeholder = false)
-                Box(Modifier.matchParentSize().background(container.copy(alpha = 0.84f)))
-            }
-            Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                Poster(t, 48.dp, corner = 10.dp, showName = false)
-                Spacer(Modifier.width(16.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(t.name, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    Text(Fmt.meta(t, short = true), style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    if (onToday != null) {
-                        Text(
-                            // The app's quiet link (1.0.7), not an underlined word, with a bigger target; starts at the title's edge.
-                            "Today  ›",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = scheme.onSurface,
-                            modifier = Modifier.offset(x = (-8).dp).clip(RoundedCornerShape(10.dp)).clickable(onClickLabel = "Change the date", onClick = onToday).padding(vertical = 8.dp, horizontal = 8.dp),
-                        )
-                    }
-                }
+private fun FilmHead(t: Title, w: Watch) {
+    val c = MaterialTheme.colorScheme.onSurfaceVariant
+    val rail = fullRail(w)
+    Row(Modifier.fillMaxWidth().padding(start = DIARY_INSET, end = DIARY_INSET, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.padding(end = RAIL_SPACE).width(RAIL), horizontalAlignment = Alignment.CenterHorizontally) { DayMark(rail) }
+        Column(Modifier.weight(1f)) {
+            Text(t.name, style = MaterialTheme.typography.titleMedium.copy(fontSize = 20.sp, lineHeight = 25.sp, letterSpacing = 0.sp, lineBreak = androidx.compose.ui.text.style.LineBreak.Heading), maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Row(Modifier.padding(top = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(if (t.kind == Kind.TV) Icons.Outlined.Tv else Icons.Outlined.Movie, t.kind.label, tint = c, modifier = Modifier.size(14.dp))
+                Text(
+                    listOfNotNull(t.year?.toString(), Fmt.runtime(t.runtime).takeIf { t.kind != Kind.TV }).joinToString(" · "),
+                    style = rowSub().copy(fontFamily = MonoFont, letterSpacing = (-0.2).sp), color = c, maxLines = 1, modifier = Modifier.padding(start = 5.dp),
+                )
             }
         }
     }
+}
+
+/** A word you can press: cream when [on] (ticked, for a [toggle]), muted when off. */
+@Composable
+private fun WordButton(text: String, on: Boolean, toggle: Boolean = false, tick: Boolean = toggle, label: String? = null, onClick: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    Row(
+        Modifier.clip(RoundedCornerShape(12.dp))
+            .then(if (toggle) Modifier.toggleable(on, role = androidx.compose.ui.semantics.Role.Switch) { onClick() } else Modifier.clickable(onClickLabel = label, onClick = onClick))
+            .padding(horizontal = 8.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (tick && on) Icon(Icons.Rounded.Check, null, Modifier.padding(end = 4.dp).size(16.dp))
+        Text(text, style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.5.sp), color = if (on) scheme.onSurface else scheme.onSurfaceVariant)
+    }
+}
+
+/** Your words on the page, no box: the field's name over what you wrote, one thing to tap. */
+@Composable
+private fun PageField(value: String, onValueChange: (String) -> Unit, name: String, hint: String, modifier: Modifier = Modifier, minLines: Int = 1, singleLine: Boolean = false) {
+    val scheme = MaterialTheme.colorScheme
+    val words = MaterialTheme.typography.bodyLarge.copy(fontSize = 16.sp, lineHeight = 24.sp, letterSpacing = 0.sp)
+    androidx.compose.foundation.text.BasicTextField(
+        value, onValueChange,
+        modifier = modifier.fillMaxWidth().padding(horizontal = DIARY_INSET),
+        textStyle = words.copy(color = scheme.onSurface.copy(alpha = 0.9f)),
+        cursorBrush = androidx.compose.ui.graphics.SolidColor(scheme.onSurface),
+        minLines = minLines, singleLine = singleLine,
+        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+        decorationBox = { field ->
+            Column {
+                Text(name, style = MaterialTheme.typography.titleSmall.copy(fontSize = 15.sp, letterSpacing = 0.sp), color = scheme.onSurface, modifier = Modifier.padding(bottom = 6.dp))
+                Box { if (value.isEmpty()) Text(hint, style = words, color = scheme.onSurfaceVariant.copy(alpha = 0.8f)); field() }
+            }
+        },
+    )
 }
 
 /** 1st, 2nd, 3rd, 4th … 11th, 12th, 13th … 21st. */
@@ -1298,8 +1315,9 @@ fun ClosingScreen(watchId: String) {
     val kind = if (t.kind == Kind.TV) "show" else "film"
     val dayLine = remember(watchId) {
         val day = if (w.dated) java.time.format.DateTimeFormatter.ofPattern("EEEE, d MMMM", java.util.Locale.getDefault()).format(w.date) else Fmt.watched(w)
-        // The same count as the Diary's year line, this watch included.
-        val n = w.year?.let { Store.countThisYear(t.kind, it) } ?: 0
+        // The same count as the Diary's year line, this watch included. One you'd already seen that year adds nothing to it.
+        val again = Store.watchesOf(t.id).any { it.id != w.id && !it.watching && it.year == w.year }
+        val n = if (again) 0 else w.year?.let { Store.countThisYear(t.kind, it) } ?: 0
         listOfNotNull(day, if (n > 0) "your ${ordinal(n)} $kind of ${w.year}" else null).joinToString("  ·  ")
     }
     val quote = remember(watchId, t.lines) {

@@ -23,15 +23,20 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ViewList
-import androidx.compose.material.icons.rounded.GridOn
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.Mic
+import androidx.compose.material.icons.outlined.Movie
+import androidx.compose.material.icons.outlined.Tv
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.foundation.border
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.material.icons.rounded.AutoStories
 import androidx.compose.material.icons.rounded.CloudDownload
 import androidx.compose.material.icons.rounded.CloudOff
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.SystemUpdate
-import androidx.compose.material.icons.rounded.Tv
-import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -42,7 +47,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -52,12 +56,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
@@ -67,26 +71,11 @@ import java.util.Locale
 /** Diary order: by when you watched (months), or by your verdict and headline score (a ranking). Names are saved. */
 enum class DiarySort(val label: String, val short: String) { DATE("Date watched", "Date"), RATING("Rating", "Rating") }
 
-/**
- * Diary layouts (two since 0.41, the owner's rule: at most two views per screen): a dense list like a paper diary,
- * or a wall of posters. You remember what you watched, so text is the default. Names are saved in prefs: never
- * rename one; a saved COMPACT (0.41–0.81) reads as List.
- */
-enum class DiaryView(val label: String, val icon: ImageVector) {
-    // 0.82: List replaced Compact (a wall of identical slabs once a month filled up). A saved "COMPACT" reads as List.
-    LIST("List", Icons.AutoMirrored.Rounded.ViewList),
-    // 0.93: posters only, three across, tiny gaps. 0.93.5: it replaced Posters (the owner's call); a saved
-    // "POSTERS" reads as Gallery.
-    GALLERY("Gallery", Icons.Rounded.GridOn),
-}
-
-/** The Diary's search and filters (kept while the app is open), order and layout (kept across launches). */
+/** The Diary's search and filters (kept while the app is open) and its order (kept across launches). One view. */
 object DiaryPrefs {
     var query by mutableStateOf("")
     var picks by mutableStateOf<Picks>(emptyMap())
     var sort by mutableStateOf(DiarySort.DATE)
-        private set
-    var view by mutableStateOf(DiaryView.LIST)
         private set
     private var loaded = false
 
@@ -95,19 +84,18 @@ object DiaryPrefs {
         loaded = true
         val p = ctx.getSharedPreferences("diary", Context.MODE_PRIVATE)
         sort = DiarySort.entries.firstOrNull { it.name == p.getString("sort", null) } ?: DiarySort.DATE
-        val saved = p.getString("view", null).let { if (it == "POSTERS") "GALLERY" else it }
-        view = DiaryView.entries.firstOrNull { it.name == saved } ?: DiaryView.LIST
+        // The views went in 1.1.0: the Diary is one list, and yours, so without posters.
+        p.edit().remove("view").apply()
     }
 
-    fun set(ctx: Context, sort: DiarySort = this.sort, view: DiaryView = this.view) {
+    fun set(ctx: Context, sort: DiarySort) {
         loaded = true
         this.sort = sort
-        this.view = view
-        ctx.getSharedPreferences("diary", Context.MODE_PRIVATE).edit().putString("sort", sort.name).putString("view", view.name).apply()
+        ctx.getSharedPreferences("diary", Context.MODE_PRIVATE).edit().putString("sort", sort.name).apply()
     }
 
     /** For screenshots and tests. */
-    internal fun reset() { query = ""; picks = emptyMap(); sort = DiarySort.DATE; view = DiaryView.LIST; loaded = true }
+    internal fun reset() { query = ""; picks = emptyMap(); sort = DiarySort.DATE; loaded = true }
 }
 
 /** What a watch can be filtered by, worked out once per change to the diary. */
@@ -132,23 +120,23 @@ fun DiaryScreen(onLog: () -> Unit, onPast: () -> Unit) {
     val ctx = LocalContext.current
     remember { DiaryPrefs.load(ctx) }
     val sort = DiaryPrefs.sort
-    val view = DiaryPrefs.view
     val (diary, shown) = rememberDiarySearch()
     val searching = DiaryPrefs.query.isNotBlank()
     val headline = Store.settings.headline
     // The Diary is what you finished (0.76): shows in progress live in Watchlist → Shows (0.80).
     val done = shown.filter { !it.watching }
-    // Posters by date group by year (0.90: one poster a month made a staircase of empty rows); the List keeps months.
-    val groups = remember(done, sort, headline, view) {
+    val groups = remember(done, sort, headline) {
         when {
             sort != DiarySort.DATE -> groupByRating(done, headline?.id)
             else -> groupDiary(done)
         }
     }
 
-    // The search bar moves with the list and the button folds to its icon while it's gone, as in Gmail (0.73).
+    // The header leaves as you scroll down and the button folds to its icon; a fast scroll up brings both back (1.1.0).
     val fab = rememberQuickBarState()
-    DiaryBody(onLog, onPast, diary, done, searching, sort, view, groups, fab)
+    // In the whole diary, so a search shows each one's real place.
+    val ranks = remember(diary, sort, headline) { if (sort == DiarySort.DATE) emptyMap() else ratingRanks(diary, headline?.id) }
+    DiaryBody(onLog, onPast, diary, done, searching, sort, groups, ranks, fab)
 }
 
 /** What the Diary shows: the whole diary, and what passes the search. */
@@ -156,7 +144,7 @@ internal data class DiaryShown(val diary: List<Watch>, val shown: List<Watch>)
 
 /**
  * The Diary's search. Filters left the Diary in 0.25 (browsing by genre and length is Explore's job): the Diary is
- * search, sort and view, nothing more. Filters saved by older versions are ignored, never applied unseen.
+ * search and sort, nothing more. Filters saved by older versions are ignored, never applied unseen.
  */
 @Composable
 internal fun rememberDiarySearch(): DiaryShown {
@@ -180,14 +168,13 @@ internal fun rememberDiarySearch(): DiaryShown {
     return DiaryShown(diary, shown)
 }
 
-/** The Diary's sort and view, in the menu at the end of its search bar. */
+/** The Diary's sort, in the menu at the end of its search bar. */
 @Composable
 internal fun ColumnScope.DiaryOptions(close: () -> Unit) {
     val ctx = LocalContext.current
     OptionsPanel(
         // 0.94.7, the owner: a choice closes the menu.
         DiarySort.entries.map { it.label }, DiaryPrefs.sort.ordinal, { DiaryPrefs.set(ctx, sort = DiarySort.entries[it]); close() },
-        DiaryView.entries.map { it.icon to it.label }, DiaryPrefs.view.ordinal, { DiaryPrefs.set(ctx, view = DiaryView.entries[it]); close() },
     )
 }
 
@@ -199,8 +186,8 @@ private fun DiaryBody(
     shown: List<Watch>,
     searching: Boolean,
     sort: DiarySort,
-    view: DiaryView,
     groups: List<Pair<String, List<Watch>>>,
+    ranks: Map<String, Int>,
     fab: QuickBarState,
 ) {
     val nav = LocalNav.current
@@ -209,23 +196,32 @@ private fun DiaryBody(
     // of the title bar so it scrolls away); it opens the year.
     val films = Store.countThisYear(Kind.MOVIE, year)
     val shows = Store.countThisYear(Kind.TV, year) // shows as shows (0.81), as the year line says
-    Box(Modifier.fillMaxSize().nestedScroll(fab.connection)) {
+    Box(Modifier.fillMaxSize()) {
         val selecting = Select.on(SELECT_DIARY)
-        Page("Diary", serif = true, actions = { TabMenu(onPast, onSelect = if (diary.isEmpty()) null else ({ Select.start(SELECT_DIARY) })) }) { pad ->
+        androidx.compose.runtime.SideEffect { fab.searching = searching }
+        val titles = remember(diary) { diary.mapTo(HashSet()) { it.titleId }.size }
+        Page("Diary", serif = true, header = fab, search = if (diary.isEmpty()) null else ({
+            SearchField(
+                DiaryPrefs.query, { DiaryPrefs.query = it }, "Search $titles " + if (titles == 1) "title" else "titles",
+                options = { close -> DiaryOptions(close) },
+                optionsLabel = sort.short,
+            )
+        }), actions = {
+            TabMenu(onPast = onPast, lines = true, onSelect = if (diary.isEmpty()) null else ({ Select.start(SELECT_DIARY) })) }) { pad ->
             Box(Modifier.fillMaxSize().padding(pad)) {
                 val list = rememberKeptListState("diary")
-                // Posters a screen ahead (0.81), at the grid's size: three across (0.90), 16 dp margins.
-                if (view != DiaryView.LIST) {
-                    val ahead = remember(groups) { groups.flatMap { it.second }.mapNotNull { Store.title(it.titleId) } }
-                    PrefetchPosters(list, ahead, galleryCellWidth())
-                }
+                androidx.compose.runtime.SideEffect { fab.list = list }
+                val under = headerHeight()
                 val marks = remember { MarksRef() }
-                ListManners(list, "${sort.name}/${view.name}", DiaryPrefs.query) { DiaryPrefs.query = "" }
+                // Of the whole diary, not of what a search found: a film doesn't become the month's best by being looked up.
+                val headline = Store.settings.headline?.id
+                val bests = remember(diary, headline) { monthBest(diary, headline) }
+                ListManners(list, fab, "diary", sort.name, DiaryPrefs.query) { DiaryPrefs.query = "" }
                 LazyColumn(
                     Modifier.fillMaxSize(),
                     state = list,
                     // The count at the end is the bottom room when it shows (0.93.2, [EndCount]).
-                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = if (diary.isEmpty() || searching || shown.isEmpty()) LIST_END else 0.dp, top = if (diary.isEmpty()) 0.dp else QuickBarSpace),
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = if (diary.isEmpty() || searching || shown.isEmpty()) LIST_END else 0.dp, top = under + if (diary.isEmpty()) 0.dp else QuickBarSpace),
                 ) {
                     val ix = Indexer(this)
                     marks.marks = ix.marks
@@ -249,19 +245,17 @@ private fun DiaryBody(
                         }
                         return@LazyColumn
                     }
-                    // The Gallery is a wall (0.93.1, the owner's ask): no year line or card slot interrupting it; they
-                    // belong to reading the diary, in List and Posters.
-                    if (!searching && view != DiaryView.GALLERY) {
+                    if (!searching) {
                         yearLine(films, shows, year)?.let { line ->
                             ix.item("year") {
                                 Text(
                                     "$line  ›",
                                     style = SubtextStyle,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    // The text starts at CONTENT_INSET (0.77); its tap target reaches 8 dp either side.
+                                    // The text starts where the posters do; its tap target reaches 8 dp either side.
                                     // 0.94.28: 16 dp from the search field to the text and from the text to the card or first
                                     // heading (8 above it here, 4 below + the card's 12 or the heading's 12), as the Watchlist's line.
-                                    modifier = Modifier.padding(start = CONTENT_INSET - 8.dp).clip(RoundedCornerShape(12.dp)).clickable { nav.open(Route.YearPage(year)) }
+                                    modifier = Modifier.clip(RoundedCornerShape(12.dp)).clickable { InsightPrefs.year = year; nav.open(Route.RewindDetail("year")) }
                                         .padding(start = 8.dp, end = 8.dp, top = 8.dp, bottom = 4.dp),
                                 )
                             }
@@ -271,56 +265,29 @@ private fun DiaryBody(
                         // 16, as search bar → year line → card.
                         ix.item("spotlight") { SpotlightCard(Modifier.padding(top = 12.dp, bottom = 4.dp)) }
                     }
-                    if (searching) ix.item("result") { ResultLine(shown.size, diary.size, if (diary.size == 1) "watch" else "watches") }
+                    if (searching) ix.item("result") { ResultLine(shown.size, diary.size, if (diary.size == 1) "watch" else "watches", DIARY_INSET) }
                     if (shown.isEmpty()) return@LazyColumn
                     // Spacing at the top (0.94.28): search field → year line → card or first heading 16 dp, edge to the text's line box
                     // (the year line pads 8 above, 4 below; the card 12 above, 4 below; the first heading 12 above), so card → first
                     // heading is 16 too (0.94.30, the owner; was 12). 20 above a heading after rows.
                     var first = !searching
-                    fun group(label: String, mark: String, ws: List<Watch>, byDate: Boolean = true) {
-                        if (diaryGroup(ix, label, mark, ws, view, byDate, first)) first = false
+                    // By rating the headings are the ranking: no month, no month's best.
+                    val best = if (sort == DiarySort.DATE) bests else emptySet()
+                    fun group(label: String, mark: String, ws: List<Watch>) {
+                        if (diaryGroup(ix, label, mark, ws, best, first, byDate = sort == DiarySort.DATE, ranks = ranks)) first = false
                     }
                     // In-progress shows live in Watchlist → Shows (0.80): the Diary is only what you finished.
-                    if (view == DiaryView.GALLERY) {
-                        // The Gallery (0.93): every poster in the sort's order, one grid, no headings or captions.
-                        // The scrollbar's bubble still names the month or band.
-                        val rows = groups.flatMap { (label, ws) -> ws.mapNotNull { w -> Store.title(w.titleId)?.let { Triple(it, w, if (sort == DiarySort.DATE) shortMark(label, ws) else label) } } }
-                        if (rows.isNotEmpty()) {
-                            // 16 dp under the search bar (its own 8 dp margin + 8), as the Watchlist's wall sits under
-                            // its pill (0.93.2): the controls together, the posters a step apart.
-                            ix.item("galleryTop") { Spacer(Modifier.height(8.dp)) }
-                            ix.grid(rows, 3, { "g:" + it.second.id }, gap = GALLERY_GAP, mark = { it.third }) { (t, w), m ->
-                                val nav = LocalNav.current
-                                val selected = Select.state(SELECT_DIARY, "d:" + w.id)
-                                GalleryTile(t, m, key = "d:" + w.id, peek = { diaryPeek(nav, t, w) }, selected = selected) {
-                                    if (selected != null) Select.toggle("d:" + w.id) else nav.open(Route.TitlePage(t.id))
-                                }
-                            }
-                        }
-                    } else if (sort == DiarySort.DATE) {
+                    if (sort == DiarySort.DATE) {
                         groups.forEach { (label, ws) -> group(label, shortMark(label, ws), ws) }
                     } else {
-
-                        groups.forEach { (label, ws) -> group(label, label, ws, byDate = false) }
+                        (if (searching) groups else bestFirst(groups, ranks)).forEach { (label, ws) -> group(label, ratingMark(ws.first(), headline), ws) }
                     }
                     if (!searching) ix.item("end") {
                         val distinct = remember(shown) { shown.mapNotNull { Store.title(it.titleId) }.distinctBy { it.id } }
-                        EndCount(distinct.count { it.kind == Kind.MOVIE }, distinct.count { it.kind == Kind.TV }, if (view == DiaryView.LIST) CONTENT_INSET else GRID_INSET)
+                        EndCount(distinct.count { it.kind == Kind.MOVIE }, distinct.count { it.kind == Kind.TV }, DIARY_INSET)
                     }
                 }
-                FastScroller(list, { marks.marks.at(it) }, clearTop = QuickBarSpace)
-                // The search bar rides over the list, moving with it 1:1 (0.73; 0.42 slid it in and out on a trigger).
-                if (diary.isNotEmpty()) {
-                    val atTop by remember { derivedStateOf { !list.canScrollBackward } }
-                    QuickReturnBar(fab, pinned = atTop || searching) {
-                        val titles = remember(diary) { diary.mapTo(HashSet()) { it.titleId }.size }
-                        SearchField(
-                            DiaryPrefs.query, { DiaryPrefs.query = it }, "Search $titles " + if (titles == 1) "title" else "titles",
-                            options = { close -> DiaryOptions(close) },
-                            optionsLabel = sort.short,
-                        )
-                    }
-                }
+                FastScroller(list, { marks.marks.at(it) }, clearTop = under + QuickBarSpace)
             }
         }
         if (diary.isNotEmpty() && !selecting) {
@@ -354,7 +321,7 @@ private fun androidx.compose.foundation.layout.BoxScope.DiarySelection(selecting
         selecting,
         ids.size,
         listOfNotNull(
-            SelectAction("Delete", Icons.Rounded.Delete, destructive = true) { confirm = true }.takeIf { ids.isNotEmpty() },
+            SelectAction("Delete", Icons.Rounded.Delete) { confirm = true }.takeIf { ids.isNotEmpty() },
         ),
         onClose = { Select.end() },
     )
@@ -385,24 +352,51 @@ private fun shortMark(label: String, ws: List<Watch>): String {
     return w.date.month.getDisplayName(TextStyle.SHORT, Locale.getDefault()) + " " + w.date.year
 }
 
+/** How many of your best have a larger name by rating: always this few, however long the diary, once there are over twice as many. */
+private const val TOP = 5
+
+/** By rating, each rated watch's place, best first; equal scores newest first, as in the list. */
+internal fun ratingRanks(diary: List<Watch>, headline: String?): Map<String, Int> =
+    groupByRating(diary.filter { !it.watching && headline != null && it.scores[headline] != null }, headline)
+        .flatMap { it.second }.withIndex().associate { (i, w) -> w.id to i + 1 }
+
+/** By rating, your best [TOP] under a heading of their own, out of their bands, once there are over twice as many. */
+internal fun bestFirst(groups: List<Pair<String, List<Watch>>>, ranks: Map<String, Int>): List<Pair<String, List<Watch>>> {
+    if (ranks.size <= TOP * 2) return groups
+    fun best(w: Watch) = (ranks[w.id] ?: Int.MAX_VALUE) <= TOP
+    return listOf(BEST to groups.flatMap { it.second }.filter(::best)) +
+        groups.map { (label, ws) -> label to ws.filterNot(::best) }.filter { it.second.isNotEmpty() }
+}
+
+private const val BEST = "Your best five"
+
+/** The scrollbar's bubble by rating: the score you're at, "7.4". */
+private fun ratingMark(w: Watch, headline: String?): String = headline?.let { w.scores[it] }?.let(Scores::text) ?: Band.NONE.label
+
 /**
- * One heading's worth of the diary, in the chosen layout: the heading stays at the top while its rows scroll under
- * it. Rows are the familiar tonal group (big corners at the ends, small between), one list item each so a month of
+ * One heading's worth of the diary. Rows sit on the page, no cards (1.1.0), one list item each so a month of
  * fifty watches scrolls as smoothly as one of five.
  */
 private fun diaryGroup(
-    ix: Indexer, label: String, mark: String, list: List<Watch>, view: DiaryView, byDate: Boolean = true, first: Boolean = false,
+    ix: Indexer, label: String, mark: String, list: List<Watch>, best: Set<String>, first: Boolean = false,
+    byDate: Boolean = true,
+    /** By rating: each watch's place in the whole diary ([ratingRanks]). */
+    ranks: Map<String, Int> = emptyMap(),
 ): Boolean {
     val rows = list.mapNotNull { w -> Store.title(w.titleId)?.let { it to w } }
     if (rows.isEmpty()) return false
-    // List headings start at CONTENT_INSET, in line with the dates (0.77). (The Gallery has no headings.)
-    ix.header("h:$label", mark) { GroupHeading(label, top = if (first) 12.dp else 20.dp, start = CONTENT_INSET) }
+    ix.header("h:$label", mark) { GroupHeading(label, top = if (first) 14.dp else 28.dp, start = DIARY_INSET) }
+    val headline = Store.settings.headline?.id
     rows.forEachIndexed { i, (t, w) ->
+        if (!byDate && i > 0) ratingMark(w, headline).let { if (it != ratingMark(rows[i - 1].second, headline)) ix.mark(it) }
         ix.item("$label:" + w.id) {
             val nav = LocalNav.current
-            Box(Modifier.padding(bottom = if (i == rows.lastIndex) 0.dp else ListGap)) {
-                ListRow(t, w, byDate, groupShape(i, rows.size)) { nav.open(Route.TitlePage(t.id)) }
-            }
+            // Two watches on one day share its number: the line runs on past the second.
+            val again = byDate && i > 0 && w.dated && rows[i - 1].second.let { it.dated && it.day == w.day }
+            // The line is time, so by rating there is none, and no date: the day's place holds the film's rank.
+            val rank = ranks[w.id]
+            val rail = if (byDate) Rail(railDay(w), again, up = i > 0, down = i < rows.lastIndex) else Rail(rank?.toString(), again = false, up = false, down = false, top = rank != null && rank <= TOP && ranks.size > TOP * 2)
+            ListRow(t, w, rail, w.id in best) { nav.open(Route.Entry(w.id)) }
         }
     }
     return true
@@ -410,123 +404,188 @@ private fun diaryGroup(
 
 /** A group's heading, as on every Group in the family, on the page colour so rows pass cleanly under it. */
 @androidx.compose.runtime.Composable
-private fun GroupHeading(label: String, top: Dp = 20.dp, start: Dp = 16.dp) {
-    Box(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).padding(start = start, top = top, bottom = 8.dp)) {
-        Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+internal fun GroupHeading(label: String, top: Dp, start: Dp) {
+    Box(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).padding(start = start, end = start, top = top, bottom = 6.dp)) {
+        Text(label, style = MaterialTheme.typography.titleLarge.copy(fontFamily = MonoFont, fontSize = 18.sp, lineHeight = 26.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium, letterSpacing = (-0.4).sp), color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
     }
 }
 
-/** The headline score, unnamed: "7.1" (empty when unrated). */
-@Composable
-private fun scoreLine(w: Watch): String = Store.settings.headlineOf(w)?.let(Scores::text).orEmpty()
+/** The room above and below a row, and its ends' distance from the 16 dp page margin: 24 dp from the screen's edge (the
+ *  owner: flush with the title was "just not enough"), with touch and selection reaching into those 8 dp. */
+private val DIARY_PAD = 12.dp
+internal val DIARY_INSET = 8.dp
+internal val DIARY_SHAPE = RoundedCornerShape(16.dp)
+/** The timeline's width, and the gap its line leaves around a day; then the space before the name. */
+internal val RAIL = 30.dp
+internal val RAIL_SPACE = 14.dp
+private val RAIL_GAP = 14.dp
 
-/** The score slot on the right of a Diary List row: fixed, so every score ends in the same place. */
-private val SCORE_SLOT = 44.dp
+/** A row's place on the timeline: its day, whether the row over it already says that day
+ *  ([again]: then this one doesn't), and if the line goes on either way. By rating, its rank and no line; the first few
+ *  ([top]) have a larger name. Off the Diary, where no heading says the month, [month] and [year] go under the day. */
+internal data class Rail(val day: String?, val again: Boolean, val up: Boolean, val down: Boolean, val top: Boolean = false, val month: String? = null, val year: String? = null)
+
+/** A day that says its month too, and its year once that's past: for a Diary row on another page. */
+internal fun fullRail(w: Watch, up: Boolean = false, down: Boolean = false, today: LocalDate = LocalDate.now()): Rail = when {
+    w.dated -> Rail(railDay(w), false, up, down, month = w.date.month.getDisplayName(TextStyle.SHORT, Locale.getDefault()).take(3), year = "${w.date.year}".takeIf { w.date.year != today.year })
+    w.precision == Precision.YEAR -> Rail(null, false, up, down, year = "${w.date.year}")
+    else -> Rail(null, false, up, down)
+}
+
+/** What one watch is called on its own film's or show's page: "First watch", "Rewatch"; "Season 1", "Watching S2", "Whole show". */
+internal fun watchName(t: Title, w: Watch, rewatch: Boolean): String {
+    if (t.kind != Kind.TV) return if (rewatch) "Rewatch" else "First watch"
+    val part = Shows.part(w, t)
+    val said = if (w.seasons.size == 1 && part.isNotBlank()) "Season ${w.seasons[0]}" else part.ifBlank { "Whole show" }
+    return if (w.watching) (if (w.stoppedAt != null) "Stopped" else "Watching") + part.ifBlank { null }?.let { " $it" }.orEmpty() else said + if (rewatch) " ↺" else ""
+}
+
+/** What the timeline says for a watch: its day, under the month's heading. Nothing when the day isn't known. */
+internal fun railDay(w: Watch): String? = if (w.dated) w.date.dayOfMonth.toString() else null
 
 /**
- * The Diary's List row (0.82; 0.83: as clean as the Watchlist's, the same [PosterRow]): poster, the title over a short
- * muted line, the score on the right. The line is only the day the month heading doesn't already say ("Fri 11");
- * sorted by rating (no month headings) the full date, "11 Dec 2026" ([whenOf]). A show's TV mark and " · S3" sit
- * inline after the title. No director, runtime or review text: they're on the title page.
+ * The Diary's row, its only one (1.1.0, the owner's pick): the day on a thin timeline, the name, and under it a small film
+ * or TV mark, the release year and what you said ([SaidLine]); your score in a quiet pill at the end, nothing when
+ * unrated. No cards, no posters (the Watchlist is the posters). Names in the sans, dates, counts and scores in [MonoFont].
  */
 @androidx.compose.runtime.Composable
-private fun ListRow(t: Title, w: Watch, byDate: Boolean, shape: androidx.compose.ui.graphics.Shape, onClick: () -> Unit) {
-    // Long-press lifts the row in place and opens the window (0.93.11), as in the Gallery.
+private fun ListRow(t: Title, w: Watch, rail: Rail, best: Boolean, onClick: () -> Unit) {
+    // Long-press leaves the row as it is, dims the rest and puts the actions under it ([PeekAnchor.ROW]).
     val nav = LocalNav.current
     val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
     val anchor = rememberLiftAnchor()
     val key = "d:" + w.id
     val lifted = nav.isLifted(key)
-    val corners = rememberCorners(shape)
+    val corners = rememberCorners(DIARY_SHAPE)
+    val page = MaterialTheme.colorScheme.surface
     // 0.94.37: while selecting, a tap ticks the row; long-press still lifts it, as ever.
     val selected = Select.state(SELECT_DIARY, "d:" + w.id)
     val tap = if (selected != null) ({ Select.toggle("d:" + w.id) }) else onClick
-    // 0.94.1: the action pill instead of the window, the row lifted on a lighter surface; the press drags onto it.
-    ListRowContent(t, w, byDate, shape, tap, Modifier.liftAnchor(anchor, lifted).liftDrag(nav, key, anchor), onLongClick = {
-        nav.lift(haptics, PeekSpec(key, t, anchor.rect, LiftShape(corners, ROW_LIFT_CORNERS), 1.03f, diaryPeek(nav, t, w), onClick, PeekAnchor.PILL) { open ->
-            // Square: the layer clips the copy to the animated corners; lighter, lit from the poster's side ([LiftedRow]).
-            LiftedRow(t) { color, tint ->
-                ListRowContent(t, w, byDate, androidx.compose.ui.graphics.RectangleShape, open, Modifier, null, color = color, tint = tint)
-            }
+    ListRowContent(t, w, rail, DIARY_SHAPE, best, tap, Modifier.liftAnchor(anchor, lifted).liftDrag(nav, key, anchor), onLongClick = {
+        nav.lift(haptics, PeekSpec(key, t, anchor.rect, LiftShape(corners, corners), 1f, diaryPeek(nav, t, w), onClick, PeekAnchor.ROW, start = DIARY_INSET + RAIL + RAIL_SPACE) { open ->
+            // The same row, drawn over the dim; only the line to its neighbours fades with them.
+            val l = LocalLiftProgress.current
+            ListRowContent(t, w, rail, androidx.compose.ui.graphics.RectangleShape, best, open, Modifier, null, color = dimmedPage(page, l), selected = selected, line = 1f - l)
         })
     }, selected = selected)
 }
 
 @androidx.compose.runtime.Composable
-private fun ListRowContent(t: Title, w: Watch, byDate: Boolean, shape: androidx.compose.ui.graphics.Shape, onClick: () -> Unit, modifier: Modifier, onLongClick: (() -> Unit)?, color: androidx.compose.ui.graphics.Color? = null, tint: androidx.compose.ui.graphics.Color? = null, selected: Boolean? = null) {
-    val v = scoreLine(w)
-    val part = if (t.kind == Kind.TV) Shows.part(w, t).ifBlank { null } else null
-    // Poster · title + the day · score (0.89: the day back, muted; no review text): "Fri 11" under its month
-    // heading, "11 Dec 2026" when sorted by rating. With no date to say, the title sits centred on the poster.
-    val day = whenOf(w, byDate)
-    PosterRow(
-        t, shape, onClick, onLongClick = onLongClick,
-        modifier = modifier,
-        color = color,
-        tint = tint,
-        selected = selected,
-        title = t.name + if (w.id in Store.rewatchIds()) " ↺" else "",
-        titleLines = 1,
-        line = day?.let { d -> { Text(d, style = rowSub(), color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis) } },
-        titleSuffix = if (t.kind == Kind.TV) ({
-            // A show: the TV mark inline after the title, and "· S3" muted for part of it.
-            val muted = MaterialTheme.colorScheme.onSurfaceVariant
-            Spacer(Modifier.width(6.dp))
-            Icon(Icons.Rounded.Tv, "Show", tint = muted, modifier = Modifier.size(14.dp))
-            if (part != null) Text(" · $part", style = MaterialTheme.typography.titleMedium, color = muted, maxLines = 1, softWrap = false)
-        }) else null,
-        trailing = {
-            // A fixed slot, kept even when unrated, so every pill ends in the same place (0.85: the coral pill).
-            Box(Modifier.width(SCORE_SLOT), contentAlignment = Alignment.CenterEnd) { if (v.isNotBlank()) ScorePill(v) }
-        },
-    )
-}
-
-/**
- * The Diary's long-press window (0.93.11): the name (part of a show with it), year · director · runtime, your score
- * and when you watched it, then Story · Edit · Delete (0.94.41; Log again until then).
- */
-private fun diaryPeek(nav: Nav, t: Title, w: Watch): PeekContent {
-    val part = if (t.kind == Kind.TV) Shows.part(w, t).ifBlank { null } else null
-    val v = Store.settings.headlineOf(w)?.let(Scores::text).orEmpty()
-    val date = heroDate(w)
-    val again = w.id in Store.rewatchIds()
-    val yours: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {
-        if (v.isNotBlank()) ScorePill(v)
-        if (v.isNotBlank() && date != null) Spacer(Modifier.width(10.dp))
-        if (date != null) PeekMuted((if (again) "Rewatched " else "Watched ") + date)
+internal fun ListRowContent(t: Title, w: Watch, rail: Rail, shape: androidx.compose.ui.graphics.Shape, best: Boolean, onClick: () -> Unit, modifier: Modifier, onLongClick: (() -> Unit)?, color: androidx.compose.ui.graphics.Color? = null, selected: Boolean? = null, /** How much of the timeline's line shows. */ line: Float = 1f, /** On its own title's page: which watch it was, not the film again. */ own: Boolean = false) {
+    val part = if (t.kind == Kind.TV && !own) Shows.part(w, t).ifBlank { null } else null
+    val scheme = MaterialTheme.colorScheme
+    val hair = scheme.onSurface.copy(alpha = 0.14f * line)
+    val medium = androidx.compose.ui.text.font.FontWeight.Medium
+    Pill(
+        onClick, modifier, shape, onLongClick,
+        color = selectedRow(selected) ?: color ?: scheme.surface,
+        padding = androidx.compose.foundation.layout.PaddingValues(0.dp),
+    ) {
+        androidx.compose.foundation.layout.Row(
+            Modifier.fillMaxWidth()
+                // The timeline, from row to row: the full height, but for a gap around the day.
+                .drawBehind {
+                    val x = (DIARY_INSET + RAIL / 2).toPx()
+                    val gap = if ((rail.day == null && rail.year == null || rail.again) && selected == null) 0f else (RAIL_GAP + (if (rail.month != null) 6.dp else 0.dp) + (if (rail.month != null && rail.year != null) 6.dp else 0.dp)).toPx()
+                    val mid = size.height / 2f
+                    if (rail.up) drawLine(hair, androidx.compose.ui.geometry.Offset(x, 0f), androidx.compose.ui.geometry.Offset(x, mid - gap), 1.dp.toPx())
+                    if (rail.down) drawLine(hair, androidx.compose.ui.geometry.Offset(x, mid + gap), androidx.compose.ui.geometry.Offset(x, size.height), 1.dp.toPx())
+                }
+                .padding(horizontal = DIARY_INSET, vertical = DIARY_PAD),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.padding(end = RAIL_SPACE).width(RAIL), horizontalAlignment = Alignment.CenterHorizontally) {
+                if (selected != null) {
+                    // While selecting, a tick or an empty ring takes the day's place.
+                    Box(
+                        Modifier.size(22.dp).then(if (selected) Modifier.background(Accent.fill, CircleShape) else Modifier.border(1.5.dp, scheme.onSurfaceVariant, CircleShape)),
+                        contentAlignment = Alignment.Center,
+                    ) { if (selected) Icon(Icons.Rounded.Check, "Selected", tint = Accent.onFill, modifier = Modifier.size(15.dp)) }
+                } else if (!rail.again) {
+                    DayMark(rail)
+                }
+            }
+            Column(Modifier.weight(1f)) {
+                Text(
+                    androidx.compose.ui.text.buildAnnotatedString {
+                        append(if (own) watchName(t, w, w.id in Store.rewatchIds()) else t.name + if (w.id in Store.rewatchIds()) " ↺" else "")
+                        // Part of a show: "S2", muted, on the name's last line (no-break spaces).
+                        if (part != null) {
+                            pushStyle(androidx.compose.ui.text.SpanStyle(color = scheme.onSurfaceVariant, fontSize = 14.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Normal))
+                            append("\u00A0\u00A0$part")
+                            pop()
+                        }
+                    },
+                    // A long name takes a second line: its end is often the part that tells it apart, as in Harry Potter.
+                    // Broken evenly, "Harry Potter and the / Prisoner of Azkaban", not with one word left over.
+                    style = MaterialTheme.typography.titleMedium.copy(fontSize = if (rail.top) 20.sp else 16.sp, lineHeight = if (rail.top) 25.sp else 21.sp, fontWeight = medium, letterSpacing = 0.sp, lineBreak = androidx.compose.ui.text.style.LineBreak.Heading),
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                SaidLine(t, w, own)
+            }
+            Store.settings.headlineOf(w)?.let { s ->
+                Spacer(Modifier.width(8.dp))
+                ScorePill(Scores.text(s), tenths = s, best = best, quiet = true)
+            }
+        }
     }
-    return PeekContent(
-        name = t.name + (part?.let { " · $it" } ?: ""),
-        meta = peekMeta(t),
-        yours = if (v.isBlank() && date == null) null else yours,
-        rowLine = peekRowLine(t),
-        actions = listOf(
-            PeekAction("Story", Icons.Rounded.Share, opens = true) { nav.open(Route.Story(w.id)) },
-            PeekAction("Edit", Icons.Rounded.Edit, opens = true) { nav.open(Route.Log(t.id, w.id)) },
-            // 0.94.41, the owner: Delete in place of Log again (which didn't fit the Gallery window; a rewatch is
-            // logged from the title page). Into the bin, with Undo.
-            PeekAction("Delete", Icons.Rounded.Delete, PeekStyle.DESTRUCTIVE, collapses = true) {
-                Store.binWatches(listOf(w.id))
-                nav.undo("Moved to the bin") { Store.restoreWatch(w.id) }
-            },
-        ),
-    )
 }
 
-private val DAY_IN_MONTH = java.time.format.DateTimeFormatter.ofPattern("EEE d", Locale.getDefault())
-private val FULL_DATE = java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy", Locale.getDefault())
+/** A day on the timeline, in [MonoFont]: the number, then its month and year where nothing above says them. */
+@Composable
+internal fun DayMark(rail: Rail) {
+    val scheme = MaterialTheme.colorScheme
+    val digits = rowSub().copy(fontFamily = MonoFont, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium, letterSpacing = (-0.2).sp)
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        rail.day?.let { Text(it, style = digits.copy(fontSize = if (it.length > 3) 12.sp else 15.sp), color = scheme.onSurface.copy(alpha = 0.8f), maxLines = 1, softWrap = false) }
+        listOfNotNull(rail.month, rail.year).forEach {
+            Text(it, style = digits.copy(fontSize = 11.sp, lineHeight = 13.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Normal), color = scheme.onSurfaceVariant, maxLines = 1, softWrap = false)
+        }
+    }
+}
 
 /**
- * When, for a Diary row (0.89): the day the month heading doesn't say ("Fri 11") when sorted by
- * date; the full date ("11 Dec 2026") when sorted by rating, or the year when that's all that's known. Null for an
- * unknown date (and for a year-only one under its "Sometime in 2019" heading).
+ * A row's quiet line: a film or TV mark (always one of the two, so neither reads as the usual kind), the release year,
+ * then a mic and how many voice notes, or a pen when you only typed. Read out in words ([saidLine]).
  */
-internal fun whenOf(w: Watch, byDate: Boolean): String? = when {
-    w.dated -> (if (byDate) DAY_IN_MONTH else FULL_DATE).format(w.date)
-    !byDate && w.precision == Precision.YEAR -> w.date.year.toString()
-    else -> null
+@androidx.compose.runtime.Composable
+private fun SaidLine(t: Title, w: Watch, own: Boolean = false) {
+    val c = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f)
+    val style = rowSub().copy(fontFamily = MonoFont, letterSpacing = (-0.2).sp, lineHeight = 19.sp)
+    val at = if (own && w.watching) Shows.progress(w).let { p -> p.episode?.let { "E$it" + (Shows.episodesIn(t, p.season)?.let { n -> " of $n" } ?: "") } } else null
+    val typed = w.thoughts.isNotBlank() || w.why.isNotBlank()
+    if (own && at == null && w.memos.isEmpty() && !typed) return
+    val words = if (own) listOfNotNull(at, saidLine(t, w).substringAfter(", ", "").ifBlank { null }).joinToString(", ") else saidLine(t, w)
+    androidx.compose.foundation.layout.Row(
+        Modifier.padding(top = 3.dp).clearAndSetSemantics { contentDescription = words },
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (!own) Icon(if (t.kind == Kind.TV) Icons.Outlined.Tv else Icons.Outlined.Movie, null, tint = c, modifier = Modifier.size(14.dp))
+        if (at != null) Text(at, style = style, color = c, maxLines = 1)
+        val gap = if (own && at == null) 0.dp else 10.dp
+        if (!own) t.year?.let { Text("$it", style = style, color = c, maxLines = 1, modifier = Modifier.padding(start = 5.dp)) }
+        if (w.memos.isNotEmpty()) {
+            Icon(Icons.Outlined.Mic, null, tint = c, modifier = Modifier.padding(start = gap).size(14.dp))
+            Text("${w.memos.size}", style = style, color = c, maxLines = 1, modifier = Modifier.padding(start = 2.dp))
+        } else if (typed) {
+            Icon(Icons.Outlined.Edit, null, tint = c, modifier = Modifier.padding(start = gap).size(13.dp))
+        }
+    }
 }
+
+/** The Diary's long-press menu: Story · Edit · Delete. The row over it says the rest. */
+private fun diaryPeek(nav: Nav, t: Title, w: Watch): PeekContent = PeekContent(
+    actions = listOf(
+        PeekAction("Story", opens = true) { nav.open(Route.Story(w.id)) },
+        PeekAction("Edit", opens = true) { nav.open(Route.Log(t.id, w.id)) },
+        // Into the bin, with Undo. A rewatch is logged from the title page.
+        PeekAction("Delete", collapses = true) {
+            Store.binWatches(listOf(w.id))
+            nav.undo("Moved to the bin") { Store.restoreWatch(w.id) }
+        },
+    ),
+)
 
 /** A Gallery cell's width (0.93): the screen less the 16 dp margins and two gaps, over three; for prefetching. */
 @Composable
@@ -661,6 +720,38 @@ internal fun groupDiary(list: List<Watch>, today: LocalDate = LocalDate.now()): 
             } to ws
         }
 }
+
+/**
+ * A row's quiet line in words, for a screen reader: "Film, 2014, 2 voice notes", or "written" when you only typed. How
+ * much you said, never the words themselves (CLAUDE.md, rule 4).
+ */
+internal fun saidLine(t: Title, w: Watch): String = listOfNotNull(
+    if (t.kind == Kind.TV) "Show" else "Film",
+    t.year?.toString(),
+    when {
+        w.memos.isNotEmpty() -> if (w.memos.size == 1) "1 voice note" else "${w.memos.size} voice notes"
+        w.thoughts.isNotBlank() || w.why.isNotBlank() -> "written"
+        else -> null
+    },
+).joinToString(", ")
+
+/** The least a month's best can score (tenths). */
+private const val BEST_FROM = 70
+
+/**
+ * The best-scored watch of each month, by id (1.1.0, the owner's pick: a month of 7s was all grey and still needs "some
+ * kind of anchor" in coral). A best needs something to beat and to be good: two different titles scored that month, and
+ * at least 7.0. Equal bests all count. Only finished, rated watches with a real date.
+ */
+internal fun monthBest(diary: List<Watch>, headline: String?): Set<String> =
+    if (headline == null) emptySet()
+    else diary.filter { !it.watching && it.precision == Precision.DAY && it.scores[headline] != null }
+        .groupBy { it.date.year to it.date.monthValue }.values
+        .flatMapTo(HashSet()) { ws ->
+            val top = ws.maxOf { it.scores.getValue(headline) }
+            if (top < BEST_FROM || ws.distinctBy { it.titleId }.size < 2) emptyList()
+            else ws.filter { it.scores[headline] == top }.map { it.id }
+        }
 
 /** In-app update, as a card on the home screen (no pop-up). Same as the sibling apps. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)

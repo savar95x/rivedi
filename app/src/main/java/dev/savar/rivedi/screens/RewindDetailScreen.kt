@@ -1,5 +1,7 @@
 package dev.savar.rivedi
 
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.Canvas
 import androidx.compose.ui.layout.layout
 import kotlin.math.roundToInt
@@ -10,7 +12,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -55,30 +56,31 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
 
-/** A detail page worked out off the main thread for [span]; `first` is false while it's still working. */
+/** A detail page worked out off the main thread for [year]; `first` is false while it's still working. */
 @Composable
-internal fun rememberDetail(id: String, span: Span): Pair<Boolean, RewindDetails.Detail?> {
+internal fun rememberDetail(id: String, year: Int?): Pair<Boolean, RewindDetails.Detail?> {
     // Kept like Rewind's own result (0.95.5): coming back to a page, or opening one whose card already worked it out,
     // its rows are there on the first frame, so nothing pops in while the page slides.
-    val key = DetailCache.Key(id, Store.watches, Store.titles, Store.settings, span)
-    val state by produceState(DetailCache.get(key), id, span, Store.watches, Store.titles, Store.settings) {
+    val key = DetailCache.Key(id, Store.watches, Store.titles, Store.settings, year)
+    val state by produceState(DetailCache.get(key), id, year, Store.watches, Store.titles, Store.settings) {
         DetailCache.get(key)?.let { value = it; return@produceState }
-        val input = insightInput(span)
+        val input = insightInput(year)
         value = (true to withContext(Dispatchers.Default) { RewindDetails.of(input, id) }).also { DetailCache.put(key, it) }
     }
     return state ?: (false to null)
 }
 
 private object DetailCache {
-    data class Key(val id: String, val watches: Any, val titles: Any, val settings: Any, val span: Span)
-    private val values = HashMap<Pair<String, Span>, Pair<Key, Pair<Boolean, RewindDetails.Detail?>>>()
+    data class Key(val id: String, val watches: Any, val titles: Any, val settings: Any, val year: Int?)
+    private val values = HashMap<Pair<String, Int?>, Pair<Key, Pair<Boolean, RewindDetails.Detail?>>>()
     // Identity, as in RewindCache: the store replaces its lists and maps on every change.
-    fun get(k: Key): Pair<Boolean, RewindDetails.Detail?>? = values[k.id to k.span]
+    fun get(k: Key): Pair<Boolean, RewindDetails.Detail?>? = values[k.id to k.year]
         ?.takeIf { (key, _) -> key.watches === k.watches && key.titles === k.titles && key.settings === k.settings }?.second
-    fun put(k: Key, v: Pair<Boolean, RewindDetails.Detail?>) { values[k.id to k.span] = k to v }
+    fun put(k: Key, v: Pair<Boolean, RewindDetails.Detail?>) { values[k.id to k.year] = k to v }
 }
 
 /**
@@ -89,79 +91,124 @@ private object DetailCache {
 @Composable
 fun RewindDetailPage(id: String) {
     val nav = LocalNav.current
-    val today = remember { LocalDate.now() }
-    val span = InsightPrefs.span
-    val (ready, d) = rememberDetail(id, span)
-    val open = remember(id, span) { androidx.compose.runtime.mutableStateMapOf<Int, Boolean>() }
+    // Directors are counted over all time (see RewindStats), so that page has no year to pick.
+    val always = id == "director"
+    val year = if (always) null else InsightPrefs.year
+    val (ready, d) = rememberDetail(id, year)
+    // Its head draws the same chart as Rewind, from the same numbers; the page waits for both, so nothing pops in.
+    val data = rememberRewind(year)
+    val list = rememberKeptListState("rewind:$id")
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val open = remember(id, year) { androidx.compose.runtime.mutableStateMapOf<Int, Boolean>() }
     Page(RewindDetails.title(id), onBack = { nav.back() }, serif = true, actions = {
-        if (d != null) IconButton(onClick = { nav.open(Route.DetailCard(id)) }) { Icon(Icons.Rounded.Share, "Share as a story card") }
+        if (!always) RewindPeriod()
+        // A year has a story card of its own.
+        if (d != null) IconButton(onClick = { nav.open(if (id == "year" && year != null) Route.YearCard(year) else Route.DetailCard(id)) }) { Icon(Icons.Rounded.Share, "Share as a story card") }
     }) { pad ->
         LazyColumn(
             Modifier.fillMaxSize().padding(pad),
-            state = rememberKeptListState("rewind:$id"),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 32.dp),
+            state = list,
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 32.dp),
         ) {
-            item("period") {
-                QuietSwitch(listOf(today.year.toString(), "All time"), if (span == Span.YEAR) 0 else 1, Modifier.padding(bottom = 12.dp)) { k ->
-                    InsightPrefs.span = if (k == 0) Span.YEAR else Span.ALL
-                }
-            }
             if (d == null) {
                 if (ready) item("none") {
                     Text(
-                        if (span == Span.YEAR) "Not enough from ${today.year} yet. All time has more." else "Nothing here yet.",
+                        if (year != null) "Not enough from $year. All time has more." else "Nothing here yet.",
                         style = MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(start = CONTENT_INSET, top = 8.dp),
+                        modifier = Modifier.padding(start = 8.dp, top = 8.dp),
                     )
                 }
                 return@LazyColumn
             }
+            if (data == null) return@LazyColumn
             val chart = RewindDetails.chart(d)
-            if (d.phrase != null || d.points.isNotEmpty() || chart.isNotEmpty()) item("head") { DetailHead(d, chart) }
+            val headed = d.phrase != null || d.points.isNotEmpty() || chart.isNotEmpty() || id == "year"
+            // Where each group's heading is in the list, so a bar in the chart can take you to it.
+            val at = HashMap<String, Int>()
+            var next = if (headed) 1 else 0
+            if (headed) item("head") { DetailHead(d, chart, data) { name -> at[name]?.let { scope.launch { list.animateScrollToItem(it) } } } }
             d.groups.forEachIndexed { gi, g ->
-                item("g$gi:head") { GroupHeading(g.heading, g.aside) }
+                // The circles above already say each weekday's count.
+                if (id == "rhythm" && g.heading == "Weekdays" && data.rhythm?.weekdays?.isNotEmpty() == true) return@forEachIndexed
+                at[g.heading] = next
+                item("g$gi:head") { SectionHeading(g.heading, g.aside) }
+                if (g.heading == RewindDetails.WAITING) {
+                    item("g$gi:posters") {
+                        Box(Modifier.padding(start = 8.dp, end = 8.dp, top = 4.dp)) { WaitingPosters(data.watchlist?.longest.orEmpty()) { t -> nav.open(Route.TitlePage(t)) } }
+                    }
+                    next += 2
+                    return@forEachIndexed
+                }
                 // Five rows, then "Show all" (0.94.70): the page reads as a summary first, the full list one tap on.
                 val rows = RewindDetails.shown(g, open[gi] == true)
                 val more = rows.size < g.rows.size
-                val n = rows.size + if (more) 1 else 0
+                next += 1 + rows.size + if (more) 1 else 0
                 rows.forEachIndexed { k, r ->
-                    item("g$gi:$k") {
-                        Box(Modifier.padding(top = if (k == 0) 0.dp else ListGap)) { DetailRow(r, groupShape(k, n)) }
-                    }
+                    item("g$gi:$k") { DetailRow(r, g) }
                 }
                 if (more) item("g$gi:more") {
-                    Box(Modifier.padding(top = ListGap)) { ShowAll(g.rows.size, groupShape(n - 1, n)) { open[gi] = true } }
+                    ShowAllRow(g.rows.size, Modifier.padding(start = if (rows.any { it.watchId != null }) 40.dp else 0.dp).offset(x = (-4).dp)) { open[gi] = true }
                 }
             }
         }
     }
 }
 
-/** The sentence in the serif; one word set apart: coral, or (beside the scatter's coral dot) italic. */
+/** The sentence; one word set apart: coral, or (beside the scatter's coral dot) italic. */
 @Composable
-private fun DetailHead(d: RewindDetails.Detail, chart: List<Pair<String, Int>>) {
-    val scheme = MaterialTheme.colorScheme
+private fun DetailHead(d: RewindDetails.Detail, chart: List<Pair<String, Int>>, data: RewindData, onGroup: (String) -> Unit) {
     val coral = Accent.text
+    val nav = LocalNav.current
     val scatter = d.points.size >= 2
-    Surface(shape = RoundedCornerShape(28.dp), color = scheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(start = 24.dp, end = 24.dp, top = 22.dp, bottom = 22.dp)) {
+    Box(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(horizontal = 8.dp)) {
             d.phrase?.let { p ->
                 val text = remember(p, coral, scatter) {
                     buildAnnotatedString {
                         append(p.before)
-                        if (p.word.isNotEmpty()) withStyle(if (scatter) SpanStyle(fontStyle = FontStyle.Italic) else SpanStyle(color = coral)) { append(p.word) }
+                        if (p.word.isNotEmpty()) withStyle(if (scatter) SpanStyle(fontStyle = FontStyle.Italic) else SpanStyle(color = coral)) { append(if (scatter) p.word else p.unbroken) }
                         append(p.after)
                     }
                 }
-                Text(text, style = MaterialTheme.typography.headlineSmall.copy(fontFamily = QuoteFont))
+                Text(text, style = MaterialTheme.typography.headlineSmall.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Medium, fontSize = 23.sp, lineHeight = 29.sp, letterSpacing = (-0.4).sp, lineBreak = androidx.compose.ui.text.style.LineBreak.Heading))
             }
-            if (scatter) {
-                Spacer(Modifier.height(20.dp))
-                Scatter(d.points, d.hot, interactive = true)
-            } else if (chart.isNotEmpty()) {
-                if (d.phrase != null) Spacer(Modifier.height(18.dp))
-                Bars(chart)
+            // The chart you came from on Rewind, first; what only this page has under it.
+            val taste = data.taste?.takeIf { d.id == "bands" }
+            val voice = data.voice?.takeIf { d.id == "voice" }
+            val rhythm = data.rhythm?.takeIf { d.id == "rhythm" }
+            if (d.phrase != null && (scatter || chart.isNotEmpty() || voice != null || rhythm != null || d.id == "setups" || d.id == "year")) Spacer(Modifier.height(24.dp))
+            when {
+                d.id == "year" -> data.glance?.let { CountBars(it, height = 112.dp) }
+                scatter -> {
+                    val takes = RewindDetails.takes(d)
+                    if (takes.isNotEmpty()) { Takes(takes); Spacer(Modifier.height(32.dp)) }
+                    Scatter(d.points, d.hot, interactive = true)
+                }
+                taste != null -> {
+                    BandWords(taste, onGroup)
+                    data.glance?.takeIf { it.sticks.isNotEmpty() }?.let { g ->
+                        Spacer(Modifier.height(36.dp))
+                        Sticks(g)
+                        // Said in words, so nobody has to work the chart out.
+                        Text(
+                            "Every line is something you watched, as tall as your score." + if (g.goated > 0) " Coral is Goated, 9 or more." else "",
+                            style = rowSub(), color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 14.dp),
+                        )
+                    }
+                }
+                rhythm != null -> RhythmCharts(rhythm)
+                d.id == "setups" -> DotsKey()
+                voice != null -> {
+                    if (voice.talked.isNotEmpty()) TalkedRows(voice.talked)
+                    voice.longest?.let { (w, m) ->
+                        Store.titles[w.titleId]?.let { t ->
+                            Text("Your longest, on ${t.name}", style = rowSub(), color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 28.dp))
+                            LongestMemo(t, m)
+                        }
+                    }
+                }
+                chart.isNotEmpty() -> Bars(chart, onGroup)
             }
         }
     }
@@ -169,16 +216,16 @@ private fun DetailHead(d: RewindDetails.Detail, chart: List<Pair<String, Int>>) 
 
 /**
  * The page's groups as bars (0.94.70): the name, a bar as long as its count against the biggest, the count. Neutral,
- * the biggest a step brighter: the sentence above already holds the card's coral.
+ * the biggest a step brighter: the sentence above already holds the card's coral. A bar takes you to its group.
  */
 @Composable
-private fun Bars(bars: List<Pair<String, Int>>) {
+private fun Bars(bars: List<Pair<String, Int>>, onGroup: (String) -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val max = (bars.maxOfOrNull { it.second } ?: 0).coerceAtLeast(1)
     val top = bars.maxOfOrNull { it.second }
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column {
         bars.forEach { (label, n) ->
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.heightIn(min = 40.dp).clip(RoundedCornerShape(12.dp)).clickable(onClickLabel = "Go to them") { onGroup(label) }, verticalAlignment = Alignment.CenterVertically) {
                 Text(label, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(0.9f))
                 Spacer(Modifier.width(12.dp))
                 Box(Modifier.weight(1.4f).height(10.dp)) {
@@ -187,20 +234,8 @@ private fun Bars(bars: List<Pair<String, Int>>) {
                             .background(scheme.onSurface.copy(alpha = if (n == top) 0.8f else 0.32f)),
                     )
                 }
-                Text(n.toString(), style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant, textAlign = androidx.compose.ui.text.style.TextAlign.End, modifier = Modifier.width(32.dp))
+                Text(n.toString(), style = countStyle(), color = scheme.onSurfaceVariant, textAlign = androidx.compose.ui.text.style.TextAlign.End, modifier = Modifier.width(32.dp))
             }
-        }
-    }
-}
-
-/** The last row of a cut group: "Show all 12", opening the rest in place. */
-@Composable
-private fun ShowAll(n: Int, shape: androidx.compose.ui.graphics.Shape, onClick: () -> Unit) {
-    val scheme = MaterialTheme.colorScheme
-    Surface(onClick = onClick, shape = shape, color = scheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
-        Row(Modifier.heightIn(min = 52.dp).padding(start = CONTENT_INSET, end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Show all $n", style = MaterialTheme.typography.bodyLarge, color = scheme.onSurfaceVariant, modifier = Modifier.weight(1f))
-            Icon(Icons.Rounded.ExpandMore, null, tint = scheme.onSurfaceVariant)
         }
     }
 }
@@ -218,7 +253,7 @@ internal fun Scatter(points: List<RewindDetails.Point>, hot: String?, interactiv
     val nav = LocalNav.current
     val scheme = MaterialTheme.colorScheme
     val dot = scheme.onSurface.copy(alpha = 0.55f)
-    val ringColor = scheme.surfaceContainer
+    val ringColor = scheme.surface
     val plotFill = scheme.onSurface.copy(alpha = 0.035f)
     val wash = scheme.onSurface.copy(alpha = 0.03f)
     val guide = scheme.onSurface.copy(alpha = 0.12f)
@@ -226,7 +261,7 @@ internal fun Scatter(points: List<RewindDetails.Point>, hot: String?, interactiv
     val coral = Accent.fill
     val cream = Brand.Cream
     val measurer = rememberTextMeasurer()
-    val tick = TextStyle(fontSize = 11.sp, color = scheme.onSurfaceVariant.copy(alpha = 0.8f))
+    val tick = TextStyle(fontFamily = MonoFont, fontSize = 11.sp, color = scheme.onSurfaceVariant.copy(alpha = 0.8f))
     val axis = TextStyle(fontSize = 11.sp, letterSpacing = 1.2.sp, color = scheme.onSurfaceVariant)
     val lo = remember(points) { kotlin.math.floor((points.minOf { minOf(it.you, it.imdb) } - 0.3).coerceAtLeast(0.0) * 2) / 2 }
     val hi = remember(points) { kotlin.math.ceil((points.maxOf { maxOf(it.you, it.imdb) } + 0.3).coerceAtMost(10.0) * 2) / 2 }
@@ -317,86 +352,55 @@ internal fun Scatter(points: List<RewindDetails.Point>, hot: String?, interactiv
             if (p == null) {
                 Text("Tap a dot to see the film.", style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant, modifier = Modifier.padding(top = 18.dp))
             } else {
-                // 0.94.79 (the owner: the film under the graph felt congested): a Diary row, its poster, the name and
-                // both scores, with room above it.
-                Surface(
-                    onClick = { nav.open(Route.TitlePage(p.titleId)) }, shape = RoundedCornerShape(20.dp),
-                    color = scheme.surfaceContainerHigh, modifier = Modifier.fillMaxWidth().padding(top = 18.dp),
+                Row(
+                    Modifier.fillMaxWidth().padding(top = 10.dp).clip(RoundedCornerShape(16.dp)).clickable { nav.open(Route.TitlePage(p.titleId)) }.padding(vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Row(Modifier.padding(start = 14.dp, end = 8.dp, top = ROW_PAD, bottom = ROW_PAD), verticalAlignment = Alignment.CenterVertically) {
-                        Store.title(p.titleId)?.let { Poster(it, 44.dp, corner = 6.dp, showName = false); Spacer(Modifier.width(14.dp)) }
-                        Column(Modifier.weight(1f)) {
-                            Text(p.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Spacer(Modifier.height(3.dp))
-                            Text(
-                                "You " + Scores.text(Scores.fromDecimal(p.you)) + " \u00b7 IMDb " + Scores.text(Scores.fromDecimal(p.imdb)),
-                                style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant,
-                            )
-                        }
-                        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = scheme.onSurfaceVariant)
+                    Column(Modifier.weight(1f)) {
+                        Text(p.name, style = MaterialTheme.typography.titleMedium.copy(letterSpacing = 0.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(
+                            "You " + Scores.text(Scores.fromDecimal(p.you)) + " \u00b7 IMDb " + Scores.text(Scores.fromDecimal(p.imdb)),
+                            style = countStyle(), color = scheme.onSurfaceVariant, modifier = Modifier.padding(top = 2.dp),
+                        )
                     }
+                    Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = scheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
                 }
             }
         }
     }
 }
 
-/** Rewind's card for You and the crowd (0.94.75, the owner's ask: out of the quiet row): the sentence and a small scatter. */
+/** A watch is the Diary's own row, its day beside it; anything else a plain row, a title with its score or a count. */
 @Composable
-internal fun CrowdCard(d: RewindDetails.Detail, onOpen: () -> Unit) {
-    val scheme = MaterialTheme.colorScheme
-    Surface(onClick = onOpen, shape = RoundedCornerShape(28.dp), color = scheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(start = 24.dp, end = 24.dp, top = 22.dp, bottom = 22.dp)) {
-            d.phrase?.let { p ->
-                Text(
-                    buildAnnotatedString {
-                        append(p.before)
-                        if (p.word.isNotEmpty()) withStyle(SpanStyle(fontStyle = FontStyle.Italic)) { append(p.word) }
-                        append(p.after)
-                    },
-                    style = MaterialTheme.typography.headlineSmall.copy(fontFamily = QuoteFont),
-                )
-                Spacer(Modifier.height(20.dp))
-            }
-            Scatter(d.points, d.hot)
-        }
-    }
-}
-
-@Composable
-private fun GroupHeading(label: String, aside: String) {
-    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(top = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, modifier = Modifier.weight(1f).padding(start = CONTENT_INSET))
-        if (aside.isNotEmpty()) Text(aside, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(end = CONTENT_INSET))
-    }
-}
-
-@Composable
-private fun DetailRow(r: RewindDetails.Row, shape: androidx.compose.ui.graphics.Shape) {
+private fun DetailRow(r: RewindDetails.Row, g: RewindDetails.Group) {
     val nav = LocalNav.current
     val scheme = MaterialTheme.colorScheme
     val t = r.titleId?.let { Store.titles[it] }
-    if (t != null) {
-        PosterRow(
-            t, shape, onClick = { nav.open(Route.TitlePage(t.id)) }, title = r.label,
-            line = if (r.sub.isEmpty()) null else ({ Text(r.sub, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis) }),
-            trailing = if (r.score == null && r.delta == null) null else ({
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    r.delta?.let { Text(it, style = MaterialTheme.typography.bodyLarge); Spacer(Modifier.width(14.dp)) }
-                    r.score?.let { ScorePill(Scores.text(it)) }
-                }
-            }),
-        )
-    } else {
-        Surface(shape = shape, color = scheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
-            Row(Modifier.padding(start = CONTENT_INSET, end = 20.dp, top = 14.dp, bottom = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(r.label, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    if (r.sub.isNotEmpty()) Text(r.sub, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant, maxLines = 1)
-                }
-                r.value?.let { Text(it, style = MaterialTheme.typography.bodyLarge, color = scheme.onSurfaceVariant, modifier = Modifier.padding(start = 12.dp)) }
-            }
+    val w = r.watchId?.let { id -> Store.watches.firstOrNull { it.id == id } }
+    if (t != null && w != null) {
+        // Sorted by score, the place says more than the day, and a film whose day you don't know looks like any other.
+        val rail = r.rank?.let { Rail(it.takeIf { n -> n > 0 }?.toString(), false, up = false, down = false) } ?: fullRail(w)
+        ListRowContent(t, w, rail, DIARY_SHAPE, best = false, onClick = { nav.open(Route.Entry(w.id)) }, modifier = Modifier, onLongClick = null)
+        return
+    }
+    if (r.dots != null) {
+        // Coral on each group's best share, when it isn't the only one.
+        val best = g.rows.filter { it.dots != null }.maxByOrNull { it.dots!!.first.toFloat() / it.dots.second }
+        Box(Modifier.padding(horizontal = 8.dp, vertical = 9.dp)) {
+            DotRow(r.label, r.dots.first, r.dots.second, g.rows.maxOf { it.dots?.second ?: 0 }, hot = g.rows.size > 1 && r === best)
         }
+        return
+    }
+    Row(
+        Modifier.fillMaxWidth().clip(DIARY_SHAPE).then(if (t != null) Modifier.clickable { nav.open(Route.TitlePage(t.id)) } else Modifier).padding(horizontal = 8.dp, vertical = 11.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(r.label, style = MaterialTheme.typography.titleMedium.copy(letterSpacing = 0.sp), maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (r.sub.isNotEmpty()) Text(r.sub, style = countStyle(), color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp))
+        }
+        (r.delta ?: r.value)?.let { Text(it, style = countStyle(), color = scheme.onSurfaceVariant, modifier = Modifier.padding(start = 12.dp)) }
+        r.score?.let { ScorePill(Scores.text(it), Modifier.padding(start = 12.dp), tenths = it, quiet = true) }
     }
 }
 
@@ -404,9 +408,9 @@ private fun DetailRow(r: RewindDetails.Row, shape: androidx.compose.ui.graphics.
 @Composable
 fun DetailCardPage(id: String) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
-    val span = InsightPrefs.span
-    val (_, d) = rememberDetail(id, span)
-    val period = if (span == Span.YEAR) LocalDate.now().year.toString() else "All time"
+    val year = if (id == "director") null else InsightPrefs.year
+    val (_, d) = rememberDetail(id, year)
+    val period = year?.toString() ?: "All time"
     CardPage("Share", RewindDetails.title(id), "${RewindDetails.title(id)} $period", d) {
         d?.let { Story.detailCard(ctx, it, period) }
     }

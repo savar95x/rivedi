@@ -262,8 +262,8 @@ fun MemoPlayer(m: Memo, label: String?, modifier: Modifier = Modifier, thoughts:
                 else -> Fmt.duration(m.durationMs)
             }
             Column(horizontalAlignment = Alignment.End) {
-                Text(at, style = MaterialTheme.typography.labelLarge, color = if (loaded) scheme.onSurface else scheme.onSurfaceVariant)
-                if (label != null) Text(label, style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant)
+                Text(at, style = MaterialTheme.typography.labelLarge.copy(fontFamily = MonoFont, letterSpacing = (-0.2).sp), color = if (loaded) scheme.onSurface else scheme.onSurfaceVariant)
+                if (label != null) Text(label, style = MaterialTheme.typography.labelSmall.copy(fontFamily = MonoFont, letterSpacing = (-0.2).sp), color = scheme.onSurfaceVariant)
             }
         }
         if (!enabled) {
@@ -287,7 +287,7 @@ fun MemoPlayer(m: Memo, label: String?, modifier: Modifier = Modifier, thoughts:
                 Column(Modifier.fillMaxWidth().padding(top = 10.dp)) {
                     Text(
                         if (raw) m.transcript else tidied,
-                        style = MaterialTheme.typography.bodyLarge.copy(fontFamily = QuoteFont, fontSize = 17.sp, lineHeight = 26.sp),
+                        style = MaterialTheme.typography.bodyLarge.copy(fontSize = 16.sp, lineHeight = 25.sp, letterSpacing = 0.sp),
                         color = scheme.onSurface,
                     )
                     Row(Modifier.padding(top = 4.dp)) {
@@ -353,7 +353,13 @@ fun MemoStack(memos: List<Memo>, thoughts: String = "") {
                     }
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
-                        Text("${memos.size} memos · ${Fmt.duration(total)}", style = MaterialTheme.typography.titleSmall)
+                        Text(
+                            androidx.compose.ui.text.buildAnnotatedString {
+                                append("${memos.size} voice notes  ")
+                                pushStyle(androidx.compose.ui.text.SpanStyle(fontFamily = MonoFont, color = scheme.onSurfaceVariant)); append(Fmt.duration(total)); pop()
+                            },
+                            style = MaterialTheme.typography.titleSmall,
+                        )
                         Text(
                             if (loaded >= 0) "Playing ${loaded + 1} of ${memos.size}" else "Play all",
                             style = MaterialTheme.typography.labelMedium,
@@ -362,7 +368,7 @@ fun MemoStack(memos: List<Memo>, thoughts: String = "") {
                     }
                     val turn by androidx.compose.animation.core.animateFloatAsState(if (open) 180f else 0f, label = "memos")
                     Icon(
-                        Icons.Rounded.ExpandMore, if (open) "Hide memos" else "Show memos",
+                        Icons.Rounded.ExpandMore, if (open) "Hide voice notes" else "Show voice notes",
                         Modifier.size(22.dp).graphicsLayer { rotationZ = turn }, tint = scheme.onSurfaceVariant,
                     )
                 }
@@ -402,16 +408,17 @@ fun MemoChip(
     val playing = loaded && !Player.paused
     val wave = rememberWave(m)
     var menu by remember { mutableStateOf(false) }
-    Surface(shape = RoundedCornerShape(20.dp), color = scheme.surfaceContainerHigh, modifier = Modifier.fillMaxWidth()) {
-        Row(Modifier.padding(start = 6.dp, end = 4.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+    // On the page, no box, its wave grey until it plays (1.1.0): coral is for the mic and what's playing.
+    Box(Modifier.fillMaxWidth()) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = { play(ctx, nav, scope, m, here) { here = true } }, enabled = here || Drive.on) {
                 Icon(if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, if (playing) "Pause" else "Play", tint = if (loaded) Brand.Coral else scheme.onSurface)
             }
-            WaveBars(wave, progress = if (loaded) Player.progress else null, modifier = Modifier.weight(1f).height(28.dp))
+            WaveBars(wave, progress = if (loaded) Player.progress else 0f, rest = scheme.onSurfaceVariant.copy(alpha = 0.55f), modifier = Modifier.weight(1f).height(26.dp))
             Spacer(Modifier.width(10.dp))
             Column(horizontalAlignment = Alignment.End) {
-                Text(Fmt.duration(m.durationMs), style = MaterialTheme.typography.labelLarge)
-                Waves.day(m).takeIf { it.isNotBlank() }?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant) }
+                Text(Fmt.duration(m.durationMs), style = MaterialTheme.typography.labelLarge.copy(fontFamily = MonoFont, letterSpacing = (-0.2).sp))
+                Waves.day(m).takeIf { it.isNotBlank() }?.let { Text(it, style = MaterialTheme.typography.labelSmall.copy(fontFamily = MonoFont, letterSpacing = (-0.2).sp), color = scheme.onSurfaceVariant) }
             }
             trailing()
             if (busy) {

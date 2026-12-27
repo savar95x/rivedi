@@ -1,16 +1,13 @@
-@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-
 package dev.savar.rivedi
 
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.material3.IconButton
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -18,54 +15,39 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.History
-import androidx.compose.material.icons.rounded.Pause
-import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontStyle
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import java.time.Instant
 import java.time.LocalDate
 import java.time.YearMonth
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
-import java.util.Locale
 import kotlin.math.abs
 
 /**
@@ -130,33 +112,34 @@ object Rewind {
 }
 
 /**
- * The third tab (0.40), one page since 0.94.51 (the owner's mockups): the period line ("2026   All time"), your year
- * at a glance, on this day, a line you kept, your taste and how you watch. Every section follows the period and hides
- * until it has something true to say. Counts only: no averaged score anywhere (CLAUDE.md, rule 5).
+ * The third tab (0.40): the period beside the title ([RewindPeriod]), then your year, one memory (on this day), your
+ * taste with your best posters, your rhythm, a line with a fan of posters for each other answer ([RewindFacts]), and your words. The
+ * Diary is your words, so it has no posters; this looks back at the films, so it does. The other charts are on the pages. Everything but the memory follows the period and hides until it has something true to
+ * say. Counts only: no averaged score anywhere (CLAUDE.md, rule 5).
  */
 @Composable
-fun RewindScreen(onPast: () -> Unit) {
+fun RewindScreen() {
     val nav = LocalNav.current
     val today = remember { LocalDate.now() }
     val diary = remember(Store.watches, Store.titles) { Store.diary() }
     val day = remember(diary) { Rewind.onThisDay(diary, today) }
-    val lines = remember(Store.titles) { Store.lines() }
-    val span = InsightPrefs.span
-    val pool = remember(lines, span) { RewindStats.linePool(lines, span, today.year) }
-    val line = remember(pool, LinesPrefs.seed, LinesPrefs.shuffled) { LinesFeed.first(pool, LinesPrefs.seed, LinesPrefs.shuffled) }
-    val data = rememberRewind(span)
-    val crowd = rememberDetail("crowd", span).second
+    val year = InsightPrefs.year
+    val past = year != null && year < today.year
+    val data = rememberRewind(year)
     fun detail(id: String) = nav.open(Route.RewindDetail(id))
 
-    Page("Rewind", serif = true, actions = { TabMenu(onPast) }) { pad ->
+    val header = rememberQuickBarState()
+    val period: (@Composable () -> Unit)? = if (diary.isEmpty()) null else ({ RewindPeriod() })
+    Page("Rewind", serif = true, header = header, actions = { TabMenu() }, titleEnd = period) { pad ->
         val list = rememberKeptListState("rewind")
+        androidx.compose.runtime.SideEffect { header.list = list }
         TopOnReselect(list)
         LazyColumn(
             Modifier.fillMaxSize().padding(pad),
             state = list,
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 32.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = headerHeight(), bottom = 32.dp),
         ) {
-            if (diary.isEmpty() && lines.isEmpty()) {
+            if (diary.isEmpty()) {
                 val restore = Drive.restore.shown
                 if (restore != null) {
                     item("restore") { RestoringJournal(restore) }
@@ -166,558 +149,191 @@ fun RewindScreen(onPast: () -> Unit) {
                     Empty(
                         Icons.Rounded.History,
                         "Nothing to look back on yet",
-                        "What you watched on this day, the lines you kept and your numbers gather here as you log.",
+                        "What you watched on this day and your numbers gather here as you log.",
                         null, {},
                     )
                 }
                 return@LazyColumn
             }
 
-            item("period") {
-                QuietSwitch(listOf(today.year.toString(), "All time"), if (span == Span.YEAR) 0 else 1, Modifier.padding(bottom = 12.dp)) { k ->
-                    InsightPrefs.span = if (k == 0) Span.YEAR else Span.ALL
-                }
-            }
+            // Always first: the numbers arrive a moment later, and without it they'd land above the top of the page.
+            item("top") { Spacer(Modifier.height(8.dp)) }
 
             data?.glance?.let { g ->
-                item("glance") {
-                    val year = if (span == Span.YEAR) today.year else diary.filter { !it.watching }.mapNotNull { it.year }.maxOrNull() ?: today.year
-                    GlanceCard(g) { nav.open(Route.YearPage(year)) }
-                }
+                item("glance") { YearCard(g) { detail("year") } }
             }
 
-            if (day.watches.isNotEmpty()) {
-                item("day:head") { Heading(if (day.exact) "On this day" else "This week, years ago") }
+            // One memory: a card for the first, and any others from the same day as rows under it. It's about today, so not
+            // in a year that's over.
+            if (day.watches.isNotEmpty() && !past) {
+                item("day:head") {
+                    Heading(if (day.exact) "On this day" else "This week, years ago", day.watches.singleOrNull()?.let { Rewind.yearsAgo(it, today).replaceFirstChar { c -> c.lowercase() } }.orEmpty())
+                }
                 day.watches.forEachIndexed { i, w ->
                     val t = Store.titles[w.titleId] ?: return@forEachIndexed
                     item(key = "otd:" + w.id) {
-                        // The same hero as the Diary's card slot (0.89), and how long you talked about it (0.94.51).
-                        Box(Modifier.padding(bottom = if (i == day.watches.lastIndex) 0.dp else 8.dp)) {
-                            MemoryHero(t, w, Rewind.yearsAgo(w, today), talked = true)
-                        }
+                        if (i == 0) OnThisDayHero(t, w, if (day.watches.size > 1) Rewind.yearsAgo(w, today) else null, dated = !day.exact)
+                        else ListRowContent(t, w, fullRail(w), DIARY_SHAPE, best = false, onClick = { nav.open(Route.Entry(w.id)) }, modifier = Modifier, onLongClick = null)
                     }
                 }
             }
 
-            if (line != null) {
-                item("line:head") {
-                    Heading(
-                        "A line you kept",
-                        trailing = if (lines.size == 1) "1 line" else "All ${lines.size}",
-                        onTrailing = { nav.open(Route.AllLines) },
-                    )
-                }
-                item("line") {
-                    val (t, l) = line
-                    LineCard(
-                        t, l, today,
-                        onOpen = { nav.open(Route.FilmLines(t.id)) },
-                        onShuffle = if (pool.size > 1) ({ LinesPrefs.seed = nextDeal(pool, LinesPrefs.seed, l.id); LinesPrefs.shuffled = true }) else null,
-                        onShare = { nav.open(Route.LineCard(t.id, l.id)) },
-                    )
+            // Then the answers, a line each with the films behind it. The charts are on the pages they open.
+            fun group(name: String, facts: List<RewindFact>) {
+                itemsIndexed(facts, key = { k, _ -> "$name:$k" }) { k, fact ->
+                    FactRow(fact, groupShape(k, facts.size), Modifier.padding(bottom = if (k == facts.lastIndex) 0.dp else ListGap)) { detail(fact.id) }
                 }
             }
+            val facts = data?.facts
+            if (data?.taste != null || !facts?.taste.isNullOrEmpty()) {
+                item("taste:head") { Heading("Your taste") }
+                data?.taste?.let { t -> item("taste") { TasteCard(t) { detail("bands") } } }
+                if (data?.taste != null && facts?.taste?.isNotEmpty() == true) item("taste:gap") { Spacer(Modifier.height(8.dp)) }
+                group("taste", facts?.taste.orEmpty())
+            }
+            val rhythm = data?.rhythm
+            if (rhythm != null || !facts?.habits.isNullOrEmpty()) {
+                item("habits:head") { Heading("Your habits") }
+                rhythm?.let { item("rhythm") { RhythmCard(it) { detail("rhythm") } } }
+                if (rhythm != null && !facts?.habits.isNullOrEmpty()) item("habits:gap") { Spacer(Modifier.height(8.dp)) }
+                group("habits", facts?.habits.orEmpty())
+            }
+            data?.voice?.let { v -> item("words:head") { Heading("Your words") }; item("words") { WordsCard(v) { detail("voice") } } }
 
-            val taste = data?.taste
-            val tiles = data?.tiles.orEmpty()
-            if (taste != null || tiles.isNotEmpty()) {
-                item("taste:head") { Heading("Your taste", aside = if (span == Span.YEAR) today.year.toString() else "All time") }
-                taste?.let { item("taste") { TasteCard(it) { detail("bands") } } }
-                // 0.94.77 (the owner: the 2 by 2 tiles read cluttered): one grouped list, a row per stat.
-                if (tiles.isNotEmpty()) {
-                    item("tiles") {
-                        Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(ListGap)) {
-                            tiles.forEachIndexed { k, tile -> TasteRow(tile, groupShape(k, tiles.size)) { detail(tile.id) } }
-                        }
-                    }
-                }
-            }
-
-            // You and the crowd (0.94.75, the owner's ask): a card of its own with the sentence and a small scatter.
-            if (data?.crowd == true && crowd != null && crowd.points.size >= 2) {
-                item("crowd:head") { Heading("You and the crowd") }
-                item("crowd") { CrowdCard(crowd) { detail("crowd") } }
-            }
-
-            data?.setups?.let { s -> item("setups") { Box(Modifier.padding(top = 8.dp)) { SetupsCard(s) { detail("setups") } } } }
-
-            // Phase 2 (0.94.55): when you watch, the watchlist, and your voice.
-            data?.rhythm?.let { r ->
-                item("rhythm:head") { Heading("Your rhythm", aside = r.range) }
-                item("rhythm") { RhythmCard(r) { detail("rhythm") } }
-            }
-            data?.watchlist?.let { w ->
-                item("watchlist:head") { Heading("Watchlist") }
-                item("watchlist") { Box { WatchlistCard(w, onOpen = { detail("watchlist") }) { id -> nav.open(Route.TitlePage(id)) } } }
-            }
-            data?.voice?.let { v ->
-                item("voice:head") { Heading("Your voice") }
-                item("voice") { VoiceCard(v) { detail("voice") } }
-            }
         }
     }
-}
-
-/** The next seed whose deal starts with a different line, so Shuffle always changes the card. */
-internal fun nextDeal(pool: List<Pair<Title, Line>>, seed: Int, now: String? = deal(pool, seed).firstOrNull()?.second?.id): Int {
-    var s = seed
-    repeat(16) { s += 1; if (deal(pool, s).firstOrNull()?.second?.id != now) return s }
-    return s
 }
 
 private val CARD = RoundedCornerShape(28.dp)
 
-/** A card's topic in small grey spaced capitals (0.51): "HOW YOU WATCH". */
-@Composable
-private fun Topic(text: String) = Text(
-    text.uppercase(Locale.getDefault()),
-    style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 1.8.sp),
-    color = MaterialTheme.colorScheme.onSurfaceVariant,
-    maxLines = 1,
-)
 
-/** An insight's sentence in the serif, its one word set apart in coral. */
+/** Over each part of Rewind, as over every list; at its end a fact, or a way to all of them. */
 @Composable
-private fun PhraseText(p: RewindStats.Phrase) {
-    val coral = Accent.text
-    val text = remember(p, coral) {
-        buildAnnotatedString {
-            append(p.before)
-            if (p.word.isNotEmpty()) withStyle(SpanStyle(color = coral)) { append(p.word) }
-            append(p.after)
+private fun Heading(name: String, aside: String = "", onAside: (() -> Unit)? = null) {
+    val scheme = MaterialTheme.colorScheme
+    Row(Modifier.fillMaxWidth().padding(top = 24.dp).height(48.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(name, style = MaterialTheme.typography.titleMedium.copy(letterSpacing = 0.sp), maxLines = 1, modifier = Modifier.weight(1f).padding(start = CARD_PAD))
+        if (aside.isEmpty()) return@Row
+        Row(
+            Modifier.fillMaxHeight().clip(RoundedCornerShape(16.dp)).then(if (onAside != null) Modifier.clickable(onClick = onAside).padding(start = 12.dp, end = 8.dp) else Modifier.padding(end = CARD_PAD)),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(aside, style = countStyle(), color = scheme.onSurfaceVariant, maxLines = 1)
+            if (onAside != null) Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = scheme.onSurfaceVariant, modifier = Modifier.padding(start = 2.dp).size(20.dp))
         }
     }
-    Text(text, style = MaterialTheme.typography.headlineSmall.copy(fontFamily = QuoteFont))
 }
 
-/**
- * 1. Your year so far (0.94.70, the owner's overhaul): the sentence first, in the serif, with a chevron (the whole card
- * opens the year page), then three big figures and the months (or years) as bars with now in coral. 0.94.75: no
- * divider or footer row; rewatches are on the year page.
- */
+/** One answer: the films behind it held like cards, the answer over the two words it answers, and its count. */
 @Composable
-private fun GlanceCard(g: RewindStats.Glance, onOpen: () -> Unit) {
+private fun FactRow(f: RewindFact, shape: Shape, modifier: Modifier, onOpen: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    Surface(onClick = onOpen, shape = shape, color = scheme.surfaceContainer, modifier = modifier.fillMaxWidth()) {
+        Row(Modifier.padding(start = 12.dp, end = CARD_PAD, top = 12.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            PosterFan(f.posters.mapNotNull { Store.title(it) }, 42.dp, scheme.surfaceContainer)
+            Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                // Always one line: a long name is set smaller, never wrapped.
+                Text(
+                    f.value, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, autoSize = TextAutoSize.StepBased(minFontSize = 14.sp, maxFontSize = 19.sp, stepSize = 0.5.sp),
+                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Medium, lineHeight = 26.sp, letterSpacing = (-0.2).sp),
+                )
+                Text(f.about, style = rowSub(), color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            if (f.figure.isNotEmpty()) Text(f.figure, style = countStyle().copy(fontSize = 17.sp), maxLines = 1, softWrap = false, modifier = Modifier.padding(start = 12.dp))
+        }
+    }
+}
+
+/** What a box has to say, in a line or two: the voice of the page. Sans, like every word here; the monospace is for numbers and dates. */
+@Composable
+private fun Headline(text: String, modifier: Modifier = Modifier, size: Int = 23) = Text(
+    text, modifier = modifier.fillMaxWidth(),
+    style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Medium, fontSize = size.sp, lineHeight = (size * 1.26f).sp, letterSpacing = (-0.4).sp, lineBreak = LineBreak.Heading),
+)
+
+/** Every count on Rewind and its pages. */
+@Composable
+internal fun countStyle() = MaterialTheme.typography.bodyMedium.copy(fontFamily = MonoFont, letterSpacing = (-0.3).sp)
+
+/** Your year first, the page's largest words and figures, and the months (or years). */
+@Composable
+private fun YearCard(g: RewindStats.Glance, onOpen: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     Surface(onClick = onOpen, shape = CARD, color = scheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
-        Column {
-            Column(Modifier.padding(start = 24.dp, end = 20.dp, top = 24.dp, bottom = 22.dp)) {
-                Row(verticalAlignment = Alignment.Top) {
-                    Text(g.sentence ?: "Your year at a glance.", style = MaterialTheme.typography.headlineSmall.copy(fontFamily = QuoteFont), modifier = Modifier.weight(1f))
-                    Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = scheme.onSurfaceVariant, modifier = Modifier.padding(start = 8.dp, top = 4.dp))
-                }
-                Spacer(Modifier.height(20.dp))
-                Row(verticalAlignment = Alignment.Bottom) {
-                    Figure(g.films, if (g.films == 1) "film" else "films", big = true, Modifier.weight(1f))
-                    Figure(g.shows, if (g.shows == 1) "show" else "shows", big = true, Modifier.weight(1f))
-                    Figure(g.hours, if (g.hours == 1) "hour" else "hours", big = true, Modifier.weight(1f))
-                }
-                Spacer(Modifier.height(24.dp))
-                val max = (g.bars.maxOrNull() ?: 0).coerceAtLeast(1)
-                Row(Modifier.fillMaxWidth().height(64.dp), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    g.bars.forEachIndexed { k, n ->
-                        Box(
-                            Modifier.weight(1f).height(6.dp + 58.dp * (n.toFloat() / max)).clip(RoundedCornerShape(6.dp))
-                                .background(if (k == g.hot) Accent.fill else scheme.surfaceContainerHighest),
-                        )
-                    }
-                }
-                Spacer(Modifier.height(8.dp))
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    g.labels.forEachIndexed { k, l ->
-                        Text(
-                            l,
-                            style = MaterialTheme.typography.labelMedium,
-                            color = if (k == g.hot) scheme.onSurface else scheme.onSurfaceVariant,
-                            textAlign = TextAlign.Center,
-                            maxLines = 1,
-                            modifier = Modifier.weight(1f),
-                        )
+        Column(Modifier.padding(start = CARD_PAD, end = CARD_PAD, top = 20.dp, bottom = 20.dp)) {
+            g.sentence?.let { Headline(it, Modifier.padding(bottom = 22.dp), size = 27) }
+            Row(Modifier.padding(bottom = 26.dp)) {
+                listOf(g.films to "film", g.shows to "show", g.hours to "hour").forEach { (n, w) ->
+                    Column(Modifier.weight(1f).semantics(mergeDescendants = true) {}) {
+                        Text("$n", style = MaterialTheme.typography.displayMedium.copy(fontFamily = MonoFont, fontSize = 40.sp, lineHeight = 46.sp, letterSpacing = (-1.8).sp), maxLines = 1)
+                        Text(if (n == 1) w else w + "s", style = rowSub(), color = scheme.onSurfaceVariant, maxLines = 1)
                     }
                 }
             }
+            CountBars(g, height = 88.dp)
         }
     }
 }
 
-@Composable
-private fun Figure(n: Int, label: String, big: Boolean, modifier: Modifier) {
-    Column(modifier) {
-        Text(n.toString(), style = if (big) MaterialTheme.typography.displayMedium else MaterialTheme.typography.headlineLarge, maxLines = 1)
-        Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
-    }
-}
-
-/** 3. A line you kept: the line in the serif's italic, lit by its film's glow (one film, so the glow is allowed). */
-@Composable
-private fun LineCard(t: Title, line: Line, today: LocalDate, onOpen: () -> Unit, onShuffle: (() -> Unit)?, onShare: () -> Unit) {
-    val scheme = MaterialTheme.colorScheme
-    Surface(onClick = onOpen, shape = CARD, color = scheme.surfaceContainer, contentColor = scheme.onSurface, modifier = Modifier.fillMaxWidth()) {
-        Box(Modifier.heroGlow(t, scheme.surfaceContainer, scheme.surface)) {
-            Column(Modifier.padding(start = 24.dp, end = 16.dp, top = 24.dp, bottom = 18.dp)) {
-                Text(
-                    "“" + line.text.trim() + "”",
-                    style = MaterialTheme.typography.titleLarge.copy(fontFamily = QuoteFont, fontStyle = FontStyle.Italic, fontSize = 24.sp, lineHeight = 31.sp),
-                    maxLines = 6,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(end = 8.dp),
-                )
-                Spacer(Modifier.height(18.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Poster(t, 28.dp, corner = 6.dp, showName = false)
-                    Spacer(Modifier.width(12.dp))
-                    // 0.94.79 (the owner: "Green Book" cut to "Gree…"): the film has a line of its own, with room before
-                    // the buttons. 0.94.82, the owner: the kept date "doesn't need to be there"; it's on the film's
-                    // lines page now.
-                    Column(Modifier.weight(1f)) {
-                        if (line.who.isNotBlank()) Text(line.who.trim(), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(t.name, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                    Spacer(Modifier.width(12.dp))
-                    if (onShuffle != null) {
-                        RoundButton(onShuffle) { Icon(Icons.Rounded.Shuffle, "Another line", Modifier.size(20.dp)) }
-                        Spacer(Modifier.width(8.dp))
-                    }
-                    RoundButton(onShare) { Icon(Icons.Rounded.Share, "Share this line", Modifier.size(20.dp)) }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun RoundButton(onClick: () -> Unit, content: @Composable () -> Unit) {
-    // 0.94.75, the owner's ask: a see-through cream wash, not a grey disc, so the button reads on any poster's glow.
-    val scheme = MaterialTheme.colorScheme
-    Surface(onClick = onClick, shape = CircleShape, color = scheme.onSurface.copy(alpha = 0.12f), contentColor = scheme.onSurface, modifier = Modifier.size(44.dp)) {
-        Box(contentAlignment = Alignment.Center) { content() }
-    }
-}
-
-/**
- * The bands from Goated down (0.94.75, the owner's ask): a subtle tint each, muted so they sit quietly on ink. Goated
- * is coral, then warm amber, sage, dusty blue, and grey for Not for me. Only the taste strip and its legend use them.
- */
-internal val BAND_TINTS = listOf(
-    Brand.Coral,
-    androidx.compose.ui.graphics.Color(0xFFCDB487),
-    androidx.compose.ui.graphics.Color(0xFF9DB39A),
-    androidx.compose.ui.graphics.Color(0xFF8E9FB8),
-    androidx.compose.ui.graphics.Color(0xFF5E5C60),
-)
-
-@Composable
-private fun bandShade(k: Int) = BAND_TINTS[k.coerceIn(0, 4)].copy(alpha = 0.85f)
-
-/**
- * 4. Your taste: where your titles landed across the bands, counted, never averaged. Since 0.94.70 one bar and a
- * one-line legend of words and counts; each band's films and its range are on the Score bands page.
- */
+/** Your taste in one look: what most of it was, your four best building up to the first, and how all of it fell. */
 @Composable
 private fun TasteCard(taste: RewindStats.Taste, onOpen: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     Surface(onClick = onOpen, shape = CARD, color = scheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(start = 24.dp, end = 24.dp, top = 22.dp, bottom = 12.dp)) {
-            PhraseText(taste.phrase)
-            Spacer(Modifier.height(20.dp))
-            Row(Modifier.fillMaxWidth().height(14.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                taste.bands.forEachIndexed { k, (_, n) ->
-                    if (n > 0) Box(Modifier.weight(n.toFloat()).fillMaxHeight().clip(RoundedCornerShape(5.dp)).background(bandShade(k)))
-                }
+        Column(Modifier.padding(CARD_PAD)) {
+            Headline(taste.phrase.before + taste.phrase.unbroken + taste.phrase.after, Modifier.padding(bottom = 20.dp))
+            // One picture, not four films to press: the whole card opens one page.
+            val best = taste.best.mapNotNull { (id, _) -> Store.title(id) }
+            BoxWithConstraints(Modifier.fillMaxWidth().semantics { contentDescription = "Your best: " + best.joinToString { it.name } }) {
+                val front = maxWidth * 0.36f
+                PosterStack(best, front, shows = if (best.size > 1) (maxWidth - front) / (best.size - 1) else 0.dp, ground = scheme.surfaceContainer)
             }
-            Spacer(Modifier.height(16.dp))
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(bottom = 10.dp)) {
-                taste.bands.forEachIndexed { k, (b, n) ->
-                    if (n > 0) Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(8.dp).clip(CircleShape).background(bandShade(k)))
-                        Spacer(Modifier.width(8.dp))
-                        Text(b.label, style = MaterialTheme.typography.bodyMedium, maxLines = 1)
-                        Spacer(Modifier.width(6.dp))
-                        Text(n.toString(), style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
-                    }
-                }
-            }
+            BandStrip(taste, Modifier.padding(top = 20.dp))
         }
     }
 }
 
-/**
- * A taste stat as a row of one grouped list, laid out like a Diary row (0.94.79, the owner: the rows felt cramped
- * beside the Diary): its best poster at the Diary's 44 dp, the answer in titleMedium, one muted line with the topic
- * and the counts, the Diary's padding, a chevron.
- */
-@Composable
-private fun TasteRow(tile: RewindStats.Tile, shape: androidx.compose.ui.graphics.Shape, onOpen: () -> Unit) {
-    val scheme = MaterialTheme.colorScheme
-    Surface(onClick = onOpen, shape = shape, color = scheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
-        Row(Modifier.padding(start = CONTENT_INSET, end = 12.dp, top = ROW_PAD, bottom = ROW_PAD), verticalAlignment = Alignment.CenterVertically) {
-            tile.titles.firstNotNullOfOrNull { Store.title(it) }?.let { Poster(it, 44.dp, corner = 6.dp, showName = false) }
-            Spacer(Modifier.width(14.dp))
-            Column(Modifier.weight(1f)) {
-                Text(tile.value, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Spacer(Modifier.height(3.dp))
-                Text(
-                    tile.label.lowercase().replaceFirstChar { it.uppercase() } + " \u00b7 " + tile.sub,
-                    style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                )
-            }
-            Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = scheme.onSurfaceVariant)
-        }
-    }
-}
-
-/** 5. How you watch: per setup, how many were 8+, as a share bar; the leading setup's bar in coral. Two here (0.94.70), all on the page. */
-@Composable
-private fun SetupsCard(s: RewindStats.Setups, onOpen: () -> Unit) {
-    val scheme = MaterialTheme.colorScheme
-    Surface(onClick = onOpen, shape = CARD, color = scheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(start = 24.dp, end = 24.dp, top = 22.dp, bottom = 14.dp)) {
-            Topic("How you watch")
-            Spacer(Modifier.height(10.dp))
-            PhraseText(s.phrase)
-            Spacer(Modifier.height(14.dp))
-            s.rows.take(2).forEachIndexed { k, r ->
-                Column(Modifier.padding(vertical = 8.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(r.place.label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f), maxLines = 1)
-                        Text("${r.great} of ${r.rated}", style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
-                    }
-                    Spacer(Modifier.height(8.dp))
-                    Box(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)).background(scheme.surfaceContainerHighest)) {
-                        Box(
-                            Modifier.fillMaxWidth(r.share.toFloat().coerceIn(0.02f, 1f)).fillMaxHeight().clip(RoundedCornerShape(4.dp))
-                                .background(if (k == 0) Accent.fill else scheme.onSurface.copy(alpha = 0.4f)),
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-/**
- * 6. Your rhythm: the busiest weekday as the sentence (0.94.70: the weekday bars moved to the page), then a square for
- * each day, weeks as columns, the days you watched in coral steps (0.94.75), today ringed in cream; the longest run under it.
- */
+/** When you watch: the sentence ("Fridays are for films."), a circle for each weekday, and every day of the year. */
 @Composable
 private fun RhythmCard(r: RewindStats.Rhythm, onOpen: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
-    val empty = scheme.surfaceContainerHighest
-    // 0.94.75, the owner's ask: the days you watched are coral, deeper on busier days; today is ringed in cream.
-    val steps = listOf(Accent.fill.copy(alpha = 0.38f), Accent.fill.copy(alpha = 0.68f), Accent.fill)
-    val ring = Brand.Cream
     Surface(onClick = onOpen, shape = CARD, color = scheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(start = 24.dp, end = 24.dp, top = 24.dp, bottom = 20.dp)) {
-            r.sentence?.let { PhraseText(RewindStats.Phrase(it)); Spacer(Modifier.height(18.dp)) }
-            // Seven rows, Monday at the top. 0.94.77 wrapped the weeks into blocks of 13 to
-            // draw them bigger; 0.94.79 went back to one row at the owner's ask.
-            // 0.94.79, the owner's ask: back to one row, the whole span at once. Since 0.94.82
-            // this year is all of it, January to December.
-            val per = r.weeks
-            val blocks = (r.weeks + per - 1) / per
-            val gapK = 0.22f
-            // No month names over the grid (0.95.7, the owner: they made it too cluttered).
-            val labelK = 0f
-            val blockGapK = 1.0f
-            val unitsW = per + (per - 1) * gapK
-            val unitsH = blocks * (labelK + 7 + 6 * gapK) + (blocks - 1) * blockGapK
-            Canvas(Modifier.fillMaxWidth().aspectRatio(unitsW / unitsH)) {
-                val cell = minOf(size.width / unitsW, size.height / unitsH)
-                val gap = cell * gapK
-                val start = r.start.toEpochDay()
-                val today = r.today.toEpochDay()
-                for (col in 0 until r.weeks) {
-                    val block = col / per
-                    val bx = (col % per) * (cell + gap)
-                    val top = block * (labelK + 7 + 6 * gapK + blockGapK) * cell
-                    for (row in 0 until 7) {
-                        val d = start + col * 7 + row
-                        if (d > r.to || d < r.from) continue
-                        val n = r.counts[d] ?: 0
-                        // The days still to come this year are there, faint (0.94.82: the whole year at once).
-                        val c = if (d > today) empty.copy(alpha = 0.4f) else if (n == 0) empty else steps[(n - 1).coerceAtMost(2)]
-                        val at = Offset(bx, top + labelK * cell + row * (cell + gap))
-                        drawRoundRect(c, at, Size(cell, cell), CornerRadius(cell * 0.22f))
-                        if (d == today) {
-                            val w = (cell * 0.14f).coerceAtLeast(1.5f)
-                            drawRoundRect(ring, at + Offset(w / 2, w / 2), Size(cell - w, cell - w), CornerRadius(cell * 0.2f), style = androidx.compose.ui.graphics.drawscope.Stroke(w))
-                        }
-                    }
-                }
+        Column(Modifier.padding(start = CARD_PAD, end = CARD_PAD, top = 22.dp, bottom = 22.dp)) {
+            r.sentence?.let {
+                Headline(it, Modifier.padding(bottom = 20.dp))
             }
-            if (r.run != null) {
-                Spacer(Modifier.height(16.dp))
-                Text(
-                    buildAnnotatedString {
-                        append("Longest run")
-                        withStyle(SpanStyle(color = scheme.onSurfaceVariant)) { append(" \u00b7 " + r.run) }
-                    },
-                    style = MaterialTheme.typography.bodyLarge,
-                )
-            }
+            RhythmCharts(r)
         }
     }
 }
 
-/**
- * 7. Watchlist (0.94.77, the owner asked for it reworked): a serif sentence, how many you've watched of those you
- * added (the figures coral, the card's one), then a neutral bar for that share and the usual wait in words; then the title waiting
- * longest as an inset row with a bigger poster.
- */
+/** Your voice and your words in one box, since they open one page: how long you talked, and what you keep saying, larger the more you say it. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun WatchlistCard(w: RewindStats.WatchStats, onOpen: () -> Unit, onTitle: (String) -> Unit) {
+private fun WordsCard(v: RewindStats.Voice, onOpen: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     Surface(onClick = onOpen, shape = CARD, color = scheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(start = 24.dp, end = 24.dp, top = 24.dp, bottom = 20.dp)) {
-            val share = w.added > 0 && w.watched <= w.added
-            val noun = if (w.added == 1) "title" else "titles"
-            PhraseText(
-                if (share) RewindStats.Phrase("You've watched ", "${w.watched} of the ${w.added}", " $noun you added.")
-                else RewindStats.Phrase("You added ", "${w.added}", " $noun and watched ${w.watched} from your list.")
-            )
-            if (share) {
-                Spacer(Modifier.height(18.dp))
-                Box(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)).background(scheme.surfaceContainerHighest)) {
-                    Box(Modifier.fillMaxWidth(w.watched.toFloat() / w.added).fillMaxHeight().clip(RoundedCornerShape(4.dp)).background(scheme.onSurface.copy(alpha = 0.7f)))
-                }
+        Column(Modifier.padding(CARD_PAD)) {
+            val memo = v.longest?.second?.takeIf { v.totalMs >= 60_000 }
+            if (memo != null) {
+                Headline("You talked for " + Fmt.talk(v.totalMs).replace(' ', '\u00a0') + ".", Modifier.padding(bottom = 18.dp))
+                WaveBars(rememberWave(memo), Modifier.fillMaxWidth().height(44.dp), played = Brand.Coral)
             }
-            w.medianDays?.let { d ->
-                Spacer(Modifier.height(12.dp))
-                Text(
-                    "Usually " + (if (d == 1L) "1 day" else "$d days") + " from adding a title to watching it.",
-                    style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant,
-                )
-            }
-            w.waiting?.let { t ->
-                Spacer(Modifier.height(22.dp))
-                // 0.94.79 (the owner: the waiting row felt cluttered): a Diary row, poster, the title, one muted line.
-                // 0.94.82 (the owner: "Waiting the longest · 9 da…" cut off on the phone): what the row is moves up
-                // into the card's small capitals, so the line under the title only says how long.
-                Topic("Waiting the longest")
-                Spacer(Modifier.height(10.dp))
-                Surface(onClick = { onTitle(t.id) }, shape = RoundedCornerShape(20.dp), color = scheme.surfaceContainerHigh, modifier = Modifier.fillMaxWidth()) {
-                    Row(Modifier.padding(start = 14.dp, end = 8.dp, top = ROW_PAD, bottom = ROW_PAD), verticalAlignment = Alignment.CenterVertically) {
-                        Poster(t, 44.dp, corner = 6.dp, showName = false)
-                        Spacer(Modifier.width(14.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text(t.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Spacer(Modifier.height(3.dp))
-                            Text(
-                                "On your list for " + if (w.waitingDays == 1L) "1 day" else "${w.waitingDays} days",
-                                style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = scheme.onSurfaceVariant)
-                    }
+            if (memo != null && v.words.isNotEmpty()) Spacer(Modifier.height(20.dp))
+            if (v.words.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp), itemVerticalAlignment = Alignment.CenterVertically) {
+                val sizes = listOf(27, 23, 20, 18, 16, 15)
+                val shades = listOf(1f, 0.9f, 0.78f, 0.68f, 0.6f, 0.56f)
+                v.words.take(sizes.size).forEachIndexed { k, (word, _) ->
+                    Text(word, style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Medium, fontSize = sizes[k].sp, lineHeight = (sizes[k] * 1.3f).sp, letterSpacing = (-0.3).sp), color = scheme.onSurface.copy(alpha = shades[k]))
                 }
             }
         }
     }
 }
 
+/** Which days you watch, then every day of the year. */
 @Composable
-private fun Stat(value: String, label: String, modifier: Modifier) {
-    Column(modifier) {
-        Text(value, style = MaterialTheme.typography.headlineLarge, maxLines = 1)
-        Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
-    }
-}
-
-/**
- * 8. Your voice: how long you've talked, in the serif with the time in coral (voice is coral's); the longest memo,
- * playable here; the words you keep coming back to, the top three larger and cream. Worked out on the phone, off the
- * main thread, from what's already on it; nothing is sent anywhere.
- */
-@Composable
-private fun VoiceCard(v: RewindStats.Voice, onOpen: () -> Unit) {
-    val scheme = MaterialTheme.colorScheme
-    Surface(onClick = onOpen, shape = CARD, color = scheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
-        Column {
-            Column(Modifier.padding(start = 24.dp, end = 24.dp, top = 22.dp, bottom = 20.dp)) {
-                v.phrase?.let { PhraseText(it) }
-                v.longest?.let { (w, m) ->
-                    val t = Store.titles[w.titleId]
-                    if (t != null) {
-                        if (v.phrase != null) Spacer(Modifier.height(18.dp))
-                        LongestMemo(t, m)
-                    }
-                }
-            }
-            if (v.words.isNotEmpty()) {
-                // 0.94.75: space, not a divider, between the memo and the words.
-                Column(Modifier.padding(start = 24.dp, end = 24.dp, top = if (v.phrase != null || v.longest != null) 6.dp else 22.dp, bottom = 22.dp)) {
-                    Topic("Words you keep coming back to")
-                    Spacer(Modifier.height(12.dp))
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp), itemVerticalAlignment = Alignment.CenterVertically) {
-                        // 0.94.79, the owner's ask: more words (up to twelve, was five) and how often each comes up.
-                        v.words.take(12).forEachIndexed { k, (word, n) ->
-                            Text(
-                                buildAnnotatedString {
-                                    append(word)
-                                    withStyle(SpanStyle(fontFamily = androidx.compose.ui.text.font.FontFamily.Default, fontSize = 12.sp, color = scheme.onSurfaceVariant)) { append(" $n") }
-                                },
-                                style = if (k < 3) MaterialTheme.typography.headlineSmall.copy(fontFamily = QuoteFont) else MaterialTheme.typography.titleMedium.copy(fontFamily = QuoteFont),
-                                color = if (k < 3) Brand.Cream else scheme.onSurfaceVariant,
-                            )
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-/** The longest memo as a row: a cream play button, the film and length, its waveform (played part coral). */
-@Composable
-private fun LongestMemo(t: Title, m: Memo) {
-    val ctx = LocalContext.current
-    val nav = LocalNav.current
-    val scope = rememberCoroutineScope()
-    val scheme = MaterialTheme.colorScheme
-    var here by remember(m.file) { mutableStateOf(Store.memoFile(ctx, m).exists()) }
-    val loaded = Player.playing == m.file
-    val playing = loaded && !Player.paused
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Surface(
-            onClick = { play(ctx, nav, scope, m, here) { here = true } },
-            enabled = here || Drive.on,
-            shape = CircleShape, color = Brand.Cream, contentColor = Brand.Ink,
-            modifier = Modifier.size(52.dp),
-        ) {
-            Box(contentAlignment = Alignment.Center) {
-                Icon(if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, if (playing) "Pause memo" else "Play memo", Modifier.size(26.dp))
-            }
-        }
-        Spacer(Modifier.width(16.dp))
-        Column(Modifier.weight(1f)) {
-            Text(
-                buildAnnotatedString {
-                    append("Longest \u00b7 " + t.name + " ")
-                    withStyle(SpanStyle(color = scheme.onSurfaceVariant)) { append(Fmt.duration(m.durationMs)) }
-                },
-                style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis,
-            )
-            Spacer(Modifier.height(6.dp))
-            WaveBars(rememberWave(m), Modifier.fillMaxWidth().height(26.dp), progress = if (loaded) Player.progress else null, rest = scheme.onSurfaceVariant.copy(alpha = 0.45f), played = if (loaded) Brand.Coral else scheme.onSurfaceVariant)
-        }
-    }
-}
-
-@Composable
-private fun Heading(label: String, trailing: String? = null, onTrailing: () -> Unit = {}, aside: String? = null) {
-    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(top = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(
-            label,
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.weight(1f).padding(start = CONTENT_INSET),
-        )
-        if (trailing != null) {
-            TextButton(onClick = onTrailing) {
-                Text(trailing)
-                Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null)
-            }
-        } else if (aside != null) {
-            Text(aside, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(end = CONTENT_INSET))
-        }
-    }
+internal fun RhythmCharts(r: RewindStats.Rhythm) {
+    if (r.weekdays.isNotEmpty()) { WeekCircles(r); Spacer(Modifier.height(24.dp)) }
+    DayGrid(r)
 }

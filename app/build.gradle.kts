@@ -72,6 +72,16 @@ android {
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
             signingConfig = signingConfigs.getByName(if (releaseKeystore != null) "release" else "debug")
         }
+        // Rivedi Dev: the release build under its own id, so it sits beside the real app on the owner's phone with
+        // its own data. Built and installed from the laptop (scripts/dev.sh), never published. Its name, icon tile
+        // and shortcut are in src/dev/res. Optimised like the release, so animations feel the same.
+        create("dev") {
+            initWith(getByName("release"))
+            applicationIdSuffix = ".dev"
+            versionNameSuffix = "-dev"
+            signingConfig = signingConfigs.getByName("debug")
+            matchingFallbacks += "release"
+        }
     }
 
     compileOptions {

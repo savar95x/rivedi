@@ -35,6 +35,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -76,6 +77,10 @@ import java.util.Locale
  * with, who might have said it, and how lines kept before you log find their watch.
  */
 object KeepLine {
+    /** The lines that belong on [w]'s entry: those kept with it, and any kept with no watch when it's [t]'s only one. */
+    fun of(w: Watch, t: Title, only: Boolean = Store.watchesOf(t.id).size == 1): List<Line> =
+        t.lines.filter { it.watchId == w.id || (only && it.watchId.isBlank()) }.sortedBy { it.createdAt }
+
     /** How far back a title you opened, moved on or logged still counts as "what you're watching". */
     const val GUESS_WINDOW = 12 * 60 * 60 * 1000L
 
@@ -246,7 +251,8 @@ fun KeepLinePage(titleId: String?, watchId: String?, lineId: String?, quick: Boo
         if (editing != null && titleId != null && titleId != t.id) Store.deleteLine(titleId, editing.id)
         Store.saveLine(t.id, line)
         close()
-        if (quick) nav.toast("Line kept")
+        // A line's moment is its card: offered once, right after you keep it.
+        if (editing == null) nav.offer("Line kept", "Share") { nav.open(Route.LineCard(t.id, line.id)) }
     }
 
     BackHandler(enabled = dirty) { discard = true }
@@ -267,6 +273,8 @@ fun KeepLinePage(titleId: String?, watchId: String?, lineId: String?, quick: Boo
         small = true,
         actions = {
             if (editing != null && titleId != null) {
+                // The card shows the line as it was saved, so an unsaved change waits for Save.
+                if (!dirty) IconButton(onClick = { nav.open(Route.LineCard(titleId, editing.id)) }) { Icon(Icons.Rounded.Share, "Share this line") }
                 IconButton(onClick = {
                     Store.deleteLine(titleId, editing.id)
                     close()
@@ -413,7 +421,11 @@ private fun LineFilmCard(t: Title, onChange: () -> Unit) {
                 Spacer(Modifier.width(16.dp))
                 Column(Modifier.weight(1f)) {
                     Text(t.name, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    Text(Fmt.meta(t, short = true), style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    // No runtime here: beside "Change" it never fitted ("2h 4…"), and the year and who made it say which film.
+                    Text(
+                        listOf(Fmt.years(t, true), t.credit).filterNot { it.isNullOrBlank() }.joinToString(" · "),
+                        style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    )
                 }
                 Spacer(Modifier.width(12.dp))
                 Text("Change", style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)

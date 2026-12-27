@@ -81,6 +81,7 @@ fun SearchPage(purpose: SearchFor, onDismiss: () -> Unit, onPicked: (Title) -> U
     var manual by remember { mutableStateOf(false) }
     val focus = remember { FocusRequester() }
     val nav = LocalNav.current
+    val ctx = androidx.compose.ui.platform.LocalContext.current
     // Past watches and the watchlist stay open to add several in a row: title id → what this sheet added (the
     // watch's id, or the title's for the watchlist); tap again to take it back.
     val added = remember { mutableStateMapOf<String, String>() }
@@ -127,7 +128,8 @@ fun SearchPage(purpose: SearchFor, onDismiss: () -> Unit, onPicked: (Title) -> U
     fun take(t: Title) {
         when (purpose) {
             SearchFor.PAST -> added[t.id] = addPast(t)
-            SearchFor.WATCHLIST -> { Store.setWatchlist(t.id, true); added[t.id] = t.id }
+            // Back on the Watchlist, the list it went to is the one that's open.
+            SearchFor.WATCHLIST -> { Store.setWatchlist(t.id, true); if (t.kind != WatchlistPrefs.segment) nav.lists.forgetUnder(partsKey("watchlist") + t.kind.name); WatchlistPrefs.choose(ctx, t.kind); added[t.id] = t.id }
             SearchFor.LOG -> onPicked(t)
         }
         if (many) haptics.performHapticFeedback(HapticFeedbackType.Confirm)

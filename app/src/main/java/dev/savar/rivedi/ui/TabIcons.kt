@@ -38,6 +38,9 @@ internal object TabIcons {
     val Rewind = icon("Rewind", lines = listOf(BACK_ONE, BACK_TWO))
     val RewindOpen = icon("RewindOpen", fills = listOf(BACK_ONE, BACK_TWO))
 
+    /** Rewind's two arrows, left then right, each with its filled twin: the bar moves them one after the other. */
+    val RewindArrows = listOf(BACK_ONE, BACK_TWO).map { icon("RewindArrow", lines = listOf(it)) to icon("RewindArrowOpen", fills = listOf(it)) }
+
     /** Drawn in black: the bar tints them. A filled shape keeps the line around it, so both twins are the same size. */
     private fun icon(name: String, lines: List<String> = emptyList(), fills: List<String> = emptyList()): ImageVector =
         ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f).apply {

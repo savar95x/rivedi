@@ -99,7 +99,10 @@ jobs:
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" HEAD:refs/tags/ci-log
 
       - name: Name APK
-        run: cp app/build/outputs/apk/release/app-release.apk "Rivedi-${{ steps.version.outputs.name }}.apk"
+        run: |
+          cp app/build/outputs/apk/release/app-release.apk "Rivedi-${{ steps.version.outputs.name }}.apk"
+          # The baseline profile for Android 12+, installed beside the APK by the updater (1.1.0).
+          cp app/build/outputs/apk/release/baselineProfiles/0/app-release.dm "Rivedi-${{ steps.version.outputs.name }}.dm"
 
       - uses: actions/upload-artifact@v4
         with:
@@ -126,5 +129,7 @@ jobs:
           target_commitish: ${{ github.sha }}
           name: Rivedi ${{ steps.version.outputs.name }}
           body_path: notes.md
-          files: Rivedi-*.apk
+          files: |
+            Rivedi-*.apk
+            Rivedi-*.dm
           make_latest: true

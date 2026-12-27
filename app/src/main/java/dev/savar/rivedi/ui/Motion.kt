@@ -1,15 +1,12 @@
 package dev.savar.rivedi
 
 import androidx.activity.compose.PredictiveBackHandler
-import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
-import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.animation.core.SpringSpec
 import androidx.compose.animation.core.TweenSpec
-import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -36,25 +33,29 @@ import kotlinx.coroutines.launch
 /**
  * **How Rivedi moves (1.0.8): one rule.** Every page comes in from the right over the one under it, which drifts a
  * quarter of the way left and dims; Back sends it off to the right again, and follows the finger while you swipe. It
- * makes no difference what was tapped: a poster, a row, a card, a button or a menu.
+ * makes no difference what was tapped: a row, a card, a button or a menu.
+ *
+ * Quick since 1.1.0 (the owner, of Instagram's: "it's just, I think, a lot faster than the normal sliding"). For a few
+ * days of 1.1.0, in Rivedi Dev, a Gallery poster's page zoomed out of the poster instead; dropped to keep one rule.
  *
  * It replaced five kinds of transition that had grown side by side (a poster flying into its page, a card growing into
  * its page, the crowd's graph moving, a fade-through for search and sharing, a slide for the rest). The owner: "half
  * of the places we allow the posters to zoom … and half of the times we just slide … I would want it to be uniform."
  * Don't give a page a transition of its own again.
  *
- * What isn't a page has its own fixed manner: the tabs switch at once ([tabs]), and a long-press lifts (Peek.kt).
+ * What isn't a page has its own fixed manner: a swipe moves between the tabs under your finger, a tap on one switches
+ * at once ([RivediRoot]), and a long-press lifts (Peek.kt).
  */
 internal object Motion {
     /** A page coming in, and going off. Closing is quicker than opening. */
-    const val OPEN = 320
-    const val BACK = 280
+    const val OPEN = 220
+    const val BACK = 180
 
     /** How far the page underneath drifts, as a share of the width, and how much it dims. */
     const val DRIFT = 0.25f
     const val DIM = 0.45f
 
-    /** Material 3's emphasized curve: quick away, a long gentle settle. */
+    /** Material 3's emphasized curve: quick away, a gentle settle. */
     private val curve = CubicBezierEasing(0.2f, 0f, 0f, 1f)
 
     fun page(open: Boolean): TweenSpec<Float> = tween(if (open) OPEN else BACK, easing = curve)
@@ -65,16 +66,18 @@ internal object Motion {
         return 0.45f * (1f - (1f - p) * (1f - p))
     }
 
-    /** Tabs, Gmail's way (the owner kept it, 0.95.10): the old one goes at once, the new one is there in 90 ms. */
-    val tabs: ContentTransform
-        get() = ContentTransform(
-            fadeIn(tween(90, easing = LinearOutSlowInEasing), initialAlpha = 0.4f),
-            fadeOut(snap()),
-            sizeTransform = null,
-        )
+    /** A tab that was tapped, Gmail's way (the owner kept it, 0.95.10): there at once, up from this alpha in 90 ms. */
+    const val TAB_FROM = 0.4f
+    val tab: TweenSpec<Float> = tween(90)
+    /** The coral mark growing out under it. */
+    val mark: TweenSpec<Float> = tween(150, easing = curve)
+
+    /** A tab let go of mid-swipe: how it settles, and how far across it has to be to go on without a flick. */
+    val tabSettle: SpringSpec<Float> = spring(stiffness = 700f)
+    const val TAB_CROSS = 0.35f
 }
 
-/** One page on screen: [x] is how far it is off to the right (0 in place, 1 gone). */
+/** One page on screen: [x] is how far it is from being open (0 in place, 1 gone, off to the right). */
 @Stable
 class PageLayer internal constructor(val route: Route?, at: Float) {
     internal val x = Animatable(at)
@@ -82,6 +85,14 @@ class PageLayer internal constructor(val route: Route?, at: Float) {
     internal var leaving by mutableStateOf(false)
     internal var job: Job? = null
     val key: String = route?.toString() ?: "tabs"
+
+    /**
+     * The same for every layer of a page (1.1.0). What a page saves is filed under the hashes of the keys around it, and
+     * [PageStack] keys by layer: with a layer's own hash, coming back (a new layer) found nothing under it, so a page
+     * forgot all but its scroll position. Two layers are still never equal.
+     */
+    override fun hashCode(): Int = key.hashCode()
+    override fun equals(other: Any?): Boolean = this === other
 }
 
 /**
@@ -97,7 +108,10 @@ internal fun PageStack(nav: Nav, page: @Composable (Route?) -> Unit) {
         layers.forEachIndexed { i, l ->
             key(l) {
                 val above = layers.drop(i + 1)
-                Slid(at = { l.x.value }, covered = { above.maxOfOrNull { 1f - it.x.value } ?: 0f }, under = above.isNotEmpty(), inert = above.any { !it.leaving }) {
+                Slid(
+                    at = { l.x.value }, covered = { above.maxOfOrNull { 1f - it.x.value } ?: 0f },
+                    under = above.isNotEmpty(), inert = above.any { !it.leaving },
+                ) {
                     page(l.route)
                 }
             }
@@ -139,15 +153,18 @@ internal fun OverPage(
     }
 }
 
-/** One page in place, sliding ([at], 0–1 to the right) or under another ([covered], 0–1). */
+/** One page: sliding ([at], 0–1 to the right), or under another ([covered], 0–1), drifting aside. */
 @Composable
-private fun Slid(at: () -> Float, covered: () -> Float, under: Boolean, inert: Boolean, content: @Composable () -> Unit) {
+private fun Slid(
+    at: () -> Float, covered: () -> Float, under: Boolean, inert: Boolean,
+    content: @Composable () -> Unit,
+) {
     Box(
         Modifier.fillMaxSize().graphicsLayer {
             val c = covered()
-            translationX = size.width * (at() - Motion.DRIFT * c)
             // Wholly covered: nothing of it shows, so nothing is drawn.
             alpha = if (c >= 1f) 0f else 1f
+            translationX = size.width * (at() - Motion.DRIFT * c)
         },
     ) {
         content()

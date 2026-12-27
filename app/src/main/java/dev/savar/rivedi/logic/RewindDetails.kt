@@ -27,6 +27,12 @@ object RewindDetails {
         /** "+1.5" against IMDb. */
         val delta: String? = null,
         val value: String? = null,
+        /** The watch behind the row: it's then drawn as the Diary draws it. */
+        val watchId: String? = null,
+        /** Its place in a list sorted by score, shown where the Diary has the day; 0 when it has no score. */
+        val rank: Int? = null,
+        /** How you watch: how many were 8+, and of how many, drawn as a dot each. */
+        val dots: Pair<Int, Int>? = null,
     )
 
     data class Group(val heading: String, val aside: String = "", val rows: List<Row>)
@@ -44,25 +50,30 @@ object RewindDetails {
         val hot: String? = null,
     )
 
+    /** Your widest gaps from IMDb, either way, the widest first: up to four, each half a point or more. */
+    fun takes(d: Detail): List<Point> = d.points.filter { abs(it.you - it.imdb) >= 0.5 }
+        .sortedWith(compareByDescending<Point> { it.titleId == d.hot }.thenByDescending { abs(it.you - it.imdb) }).take(4)
+
     /** How many groups a page's chart shows, and how many rows a group shows before "Show all" (0.94.70). */
     const val CHART = 6
     const val ROWS = 5
 
     /**
      * The bar chart a detail page leads with (0.94.70): one bar per group, its length the group's titles. Only for
-     * pages whose groups are all titles (bands, genres, directors, runtime, decades); the crowd has its scatter, and
-     * pages of counts are their own chart. Empty when there's nothing to compare.
+     * pages whose groups are all titles (bands, genres, directors, runtime, decades); the crowd has its scatter,
+     * the watchlist's two lists aren't rivals, and pages of counts are their own chart. Empty when there's nothing to compare.
      */
     fun chart(d: Detail): List<Pair<String, Int>> =
-        if (d.points.isNotEmpty() || d.groups.size < 2 || d.groups.any { g -> g.rows.any { it.titleId == null } }) emptyList()
+        if (d.id == "watchlist" || d.id == "year" || d.points.isNotEmpty() || d.groups.size < 2 || d.groups.any { g -> g.rows.any { it.titleId == null } }) emptyList()
         else d.groups.take(CHART).map { it.heading to it.rows.size }
 
     /** A group's rows as the page first shows them: [ROWS], unless it's open or only one more would hide. */
     fun shown(g: Group, open: Boolean): List<Row> = if (open || g.rows.size <= ROWS + 1) g.rows else g.rows.take(ROWS)
 
-    val IDS = listOf("bands", "genre", "director", "runtime", "decade", "setups", "rhythm", "watchlist", "voice", "crowd")
+    val IDS = listOf("year", "bands", "genre", "director", "runtime", "decade", "setups", "rhythm", "watchlist", "voice", "crowd")
 
     fun title(id: String): String = when (id) {
+        "year" -> "Your year"
         "bands" -> "Score bands"
         "genre" -> "Genres"
         "director" -> "Directors"
@@ -77,8 +88,10 @@ object RewindDetails {
     }
 
     fun of(src: InsightInput, id: String): Detail? = when (id) {
+        "year" -> year(src)
         "bands" -> bands(src)
-        "genre", "director", "runtime", "decade" -> grouped(src, id)
+        "director" -> grouped(src.all(), id)
+        "genre", "runtime", "decade" -> grouped(src, id)
         "setups" -> setups(src)
         "rhythm" -> rhythm(src)
         "watchlist" -> watchlist(src)
@@ -102,24 +115,42 @@ object RewindDetails {
 
     private fun greats(n: Int, g: Int, noun: String) = if (g > 0) "$n $noun · $g at ${Band.GREAT}" else "$n $noun"
 
-    /** Each title of a group as a poster row with its latest score in the span, best first. */
-    private fun titleRows(i: RewindStats.View, ts: List<Title>): List<Row> {
+    /** Each title of a group with its latest score in the span, best first, numbered from [from]. */
+    private fun titleRows(i: RewindStats.View, ts: List<Title>, from: Int = 1): List<Row> {
         val score = i.rated.associate { it.first.id to it.third }
         val last = i.done.groupBy { it.titleId }.mapValues { (_, ws) -> ws.maxWith(compareBy<Watch> { it.day }.thenBy { it.createdAt }) }
         return ts.distinctBy { it.id }
             .sortedWith(compareByDescending<Title> { score[it.id] ?: -1 }.thenByDescending { last[it.id]?.day ?: 0 }.thenBy { it.name })
-            .map { t -> Row(t.name, watched(last[t.id], i.today), titleId = t.id, score = score[t.id]) }
+            .mapIndexed { k, t -> Row(t.name, watched(last[t.id], i.today), titleId = t.id, score = score[t.id], watchId = last[t.id]?.id, rank = if (score[t.id] != null) from + k else 0) }
     }
 
     // ---------- pages ----------
 
-    /** Score bands: each band's films, best first. */
+    /** The year (or all of them): your ten best, what you went back to, and where it began. The months are its chart. */
+    private fun year(src: InsightInput): Detail? {
+        val i = RewindStats.View(src)
+        val g = RewindStats.glance(src) ?: return null
+        val best = titleRows(i, i.rated.sortedWith(compareByDescending<Triple<Title, Watch, Int>> { it.third }.thenByDescending { it.second.day }).take(BEST).map { it.first })
+        fun rows(ws: List<Watch>) = ws.map { w -> Row(i.titles.getValue(w.titleId).name, watched(w, i.today), titleId = w.titleId, watchId = w.id) }
+        val again = i.done.filter { it.id in src.rewatchIds }.sortedByDescending { it.day }
+        val first = i.done.filter { it.dated }.minWithOrNull(compareBy<Watch> { it.day }.thenBy { it.createdAt })
+        return Detail(
+            "year", title("year"), g.sentence?.let { RewindStats.Phrase(it) },
+            listOf(Group("Your best", rows = best), Group("Watched again", if (again.isEmpty()) "" else "${again.size}", rows(again)), Group("Where it began", rows = rows(listOfNotNull(first))))
+                .filter { it.rows.isNotEmpty() },
+        )
+    }
+
+    private const val BEST = 10
+
+    /** Score bands: each band's films, best first, numbered from your best down. */
     private fun bands(src: InsightInput): Detail? {
         val i = RewindStats.View(src)
         val taste = RewindStats.taste(src) ?: return null
+        var from = 1
         val groups = taste.bands.filter { it.second > 0 }.map { (b, n) ->
             val ts = i.rated.filter { Band.of(it.third) == b }.map { it.first }
-            Group(b.label, "$n · ${RewindStats.range(b)}", titleRows(i, ts))
+            Group(b.label, "$n ${RewindStats.noun(ts)} · ${RewindStats.range(b)}", titleRows(i, ts, from)).also { from += n }
         }
         return Detail("bands", title("bands"), taste.phrase, groups)
     }
@@ -146,10 +177,10 @@ object RewindDetails {
         }
         val phrase = tile?.let {
             when (id) {
-                "genre" -> RewindStats.Phrase("You watch the most ", it.value, ": ${it.sub}.")
-                "director" -> RewindStats.Phrase("Your director is ", it.value, ": ${it.sub}.")
-                "runtime" -> RewindStats.Phrase("Your sweet spot is ", it.value.replaceFirstChar { c -> c.lowercase() }, ": ${it.sub}.")
-                else -> RewindStats.Phrase("You watch the most from ", "the " + it.value.removePrefix("The "), ".")
+                "genre" -> RewindStats.Phrase(if (src.past) "You watched the most " else "You watch the most ", it.value, ".")
+                "director" -> RewindStats.Phrase("Your director is ", it.value, ".")
+                "runtime" -> RewindStats.Phrase(if (src.past) "Your sweet spot was " else "Your sweet spot is ", it.value.replaceFirstChar { c -> c.lowercase() }, ": ${it.sub}.")
+                else -> RewindStats.Phrase(if (src.past) "You watched the most from " else "You watch the most from ", "the " + it.value.removePrefix("The "), ".")
             }
         }
         return Detail(id, title(id), phrase, groups)
@@ -162,7 +193,7 @@ object RewindDetails {
             val rows = i.rated.mapNotNull { r -> of(r.second)?.let { it to r } }.groupBy({ it.first }, { it.second })
                 .map { (k, rs) -> Triple(k, rs.count { it.third >= 80 }, rs.size) }
                 .sortedWith(compareByDescending<Triple<T, Int, Int>> { it.third }.thenByDescending { it.second })
-                .map { (k, g, n) -> Row(label(k), if (n == 1) "1 rated" else "$n rated", value = "$g of $n at ${Band.GREAT}") }
+                .map { (k, g, n) -> Row(label(k), if (n == 1) "1 rated" else "$n rated", value = "$g of $n at ${Band.GREAT}", dots = g to n) }
             return rows.takeIf { it.isNotEmpty() }?.let { Group(heading, rows = it) }
         }
         val groups = listOfNotNull(
@@ -202,35 +233,35 @@ object RewindDetails {
         )
     }
 
-    /** Watchlist: what's waited longest, and what you watched from it most recently, with how long it waited. */
+    /**
+     * Watchlist: what you watched from it, latest first, then the three waiting longest, each heading with its one number. It's about
+     * what you got to, never how much is left: a list of a thousand is normal, and the Watchlist itself has the rest.
+     */
     private fun watchlist(src: InsightInput): Detail? {
         val i = RewindStats.View(src)
         val w = RewindStats.watchlist(src) ?: return null
         val zone = ZoneId.systemDefault()
         fun date(ms: Long) = Instant.ofEpochMilli(ms).atZone(zone).toLocalDate()
         fun days(n: Long) = if (n == 1L) "1 day" else "$n days"
-        val waiting = src.watchlist.filter { it.watchlistAt != null && it.watchlistAt > 978_307_200_000L }.sortedBy { it.watchlistAt }.take(12)
-            .map { t ->
-                val n = ChronoUnit.DAYS.between(date(t.watchlistAt!!), i.today).coerceAtLeast(0)
-                Row(t.name, if (n == 0L) "Added today" else "Waiting " + days(n), titleId = t.id)
-            }
+        val year = i.span == Span.YEAR
         val score = i.rated.associate { it.first.id to it.third }
-        val recent = i.done.filter { it.listedAt != null && it.dated }.groupBy { it.titleId }.map { (_, ws) -> ws.minBy { it.day } }
-            .sortedByDescending { it.day }.take(12).mapNotNull { x ->
+        val seen = i.done.filter { it.listedAt != null && it.dated }.groupBy { it.titleId }.map { (_, ws) -> ws.minBy { it.day } }
+            .sortedByDescending { it.day }.mapNotNull { x ->
                 val t = i.titles[x.titleId] ?: return@mapNotNull null
                 val n = ChronoUnit.DAYS.between(date(x.listedAt!!), x.date).coerceAtLeast(0)
                 Row(t.name, (if (n == 0L) "Added that day" else "Waited " + days(n)) + " · " + day(x.date, i.today), titleId = t.id, score = score[t.id])
             }
-        val phrase = RewindStats.Phrase(
-            "You added ${w.added} and watched ${w.watched} from it." + if (w.medianDays != null) " A title usually waits " else "",
-            w.medianDays?.let { days(it) }.orEmpty(),
-            if (w.medianDays != null) " before you watch it." else "",
-        )
+        val waiting = w.longest.map { (t, n) -> Row(t.name, if (n == 0L) "Added today" else "Waiting " + days(n), titleId = t.id) }
+        val phrase = if (w.seen.isEmpty()) RewindStats.Phrase(if (src.past) "Nothing from your watchlist ${i.within}." else if (year) "Nothing from your watchlist yet this year." else "Nothing from your watchlist yet.")
+        else RewindStats.Phrase("You've watched ", "${w.watched} ${RewindStats.noun(w.seen)}", if (year) " from your watchlist ${i.within}." else " from your watchlist.")
         return Detail(
             "watchlist", title("watchlist"), phrase,
-            listOf(Group("Waiting the longest", rows = waiting), Group("Recently watched from it", rows = recent)).filter { it.rows.isNotEmpty() },
+            listOf(Group("Watched from it", w.medianDays?.let { "usually after " + days(it) }.orEmpty(), seen), Group(WAITING, "${w.added} added", waiting)).filter { it.rows.isNotEmpty() },
         )
     }
+
+    /** The watchlist page's three posters. */
+    const val WAITING = "Waiting the longest"
 
     /** Voice: memo time per month, the longest memos, and all the words you keep coming back to. */
     private fun voice(src: InsightInput): Detail? {

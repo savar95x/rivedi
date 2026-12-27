@@ -65,6 +65,9 @@ object ThemePrefs {
  */
 private val CreamText = Color(0xFFEDEBE7)
 
+/** Only for what can't be undone (1.1.0): "Delete for good" and "Empty bin". Delete and Remove go to the bin, in cream. */
+internal val DangerRed = Color(0xFFFF5C5C)
+
 internal val RivediDark: ColorScheme = darkColorScheme(
     primary = Brand.Cream,
     onPrimary = Brand.Ink,

@@ -219,6 +219,77 @@ class ModelTest {
         assertEquals(labels.size, labels.distinct().size)
     }
 
+    @Test fun monthsBest() {
+        fun w(id: String, date: String, score: Int?, title: String = id, watching: Boolean = false, precision: Precision = Precision.DAY) = Watch(
+            id = id, titleId = title, day = java.time.LocalDate.parse(date).toEpochDay(), precision = precision, watching = watching,
+            scores = if (score == null) emptyMap() else mapOf("overall" to score),
+        )
+        val diary = listOf(
+            w("low", "2026-12-20", 65), w("best", "2026-12-02", 78), w("unrated", "2026-12-03", null), w("now", "2026-12-24", 99, watching = true),
+            w("tieA", "2026-11-05", 72), w("tieB", "2026-11-28", 72),
+            // Under 7, alone, alone beside an unrated one, and one film twice: no best.
+            w("poorA", "2026-10-05", 69), w("poorB", "2026-10-06", 55),
+            w("alone", "2026-09-05", 91), w("nearlyAlone", "2026-08-05", 85), w("unrated2", "2026-08-06", null),
+            w("twiceA", "2026-07-01", 80, "same"), w("twiceB", "2026-07-09", 90, "same"),
+            w("seven", "2026-06-01", 70), w("six", "2026-06-02", 60),
+            w("lastYear", "2025-12-09", 91), w("lastYear2", "2025-12-10", 90),
+            w("year", "2019-01-01", 95, precision = Precision.YEAR), w("year2", "2019-01-01", 90, precision = Precision.YEAR),
+            w("never", "1970-01-01", 95, precision = Precision.UNKNOWN), w("never2", "1970-01-01", 90, precision = Precision.UNKNOWN),
+        )
+        assertEquals(setOf("best", "tieA", "tieB", "seven", "lastYear"), monthBest(diary, "overall"))
+        assertEquals(emptySet<String>(), monthBest(diary, null))
+    }
+
+    /** The Diary's quiet line in words: film or show, the release year and how much you said, never the words. */
+    @Test fun diaryLine() {
+        val t = Title("wd:x", Kind.MOVIE, "Interstellar", 2014)
+        val w = Watch(titleId = "wd:x")
+        val m = Memo("a.opus", 1_000, 0)
+        assertEquals("Film, 2014", saidLine(t, w))
+        assertEquals("Film, 2014, 1 voice note", saidLine(t, w.copy(memos = listOf(m), thoughts = "private words")))
+        assertEquals("Film, 2014, 2 voice notes", saidLine(t, w.copy(memos = listOf(m, m.copy(file = "b.opus")))))
+        assertEquals("Film, 2014, written", saidLine(t, w.copy(why = "private words")))
+        assertEquals("Show", saidLine(t.copy(kind = Kind.TV, year = null), w))
+    }
+
+    /** The timeline: the day under its month; by rating the month too, or the month and year. */
+    @Test fun diaryRail() {
+        val w = Watch(titleId = "wd:x", day = java.time.LocalDate.of(2026, 12, 9).toEpochDay())
+        assertEquals("9", railDay(w))
+        assertEquals(null, railDay(w.copy(precision = Precision.YEAR)))
+        assertEquals(null, railDay(w.copy(precision = Precision.UNKNOWN)))
+    }
+
+    /** Your best five get a heading of their own by rating, out of their bands, once more than ten are rated. */
+    @Test fun diaryBestFive() {
+        fun ws(n: Int) = (1..n).map { Watch(id = "w$it", titleId = "wd:$it", day = 1, scores = mapOf("overall" to 100 - it * 2)) }
+        fun by(n: Int) = ws(n).let { bestFirst(groupByRating(it, "overall"), ratingRanks(it, "overall")) }
+        assertEquals(listOf("w1", "w2", "w3", "w4", "w5"), by(11).first().second.map { it.id })
+        assertEquals("Your best five", by(11).first().first)
+        assertEquals(11, by(11).sumOf { it.second.size }) // each once
+        assertEquals("Goated", by(10).first().first)
+    }
+
+    /** A title's page: one line of numbers under the name, then the critics, then the film in names. */
+    @Test fun titleFacts() {
+        val show = Title("wd:1", Kind.TV, "Andor", 2022, seasons = 2, genres = listOf("Science fiction"))
+        assertEquals("2022 · 2 seasons", TitlePage.under(show.copy(runtime = 45)))
+        assertEquals(listOf("Genre", "Episodes"), TitlePage.about(show.copy(runtime = 45)).map { it.first })
+        val film = Title("wd:2", Kind.MOVIE, "Interstellar", 2014, runtime = 169, released = "2014-11-07", genres = listOf("Science fiction"), scores = listOf(Score("Rotten Tomatoes", "73%"), Score("Metacritic", "74")))
+        assertEquals("7 Nov 2014 · 2h 49m", TitlePage.under(film))
+        assertEquals(listOf("Tomatoes 73%", "IMDb 8.7", "Metacritic 74"), TitlePage.ratings(film, "8.7").map { it.first + " " + it.second })
+        assertEquals(listOf("Directed by" to listOf("A", "B")), TitlePage.about(film.copy(genres = emptyList(), credit = "A, B")))
+        val bare = Title("custom:x", Kind.MOVIE, "Tape")
+        assertEquals("", TitlePage.under(bare)); assertEquals(emptyList<Any>(), TitlePage.about(bare))
+    }
+
+    /** By rating: best first, equal scores newest first; unrated ones have no place. */
+    @Test fun diaryRanks() {
+        fun w(id: String, score: Int?, day: Long) = Watch(id = id, titleId = "wd:$id", day = day, scores = if (score == null) emptyMap() else mapOf("overall" to score))
+        val r = ratingRanks(listOf(w("a", 74, 1), w("b", 95, 1), w("c", 74, 9), w("d", null, 5), w("e", 61, 9)), "overall")
+        assertEquals(mapOf("b" to 1, "c" to 2, "a" to 3, "e" to 4), r)
+    }
+
     @Test fun postersAskForTheOriginalFile() {
         assertEquals(
             "https://upload.wikimedia.org/wikipedia/en/1/15/Dunkirk_Film_poster.jpg",
@@ -624,6 +695,22 @@ class ModelTest {
         listOf("context", "wanted", "energy", "effort", "bestWith", "mood").forEach { assertTrue(it, e.has(it)) }
     }
 
+    @Test fun entryWords() {
+        val today = java.time.LocalDate.of(2026, 12, 25)
+        val w = Watch(titleId = "x", day = today.toEpochDay(), context = mapOf("setup" to "tv_laptop", "focus" to "locked_in", "with" to "alone"))
+        assertEquals("Friday\n25 December", EntryWords.day(w, today))
+        assertEquals("Thursday\n20 November 2025", EntryWords.day(w.copy(day = java.time.LocalDate.of(2025, 11, 20).toEpochDay()), today))
+        assertEquals("Date unknown", EntryWords.day(w.copy(day = 0, precision = Precision.UNKNOWN), today))
+        assertEquals(null, EntryWords.day(w.copy(watching = true), today))
+        assertEquals("On the TV or laptop, locked in, alone", EntryWords.how(w))
+        val film = Title("wd:1", Kind.MOVIE, "Dune", 2021)
+        val two = listOf(w.copy(id = "b"), w.copy(id = "a"))
+        assertEquals(listOf("Rewatch", "First watch"), EntryWords.others(film, two) { it.id == "b" })
+        assertEquals(2, EntryWords.others(film, two) { true }.count { it.contains("25 Dec") }) // two rewatches: their days
+        assertEquals("Going in tired", EntryWords.how(w.copy(context = emptyMap(), energy = "tired")))
+        assertEquals(null, EntryWords.how(w.copy(context = emptyMap())))
+    }
+
     @Test fun exportShape() {
         val ws = Fixtures.watches + Watch(id = "gone", titleId = Fixtures.dunkirk.id, deleted = true)
         val o = Export.json(Fixtures.titles, ws, Settings(), 0, "0.16.0")
@@ -975,17 +1062,12 @@ class ModelTest {
         assertEquals("", Fmt.compactFacts(Title(id = "f", kind = Kind.MOVIE, name = "F")))
     }
 
-    @Test fun linesGroupByFilmAndDealOnce() {
+    @Test fun linesGroupByFilm() {
         val a = Title(id = "wd:Q1", kind = Kind.MOVIE, name = "A", lines = listOf(Line(id = "1", text = "x", createdAt = 1), Line(id = "2", text = "y", createdAt = 9)))
         val b = Title(id = "wd:Q2", kind = Kind.MOVIE, name = "B", lines = listOf(Line(id = "3", text = "z", createdAt = 5)))
         val all = listOf(a, b).flatMap { t -> t.lines.map { t to it } }
         // The film you added to last comes first, with its count.
         assertEquals(listOf("wd:Q1" to 2, "wd:Q2" to 1), linesByFilm(all).map { it.first.id to it.second })
-        // The deck holds every line once, and the same seed deals the same order whatever order they came in.
-        val d = deal(all, 7)
-        assertEquals(setOf("1", "2", "3"), d.map { it.second.id }.toSet())
-        assertEquals(3, d.size)
-        assertEquals(d, deal(all.reversed(), 7))
     }
 
     @Test fun linesRoundTripAndSurviveRefresh() {
@@ -1147,6 +1229,17 @@ class ModelTest {
         assertEquals("S2", Spotlight.season(Watch(titleId = "x", seasons = listOf(2))))
     }
 
+    /** The year line and Rewind count alike: a title once, however often you watched it that year. */
+    @Test fun yearCountsTitlesOnce() {
+        val film = Title("f", Kind.MOVIE, "Heat", 1995); val show = Title("s", Kind.TV, "Dark", 2017, seasons = 3)
+        fun on(id: String, t: Title, m: Int, y: Int = 2026) = Watch(id = id, titleId = t.id, day = java.time.LocalDate.of(y, m, 3).toEpochDay())
+        val watches = listOf(on("a", film, 2), on("b", film, 9), on("c", film, 5, 2025), on("d", show, 3).copy(seasons = listOf(1)), on("e", show, 6).copy(seasons = listOf(2)))
+        Store.seed(listOf(film, show), watches)
+        assertEquals(1, Store.countThisYear(Kind.MOVIE, 2026)); assertEquals(1, Store.countThisYear(Kind.TV, 2026))
+        val n = Rewind.numbers(watches.filter { it.year == 2026 }, Store.titles, emptySet())
+        assertEquals(n.films to n.shows, Store.countThisYear(Kind.MOVIE, 2026) to Store.countThisYear(Kind.TV, 2026))
+    }
+
     @Test fun diaryYearLine() {
         assertEquals("14 films in 2026", yearLine(14, 0, 2026))
         assertEquals("1 film · 3 shows in 2026", yearLine(1, 3, 2026))
@@ -1243,6 +1336,12 @@ class ModelTest {
         assertEquals(3, g.films); assertEquals(1, g.shows); assertEquals(6, g.hours); assertEquals(0, g.rewatches)
         assertEquals(12, g.bars.size); assertEquals(11, g.hot); assertEquals(2, g.bars[11])
         assertEquals("December is your biggest month yet.", g.sentence)
+        // Every watch this year is a stick, oldest first, the show with no score too.
+        assertEquals(listOf(80, 80, null, 80), g.sticks.map { it.score }); assertEquals(java.time.Month.OCTOBER, g.sticks.first().month)
+        assertEquals(0, g.goated)
+        // Too many to tell apart: none, and the months are drawn.
+        val lots = (0..RewindStats.MAX_STICKS).map { seen(ts[0], 95, daysAgo = it % 300L, id = "lot$it") }
+        assertEquals(0, RewindStats.glance(ins(all, lots, span = Span.YEAR))!!.sticks.size)
         // One more in October makes it the biggest.
         val more = ws + seen(ts[3], 80, daysAgo = 41) + seen(ts[3], 80, daysAgo = 44, id = "wy4b")
         assertEquals("October was your biggest month: 3 watches.", RewindStats.glance(ins(all, more, span = Span.YEAR))!!.sentence)
@@ -1260,6 +1359,7 @@ class ModelTest {
         val taste = RewindStats.taste(ins(ts, ws))!!
         assertEquals(listOf(Band.GOAT to 1, Band.TOP to 2, Band.HIGH to 1, Band.MID to 0, Band.LOW to 2), taste.bands) // unrated left out
         assertEquals(6, taste.rated)
+        assertEquals(listOf(1, 2, 1, 0, 2), taste.names.map { it.size }); assertEquals(ts[1].name, taste.names[1].first())
         assertEquals("Most of what you've watched was Good or better.", taste.phrase.text)
         assertEquals("Good", taste.phrase.word)
         val goat = ts.take(5).mapIndexed { i, t -> seen(t, listOf(95, 92, 91, 90, 60)[i]) }
@@ -1269,6 +1369,21 @@ class ModelTest {
         val year = ws.take(4) + seen(ts[4], 80, daysAgo = 400)
         assertEquals(null, RewindStats.taste(ins(ts, year, span = Span.YEAR)))
         assertEquals("8+", RewindStats.range(Band.TOP)); assertEquals("9+", RewindStats.range(Band.GOAT)); assertEquals("7.5+", RewindStats.range(Band.HIGH)); assertEquals("under 7", RewindStats.range(Band.LOW))
+    }
+
+    /** The front page: one plain line for each page, and nothing it can't say. */
+    @Test fun rewindFacts() {
+        val ts = (1..7).map { film("b$it", "drama film") }
+        val ws = ts.mapIndexed { i, t -> seen(t, listOf(95, 85, 82, 75, 65, 50, null)[i]) }
+        val input = ins(ts, ws, imdb = ts.associate { it.id to 9.0 })
+        val f = RewindData.of(input).facts
+        // The taste card has the four best, so the lines take the next films.
+        assertEquals(listOf("b1" to 95, "b2" to 85, "b3" to 82, "b4" to 75).map { (n, sc) -> ts.first { it.name == n || it.id.endsWith(n) }.id to sc }, RewindStats.taste(input)!!.best)
+        assertEquals(RewindFact("crowd", "Harsher", "Than IMDb", "5 of 6", listOf(ts[5].id, ts[4].id, ts[3].id)), f.taste.last())
+        assertEquals(listOf(ts[4].id, ts[0].id, ts[1].id), f.taste.first().posters) // led by one the card doesn't have
+        assertEquals(emptyList<RewindFact>(), f.habits) // the rhythm has a card of its own
+        assertTrue(f.taste.any { it.id == "genre" && it.value == "Drama" && it.figure == "7" })
+        assertEquals(RewindFacts(emptyList(), emptyList()), RewindData.of(ins(emptyList(), emptyList())).facts)
     }
 
     @Test fun rewindTiles() {
@@ -1301,6 +1416,8 @@ class ModelTest {
         assertEquals(listOf(WatchPlace.CINEMA, WatchPlace.TV_LAPTOP), s.rows.map { it.place }) // one on the phone isn't enough
         assertEquals(3 to 3, s.rows[0].great to s.rows[0].rated); assertEquals(1 to 4, s.rows[1].great to s.rows[1].rated)
         assertEquals("Your best nights are at the cinema: 3 of 3 were 8+.", s.phrase.text)
+        assertEquals(false, s.even)
+        assertEquals(RewindFact("setups", "Cinema", "Best place", "3 of 3", ts.take(3).map { it.id }), RewindData.of(ins(ts, ws)).facts.habits.first())
         assertEquals(null, RewindStats.setups(ins(ts, ws.take(3) + ws.last())))
     }
 
@@ -1309,18 +1426,6 @@ class ModelTest {
         assertEquals("6 min", Fmt.talk(6 * 60_000L + 10_000))
         assertEquals("1h 12m", Fmt.talk(72 * 60_000L))
         assertEquals("2h", Fmt.talk(120 * 60_000L))
-    }
-
-    @Test fun rewindLinePool() {
-        fun ms(y: Int) = java.time.LocalDate.of(y, 6, 1).atTime(12, 0).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
-        val t = film("lp")
-        val now = t to Line(id = "n", text = "now", createdAt = ms(2026))
-        val then = t to Line(id = "t", text = "then", createdAt = ms(2025))
-        assertEquals(listOf(now), RewindStats.linePool(listOf(now, then), Span.YEAR, 2026))
-        assertEquals(listOf(now, then), RewindStats.linePool(listOf(now, then), Span.ALL, 2026))
-        assertEquals(listOf(then), RewindStats.linePool(listOf(then), Span.YEAR, 2026)) // none this year: every line
-        val three = listOf(now, then, t to Line(id = "x", text = "x"))
-        assertTrue(deal(three, nextDeal(three, 5)).first() != deal(three, 5).first())
     }
 
     // ---------- 0.94.55: rhythm, watchlist, voice ----------
@@ -1386,8 +1491,19 @@ class ModelTest {
         assertEquals(4, w.added) // b was added last year
         assertEquals(3, w.watched)
         assertEquals(30L, w.medianDays) // 10, 30 and 80 days
-        assertEquals("wb", w.waiting?.id)
+        assertEquals("wb", w.waiting?.id); assertEquals(listOf("wb", "wa"), w.longest.map { it.first.id })
         assertEquals(java.time.temporal.ChronoUnit.DAYS.between(d(2025, 6, 1), d(2026, 12, 11)), w.waitingDays)
+        // The page starts with what you watched, and nothing on it says how much is left.
+        val page = ins(listOf(a, b, c, e, f), ws, watchlist = listOf(a, b), span = Span.YEAR)
+        val detail = RewindDetails.of(page, "watchlist")!!
+        assertEquals("You've watched 3 films from your watchlist this year.", detail.phrase!!.text)
+        assertEquals(listOf("Watched from it" to "usually after 30 days", RewindDetails.WAITING to "4 added"), detail.groups.map { it.heading to it.aside })
+        val row = RewindData.of(page).facts.habits.first { it.id == "watchlist" }
+        assertEquals("3", row.figure); assertEquals(setOf("wc", "we", "wf"), row.posters.toSet())
+        // Nothing watched yet: no zero, and the films waiting longest.
+        val none = ins((1..3).map { a.copy(id = "n$it") }, emptyList(), watchlist = (1..3).map { a.copy(id = "n$it") }, span = Span.YEAR)
+        assertEquals("Nothing from your watchlist yet this year.", RewindDetails.of(none, "watchlist")!!.phrase!!.text)
+        assertEquals("" to 3, RewindData.of(none).facts.habits.single().let { it.figure to it.posters.size })
         val two = RewindStats.watchlist(ins(listOf(a, c, e), ws.take(2), watchlist = listOf(a), span = Span.YEAR))!!
         assertEquals(null, two.medianDays) // a median wants three
         assertEquals(null, RewindStats.watchlist(ins(listOf(c), ws.take(1), span = Span.YEAR)))
@@ -1420,6 +1536,7 @@ class ModelTest {
         assertEquals("You've talked about films for 7 min this year.", v.phrase!!.text)
         assertEquals("7 min", v.phrase!!.word)
         assertEquals("a.ogg", v.longest!!.second.file)
+        assertEquals(listOf(240_000L, 150_000L), v.talked.map { it.ms }); assertEquals("b.ogg", v.talked[1].memo.file)
         assertEquals(listOf("haunting", "score", "light"), v.words.map { it.first })
         assertEquals(", all told.", RewindStats.voice(ins(ts, ws))!!.phrase!!.after)
         assertEquals(null, RewindStats.voice(ins(ts, ws.drop(2))))
@@ -1436,12 +1553,31 @@ class ModelTest {
         assertEquals(emptyList<Pair<String, Int>>(), RewindDetails.chart(page(g("Setup", 3, titles = false), g("With", 2, titles = false))))
         val crowd = page(g("Above", 2), g("Below", 2)).copy(points = listOf(RewindDetails.Point("a", "A", 9.0, 7.0)))
         assertEquals(emptyList<Pair<String, Int>>(), RewindDetails.chart(crowd))
+        // The hottest takes: the widest gaps either way, never a small one.
+        fun p(id: String, you: Double, imdb: Double) = RewindDetails.Point(id, id, you, imdb)
+        val takes = crowd.copy(points = listOf(p("a", 9.0, 8.8), p("b", 6.0, 8.0), p("c", 9.0, 6.5), p("d", 8.0, 7.4)))
+        assertEquals(listOf("c", "b", "d"), RewindDetails.takes(takes).map { it.titleId })
         assertEquals(6, RewindDetails.chart(page(*(1..8).map { g("G$it", it) }.toTypedArray())).size)
         // Five rows, then Show all; six show whole (one hidden row isn't worth a tap); opened, all of them.
         assertEquals(5, RewindDetails.shown(g("D", 12), open = false).size)
         assertEquals(12, RewindDetails.shown(g("D", 12), open = true).size)
         assertEquals(6, RewindDetails.shown(g("D", 6), open = false).size)
         assertEquals(3, RewindDetails.shown(g("D", 3), open = false).size)
+    }
+
+    /** A year that's over: worked out as of its last day, in the past tense, with nothing about now. Directors are all time. */
+    @Test fun rewindPastYear() {
+        val a = film("pa", "drama film", credit = "Christopher Nolan"); val b = film("pb", "drama film", credit = "Christopher Nolan"); val c = film("pc", "drama film")
+        fun at(id: String, t: Title, y: Int, m: Int) = Watch(id = id, titleId = t.id, day = java.time.LocalDate.of(y, m, 3).toEpochDay(), scores = mapOf("overall" to 80))
+        val ws = listOf(at("1", a, 2025, 3), at("2", c, 2025, 3), at("3", c, 2025, 7), at("4", b, 2026, 2))
+        val src = InsightInput(ws.sortedByDescending { it.day }, listOf(a, b, c).associateBy { it.id }, "overall", { null }, emptyList(), setOf("3"), java.time.LocalDate.of(2025, 12, 31), Span.YEAR, past = true)
+        val g = RewindStats.glance(src)!!
+        assertEquals("March was your biggest month: 2 watches.", g.sentence); assertEquals(2, g.hot); assertEquals(2, g.films)
+        val year = RewindDetails.of(src, "year")!!
+        assertEquals(listOf("Your best", "Watched again", "Where it began"), year.groups.map { it.heading })
+        assertEquals(listOf("3"), year.groups[1].rows.map { it.watchId })
+        assertEquals("1", year.groups[2].rows.single().watchId)
+        assertEquals(2, RewindDetails.of(src, "director")!!.groups.single().rows.size)
     }
 
     @Test fun rewindDetailBandsAndGroups() {
@@ -1456,7 +1592,8 @@ class ModelTest {
         val ws = ts.mapIndexed { k, t -> seen(t, listOf(92, 88, 81, 75, 64, 50)[k], daysAgo = 10L + k) }
         val bands = RewindDetails.of(ins(ts, ws), "bands")!!
         assertEquals(listOf("Goated", "Great", "Good", "Not for me"), bands.groups.map { it.heading })
-        assertEquals("2 · 8+", bands.groups[1].aside)
+        assertEquals("2 films · 8+", bands.groups[1].aside)
+        assertEquals(listOf(1, 2, 3, 4, 5, 6), bands.groups.flatMap { g -> g.rows.map { it.rank } }) // one ranking, through every band
         assertEquals(listOf("B", "C"), bands.groups[1].rows.map { it.label })
         assertEquals(88, bands.groups[1].rows[0].score)
         val genre = RewindDetails.of(ins(ts, ws), "genre")!!
@@ -1546,19 +1683,23 @@ class ModelTest {
         assertEquals(5, LinesFeed.matching(all, " ").size)
     }
 
-    @Test fun starredLinesComeUpFirst() {
+    /** The Diary's line of the day: two days in three a starred one, the third any; the same one all day. */
+    @Test fun lineOfTheDay() {
         val a = film("a")
         val pool = (1..6).map { a to Line(id = "l$it", text = "t$it", starredAt = if (it == 4) 1L else null) }
-        repeat(5) { seed -> assertEquals("l4", LinesFeed.first(pool, seed, shuffled = false)!!.second.id) }
-        assertEquals(deal(pool, 7).first(), LinesFeed.first(pool, 7, shuffled = true))
         val none = pool.map { it.first to it.second.copy(starredAt = null) }
-        assertEquals(deal(none, 3).first(), LinesFeed.first(none, 3, shuffled = false))
-        assertTrue(deal(pool, nextDeal(pool, 7, "l4")).first().second.id != "l4")
-        // The Diary: two days in three a starred line, the third any line; none starred is the old line of the day.
         val days = (0L until 9L).map { LinesFeed.ofDay(pool, it)!!.second.id }
         assertEquals(6, days.count { it == "l4" } - days.filterIndexed { i, _ -> i % 3 == 0 }.count { it == "l4" })
         assertEquals(none.sortedBy { it.second.id }[2], LinesFeed.ofDay(none, 2))
         assertEquals(null, LinesFeed.ofDay(emptyList(), 1))
+    }
+
+    /** An entry shows the lines kept with it, and loose ones only when it's the film's one watch. */
+    @Test fun linesOnTheirEntry() {
+        val t = film("a").copy(lines = listOf(Line(id = "1", text = "x", watchId = "w", createdAt = 2), Line(id = "2", text = "y", createdAt = 1), Line(id = "3", text = "z", watchId = "other")))
+        val w = Watch(id = "w", titleId = t.id, day = 0)
+        assertEquals(listOf("2", "1"), KeepLine.of(w, t, only = true).map { it.id })
+        assertEquals(listOf("1"), KeepLine.of(w, t, only = false).map { it.id })
     }
 
     @Test fun loggingKeepsWhenItWasListed() {
@@ -1641,6 +1782,11 @@ class ModelTest {
     }
 
     /** 0.51: Tonight's glow is taken from page and offset apart, never "page + offset" as a Float. */
+    @Test fun nameTurnsOneTitle() {
+        assertEquals(6, nameTurn(5, -900f, 24f, 40)); assertEquals(4, nameTurn(5, 900f, 24f, 40))
+        assertEquals(5, nameTurn(5, -20f, 24f, 40)); assertEquals(0, nameTurn(0, 900f, 24f, 2)); assertEquals(1, nameTurn(1, -900f, 24f, 2))
+    }
+
     @Test fun glowSpotKeepsPrecision() {
         val big = Int.MAX_VALUE / 2
         assertEquals(big to 0.25f, glowSpot(big, 0.25f))
@@ -1775,18 +1921,6 @@ class ModelTest {
             // Body text is cream, never pure white.
             assertTrue(s.onSurface != androidx.compose.ui.graphics.Color.White)
         }
-    }
-
-    /** Diary rows and poster captions (0.89): the day under its month, the full date by rating, the year when that's all. */
-    @Test fun diaryWhen() {
-        val d = java.time.LocalDate.of(2026, 12, 11)
-        val w = Watch(id = "x", titleId = "t", day = d.toEpochDay())
-        assertEquals("Fri 11", whenOf(w, byDate = true))
-        assertEquals("11 Dec 2026", whenOf(w, byDate = false))
-        val y = w.copy(precision = Precision.YEAR)
-        assertEquals(null, whenOf(y, byDate = true))
-        assertEquals("2026", whenOf(y, byDate = false))
-        assertEquals(null, whenOf(w.copy(precision = Precision.UNKNOWN), byDate = false))
     }
 
     // ---------- 0.94.47: Keep a line ----------

@@ -1,5 +1,7 @@
 package dev.savar.rivedi
 
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.clickable
@@ -53,17 +55,12 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import kotlin.random.Random
 
-/** The lines page's search and view, kept while the app is open, and the deck's shuffle for this session. */
+/** The lines page's search and view, kept while the app is open. */
 object LinesPrefs {
     var query by mutableStateOf("")
     /** 0 All, 1 By film (0.94.63). */
     var view by mutableStateOf(0)
-    /** Each launch deals the deck in a new order, so a different line comes up first. */
-    var seed by mutableStateOf(Random.nextInt())
-    /** Set once Shuffle is pressed on Rewind: until then a starred line comes up first. */
-    var shuffled by mutableStateOf(false)
 }
 
 /** Films with lines, the one you added to most recently first, with how many lines each holds. */
@@ -71,10 +68,6 @@ internal fun linesByFilm(all: List<Pair<Title, Line>>): List<Pair<Title, Int>> =
     all.groupBy { it.first.id }.values
         .map { group -> group.first().first to group.size }
         .sortedByDescending { (t, _) -> t.lines.maxOfOrNull { it.createdAt } ?: 0L }
-
-/** Every line once, in an order fixed by [seed]. */
-internal fun deal(all: List<Pair<Title, Line>>, seed: Int): List<Pair<Title, Line>> =
-    all.sortedBy { it.second.id }.shuffled(Random(seed))
 
 /** The Lines feed (0.94.63), pure and tested in ModelTest. */
 internal object LinesFeed {
@@ -101,16 +94,20 @@ internal object LinesFeed {
         return java.time.format.DateTimeFormatter.ofPattern(if (d.year == today.year) "d MMM" else "d MMM yyyy", java.util.Locale.getDefault()).format(d)
     }
 
+    /** The day a line was kept, on the timeline: under its month just the number; [full] with the month (and an earlier year). */
+    fun rail(l: Line, today: java.time.LocalDate, full: Boolean, up: Boolean, down: Boolean): Rail {
+        val d = java.time.Instant.ofEpochMilli(l.createdAt).atZone(java.time.ZoneId.systemDefault()).toLocalDate()
+        return Rail(
+            "${d.dayOfMonth}", again = false, up, down,
+            month = if (full) d.month.getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.getDefault()).take(3) else null,
+            year = if (full && d.year != today.year) "${d.year}" else null,
+        )
+    }
+
     /** Lines that match a search, in the words, who said them, the note or the film. */
     fun matching(all: List<Pair<Title, Line>>, query: String): List<Pair<Title, Line>> {
         val q = Query(query)
         return if (q.blank) all else all.filter { (t, l) -> q.hits(haystack(listOf(l.text, l.who, l.note, t.name))) }
-    }
-
-    /** Rewind's line (0.94.63): a starred line in the pool comes up first; once you shuffle, any line can. */
-    fun first(pool: List<Pair<Title, Line>>, seed: Int, shuffled: Boolean): Pair<Title, Line>? {
-        val starred = pool.filter { it.second.starredAt != null }
-        return deal(if (!shuffled && starred.isNotEmpty()) starred else pool, seed).firstOrNull()
     }
 
     /**
@@ -127,7 +124,7 @@ internal object LinesFeed {
 }
 
 /**
- * All your lines (0.38 as a tab; a page since 0.40, opened from Rewind). 0.94.63, the owner's mockup 5: a search, then
+ * All your lines (0.38 as a tab; a page since 0.40, opened from the Diary's menu). 0.94.63, the owner's mockup 5: a search, then
  * two views as a quiet line. All: starred lines pinned at the top, then every line under the month it was kept, newest
  * first; a tap opens it in Keep a line. By film: the poster grid, each film opening its own lines.
  */
@@ -164,12 +161,11 @@ fun LinesScreen() {
                     SearchField(
                         LinesPrefs.query, { LinesPrefs.query = it },
                         "Search ${all.size} " + (if (all.size == 1) "line" else "lines") + ", films, people",
-                        Modifier.padding(top = 4.dp, bottom = 10.dp),
+                        Modifier.padding(top = 8.dp, bottom = 8.dp),
                     )
                 }
                 item("views") {
-                    // 0.94.77 (the owner: the padding under the search read off): room above and below the view line.
-                    QuietSwitch(listOf("All ${shown.size}", "By film ${films.size}"), LinesPrefs.view, Modifier.padding(bottom = 8.dp)) { LinesPrefs.view = it }
+                    SwitchBar(listOf(SwitchOption("All", count = shown.size), SwitchOption("By film", count = films.size)), LinesPrefs.view, Modifier.padding(bottom = 8.dp)) { LinesPrefs.view = it }
                 }
                 if (searching && shown.isEmpty()) {
                     item("result") { ResultLine(0, all.size, if (all.size == 1) "line" else "lines") }
@@ -187,23 +183,20 @@ fun LinesScreen() {
                     sections.forEach { sec ->
                         val key = sec.heading ?: "starred"
                         item("head:$key") {
-                            if (sec.heading != null) {
-                                Text(
-                                    sec.heading, style = MaterialTheme.typography.titleSmall,
-                                    modifier = Modifier.padding(start = CONTENT_INSET, top = 20.dp, bottom = 10.dp),
-                                )
-                            } else Spacer(Modifier.height(8.dp))
+                            if (sec.heading != null) GroupHeading(sec.heading, top = 24.dp, start = DIARY_INSET)
+                            else Row(Modifier.padding(start = DIARY_INSET, top = 14.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Rounded.Star, null, tint = Accent.fill, modifier = Modifier.size(18.dp))
+                                Text("Starred", style = MaterialTheme.typography.titleSmall.copy(fontSize = 15.sp, letterSpacing = 0.sp), modifier = Modifier.padding(start = 8.dp))
+                            }
                         }
                         sec.lines.forEachIndexed { i, (t, l) ->
                             item(key = "$key:" + l.id) {
-                                Box(Modifier.padding(bottom = if (i == sec.lines.lastIndex) 0.dp else ListGap)) {
-                                    FeedRow(
-                                        t, l, LinesFeed.day(l, today), groupShape(i, sec.lines.size),
-                                        onClick = { nav.open(Route.KeepLine(t.id, lineId = l.id)) },
-                                        onStar = { Store.starLine(t.id, l.id, l.starredAt == null) },
-                                        onDelete = { Store.deleteLine(t.id, l.id) },
-                                    )
-                                }
+                                FeedRow(
+                                    t, l, LinesFeed.rail(l, today, full = sec.heading == null, up = i > 0, down = i < sec.lines.lastIndex),
+                                    onClick = { nav.open(Route.KeepLine(t.id, lineId = l.id)) },
+                                    onStar = { Store.starLine(t.id, l.id, l.starredAt == null) },
+                                    onDelete = { Store.deleteLine(t.id, l.id) },
+                                )
                             }
                         }
                     }
@@ -221,49 +214,49 @@ fun LinesScreen() {
 }
 
 /**
- * A line in the feed (0.94.63): the words in the serif (starred lines large and italic since 0.94.77, the rest upright), then a tiny poster, who said it and the film, the
- * star (coral when starred, the card's one coral) and the day it was kept. Tap opens it in Keep a line; hold to delete.
+ * A line in the feed (1.1.0): its day on the timeline, as in the Diary, the words in the serif, then who said it, the film
+ * and the star. No box and no poster. Tap opens it in Keep a line; hold to delete.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun FeedRow(
-    t: Title,
-    l: Line,
-    day: String,
-    shape: androidx.compose.ui.graphics.Shape,
-    onClick: () -> Unit,
-    onStar: () -> Unit,
-    onDelete: () -> Unit,
-) {
+private fun FeedRow(t: Title, l: Line, rail: Rail, film: Boolean = true, onClick: () -> Unit, onStar: () -> Unit, onDelete: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
+    val hair = scheme.onSurface.copy(alpha = 0.14f)
     var menu by remember { mutableStateOf(false) }
+    // The day sits level with the line's first words: the timeline runs past it from there.
+    val above = 14.dp
+    val under = above + 24.dp + (if (rail.month != null) 13.dp else 0.dp) + (if (rail.year != null) 13.dp else 0.dp)
     Box {
-        Surface(color = scheme.surfaceContainer, shape = shape, modifier = Modifier.fillMaxWidth()) {
-            Column(Modifier.combinedClickable(onClick = onClick, onLongClick = { menu = true }).padding(start = 20.dp, end = 8.dp, top = 18.dp, bottom = 8.dp)) {
-                // 0.94.77 (the owner: every line in the serif's italic, so none stood out): starred lines keep the large
-                // italic; the rest are the serif upright, a size down.
-                val starred = l.starredAt != null
+        Row(
+            Modifier.fillMaxWidth().clip(DIARY_SHAPE).combinedClickable(onClick = onClick, onLongClick = { menu = true })
+                .drawBehind {
+                    val x = (DIARY_INSET + RAIL / 2).toPx()
+                    if (rail.up) drawLine(hair, Offset(x, 0f), Offset(x, above.toPx()), 1.dp.toPx())
+                    if (rail.down) drawLine(hair, Offset(x, under.toPx()), Offset(x, size.height), 1.dp.toPx())
+                }
+                .padding(start = DIARY_INSET, top = 12.dp),
+        ) {
+            Column(Modifier.padding(top = 5.dp, end = RAIL_SPACE).width(RAIL), horizontalAlignment = Alignment.CenterHorizontally) { DayMark(rail) }
+            Column(Modifier.weight(1f)) {
                 Text(
                     "\u201C" + l.text + "\u201D",
-                    style = if (starred) MaterialTheme.typography.titleLarge else MaterialTheme.typography.bodyLarge.copy(fontSize = 18.sp, lineHeight = 26.sp),
+                    style = MaterialTheme.typography.bodyLarge.copy(fontSize = 19.sp, lineHeight = 27.sp, letterSpacing = 0.sp),
                     fontFamily = QuoteFont,
-                    fontStyle = if (starred) FontStyle.Italic else FontStyle.Normal,
-                    maxLines = 4,
+                    maxLines = if (film) 4 else Int.MAX_VALUE,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(end = 12.dp),
                 )
-                Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Poster(t, 18.dp, corner = 3.dp, showName = false)
-                    Spacer(Modifier.width(10.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         androidx.compose.ui.text.buildAnnotatedString {
                             if (l.who.isNotBlank()) {
-                                append(l.who)
-                                pushStyle(androidx.compose.ui.text.SpanStyle(color = scheme.onSurfaceVariant)); append(" \u00B7 "); pop()
+                                pushStyle(androidx.compose.ui.text.SpanStyle(color = scheme.onSurface)); append(l.who); pop()
                             }
-                            pushStyle(androidx.compose.ui.text.SpanStyle(color = scheme.onSurfaceVariant)); append(t.name); pop()
+                            // On the film's own page, the note you made of it instead of the film again.
+                            val rest = if (film) t.name else l.note
+                            if (rest.isNotBlank()) append(if (l.who.isNotBlank()) " \u00B7 $rest" else rest)
                         },
-                        style = MaterialTheme.typography.labelLarge,
+                        style = rowSub(), color = scheme.onSurfaceVariant,
                         maxLines = 1, overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f),
                     )
@@ -276,7 +269,6 @@ private fun FeedRow(
                             modifier = Modifier.size(20.dp),
                         )
                     }
-                    Text(day, style = MaterialTheme.typography.labelMedium, color = scheme.onSurfaceVariant, maxLines = 1, softWrap = false, modifier = Modifier.padding(end = 12.dp))
                 }
             }
         }
@@ -308,68 +300,6 @@ private fun FilmCell(t: Title, n: Int, modifier: Modifier, onClick: () -> Unit) 
     }
 }
 
-/** "— Cooper · Interstellar (2014)", or just the film. */
-private fun attribution(t: Title, l: Line): String =
-    listOfNotNull(l.who.ifBlank { null }?.let { "— $it" }, t.name + (t.year?.let { " ($it)" } ?: "")).joinToString(" · ")
-
-/** "— Cooper · The docking scene", for a film's own page where the film needn't be named again. */
-/** "Kept 14 Nov 2023" (0.94.82, the owner: the date belongs on the film's lines page, not on Rewind's line card). */
-internal fun keptOn(l: Line, today: java.time.LocalDate = java.time.LocalDate.now()): String {
-    val d = java.time.Instant.ofEpochMilli(l.createdAt).atZone(java.time.ZoneId.systemDefault()).toLocalDate()
-    return "Kept " + java.time.format.DateTimeFormatter.ofPattern(if (d.year == today.year) "d MMM" else "d MMM yyyy", java.util.Locale.getDefault()).format(d)
-}
-
-private fun byline(l: Line): String =
-    listOfNotNull(l.who.ifBlank { null }?.let { "— $it" }, l.note.ifBlank { null }).joinToString(" · ")
-
-/**
- * A line in a list. [preview]: two lines and an ellipsis, tap goes to [onClick]. Otherwise tap opens a long line
- * in full and folds it again. Hold for edit and delete.
- */
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-private fun LineRow(
-    l: Line,
-    by: String,
-    shape: androidx.compose.ui.graphics.Shape,
-    preview: Boolean,
-    onClick: () -> Unit,
-    onEdit: () -> Unit,
-    onDelete: () -> Unit,
-) {
-    var menu by remember { mutableStateOf(false) }
-    var open by remember { mutableStateOf(false) }
-    var long by remember { mutableStateOf(false) }
-    Box {
-        Surface(color = MaterialTheme.colorScheme.surfaceContainer, shape = shape, modifier = Modifier.fillMaxWidth()) {
-            Column(
-                Modifier
-                    .combinedClickable(onClick = { if (preview) onClick() else if (long || open) open = !open }, onLongClick = { menu = true })
-                    .animateContentSize(MaterialTheme.motionScheme.defaultSpatialSpec())
-                    .padding(horizontal = 20.dp, vertical = 16.dp),
-            ) {
-                Text(
-                    "“" + l.text + "”",
-                    style = MaterialTheme.typography.bodyLarge,
-                    fontFamily = QuoteFont,
-                    // Six lines, not two, on the film's own page (1.0.7): it's where you read them.
-                    maxLines = if (open) Int.MAX_VALUE else if (preview) 2 else 6,
-                    overflow = TextOverflow.Ellipsis,
-                    onTextLayout = { if (!open) long = it.hasVisualOverflow },
-                )
-                if (by.isNotBlank()) {
-                    Spacer(Modifier.height(8.dp))
-                    Text(by, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                }
-            }
-        }
-        DropdownMenu(menu, onDismissRequest = { menu = false }) {
-            DropdownMenuItem(text = { Text("Edit") }, leadingIcon = { Icon(Icons.Rounded.Edit, null) }, onClick = { menu = false; onEdit() })
-            DropdownMenuItem(text = { Text("Delete") }, leadingIcon = { Icon(Icons.Rounded.Delete, null) }, onClick = { menu = false; onDelete() })
-        }
-    }
-}
-
 /**
  * One film's lines under a single header (0.39), newest first, so the film and year aren't repeated on every
  * line. The header row opens the film itself; the button adds another line from it.
@@ -389,23 +319,27 @@ fun FilmLinesPage(titleId: String) {
         Page("Lines", onBack = { nav.back() }, serif = true) { pad ->
             LazyColumn(Modifier.fillMaxSize().padding(pad), state = rememberKeptListState("film-lines"), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 112.dp)) {
                 item("film") {
-                    PosterRow(
-                        t, RoundedCornerShape(24.dp), onClick = { nav.open(Route.TitlePage(t.id)) },
-                        line = { YearLine(t, extra = if (lines.size == 1) "1 line" else "${lines.size} lines", mark = false, style = rowSub()) },
-                        trailing = { Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, "Open", tint = MaterialTheme.colorScheme.onSurfaceVariant) },
-                    )
+                    Row(
+                        Modifier.fillMaxWidth().clip(DIARY_SHAPE).clickable { nav.open(Route.TitlePage(t.id)) }.padding(horizontal = DIARY_INSET, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(t.name, style = MaterialTheme.typography.titleMedium.copy(fontSize = 20.sp, lineHeight = 25.sp, letterSpacing = 0.sp), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            YearLine(t, Modifier.padding(top = 3.dp), extra = if (lines.size == 1) "1 line" else "${lines.size} lines", style = rowSub().copy(fontFamily = MonoFont, letterSpacing = (-0.2).sp))
+                        }
+                        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, "Open", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                 }
-                item("gap") { Spacer(Modifier.height(16.dp)) }
+                item("gap") { Spacer(Modifier.height(8.dp)) }
                 lines.forEachIndexed { i, l ->
                     item(key = l.id) {
-                        Box(Modifier.padding(bottom = if (i == lines.lastIndex) 0.dp else ListGap)) {
-                            LineRow(
-                                l, by = listOf(byline(l), keptOn(l)).filter { it.isNotBlank() }.joinToString(" · "), shape = groupShape(i, lines.size), preview = false,
-                                onClick = {},
-                                onEdit = { nav.open(Route.KeepLine(t.id, lineId = l.id)) },
-                                onDelete = { Store.deleteLine(t.id, l.id) },
-                            )
-                        }
+                        // The page to read them on: whole, however long.
+                        FeedRow(
+                            t, l, LinesFeed.rail(l, java.time.LocalDate.now(), full = true, up = i > 0, down = i < lines.lastIndex), film = false,
+                            onClick = { nav.open(Route.KeepLine(t.id, lineId = l.id)) },
+                            onStar = { Store.starLine(t.id, l.id, l.starredAt == null) },
+                            onDelete = { Store.deleteLine(t.id, l.id) },
+                        )
                     }
                 }
             }

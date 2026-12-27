@@ -43,7 +43,7 @@ fun BinPage() {
     var forever by remember { mutableStateOf<Bin.Item?>(null) }
     var empty by remember { mutableStateOf(false) }
     Page("Bin", onBack = { nav.back() }, serif = true, actions = {
-        if (items.isNotEmpty()) TextButton(onClick = { empty = true }) { Text("Empty bin", color = MaterialTheme.colorScheme.error) }
+        if (items.isNotEmpty()) TextButton(onClick = { empty = true }) { Text("Empty bin", color = DangerRed) }
     }) { pad ->
         LazyColumn(Modifier.fillMaxSize().padding(pad), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 40.dp)) {
             item {
@@ -70,7 +70,7 @@ fun BinPage() {
             onDismissRequest = { forever = null },
             title = { Text("Delete for good?") },
             text = { Text(foreverText(it)) },
-            confirmButton = { TextButton(onClick = { forever = null; deleteForever(it) }) { Text("Delete for good", color = MaterialTheme.colorScheme.error) } },
+            confirmButton = { TextButton(onClick = { forever = null; deleteForever(it) }) { Text("Delete for good", color = DangerRed) } },
             dismissButton = { TextButton(onClick = { forever = null }) { Text("Cancel") } },
         )
     }
@@ -79,7 +79,7 @@ fun BinPage() {
             onDismissRequest = { empty = false },
             title = { Text("Empty the bin?") },
             text = { Text("Everything in it is deleted for good, voice memos included. This can't be undone.") },
-            confirmButton = { TextButton(onClick = { empty = false; Store.emptyBin() }) { Text("Empty bin", color = MaterialTheme.colorScheme.error) } },
+            confirmButton = { TextButton(onClick = { empty = false; Store.emptyBin() }) { Text("Empty bin", color = DangerRed) } },
             dismissButton = { TextButton(onClick = { empty = false }) { Text("Cancel") } },
         )
     }
@@ -115,7 +115,7 @@ private fun BinRow(it: Bin.Item, shape: androidx.compose.ui.graphics.Shape, modi
             trailing = {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     IconButton(onClick = onRestore) { Icon(Icons.Rounded.RestoreFromTrash, "Restore") }
-                    IconButton(onClick = onForever) { // Muted (1.0.7): a coral bin on every row outshouted Restore; the confirm it opens is coral.
+                    IconButton(onClick = onForever) { // Muted (1.0.7): a coloured bin on every row outshouted Restore; the confirm it opens is red.
                         Icon(Icons.Rounded.DeleteForever, "Delete for good", tint = MaterialTheme.colorScheme.onSurfaceVariant) }
                 }
             },

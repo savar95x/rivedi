@@ -31,6 +31,9 @@ import java.net.URL
  *   Range request. A finished file is reused (never fetched twice) and old ones are deleted once installed.
  * - Installs with a PackageInstaller session. The first update asks for confirmation (and "Install unknown apps"
  *   once); after that Rivedi is the installer of record, so on Android 12+ later updates need no prompt.
+ * - With the APK goes `Rivedi-X.Y.Z.dm` (1.1.0, about 10 KB, Android 12+): the build's baseline profile, so Android
+ *   optimises the app as it installs it. Without it a fresh update stuttered whenever a page opened, until Android
+ *   got round to it by itself. Never needed: missing or refused, the APK installs alone.
  */
 object Updater {
     private const val REPO = "savar95x/rivedi"
@@ -64,6 +67,7 @@ object Updater {
     private fun prefs(ctx: Context) = ctx.getSharedPreferences("updates", Context.MODE_PRIVATE)
     private fun dir(ctx: Context) = File(ctx.filesDir, "updates").apply { mkdirs() }
     private fun apk(ctx: Context, v: String) = File(dir(ctx), "Rivedi-$v.apk")
+    private fun dm(ctx: Context, v: String) = File(dir(ctx), "Rivedi-$v.dm")
     private fun part(ctx: Context, v: String) = File(dir(ctx), "Rivedi-$v.apk.part")
 
     fun installedVersion(ctx: Context): String =
@@ -89,7 +93,11 @@ object Updater {
         check(ctx)
     }
 
+    /** Rivedi Dev (the `dev` build type): installed from the laptop, so it never looks for releases. */
+    fun isDev(ctx: Context): Boolean = ctx.packageName.endsWith(".dev")
+
     fun check(ctx: Context) {
+        if (isDev(ctx)) return
         val app = ctx.applicationContext
         scope.launch { lock.withLock { runCatching { doCheck(app) } } }
     }
@@ -210,7 +218,7 @@ object Updater {
     /** Deletes APKs for versions already installed (or older), and stray partials of other versions. */
     private fun cleanup(ctx: Context, installed: String) {
         dir(ctx).listFiles()?.forEach { f ->
-            val v = f.name.removePrefix("Rivedi-").removeSuffix(".part").removeSuffix(".apk")
+            val v = f.name.removePrefix("Rivedi-").removeSuffix(".part").removeSuffix(".apk").removeSuffix(".dm")
             if (!newer(v, installed)) f.delete()
         }
     }
@@ -252,7 +260,21 @@ object Updater {
         }
         val dest = apk(ctx, rel.version)
         if (!tmp.renameTo(dest)) { tmp.copyTo(dest, overwrite = true); tmp.delete() }
+        fetchProfile(ctx, rel)
         withContext(Dispatchers.Main) { state = State.Ready(rel) }
+    }
+
+    /** The release's `.dm` beside the APK; any trouble and the update goes on without it. */
+    private fun fetchProfile(ctx: Context, rel: Release) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || !rel.url.endsWith(".apk")) return
+        val tmp = File(dir(ctx), "Rivedi-${rel.version}.dm.part")
+        val dest = dm(ctx, rel.version)
+        dest.delete()
+        runCatching {
+            Http.download(rel.url.removeSuffix(".apk") + ".dm", tmp)
+            if (tmp.length() in 1L..1_000_000L) tmp.renameTo(dest)
+        }
+        tmp.delete()
     }
 
     private suspend fun fetch(rel: Release, tmp: File, from: Long) {
@@ -320,6 +342,11 @@ object Updater {
                 file.inputStream().use { it.copyTo(out, 256 * 1024) }
                 session.fsync(out)
             }
+            val profile = dm(ctx, rel.version)
+            if (profile.length() > 0) session.openWrite("base.dm", 0, profile.length()).use { out ->
+                profile.inputStream().use { it.copyTo(out) }
+                session.fsync(out)
+            }
             val flags = PendingIntent.FLAG_UPDATE_CURRENT or
                 (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0)
             val status = PendingIntent.getBroadcast(
@@ -352,6 +379,12 @@ object Updater {
             PackageInstaller.STATUS_FAILURE_ABORTED ->
                 state = rel?.let { State.Ready(it) } ?: State.Idle // user cancelled: the APK stays, no re-download
             else -> {
+                // Refused with the profile beside it: once more with the APK alone.
+                if (rel != null && dm(ctx, rel.version).delete()) {
+                    state = State.Ready(rel)
+                    update(ctx)
+                    return
+                }
                 val msg = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE) ?: "Install failed"
                 state = State.Failed(rel, if (status == PackageInstaller.STATUS_FAILURE_CONFLICT) "Signature mismatch: $msg" else msg)
             }

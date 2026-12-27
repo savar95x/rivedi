@@ -21,7 +21,7 @@ data class Line(
     val createdAt: Long = System.currentTimeMillis(),
     /** The watch it was kept with (0.40: lines are a field of the log); "" for lines added on their own. */
     val watchId: String = "",
-    /** When you starred it (0.94.63): starred lines pin to the top of Lines and come up first on Rewind and the Diary. */
+    /** When you starred it (0.94.63): starred lines pin to the top of Lines and come up more often on the Diary's card. */
     val starredAt: Long? = null,
 ) {
     fun toJson(): JSONObject = JSONObject().put("id", id).put("text", text).put("who", who).put("note", note).put("createdAt", createdAt)

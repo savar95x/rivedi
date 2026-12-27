@@ -53,9 +53,15 @@ class InsightInput(
     val imdb: (Title) -> Double?,
     val watchlist: List<Title>,
     val rewatchIds: Set<String>,
+    /** The day it's worked out from: today, or 31 December of a year that's [past]. */
     val today: LocalDate,
     val span: Span,
-)
+    /** A year that's over: said in the past tense, with nothing about now. */
+    val past: Boolean = false,
+) {
+    /** The same journal over all time. */
+    internal fun all() = if (span == Span.ALL) this else InsightInput(diary, titles, headline, imdb, watchlist, rewatchIds, today, Span.ALL)
+}
 
 object Insights {
     const val MIN_FILMS = 5

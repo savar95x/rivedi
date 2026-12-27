@@ -70,7 +70,7 @@ object Select {
 }
 
 /** One action in the selection bar: an icon over a short label. */
-internal class SelectAction(val label: String, val icon: ImageVector, val destructive: Boolean = false, val run: () -> Unit)
+internal class SelectAction(val label: String, val icon: ImageVector, val run: () -> Unit)
 
 /**
  * The tick on a poster while selecting: an empty ring, or a coral disc with a check (Accent, a small highlight), the
@@ -130,8 +130,7 @@ internal fun BoxScope.SelectionBar(visible: Boolean, count: Int, actions: List<S
 
 @Composable
 private fun SelectButton(a: SelectAction) {
-    val ink = if (a.destructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
-    Surface(onClick = a.run, shape = RoundedCornerShape(16.dp), color = Color.Transparent, contentColor = ink) {
+    Surface(onClick = a.run, shape = RoundedCornerShape(16.dp), color = Color.Transparent, contentColor = MaterialTheme.colorScheme.onSurface) {
         Column(Modifier.width(58.dp).padding(vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Icon(a.icon, null, Modifier.size(20.dp))
             Spacer(Modifier.height(3.dp))

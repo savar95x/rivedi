@@ -2,6 +2,9 @@
 
 package dev.savar.rivedi
 
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
+import kotlinx.coroutines.ensureActive
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -36,7 +39,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.DropdownMenu
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.FormatQuote
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Check
@@ -44,6 +49,7 @@ import androidx.compose.material.icons.rounded.Checklist
 import androidx.compose.material.icons.automirrored.rounded.Sort
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Movie
+import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Tv
 import androidx.compose.material.icons.automirrored.rounded.Sort
@@ -82,7 +88,10 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import java.text.Normalizer
 
@@ -284,6 +293,8 @@ internal fun SearchField(
     options: (@Composable ColumnScope.(close: () -> Unit) -> Unit)? = null,
     /** What the options button says: the current sort ("Date", "A–Z") or view ("Stage"). */
     optionsLabel: String = "",
+    /** A small coral dot on the options' icon: they hide something, or (the Watchlist) you haven't opened them yet. */
+    marked: Boolean = false,
     /** Search pages (1.0.7): focused by the page, and Enter searches at once instead of putting the keyboard away. */
     focusRequester: androidx.compose.ui.focus.FocusRequester? = null,
     onSearch: (() -> Unit)? = null,
@@ -313,28 +324,7 @@ internal fun SearchField(
             }
             if (value.isNotEmpty()) IconButton(onClick = { onChange("") }) { Icon(Icons.Rounded.Close, "Clear search", tint = scheme.onSurfaceVariant, modifier = Modifier.size(20.dp)) }
             if (options != null) {
-                var open by remember { mutableStateOf(false) }
-                Box {
-                    // An icon, not a labelled capsule (0.94.6, the owner's ask); the current sort is read out, not shown.
-                    // 0.94.7: the plainer sort mark, 18 dp like the glass, centred in a 40 dp round target so it sits
-                    // 16 dp from the bar's end (5 dp padding + 11 dp), as the glass sits 16 dp from its start.
-                    Box(
-                        Modifier.size(40.dp).clip(CircleShape).clickable(onClickLabel = "Sort and view") { focus.clearFocus(); open = true },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            Icons.AutoMirrored.Rounded.Sort,
-                            if (optionsLabel.isBlank()) "Sort and view" else "Sort and view, $optionsLabel",
-                            tint = scheme.onSurfaceVariant,
-                            modifier = Modifier.size(18.dp),
-                        )
-                    }
-                    DropdownMenu(
-                        open, onDismissRequest = { open = false },
-                        shape = RoundedCornerShape(18.dp),
-                        containerColor = scheme.surfaceContainer,
-                    ) { options { open = false } }
-                }
+                OptionsButton(if (optionsLabel.isBlank()) "Sort" else "Sort, $optionsLabel", marked, before = { focus.clearFocus() }, atEdge = true, options = options)
             } else {
                 Spacer(Modifier.width(10.dp))
             }
@@ -356,10 +346,8 @@ internal fun Pill(
     padding: androidx.compose.foundation.layout.PaddingValues = androidx.compose.foundation.layout.PaddingValues(start = 12.dp, end = 16.dp, top = 12.dp, bottom = 12.dp),
     /** A film whose poster glows faintly behind the row, as in the Diary's card slot (0.81, Rewind's memories). */
     glow: Title? = null,
-    /** The row's surface, if not the usual (0.94.1: a lifted Diary row is a step lighter). */
+    /** The row's surface, if not the usual. */
     color: androidx.compose.ui.graphics.Color? = null,
-    /** A wash of colour from the poster's side, fading out across the row (0.94.3: a lifted Diary row). */
-    tint: androidx.compose.ui.graphics.Color? = null,
     content: @Composable RowScope.() -> Unit,
 ) {
     val container = color ?: MaterialTheme.colorScheme.surfaceContainer
@@ -367,7 +355,6 @@ internal fun Pill(
     // so a lifted row's title came out dark grey).
     Surface(color = container, contentColor = MaterialTheme.colorScheme.onSurface, shape = shape, modifier = modifier.fillMaxWidth()) {
         Box {
-            if (tint != null) Box(Modifier.matchParentSize().background(androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(tint, androidx.compose.ui.graphics.Color.Transparent))))
             if (glow != null && glow.poster.isNotBlank()) {
                 PosterBackdrop(glow, Modifier.matchParentSize(), blur = 24.dp, placeholder = false)
                 Box(Modifier.matchParentSize().background(container.copy(alpha = 0.84f)))
@@ -393,23 +380,23 @@ private fun SheetLabel(text: String) =
 
 /** "6 of 48", quietly, under the search while it's narrowing things. */
 @Composable
-internal fun ResultLine(shown: Int, total: Int, noun: String) {
+internal fun ResultLine(shown: Int, total: Int, noun: String, start: androidx.compose.ui.unit.Dp = CONTENT_INSET) {
     Text(
         if (shown == 0) "Nothing matches" else "$shown of $total $noun",
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(start = CONTENT_INSET, top = 4.dp, bottom = 4.dp),
+        modifier = Modifier.padding(start = start, top = 4.dp, bottom = 4.dp),
     )
 }
 
 /**
- * The muted second line of every list row (0.93, the owner's ask: one size everywhere): the Diary's day, the
- * Watchlist's year, Watching's "S2 · E3" and how long ago. Tabular figures so dates and episodes line up. bodySmall
- * (0.93.1: the owner preferred the smaller size to 0.93.0's bodyMedium).
+ * The muted second line of every list row (0.93, the owner's ask: one size everywhere): the Diary's year and voice notes,
+ * the Watchlist's year, "S2 · E3" and how long ago. 14 sp with no extra spacing (1.1.0: at Material's 12 sp, letters
+ * apart, it "looks a bit weird" under a name). Tabular figures so numbers line up.
  */
 @Composable
 @androidx.compose.runtime.ReadOnlyComposable
-internal fun rowSub(): androidx.compose.ui.text.TextStyle = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum")
+internal fun rowSub(): androidx.compose.ui.text.TextStyle = MaterialTheme.typography.bodyMedium.copy(letterSpacing = 0.sp, fontFeatureSettings = "tnum")
 
 /** A small film or TV mark and the year (or a show's run): the same line for both kinds. */
 @Composable
@@ -443,29 +430,22 @@ internal fun PosterRow(
     onClick: () -> Unit,
     onLongClick: (() -> Unit)? = null,
     title: String = t.name,
-    // One line and "…" in every list (0.93, the owner's ask: the Watchlist wrapped where the Diary cut).
-    titleLines: Int = 1,
+    // One line and "…" (0.93, the owner's ask); the Diary's own rows take two.
     /** The short muted line under the title; none (0.87: the Diary) centres the title on the poster. */
     line: (@Composable () -> Unit)? = null,
-    /** Inline after the title (0.87: a show's TV mark and "· S3" in the Diary). */
-    titleSuffix: (@Composable () -> Unit)? = null,
     trailing: (@Composable () -> Unit)? = null,
     modifier: Modifier = Modifier,
     color: androidx.compose.ui.graphics.Color? = null,
-    tint: androidx.compose.ui.graphics.Color? = null,
     /** While selecting (0.94.37): whether this row is ticked; null when not selecting. */
     selected: Boolean? = null,
 ) {
     // Leaner since 0.93.11 (the owner: the List is for reading and scrolling, the Gallery shows the posters): a 44 dp
     // poster (was 52) and 10 dp above and below (was 12), 86 dp a row instead of 102.
-    Pill(onClick = onClick, modifier = modifier, shape = shape, onLongClick = onLongClick, color = color ?: selectedRow(selected), tint = tint, padding = androidx.compose.foundation.layout.PaddingValues(start = CONTENT_INSET, end = 16.dp, top = ROW_PAD, bottom = ROW_PAD)) {
+    Pill(onClick = onClick, modifier = modifier, shape = shape, onLongClick = onLongClick, color = color ?: selectedRow(selected), padding = androidx.compose.foundation.layout.PaddingValues(start = CONTENT_INSET, end = 16.dp, top = ROW_PAD, bottom = ROW_PAD)) {
         RowPoster(t, selected)
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(title, style = MaterialTheme.typography.titleMedium, maxLines = titleLines, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-                titleSuffix?.invoke()
-            }
+            Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (line != null) {
                 Spacer(Modifier.height(3.dp))
                 line()
@@ -480,9 +460,10 @@ internal fun PosterRow(
 
 /** A row's small poster, with the selection tick over it while selecting (0.94.37). */
 @Composable
-internal fun RowPoster(t: Title, selected: Boolean?) {
-    Box(if (selected != null) Modifier.clip(RoundedCornerShape(10.dp)) else Modifier) {
-        Poster(t, ROW_POSTER, corner = 10.dp, showName = false)
+internal fun RowPoster(t: Title, selected: Boolean?, width: androidx.compose.ui.unit.Dp = ROW_POSTER) {
+    val corner = if (width < 34.dp) 6.dp else if (width < 40.dp) 8.dp else 10.dp
+    Box(if (selected != null) Modifier.clip(RoundedCornerShape(corner)) else Modifier) {
+        Poster(t, width, corner = corner, showName = false)
         if (selected != null) SelectMark(selected, corner = false)
     }
 }
@@ -495,9 +476,6 @@ internal fun selectedRow(selected: Boolean?): androidx.compose.ui.graphics.Color
 /** A list row's poster width and its padding above and below (0.93.11: leaner rows). */
 internal val ROW_POSTER = 44.dp
 internal val ROW_PAD = 10.dp
-
-/** A lifted list row's corners (0.93.11): whole, out of its group; reached corner by corner with the lift (0.93.15). */
-internal val ROW_LIFT_CORNERS = Corners.all(24.dp)
 
 /** The Gallery view's gap between posters (0.93): just enough to tell them apart. */
 internal val GALLERY_GAP = 2.dp
@@ -517,6 +495,10 @@ internal fun GalleryTile(
     peek: (() -> PeekContent)? = null,
     /** While selecting (0.94.37): whether this tile is ticked; null when not selecting. */
     selected: Boolean? = null,
+    /** Small in the corner (1.1.0): where you are in a show you're watching ("S2 · E3"), or IMDb's rating when sorted by it. */
+    badge: String? = null,
+    /** Pinned on the watchlist (1.1.0, the owner's ask): a small pin in the same corner; every other poster is bare. */
+    pinned: Boolean = false,
     onClick: () -> Unit,
 ) {
     val nav = LocalNav.current
@@ -530,37 +512,56 @@ internal fun GalleryTile(
             // Once lifted, the rest of the press belongs to the window: no scrolling, press-drag-release (0.94.1).
             .liftDrag(nav, key, anchor)
             .clip(RoundedCornerShape(GALLERY_CORNER)).focusProperties { canFocus = false }
+            // No caption, so the name is only said.
+            .semantics { contentDescription = t.name }
             .combinedClickable(
                 onClick = onClick,
                 onLongClick = if (peek == null) null else ({
-                    val w = with(density) { anchor.rect.width.toDp() }
-                    nav.lift(haptics, PeekSpec(key, t, anchor.rect, LiftShape(Corners.all(GALLERY_CORNER), Corners.all(GALLERY_LIFT_CORNER)), GALLERY_LIFT_SCALE, peek(), onClick) { open ->
+                    nav.lift(haptics, PeekSpec(key, t, anchor.rect, LiftShape.same(GALLERY_CORNER), GALLERY_LIFT_SCALE, peek(), onClick) { open ->
                         // Laid out at the size it's lifted to (0.95.11, [PeekLayer]), still loaded at the tile's width.
                         val l = LocalLiftProgress.current
                         val grow = 1f + (GALLERY_LIFT_SCALE - 1f) * l
                         BoxWithConstraints(Modifier.fillMaxSize().clickable(onClick = open)) {
                             Poster(
-                                t, maxWidth, corner = androidx.compose.ui.unit.lerp(GALLERY_CORNER, GALLERY_LIFT_CORNER, l) * grow,
-                                showName = true, loadWidth = w,
-                                edge = androidx.compose.foundation.BorderStroke(1.5.dp * grow, Brand.Cream.copy(alpha = 0.85f * l)),
+                                t, maxWidth, corner = GALLERY_CORNER * grow,
+                                showName = true, loadWidth = galleryCellWidth(),
                             )
+                            // The window under it says it too, so it fades as the poster lifts.
+                            if (badge != null || pinned) PosterBadge(badge, pinned, Modifier.align(Alignment.BottomStart).graphicsLayer { alpha = 1f - l })
                         }
                     })
                 }),
             ),
     ) {
-        Poster(t, maxWidth, corner = GALLERY_CORNER, showName = true)
+        // Loaded at one width for every column (1.1.0): a row's thirds can differ by a pixel, and each width is its own
+        // copy in memory.
+        Poster(t, maxWidth, corner = GALLERY_CORNER, showName = true, loadWidth = galleryCellWidth())
+        if ((badge != null || pinned) && !lifted) PosterBadge(badge, pinned, Modifier.align(Alignment.BottomStart))
         if (selected != null && !lifted) SelectMark(selected, corner = true)
     }
 }
 
+/** A few letters on a poster's bottom corner, cream on see-through ink, so they read on any poster. */
+@Composable
+private fun PosterBadge(text: String?, pinned: Boolean, modifier: Modifier) {
+    val chip = modifier.padding(6.dp).background(Brand.Ink.copy(alpha = 0.78f), CircleShape)
+    if (text != null) {
+        Text(
+            text,
+            style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+            color = Brand.Cream,
+            maxLines = 1,
+            softWrap = false,
+            modifier = chip.padding(horizontal = 8.dp, vertical = 3.dp),
+        )
+    } else if (pinned) {
+        Box(chip.size(22.dp), contentAlignment = Alignment.Center) { Icon(Icons.Rounded.PushPin, "Pinned", tint = Brand.Cream, modifier = Modifier.size(12.dp)) }
+    }
+}
+
 private val GALLERY_CORNER = 4.dp
-/**
- * A lifted Gallery poster (0.94.25–26, the owner: bigger, rounder): 1.14, still short of where a Wikipedia
- * poster's low resolution shows (0.93.11–0.94.24: 1.06; 0.94.25: 1.10), its corners easing from the tile's 4 dp to 12 dp.
- */
+/** How much a pressed poster grows: short of where a Wikipedia poster's low resolution shows. Its corners stay the tile's. */
 private const val GALLERY_LIFT_SCALE = 1.14f
-private val GALLERY_LIFT_CORNER = 12.dp
 
 /** Room at the end of the Diary and Watchlist for the floating button: 16 dp margin, the 56 dp button, 40 dp of air. */
 internal val LIST_END = 112.dp
@@ -598,6 +599,37 @@ internal fun Badge(text: String? = null, icon: ImageVector? = null, desc: String
 }
 
 /**
+ * The small icon that opens a page's choices ([OptionsPanel]): at the search bar's end, and on Tonight (1.1.0). An icon,
+ * not a labelled capsule (0.94.6, the owner's ask); what's chosen is read out, not shown. 0.94.7: the plainer sort mark,
+ * 18 dp like the glass, centred in a 40 dp round target so it sits 16 dp from the bar's end (5 dp padding + 11 dp), as
+ * the glass sits 16 dp from its start. [marked]: the choices hide something, a small coral dot. [atEdge]: the menu ends
+ * where the page's content does and starts clear of the search bar's row, wherever in it the button is.
+ */
+@Composable
+internal fun OptionsButton(label: String, marked: Boolean, before: () -> Unit = {}, size: androidx.compose.ui.unit.Dp = 18.dp, atEdge: Boolean = false, options: @Composable ColumnScope.(close: () -> Unit) -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    var open by remember { mutableStateOf(false) }
+    val window = androidx.compose.ui.platform.LocalWindowInfo.current
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    var end by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+    Box(if (atEdge) Modifier.onGloballyPositioned { end = it.boundsInWindow().right } else Modifier) {
+        Box(
+            Modifier.size(40.dp).clip(CircleShape).clickable(onClickLabel = label) { before(); open = true },
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(Icons.AutoMirrored.Rounded.Sort, label, tint = if (marked) scheme.onSurface else scheme.onSurfaceVariant, modifier = Modifier.size(size))
+            if (marked) Box(Modifier.align(Alignment.TopEnd).padding(top = 10.dp, end = 9.dp).size(6.dp).background(Accent.fill, CircleShape))
+        }
+        DropdownMenu(
+            open, onDismissRequest = { open = false },
+            offset = if (atEdge) androidx.compose.ui.unit.DpOffset(with(density) { (window.containerSize.width - end).toDp() } - 16.dp, 14.dp) else androidx.compose.ui.unit.DpOffset.Zero,
+            shape = RoundedCornerShape(18.dp),
+            containerColor = scheme.surfaceContainer,
+        ) { options { open = false } }
+    }
+}
+
+/**
  * Sort and view in one small panel (0.29: the owner found the menu of headings, ticks and icon rows cluttered).
  * A pick applies at once and closes the panel (0.94.7, the owner; 0.35–0.94.6 kept it open until a tap outside).
  * 0.94.24, leaner (the owner: 0.29's cream pills and 58 dp view tiles felt bulky once the rest of the app slimmed
@@ -609,15 +641,38 @@ internal fun OptionsPanel(
     sorts: List<String>,
     sort: Int,
     onSort: (Int) -> Unit,
-    views: List<Pair<ImageVector, String>>,
-    view: Int,
-    onView: (Int) -> Unit,
+    /** A row of its own under the sorts (Tonight's Unseen, Seen, Both). */
+    views: List<String> = emptyList(),
+    view: Int = 0,
+    onView: (Int) -> Unit = {},
     /** Something after a sort's label (0.93.1: the Watchlist's Added arrow). */
     sortTrailing: (@Composable (Int) -> Unit)? = null,
+    /** What the list shows, over the sorts (1.1.0: Films or Shows). */
+    kinds: List<String> = emptyList(),
+    kind: Int = 0,
+    onKind: (Int) -> Unit = {},
+    width: androidx.compose.ui.unit.Dp = 196.dp,
 ) {
     val scheme = MaterialTheme.colorScheme
     val fill = scheme.surfaceContainerHighest
-    Column(Modifier.width(196.dp).padding(horizontal = 6.dp)) {
+    Column(Modifier.width(width).padding(horizontal = 6.dp)) {
+        val line = @Composable { Box(Modifier.padding(horizontal = 6.dp, vertical = 6.dp).fillMaxWidth().height(1.dp).background(scheme.outlineVariant.copy(alpha = 0.5f))) }
+        if (kinds.isNotEmpty()) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                kinds.forEachIndexed { i, label ->
+                    val on = i == kind
+                    Box(
+                        Modifier.weight(1f).height(36.dp).clip(RoundedCornerShape(12.dp))
+                            .background(if (on) fill else androidx.compose.ui.graphics.Color.Transparent)
+                            .clickable { onKind(i) },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(label, style = MaterialTheme.typography.labelMedium, color = if (on) scheme.onSurface else scheme.onSurfaceVariant, fontWeight = if (on) FontWeight.Medium else FontWeight.Normal, maxLines = 1)
+                    }
+                }
+            }
+            line()
+        }
         // 0.94.34: the sorts keep the same 4 dp gap between them as the two views do side by side (the owner's ask).
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         sorts.forEachIndexed { i, label ->
@@ -637,22 +692,18 @@ internal fun OptionsPanel(
         }
         }
         if (sorts.isNotEmpty() && views.isNotEmpty()) {
-            Box(Modifier.padding(horizontal = 6.dp, vertical = 6.dp).fillMaxWidth().height(1.dp).background(scheme.outlineVariant.copy(alpha = 0.5f)))
+            line()
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            views.forEachIndexed { i, (icon, label) ->
+            views.forEachIndexed { i, label ->
                 val on = i == view
-                val tint = if (on) scheme.onSurface else scheme.onSurfaceVariant
-                Row(
+                Box(
                     Modifier.weight(1f).height(36.dp).clip(RoundedCornerShape(12.dp))
                         .background(if (on) fill else androidx.compose.ui.graphics.Color.Transparent)
                         .clickable { onView(i) },
-                    horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically,
+                    contentAlignment = Alignment.Center,
                 ) {
-                    Icon(icon, null, Modifier.size(16.dp), tint = tint)
-                    Spacer(Modifier.width(6.dp))
-                    Text(label, style = MaterialTheme.typography.labelMedium, color = tint, fontWeight = if (on) FontWeight.Medium else FontWeight.Normal, maxLines = 1)
+                    Text(label, style = MaterialTheme.typography.labelMedium, color = if (on) scheme.onSurface else scheme.onSurfaceVariant, fontWeight = if (on) FontWeight.Medium else FontWeight.Normal, maxLines = 1)
                 }
             }
         }
@@ -672,7 +723,7 @@ internal fun MenuChoice(text: String, selected: Boolean, icon: ImageVector? = nu
 
 /** The ⋮ at the top of each tab: add past watches, and Settings. */
 @Composable
-internal fun TabMenu(onPast: () -> Unit, onSelect: (() -> Unit)? = null) {
+internal fun TabMenu(onPast: (() -> Unit)? = null, lines: Boolean = false, onSelect: (() -> Unit)? = null) {
     val nav = LocalNav.current
     var open by remember { mutableStateOf(false) }
     Box {
@@ -680,7 +731,8 @@ internal fun TabMenu(onPast: () -> Unit, onSelect: (() -> Unit)? = null) {
         DropdownMenu(open, onDismissRequest = { open = false }) {
             // 0.94.37: picking several at once starts here, so long-press stays the lift and its window.
             if (onSelect != null) DropdownMenuItem(text = { Text("Select") }, leadingIcon = { Icon(Icons.Rounded.Checklist, null) }, onClick = { open = false; onSelect() })
-            DropdownMenuItem(text = { Text("Add past watches") }, leadingIcon = { Icon(Icons.Rounded.History, null) }, onClick = { open = false; onPast() })
+            if (lines) DropdownMenuItem(text = { Text("Lines you kept") }, leadingIcon = { Icon(Icons.Rounded.FormatQuote, null) }, onClick = { open = false; nav.open(Route.AllLines) })
+            if (onPast != null) DropdownMenuItem(text = { Text("Add past watches") }, leadingIcon = { Icon(Icons.Rounded.History, null) }, onClick = { open = false; onPast() })
             DropdownMenuItem(text = { Text("Settings") }, leadingIcon = { Icon(Icons.Rounded.Settings, null) }, onClick = { open = false; nav.open(Route.SettingsPage) })
         }
     }
@@ -957,41 +1009,52 @@ internal class Indexer(val scope: LazyListScope, val marks: Marks = Marks()) {
  * The Diary's and the Watchlist's list manners (0.51). A new sort, direction or view starts at the top. Starting a
  * search remembers where you were; clearing it puts you back there. Back with a search on: the keyboard goes first
  * (the system does that), then Back clears the search and restores the list, and only then navigates as usual.
+ * The header's row stays put through all of it ([QuickBarState.startOver]). [part]: which of its lists is open (the
+ * Watchlist's films or shows); each one comes back where you left it.
  */
 @Composable
-internal fun ListManners(list: androidx.compose.foundation.lazy.LazyListState, order: String, query: String, active: () -> Boolean = { true }, clear: () -> Unit) {
+internal fun ListManners(list: androidx.compose.foundation.lazy.LazyListState, header: QuickBarState, name: String, order: String, query: String, part: String = "", active: () -> Boolean = { true }, clear: () -> Unit) {
+    val memory = LocalNav.current.lists
+    val here = partsKey(name)
+    val searching = query.isNotBlank()
+    var lastPart by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(part) }
     var lastOrder by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(order) }
-    LaunchedEffect(order) {
+    androidx.compose.runtime.SideEffect {
         if (order != lastOrder) {
             lastOrder = order
-            list.scrollToItem(0)
+            lastPart = part
+            memory.forgetUnder(here)
+            header.startOver()
+        } else if (part != lastPart) {
+            // Where the other one was left; what a search shows has no place of its own.
+            if (!searching) memory.put(here + lastPart, list.firstVisibleItemIndex to list.firstVisibleItemScrollOffset)
+            lastPart = part
+            header.startOver(searching, at = if (searching) null else memory.get(here + part))
         }
     }
-    var savedIndex by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableIntStateOf(-1) }
-    var savedOffset by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableIntStateOf(0) }
-    val searching = query.isNotBlank()
     var was by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(searching) }
-    LaunchedEffect(searching) {
-        if (searching == was) return@LaunchedEffect
-        was = searching
-        if (searching) {
-            savedIndex = list.firstVisibleItemIndex
-            savedOffset = list.firstVisibleItemScrollOffset
-            list.scrollToItem(0)
-        } else if (savedIndex >= 0) {
-            val to = savedIndex
-            val off = savedOffset
-            savedIndex = -1
-            // The full list may come back a frame later (the Diary filters off the main thread).
-            kotlinx.coroutines.withTimeoutOrNull(1500) {
-                androidx.compose.runtime.snapshotFlow { list.layoutInfo.totalItemsCount }.first { it > to }
-            }
-            list.scrollToItem(to, off)
+    androidx.compose.runtime.SideEffect {
+        if (searching && !was) {
+            was = true
+            memory.put(here + part, list.firstVisibleItemIndex to list.firstVisibleItemScrollOffset)
+            header.startOver(searching = true)
         }
+    }
+    LaunchedEffect(searching) {
+        if (searching || !was) return@LaunchedEffect
+        was = false
+        // The other kind, if you switched while searching, may not have been open before: its top.
+        val (to, off) = memory.get(here + part) ?: return@LaunchedEffect header.startOver()
+        // The full list may come back a frame later (the Diary filters off the main thread).
+        kotlinx.coroutines.withTimeoutOrNull(1500) {
+            androidx.compose.runtime.snapshotFlow { list.layoutInfo.totalItemsCount }.first { it > to }
+        }
+        list.scrollToItem(to, off)
+        header.release()
     }
     TopOnReselect(list, active)
     val focus = androidx.compose.ui.platform.LocalFocusManager.current
-    androidx.activity.compose.BackHandler(enabled = searching) {
+    androidx.activity.compose.BackHandler(enabled = searching && LocalTabOpen.current) {
         focus.clearFocus()
         clear()
     }
@@ -1001,24 +1064,35 @@ internal fun ListManners(list: androidx.compose.foundation.lazy.LazyListState, o
 @Composable
 internal fun TopOnReselect(list: androidx.compose.foundation.lazy.LazyListState, active: () -> Boolean = { true }) {
     val nav = LocalNav.current
+    val open = rememberUpdatedState(LocalTabOpen.current)
     LaunchedEffect(list) {
-        androidx.compose.runtime.snapshotFlow { nav.toTop }.drop(1).collect { if (active()) list.animateScrollToItem(0) }
+        androidx.compose.runtime.snapshotFlow { nav.toTop }.drop(1).collect {
+            // A finger on the list stops it, this time only.
+            if (open.value && active()) try { list.animateScrollToItem(0) } catch (e: kotlinx.coroutines.CancellationException) { kotlinx.coroutines.currentCoroutineContext().ensureActive() }
+        }
     }
 }
 
 /** Bottom room a fast-scroll bubble keeps for a floating button: 16 dp margin + 56 dp button + 8 dp. */
 internal val FAB_CLEARANCE = 80.dp
 
+/** Under what [ListMemory] keeps where each part of a tab's list was left. */
+internal fun partsKey(name: String) = "tabs|$name/"
+
 /** Which page a list lives on: "tabs" for the tabs, the route otherwise (0.81, [rememberKeptListState]). */
 val LocalRouteKey = androidx.compose.runtime.staticCompositionLocalOf { "tabs" }
 
-/** Where each list was when its page went under another (0.81). Popped pages forget theirs ([forget]). */
-internal object ListMemory {
+/**
+ * Where each list was when its page went under another (0.81). Popped pages forget theirs ([forget]). One per [Nav],
+ * so it goes with the screen: kept for the whole process, it opened a closed and reopened app part way down its lists,
+ * under a big title that was open again.
+ */
+internal class ListMemory {
     private val spots = HashMap<String, Pair<Int, Int>>()
     fun get(k: String): Pair<Int, Int>? = spots[k]
     fun put(k: String, v: Pair<Int, Int>) { spots[k] = v }
     fun forget(route: String) { spots.keys.removeAll { it.startsWith("$route|") } }
-    fun clear() = spots.clear()
+    fun forgetUnder(prefix: String) { spots.keys.removeAll { it.startsWith(prefix) } }
 }
 
 /**
@@ -1029,8 +1103,9 @@ internal object ListMemory {
 @Composable
 internal fun rememberKeptListState(name: String, top: Boolean = false): androidx.compose.foundation.lazy.LazyListState {
     val key = LocalRouteKey.current + "|" + name
+    val memory = LocalNav.current.lists
     // [top]: start at the top this time (the Watchlist's other segment after a sort/view change, 0.91).
-    val spot = remember(key) { if (top) 0 to 0 else ListMemory.get(key) }
+    val spot = remember(key) { if (top) 0 to 0 else memory.get(key) }
     val state = androidx.compose.runtime.saveable.rememberSaveable(key, saver = androidx.compose.foundation.lazy.LazyListState.Saver) {
         androidx.compose.foundation.lazy.LazyListState(spot?.first ?: 0, spot?.second ?: 0)
     }
@@ -1047,7 +1122,7 @@ internal fun rememberKeptListState(name: String, top: Boolean = false): androidx
         }
     }
     androidx.compose.runtime.DisposableEffect(state) {
-        onDispose { ListMemory.put(key, state.firstVisibleItemIndex to state.firstVisibleItemScrollOffset) }
+        onDispose { memory.put(key, state.firstVisibleItemIndex to state.firstVisibleItemScrollOffset) }
     }
     return state
 }

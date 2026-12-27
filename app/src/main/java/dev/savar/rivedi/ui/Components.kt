@@ -2,6 +2,13 @@
 
 package dev.savar.rivedi
 
+import kotlinx.coroutines.ensureActive
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -21,6 +28,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.offset
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.gestures.draggable
 import kotlin.math.roundToInt
@@ -29,7 +37,6 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.widthIn
@@ -73,7 +80,6 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -143,7 +149,7 @@ internal fun groupShape(i: Int, count: Int): RoundedCornerShape {
 /** Padding for free-form content (chips, pickers) inside a group row. */
 @Composable
 internal fun Pad(content: @Composable ColumnScope.() -> Unit) {
-    Column(Modifier.fillMaxWidth().padding(start = CONTENT_INSET, end = 16.dp, top = 16.dp, bottom = 16.dp), content = content)
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 16.dp), content = content)
 }
 
 /** Material 3 single-choice segmented buttons. */
@@ -174,7 +180,6 @@ internal fun Chip(selected: Boolean, onClick: () -> Unit, label: @Composable () 
         selected = selected,
         onClick = onClick,
         label = label,
-        shape = CircleShape,
         colors = chipColors(),
         leadingIcon = if (selected) {
             { Icon(Icons.Rounded.Check, contentDescription = null, modifier = Modifier.size(FilterChipDefaults.IconSize)) }
@@ -204,20 +209,27 @@ internal fun Page(
     /** Makes the subtitle a link ("14 films in 2026 ›"). */
     onSubtitle: (() -> Unit)? = null,
     actions: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {},
-    /** A big serif title, smaller serif once collapsed (0.50): the tabs, Tonight, Lines and the year page. */
+    /** A big serif title, smaller serif once collapsed (0.50): the tabs, Tonight and Lines. */
     serif: Boolean = false,
     /** Drawn behind the whole page, under the bar (a film's glow); the bar goes clear over it. */
     backdrop: (@Composable () -> Unit)? = null,
     /** A small, fixed bar instead of the large collapsing title (0.64): task screens (Log, Edit) start right below it. */
     small: Boolean = false,
     /**
-     * The small title once the large one has scrolled away (0.94.17: the Watchlist's "Films" / "Shows"), cross-faded when
-     * it changes; the large title stays [title].
+     * The tabs' (1.1.0): the collapsed bar leaves as you scroll down ([QuickBarState]). The content then reaches up
+     * behind it, so its list pads its own top by [headerHeight].
      */
-    collapsedTitle: String? = null,
+    header: QuickBarState? = null,
+    /** The tab's search field ([QuickReturnBar]): under the large title at the top, and in the bar's own row once you've scrolled. */
+    search: (@Composable () -> Unit)? = null,
+    /** Beside the large title, at the right edge, gone once it collapses (1.1.0: Rewind's period). */
+    titleEnd: (@Composable () -> Unit)? = null,
     content: @Composable (PaddingValues) -> Unit,
 ) {
-    val scroll = if (small) TopAppBarDefaults.pinnedScrollBehavior() else TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    val scroll = if (small) TopAppBarDefaults.pinnedScrollBehavior()
+        // A tab's title never stops halfway: [finishTitle] sees to it, with the search bar and the list.
+        else if (header != null) TopAppBarDefaults.exitUntilCollapsedScrollBehavior(snapAnimationSpec = null, flingAnimationSpec = null)
+        else TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val scheme = MaterialTheme.colorScheme
     val type = MaterialTheme.typography
     val barType = remember(type, serif) {
@@ -228,30 +240,47 @@ internal fun Page(
             titleLarge = type.titleLarge.copy(fontFamily = QuoteFont, fontSize = 24.sp, fontWeight = FontWeight.Normal),
         )
     }
-    // The open tab tapped again ([TopOnReselect]): scrolling a list from code doesn't move the bar, so it opens here.
-    val nav = LocalNav.current
-    LaunchedEffect(scroll) {
-        androidx.compose.runtime.snapshotFlow { nav.toTop }.drop(1).collect {
-            androidx.compose.animation.core.animate(scroll.state.heightOffset, 0f, animationSpec = Motion.page(true)) { v, _ -> scroll.state.heightOffset = v }
-            scroll.state.contentOffset = 0f
-        }
-    }
     if (backdrop != null) Box(Modifier.fillMaxSize().background(scheme.surface)) { backdrop() }
+    if (header != null) {
+        val barPx = with(androidx.compose.ui.platform.LocalDensity.current) { TOP_BAR.toPx() }
+        val statusPx = with(androidx.compose.ui.platform.LocalDensity.current) { TopAppBarDefaults.windowInsets.asPaddingValues().calculateTopPadding().toPx() }
+        androidx.compose.runtime.SideEffect { header.bar = barPx; header.status = statusPx; header.searchable = search != null; header.title = scroll.state }
+        LaunchedEffect(header.pinned, header.returning) { if (header.pinned || header.returning) header.settle(0f) }
+    }
+    // The big title belongs to the top of the list. A list moved from code (put back in its place, or grown above) takes
+    // the bar with it, so the title and its button never float over a scrolled page.
+    if (header != null) LaunchedEffect(scroll, header) {
+        androidx.compose.runtime.snapshotFlow {
+            val l = header.list
+            l != null && l.canScrollBackward && !l.isScrollInProgress && scroll.state.heightOffset > scroll.state.heightOffsetLimit
+        }.collect { if (it) scroll.state.heightOffset = scroll.state.heightOffsetLimit }
+    }
+    if (header != null) {
+        LaunchedEffect(header) { header.finishTitle() }
+        // The open tab tapped again ([TopOnReselect]) wants the real top, big title and all.
+        val nav = LocalNav.current
+        val tabOpen = androidx.compose.runtime.rememberUpdatedState(LocalTabOpen.current)
+        LaunchedEffect(header) { androidx.compose.runtime.snapshotFlow { nav.toTop }.drop(1).collect { if (tabOpen.value) header.goTop() } }
+    }
+    val under = if (header != null) headerHeight() else 0.dp
     Scaffold(
-        modifier = Modifier.fillMaxSize().nestedScroll(scroll.nestedScrollConnection),
+        modifier = Modifier.fillMaxSize().then(if (header != null) Modifier.nestedScroll(header.connection) else Modifier).nestedScroll(scroll.nestedScrollConnection),
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         containerColor = if (backdrop != null) Color.Transparent else scheme.surface,
         // Said outright: a clear container has no content colour of its own, and text would fall back to black.
         contentColor = scheme.onSurface,
         topBar = { MaterialTheme(typography = barType) {
-            val colors = if (backdrop != null) {
+            val colors = if (header != null) {
+                // Clear: [headerGround] draws what the header sits on.
+                TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent, scrolledContainerColor = Color.Transparent)
+            } else if (backdrop != null) {
                 // Clear over the glow at the top; the page's own colour once content scrolls under it (0.59), so nothing
                 // runs under the title (the glow has scrolled away by then).
                 TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent, scrolledContainerColor = scheme.surface)
             } else {
-                // The page's own colour, scrolled or not (1.0.8). Material's scrolled tint made the bar a grey block over
-                // an ink search bar and ink tabs; Pure black already did without it.
-                TopAppBarDefaults.topAppBarColors(containerColor = scheme.surface, scrolledContainerColor = scheme.surface)
+                // Material's own scrolled tint, as in 1.0.0; Pure black stays black.
+                if (ThemePrefs.pureBlack) TopAppBarDefaults.topAppBarColors(containerColor = scheme.surface, scrolledContainerColor = scheme.surface)
+                else TopAppBarDefaults.topAppBarColors()
             }
             val backArrow: @Composable () -> Unit = {
                 if (onBack != null) IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") }
@@ -282,20 +311,23 @@ internal fun Page(
                     windowInsets = TopAppBarDefaults.windowInsets,
                     colors = colors,
                 )
-            } else {
+            } else Box(if (header != null) Modifier.drawBehind { headerGround(header, scheme.surface, scheme.outlineVariant.copy(alpha = 0.6f)) } else Modifier) {
                 LargeTopAppBar(
+                    modifier = if (header != null) Modifier.graphicsLayer { translationY = header.shown(); alpha = header.melt(header.status + header.bar / 2f, MELT.toPx()) } else Modifier,
                     title = {
-                        // The bar draws this twice: large (headlineMedium) and collapsed (titleLarge). Only the collapsed
-                        // one takes [collapsedTitle].
-                        val collapsed = collapsedTitle != null && androidx.compose.material3.LocalTextStyle.current.fontSize == MaterialTheme.typography.titleLarge.fontSize
-                        if (collapsed) {
-                            androidx.compose.animation.Crossfade(collapsedTitle, animationSpec = tween(180), label = "collapsedTitle") {
-                                Text(it ?: title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        // The bar draws this twice: large (headlineMedium) and collapsed (titleLarge). With a search bar the
+                        // collapsed one isn't seen: that row is the search bar's.
+                        val small = androidx.compose.material3.LocalTextStyle.current.fontSize == MaterialTheme.typography.titleLarge.fontSize
+                        if (!small && titleEnd != null) {
+                            // 12 dp: with the bar's own 4 the button ends on the cards' edge.
+                            Row(Modifier.fillMaxWidth().padding(end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                                titleEnd()
                             }
-                        } else Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        } else Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = if (small && search != null) Modifier.graphicsLayer { alpha = 0f } else Modifier)
                     },
                     navigationIcon = backArrow,
-                    actions = actions,
+                    actions = { if (header == null) actions() else Row(Modifier.onSizeChanged { header.actions = it.width.toFloat() }, verticalAlignment = Alignment.CenterVertically) { actions() } },
                     scrollBehavior = scroll,
                     // The bar reaches up behind the status bar, so its colour (black, or the scrolled tint) fills it too.
                     windowInsets = TopAppBarDefaults.windowInsets,
@@ -303,8 +335,15 @@ internal fun Page(
                 )
             }
         } },
-        content = content,
+        content = { pad ->
+            if (header == null) content(pad)
+            else Box(Modifier.fillMaxSize().graphicsLayer { translationY = -header.lack() }) {
+                content(PaddingValues(top = (pad.calculateTopPadding() - under).coerceAtLeast(0.dp), bottom = pad.calculateBottomPadding()))
+            }
+        },
     )
+    // Over the bar, not in the page under it: a bar takes every tap on it, and the field sits in its row.
+    if (header != null && search != null) QuickReturnBar(header, { scroll.state.heightOffset - scroll.state.heightOffsetLimit }, search)
 }
 
 /**
@@ -344,7 +383,7 @@ internal data class FabFace(val icon: ImageVector, val text: String, val expande
 @Composable
 internal fun FabCopy(face: FabFace, modifier: Modifier = Modifier) {
     Surface(
-        shape = CircleShape,
+        shape = RoundedCornerShape(FAB_CORNER),
         color = Accent.action,
         contentColor = Accent.onAction,
         shadowElevation = 6.dp,
@@ -356,6 +395,9 @@ internal fun FabCopy(face: FabFace, modifier: Modifier = Modifier) {
         }
     }
 }
+
+/** The floating button's corners (1.1.0, the owner): Material You's squircle, not a full pill. */
+internal val FAB_CORNER = 16.dp
 
 /**
  * The extended FAB, folding the way it should: the label fades out first and the button closes up around the icon
@@ -375,11 +417,12 @@ internal fun FoldingFab(expanded: Boolean, icon: ImageVector, text: String, onCl
     val held = if (nav.peek != null) PeekClear.fabHeld else 0f
     val flat = 1f - nav.peekAmount * (1f - held)
     val face = FabFace(icon, text, expanded)
-    androidx.compose.runtime.SideEffect { PeekClear.fabFace = face }
+    val tab = LocalTab.current
+    androidx.compose.runtime.SideEffect { PeekClear.fabFaces[tab] = face }
     val elevation = androidx.compose.material3.FloatingActionButtonDefaults.elevation(
         defaultElevation = 6.dp * flat, pressedElevation = 6.dp * flat, focusedElevation = 6.dp * flat, hoveredElevation = 8.dp * flat,
     )
-    androidx.compose.material3.FloatingActionButton(onClick = onClick, elevation = elevation, shape = CircleShape, modifier = modifier.offset { androidx.compose.ui.unit.IntOffset(0, -lift.roundToPx()) }.onGloballyPositioned { PeekClear.fab = it }
+    androidx.compose.material3.FloatingActionButton(onClick = onClick, elevation = elevation, shape = RoundedCornerShape(FAB_CORNER), modifier = modifier.offset { androidx.compose.ui.unit.IntOffset(0, -lift.roundToPx()) }.onGloballyPositioned { PeekClear.fabs[tab] = it }
         // The real button (blurred with the screen) hides while its sharp copy stands in front of a lift.
         .graphicsLayer { alpha = if (nav.peek != null) 1f - PeekClear.fabHeld else 1f }, containerColor = Accent.action, contentColor = Accent.onAction) {
         Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -520,7 +563,7 @@ private fun ScrollThumb(scrolling: Boolean, total: Int, visible: Int, first: Int
 
 /**
  * Where every section heading and inline line starts, measured from the card or grid's left edge (0.76/0.77):
- * Diary month headings, the year line, Watchlist groups, Tonight's "Mood", Rewind's titles, Lines, the year page,
+ * Diary month headings, the year line, Watchlist groups, Tonight's "Mood", Rewind's titles, Lines,
  * and the Watchlist's row posters. One value, so headings never jump between tabs or views.
  */
 internal val CONTENT_INSET = 20.dp
@@ -549,36 +592,224 @@ internal val SubtextCountStyle: androidx.compose.ui.text.TextStyle
 /** Room the quick-return bar takes at the top of a list: its 44 dp field with 8 dp above and below. */
 internal val QuickBarSpace = 60.dp
 
+/** A tab's collapsed top bar, the status bar over it included: what its list pads for under a [QuickBarState] header. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun headerHeight(): androidx.compose.ui.unit.Dp =
+    TopAppBarDefaults.windowInsets.asPaddingValues().calculateTopPadding() + TOP_BAR
+
+/** Material's collapsed top bar. */
+private val TOP_BAR = 64.dp
+
+/** How far below the status bar the fade over a list reaches, and its curve: dark enough behind the clock, then gone. */
+private val TOP_FADE = 20.dp
+private val TOP_FADE_STOPS = listOf(0f to 0.88f, 0.35f to 0.74f, 0.65f to 0.4f, 0.85f to 0.13f, 1f to 0f)
+
+/** How far a part of the header takes to melt into the clock's fade. */
+private val MELT = 28.dp
+
 /**
- * The search bar over a list and the Log / Add button, moving the way Gmail's do (0.73, the owner's ask): the bar
- * follows the list pixel for pixel (scroll 20 dp, it moves 20 dp; no fade), and when you let go halfway it settles
- * to fully shown or fully hidden, whichever is nearer. The button goes by speed, not distance (0.75, as the owner
- * found Gmail's Compose does): it folds once you've scrolled down a few dp, and opens again only when you scroll up
- * faster than [openSpeed] px/s (a fling or a quick swipe), however far; a slow scroll up brings the bar back but
- * leaves the button folded. At the top of the list it's always open. Put [connection] on a container around the
- * list: it only watches what the list actually scrolled (so the large title collapsing doesn't move it), never
- * consumes.
+ * What a tab's header sits on. While it's away, only a fade under the clock, so posters scroll on up to the screen's
+ * edge. Once it's back, the page's own colour right behind it, closed by the tab bar's thin line (the owner: on a fade,
+ * the search bar was "hanging on nothingness"). Nothing at the top of the list, where it's just part of the page.
+ */
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.headerGround(state: QuickBarState, page: Color, line: Color) {
+    if (!state.over) return
+    val fade = state.status + TOP_FADE.toPx()
+    drawRect(
+        androidx.compose.ui.graphics.Brush.verticalGradient(*TOP_FADE_STOPS.map { (y, a) -> y to page.copy(alpha = a) }.toTypedArray(), endY = fade),
+        size = size.copy(height = fade),
+    )
+    val bottom = state.height + state.shown()
+    val here = ((bottom - state.status) / MELT.toPx()).coerceIn(0f, 1f)
+    if (here == 0f) return
+    drawRect(page.copy(alpha = here), size = size.copy(height = bottom))
+    val under = state.passing(12.dp.toPx())
+    val thick = 0.5.dp.toPx()
+    if (under > 0f) drawRect(line.copy(alpha = line.alpha * here * under), topLeft = androidx.compose.ui.geometry.Offset(0f, bottom - thick), size = size.copy(height = thick))
+}
+
+/**
+ * A tab's header (the collapsed title and the search bar) and its Log / Add button as you scroll (1.1.0, the owner's
+ * ask, after Instagram's; 0.73–1.0.8 moved only the search bar, and brought it back with any scroll up). Going down, the
+ * search bar slides up into the row with the buttons, then the row leaves with the list, pixel for pixel, so only the posters and the tab bar are left. It comes back as one row,
+ * the search bar in the title's place beside the buttons ([searchShift]). It rests only as that row or whole at the top,
+ * never between ([finishTitle]), and a list that starts over under the row leaves the row where it is ([startOver]). Going up slowly it stays
+ * away: you're looking back over something you just passed. It comes back, and the button opens again, once you
+ * scroll up faster than [openSpeed] px/s for [openAfter] px, or flick; and at the top of the list it always arrives with
+ * the list itself. Let go halfway, it settles to the nearer end. [Page] draws it (`header`) and listens; it never
+ * consumes a scroll.
  */
 @Stable
-internal class QuickBarState(private val foldPx: Float, private val openSpeed: Float) {
-    /** 0 = fully shown, −[height] = fully hidden. */
+internal class QuickBarState(private val foldPx: Float, private val openAfter: Float, private val openSpeed: Float) {
+    /** 0 = fully shown, −[height] = fully hidden. Drawn as [shown]. */
     var offset by mutableFloatStateOf(0f)
         private set
-    var height by mutableFloatStateOf(0f)
-    /** At the top of the list or searching: the bar stays fully shown. Set by [QuickReturnBar]. */
-    var pinned by mutableStateOf(false)
+    /** The collapsed top bar without the status bar ([Page]), and its buttons' width. */
+    var bar by mutableFloatStateOf(0f)
+    var actions by mutableFloatStateOf(0f)
+    /** The search bar with its margins ([QuickReturnBar]), and whether the tab has one. */
+    var search by mutableFloatStateOf(0f)
+    var searchable by mutableStateOf(false)
+    /** The status bar over them: the header slides past it, right off the screen. */
+    var status by mutableFloatStateOf(0f)
+    val height: Float get() = bar + status
+    /** The list under it. */
+    var list by mutableStateOf<androidx.compose.foundation.lazy.LazyListState?>(null)
+    /** Searching keeps it in place. */
+    var searching by mutableStateOf(false)
+    /** At the top of the list or searching: fully shown. */
+    val pinned: Boolean get() = searching || list?.canScrollBackward != true
+    /** A fast scroll up is bringing it back. */
+    var returning by mutableStateOf(false)
+        private set
     private var open by mutableStateOf(true)
     /** The Log / Add button's label. */
     val fabExpanded: Boolean get() = pinned || open
+
+    /** The large title above it ([Page]): 0 while it's open, 1 once it has folded away. */
+    var title by mutableStateOf<androidx.compose.material3.TopAppBarState?>(null)
+    private val folded: Float get() = title?.let { if (it.heightOffsetLimit < 0f) it.collapsedFraction else 0f } ?: 0f
+    private var headedUp = false
+
+    /** The row stays put though the list starts over, even one too short to scroll up to it ([lack]). */
+    private var held by mutableStateOf(false)
+
+    /** How much higher than its own scroll the list has to be drawn to start right under the held row. */
+    fun lack(): Float = if (!held || !searchable) 0f else (climb - scrolled()).coerceAtLeast(0f) * folded
+
+    /** How far the list is from its top, while that's still within its top padding; else endless. */
+    private fun fromTop(): Float = scrolled() + lack()
+
+    /**
+     * The list has something else to show, from its start (the other kind, another sort, a search). In the row, the row
+     * stays and only the list under it changes; near the top, it's the top. With [at], a place further down it was left
+     * at, it goes there instead, under the row. Call it as the change lands (a SideEffect): a
+     * frame later a shorter list has already been cut back to its top.
+     */
+    fun startOver(searching: Boolean = false, at: Pair<Int, Int>? = null) {
+        val l = list ?: return
+        if (at != null && (at.first > 0 || at.second >= climb)) {
+            held = false
+            headedUp = false
+            comeBack()
+            l.requestScrollToItem(at.first, at.second)
+            return
+        }
+        val row = !topping && searchable && folded == 1f && scrolled() + lack() >= climb - 1f
+        if (row) {
+            held = true
+            if (!searching) comeBack()
+        } else headedUp = true
+        l.requestScrollToItem(0, if (row) kotlin.math.ceil(climb).toInt() else 0)
+    }
+
+    /** Back to a header that follows its list. */
+    fun release() { held = false }
+
+    // On its way to the top, whatever the list does meanwhile.
+    private var topping = false
+    fun goTop() { release(); topping = true }
+
+    // At rest with neither the whole title nor the row.
+    private val unfinished: Boolean
+        get() {
+            val l = list ?: return false
+            val t = title ?: return false
+            if (l.isScrollInProgress || t.heightOffset >= 0f || t.heightOffsetLimit >= 0f) return false
+            if (t.heightOffset > t.heightOffsetLimit) return true
+            if (held) return false
+            return if (searchable) scrolled() < climb - 1f else !l.canScrollBackward && (topping || headedUp)
+        }
+
+    /**
+     * Takes a header left between its two places on to one of them, in one move of the title and the list: the top if
+     * you were heading there or had barely left it, else the row.
+     */
+    suspend fun finishTitle() {
+        while (true) {
+            androidx.compose.runtime.snapshotFlow { unfinished }.first { it }
+            androidx.compose.runtime.withFrameNanos { }
+            val l = list
+            val t = title
+            if (!unfinished || l == null || t == null) continue
+            val up = topping || headedUp || (scrolled() == 0f && folded < 0.5f)
+            val way = if (up) scrolled() - t.heightOffset else t.heightOffset - t.heightOffsetLimit + if (searchable) climb - scrolled() else 0f
+            if (!up) comeBack()
+            try {
+                // In the list's own scroll, so a finger on it takes over.
+                l.scroll {
+                    var done = 0f
+                    androidx.compose.animation.core.animate(0f, kotlin.math.ceil(way), animationSpec = androidx.compose.animation.core.spring(stiffness = 380f)) { v, _ ->
+                        var step = v - done
+                        done = v
+                        fun turn(by: Float): Float { val was = t.heightOffset; t.heightOffset = was + by; return t.heightOffset - was }
+                        if (up) { step += scrollBy(-step); turn(step) } else { step += turn(-step); scrollBy(step) }
+                    }
+                }
+                if (up) { t.contentOffset = 0f; held = false; topping = false }
+                // Too short a list to get there.
+                else if (searchable && scrolled() < climb - 1f) headedUp = true
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                kotlinx.coroutines.currentCoroutineContext().ensureActive()
+            }
+        }
+    }
+
+    private fun scrolled(): Float {
+        val l = list ?: return 0f
+        if (!l.canScrollBackward) return 0f
+        val first = l.layoutInfo.visibleItemsInfo.firstOrNull() ?: return 0f
+        return if (first.index == 0) -first.offset.toFloat() else Float.MAX_VALUE
+    }
+
+    /**
+     * Where to draw it: [offset], but never further away than the list has scrolled, or the top would open on a gap. The
+     * first stretch of that scroll only slides the search bar up into the row; then the row leaves (the owner's ask).
+     */
+    fun shown(): Float = offset.coerceAtLeast(-room())
+    private fun room(): Float = (fromTop() - if (searchable) climb else 0f).coerceAtLeast(0f)
+
+    val hidden: Boolean get() = height > 0f && shown() <= -height
+
+    // The search bar's way from its place under the title up into the middle of the title's row.
+    private val climb: Float get() = (bar + search) / 2f
+
+    /** Where to draw the search bar, from its place under the title: with the list near its top, else in the title's row. */
+    fun searchShift(): Float = maxOf(shown() - climb, -fromTop())
+
+    /** How much of the title's row the search bar has taken: 0 while it's clear of it, 1 once it's nearly in. */
+    fun docked(reach: Float): Float = if (!searchable) 0f else ((climb - (searchShift() - shown() + climb)) / reach).coerceIn(0f, 1f)
+
+    /** How surely something is passing under the header, over [reach] px of scroll. */
+    fun passing(reach: Float): Float = ((fromTop() - if (searchable) climb else 0f) / reach).coerceIn(0f, 1f)
+
+    /** [melt] for the search bar, wherever it is. */
+    fun meltSearch(reach: Float): Float = if (shown() == 0f) 1f else ((bar + search / 2f + searchShift()) / reach).coerceIn(0f, 1f)
+
+    /** Something has scrolled under the header. */
+    val over: Boolean get() = list?.canScrollBackward == true || lack() > 0f
+
+    /**
+     * How visible a part of the header is, its middle [y] px down when it's all there: whole in its place, melting away
+     * over [reach] px as it nears the clock, the way the posters do, and out of the same fade on its way back.
+     */
+    fun melt(y: Float, reach: Float): Float = if (shown() == 0f) 1f else ((y + shown() - status) / reach).coerceIn(0f, 1f)
 
     fun moveTo(v: Float) {
         offset = v.coerceIn(-height, 0f)
     }
 
-    // Scroll speed upward (px/s, smoothed over the last few frames) and downward travel since the last upward move.
+    // Scroll speed upward (px/s, smoothed over the last few frames), and how far it has gone either way.
     private var speed = 0f
+    private var up = 0f
     private var down = 0f
     private var last = 0L
+
+    private fun comeBack() {
+        open = true
+        returning = true
+    }
 
     private fun track(dy: Float) {
         val now = System.nanoTime()
@@ -586,41 +817,55 @@ internal class QuickBarState(private val foldPx: Float, private val openSpeed: F
         last = now
         if (dy > 0f) {
             down = 0f
+            up += dy
             val inst = if (dt in 0.001f..0.1f) dy / dt else 0f
             speed = if (speed > 0f && dt < 0.1f) speed * 0.5f + inst * 0.5f else inst
-            if (speed >= openSpeed) open = true
+            if (speed >= openSpeed && up >= openAfter) comeBack()
+            // The top of the list brings it in, 1:1.
+            offset = shown()
         } else if (dy < 0f) {
             speed = 0f
+            up = 0f
             down -= dy
+            returning = false
             if (down > foldPx) open = false
+            if (!pinned) moveTo(shown() + dy)
         }
     }
 
     suspend fun settle(target: Float) {
         if (offset == target) return
-        androidx.compose.animation.core.animate(offset, target, animationSpec = androidx.compose.animation.core.spring(stiffness = androidx.compose.animation.core.Spring.StiffnessMediumLow)) { v, _ -> moveTo(v) }
+        androidx.compose.animation.core.animate(offset, target, animationSpec = androidx.compose.animation.core.spring(stiffness = if (target == 0f) 380f else 600f)) { v, _ -> moveTo(v) }
     }
 
     val connection = object : androidx.compose.ui.input.nestedscroll.NestedScrollConnection {
+        override fun onPreScroll(available: androidx.compose.ui.geometry.Offset, source: androidx.compose.ui.input.nestedscroll.NestedScrollSource): androidx.compose.ui.geometry.Offset {
+            if (available.y != 0f) {
+                headedUp = available.y > 0f
+                topping = false
+                if (held && !searching && lack() == 0f) held = false
+            }
+            return androidx.compose.ui.geometry.Offset.Zero
+        }
+
         override fun onPostScroll(
             consumed: androidx.compose.ui.geometry.Offset,
             available: androidx.compose.ui.geometry.Offset,
             source: androidx.compose.ui.input.nestedscroll.NestedScrollSource,
         ): androidx.compose.ui.geometry.Offset {
             if (consumed.y != 0f) track(consumed.y)
-            if (!pinned && consumed.y != 0f) moveTo(offset + consumed.y)
             return androidx.compose.ui.geometry.Offset.Zero
         }
 
         override suspend fun onPreFling(available: androidx.compose.ui.unit.Velocity): androidx.compose.ui.unit.Velocity {
-            // A fling up opens the button straight away, at its release speed.
-            if (available.y >= openSpeed) open = true
+            // A flick up brings it back straight away, at its release speed.
+            if (available.y >= openSpeed) comeBack()
             return androidx.compose.ui.unit.Velocity.Zero
         }
 
         override suspend fun onPostFling(consumed: androidx.compose.ui.unit.Velocity, available: androidx.compose.ui.unit.Velocity): androidx.compose.ui.unit.Velocity {
             // Let go halfway: settle to the nearer end, never left hanging.
-            if (!pinned && offset < 0f && offset > -height) settle(if (offset > -height / 2) 0f else -height)
+            if (!pinned && !returning && offset < 0f && offset > -height) settle(if (offset > -height / 2 || room() < height) 0f else -height)
             return androidx.compose.ui.unit.Velocity.Zero
         }
     }
@@ -629,33 +874,39 @@ internal class QuickBarState(private val foldPx: Float, private val openSpeed: F
 @Composable
 internal fun rememberQuickBarState(): QuickBarState {
     val density = androidx.compose.ui.platform.LocalDensity.current
-    // The button folds after 8 dp of scrolling down (a jitter doesn't flicker it) and opens when scrolling up faster
-    // than QUICK_OPEN_SPEED; Gmail publishes no numbers, so these are tuned by feel.
-    return remember(density) { with(density) { QuickBarState(8.dp.toPx(), QUICK_OPEN_SPEED.dp.toPx()) } }
+    // The button folds after 8 dp of scrolling down (a jitter doesn't flicker it). Neither Gmail nor Instagram publishes
+    // its numbers, so these are tuned by feel.
+    return remember(density) { with(density) { QuickBarState(8.dp.toPx(), 24.dp.toPx(), QUICK_OPEN_SPEED.dp.toPx()) } }
 }
 
-/** How fast (dp per second) a scroll up has to be to open the Log / Add button again (0.75). */
+/** How fast (dp per second) a scroll up has to be to bring the header back and open the Log / Add button again. */
 internal const val QUICK_OPEN_SPEED = 1000
 
 /**
- * A bar (the search field) over the top of a list, following [state] (see [QuickBarState]): it moves 1:1 with the
- * list, fully shown while [pinned] (at the top of the list, or searching). The list pads its top by [QuickBarSpace].
- * Even margins above and below (0.43.1: the top one used to be half the bottom); [bottom] is 0 where tabs end the bar.
+ * The search field of a [Page] with a `header`. At the top of the list it's right under the title, and leaves with it;
+ * scrolled, it's in the title's row and stops short of the buttons ([QuickBarState.searchShift]). [open]: how much of
+ * the large title shows. The list pads its top by [headerHeight] + [QuickBarSpace]. Even margins above and below.
  */
 @Composable
-internal fun androidx.compose.foundation.layout.BoxScope.QuickReturnBar(state: QuickBarState, pinned: Boolean, bottom: androidx.compose.ui.unit.Dp = 8.dp, content: @Composable () -> Unit) {
-    androidx.compose.runtime.SideEffect { state.pinned = pinned }
-    LaunchedEffect(pinned) { if (pinned) state.settle(0f) }
+private fun QuickReturnBar(state: QuickBarState, open: () -> Float, content: @Composable () -> Unit) {
+    val tab = LocalTab.current
     androidx.compose.foundation.layout.Box(
         Modifier
-            .align(Alignment.TopCenter)
-            .onSizeChanged { state.height = it.height.toFloat() }
-            .graphicsLayer { translationY = state.offset }
+            .padding(top = headerHeight())
+            .onSizeChanged { state.search = it.height.toFloat() }
+            .graphicsLayer { translationY = open() + state.searchShift(); alpha = state.meltSearch(MELT.toPx()) }
             // A lifted poster stays behind it (0.94.24, [PeekClear]); after the layer, so it sees the slide.
-            .onGloballyPositioned { PeekClear.header = it }
+            .onGloballyPositioned { PeekClear.headers[tab] = it }
             .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.surface)
-            .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = bottom),
+            .layout { field, room ->
+                val side = 16.dp.roundToPx()
+                val beside = state.docked(20.dp.toPx()).let { it * it * (3 - 2 * it) }
+                val end = androidx.compose.ui.util.lerp(side.toFloat(), maxOf(side.toFloat(), state.actions + 8.dp.toPx()), beside).roundToInt()
+                val width = (room.maxWidth - side - end).coerceAtLeast(0)
+                val placed = field.measure(room.copy(minWidth = width, maxWidth = width))
+                layout(room.maxWidth, placed.height) { placed.place(side, 0) }
+            }
+            .padding(vertical = 8.dp),
     ) { content() }
 }
 
@@ -668,13 +919,6 @@ internal fun androidx.compose.foundation.layout.BoxScope.QuickReturnBar(state: Q
 enum class PillSurface { NEUTRAL, TINTED, POSTER }
 
 internal val LocalPillSurface = androidx.compose.runtime.staticCompositionLocalOf { PillSurface.NEUTRAL }
-
-/**
- * How far a neutral pill has turned solid (0.94.31): 0 in place, 1 on a lifted row ([LiftedRow]). The lifted row is
- * washed in the poster's colour, and the tonal pill (18 % coral) mixed with it: a blue or green poster turned it a
- * muddy mauve. It now becomes the solid coral pill with the lift, at the same size, so nothing jumps.
- */
-internal val LocalPillLift = androidx.compose.runtime.compositionLocalOf { 0f }
 
 /** Marks [content] as sitting on [surface], for the score pills in it. */
 @Composable
@@ -691,56 +935,122 @@ internal fun PillOn(surface: PillSurface, content: @Composable () -> Unit) =
  *  - poster: the same solid pill, small, with a very soft shadow (no ring).
  */
 @Composable
-internal fun ScorePill(text: String, modifier: Modifier = Modifier, large: Boolean = false) {
+internal fun ScorePill(text: String, modifier: Modifier = Modifier, large: Boolean = false,
+    /**
+     * The score itself (tenths), for a pill that warms with it on a neutral surface (1.1.0, the Diary's List, the owner's
+     * pick): grey under 8, soft coral from 8, full coral from 9. Coral on every row had stopped being an accent.
+     */
+    tenths: Int? = null,
+    /** The month's best in the Diary: full coral whatever the score, so a month of 7s still has its accent ([monthBest]). */
+    best: Boolean = false,
+    /**
+     * The Diary's list (1.1.0, the owner: not too bold, coral neither overused nor missing, never louder than the name):
+     * the same grey pill under every score, the number coral from 8 and in [MonoFont], and only the month's best filled.
+     */
+    quiet: Boolean = false,
+    /** The number in cream whatever the score: the entry page, whose one accent is its day. */
+    plain: Boolean = false,
+) {
     val shape = CircleShape
     val type = MaterialTheme.typography
     val on = LocalPillSurface.current
-    val solid = if (on == PillSurface.NEUTRAL) LocalPillLift.current else 0f
+    val solid = if (on != PillSurface.NEUTRAL) 0f else if (best || !quiet && tenths != null && tenths >= 90) 1f else 0f
+    val grey = !best && tenths != null && tenths < 80
+    val cream = MaterialTheme.colorScheme.onSurface
     val medium = androidx.compose.ui.text.font.FontWeight.Medium
     val style = when (on) {
         PillSurface.TINTED -> type.bodyMedium
         else -> if (large) type.labelLarge else type.labelMedium
-    }.copy(fontFeatureSettings = "tnum", fontWeight = medium)
+    }.copy(fontFeatureSettings = "tnum", fontWeight = medium).let { if (quiet) it.copy(fontFamily = MonoFont, letterSpacing = (-0.2).sp) else it }
     val box = when (on) {
         PillSurface.POSTER -> modifier.shadow(2.dp, shape, ambientColor = Color.Black.copy(alpha = 0.18f), spotColor = Color.Black.copy(alpha = 0.18f))
             .background(Brand.Coral, shape)
             .heightIn(min = 21.dp).widthIn(min = 34.dp).padding(horizontal = 7.dp)
         PillSurface.TINTED -> modifier.background(Brand.Coral, shape)
             .widthIn(min = 38.dp).padding(horizontal = 8.dp, vertical = 4.dp)
-        PillSurface.NEUTRAL -> modifier.background(androidx.compose.ui.graphics.lerp(Brand.Coral.copy(alpha = 0.18f), Brand.Coral, solid), shape)
+        PillSurface.NEUTRAL -> modifier.background(if (grey) cream.copy(alpha = 0.08f) else androidx.compose.ui.graphics.lerp(if (quiet) cream.copy(alpha = 0.08f) else Brand.Coral.copy(alpha = 0.18f), Brand.Coral, solid), shape)
             .heightIn(min = if (large) 30.dp else 24.dp).widthIn(min = if (large) 48.dp else 40.dp)
             .padding(horizontal = if (large) 10.dp else 8.dp)
     }
     Box(box, contentAlignment = Alignment.Center) {
-        Text(text, style = style, color = if (on == PillSurface.NEUTRAL) androidx.compose.ui.graphics.lerp(Accent.text, Brand.Ink, solid) else Brand.Ink, maxLines = 1, softWrap = false)
+        Text(text, style = style, color = if (on == PillSurface.NEUTRAL && plain) cream else if (on == PillSurface.NEUTRAL && grey) cream.copy(alpha = 0.8f) else if (on == PillSurface.NEUTRAL) androidx.compose.ui.graphics.lerp(Accent.text, Brand.Ink, solid) else Brand.Ink, maxLines = 1, softWrap = false)
     }
 }
 
+/** One choice on a [SwitchBar]: its word, and maybe a mark and how many there are. */
+internal data class SwitchOption(val label: String, val icon: androidx.compose.ui.graphics.vector.ImageVector? = null, val count: Int? = null)
+
 /**
- * Two words as a quiet line of text (0.94.51: Rewind's "2026   All time"; the Watchlist's Films / Shows look without
- * its swipe): left-aligned with the headings ([CONTENT_INSET]) when the list pads its sides by 16 dp, the active word
- * cream, the other muted. No underline, pill, ripple or background, never focusable. Tap a word to switch.
+ * The app's one switch between a few views of a page (1.1.0, the owner: "just uniformity in the whole app"): a bar with
+ * the search bar's shape, height and colour, the choice under a soft pill that slides. Rewind's year
+ * and All time, Lines' views, the date page's three ways. Never for films or shows: that's in the
+ * menu, as in the Watchlist. More than four choices slide sideways. 0.94.51–1.0.8 had plain words on a line.
  */
 @Composable
-internal fun QuietSwitch(words: List<String>, active: Int, modifier: Modifier = Modifier, onTap: (Int) -> Unit) {
+internal fun SwitchBar(
+    options: List<SwitchOption>,
+    active: Int,
+    modifier: Modifier = Modifier,
+    onTap: (Int) -> Unit,
+) {
     val scheme = MaterialTheme.colorScheme
-    Row(modifier.padding(start = CONTENT_INSET - 8.dp).height(SWITCH_HEIGHT), verticalAlignment = Alignment.CenterVertically) {
-        words.forEachIndexed { i, w ->
-            Box(
-                Modifier.fillMaxHeight().focusProperties { canFocus = false }
-                    .clickable(
-                        interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
-                        indication = null,
-                        onClickLabel = w,
-                    ) { onTap(i) }
-                    // Read out as a choice, with the open one marked (1.0.7): cream against muted says it only to the eye.
-                    .semantics { selected = i == active; role = androidx.compose.ui.semantics.Role.Tab }
-                    .padding(horizontal = 8.dp),
-                contentAlignment = Alignment.CenterStart,
-            ) {
-                Text(w, style = SubtextStyle, color = if (i == active) scheme.onSurface else scheme.onSurfaceVariant, maxLines = 1)
+    Surface(shape = CircleShape, color = scheme.surfaceContainerHigh, modifier = modifier.fillMaxWidth().height(44.dp)) {
+        Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+            androidx.compose.foundation.layout.BoxWithConstraints(Modifier.weight(1f).fillMaxHeight()) {
+                val many = options.size > 4
+                val cell = if (many) 84.dp else maxWidth / options.size
+                val at by androidx.compose.animation.core.animateDpAsState(cell * active.coerceAtLeast(0), androidx.compose.animation.core.spring(dampingRatio = 0.85f, stiffness = 500f), label = "switch")
+                Box(if (many) Modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState()) else Modifier) {
+                    Box(Modifier.offset { androidx.compose.ui.unit.IntOffset(at.roundToPx(), 0) }.width(cell).fillMaxHeight().padding(4.dp).background(scheme.onSurface.copy(alpha = 0.12f), CircleShape))
+                    Row(Modifier.fillMaxHeight()) {
+                        options.forEachIndexed { i, o -> SwitchCell(o, i == active, Modifier.width(cell)) { onTap(i) } }
+                    }
+                }
             }
-            if (i < words.lastIndex) Spacer(Modifier.width(4.dp))
+        }
+    }
+}
+
+@Composable
+private fun SwitchCell(o: SwitchOption, on: Boolean, modifier: Modifier, onTap: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    val ink by androidx.compose.animation.animateColorAsState(if (on) scheme.onSurface else scheme.onSurfaceVariant, label = "ink")
+    Row(
+        modifier.fillMaxHeight().padding(4.dp).clip(CircleShape).focusProperties { canFocus = false }
+            .selectable(selected = on, role = Role.Tab, onClick = onTap),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (o.icon != null) Icon(o.icon, null, tint = ink, modifier = Modifier.padding(end = 6.dp).size(16.dp))
+        Text(o.label, style = MaterialTheme.typography.labelLarge, color = ink, maxLines = 1, softWrap = false)
+        if (o.count != null) Text("${o.count}", style = MaterialTheme.typography.labelMedium, color = scheme.onSurfaceVariant, maxLines = 1, modifier = Modifier.padding(start = 6.dp))
+    }
+}
+
+/** What's inside a full-width card starts here on every side (1.1.0), in line with the headings above it ([CONTENT_INSET]). */
+internal val CARD_PAD = 20.dp
+
+/**
+ * A section's heading on Rewind and its pages (1.1.0: one height everywhere; a "See all" at its end used to push its
+ * card 10 dp further down), in line with the Diary's rows. [aside] is a quiet fact at the end; with [onAside] it's a link with an arrow.
+ */
+@Composable
+internal fun SectionHeading(label: String, aside: String = "", onAside: (() -> Unit)? = null) {
+    val scheme = MaterialTheme.colorScheme
+    val style = MaterialTheme.typography.titleSmall.copy(fontSize = 15.sp, letterSpacing = 0.sp)
+    // What's at the end is always a count or a date.
+    val fact = MaterialTheme.typography.bodyMedium.copy(fontFamily = MonoFont, fontSize = 13.sp, letterSpacing = (-0.3).sp)
+    Row(Modifier.fillMaxWidth().height(54.dp), verticalAlignment = Alignment.Bottom) {
+        Text(label, style = style, color = scheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(start = 8.dp, bottom = 10.dp))
+        if (aside.isEmpty()) return@Row
+        if (onAside == null) Text(aside, style = fact, color = scheme.onSurfaceVariant, maxLines = 1, modifier = Modifier.padding(end = 8.dp, bottom = 10.dp))
+        else Row(
+            // The whole height of the heading is the target.
+            Modifier.fillMaxHeight().clip(RoundedCornerShape(16.dp)).clickable(onClick = onAside).padding(start = 12.dp, end = 4.dp, bottom = 10.dp),
+            verticalAlignment = Alignment.Bottom,
+        ) {
+            Text(aside, style = fact, color = scheme.onSurfaceVariant, maxLines = 1)
+            Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = scheme.onSurfaceVariant, modifier = Modifier.padding(start = 2.dp).size(20.dp))
         }
     }
 }

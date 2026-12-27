@@ -111,7 +111,7 @@ fun YearCardPage(year: Int) {
     }
 }
 
-/** A line you kept as a story card (0.94.51), opened from Rewind's line card. */
+/** A line you kept as a story card (0.94.51), opened from its own page or right after you keep it. */
 @Composable
 fun LineCardPage(titleId: String, lineId: String) {
     val ctx = LocalContext.current

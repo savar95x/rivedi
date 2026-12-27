@@ -1,5 +1,6 @@
 package dev.savar.rivedi
 
+import androidx.compose.material.icons.outlined.Mic
 import android.content.Context
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -10,12 +11,10 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
@@ -235,11 +234,9 @@ internal fun SpotCard(spot: Spot, t: Title, modifier: Modifier = Modifier) {
  * watched it and your score. No review text. A memo plays from the corner.
  */
 @Composable
-internal fun MemoryHero(t: Title, w: Watch, label: String, modifier: Modifier = Modifier, talked: Boolean = false) {
+internal fun MemoryHero(t: Title, w: Watch, label: String, modifier: Modifier = Modifier) {
     val nav = LocalNav.current
     val memo = w.memos.firstOrNull()
-    // Rewind's on-this-day (0.94.51): how long you talked about it, on a line of its own; the name keeps to one line.
-    val talk = if (talked) w.memos.sumOf { it.durationMs }.takeIf { it > 0 }?.let { "You talked for " + Fmt.talk(it) } else null
     HeroCard(
         t,
         onClick = { nav.open(Route.TitlePage(t.id)) },
@@ -247,7 +244,7 @@ internal fun MemoryHero(t: Title, w: Watch, label: String, modifier: Modifier = 
         trailing = memo?.let { m -> { MemoPlay(m) } },
     ) {
         HeroLabel(label)
-        HeroTitle(t.name, lines = if (talk != null) 1 else 2)
+        HeroTitle(t.name, lines = 2)
         Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             heroDate(w)?.let {
                 Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
@@ -255,8 +252,29 @@ internal fun MemoryHero(t: Title, w: Watch, label: String, modifier: Modifier = 
             }
             Store.settings.headlineOf(w)?.let { ScorePill(Scores.text(it)) }
         }
-        if (talk != null) {
-            Text(talk, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, modifier = Modifier.padding(top = 4.dp))
+    }
+}
+
+/** Rewind's on-this-day: the name, the day, how much you said, and your score at the end. Opens that watch. No review text. */
+@Composable
+internal fun OnThisDayHero(t: Title, w: Watch, label: String?, dated: Boolean = true) {
+    val nav = LocalNav.current
+    val c = MaterialTheme.colorScheme.onSurfaceVariant
+    val mono = MaterialTheme.typography.bodyMedium.copy(fontFamily = MonoFont, fontSize = 13.sp, letterSpacing = (-0.3).sp)
+    HeroCard(t, onClick = { nav.open(Route.Entry(w.id)) }) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                label?.let { HeroLabel(it) }
+                HeroTitle(t.name, lines = 2)
+                // On the day itself the heading and the years say it.
+                if (dated) heroDate(w)?.let { Text(it, style = mono, color = c, maxLines = 1, modifier = Modifier.padding(top = 4.dp)) }
+                val ms = w.memos.sumOf { it.durationMs }
+                if (ms > 0) Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Outlined.Mic, "Voice notes", tint = c, modifier = Modifier.size(14.dp))
+                    Text(Fmt.talk(ms), style = mono, color = c, maxLines = 1, modifier = Modifier.padding(start = 3.dp))
+                }
+            }
+            Store.settings.headlineOf(w)?.let { ScorePill(Scores.text(it), Modifier.padding(start = 10.dp)) }
         }
     }
 }
@@ -361,12 +379,12 @@ internal fun HeroLabel(text: String) {
     Text(text, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
 }
 
-/** The film's name on the hero: the serif, a step larger than a row's title. */
+/** The film's name on the hero: a step larger than a row's title, in the sans, as names are everywhere in a list (1.1.0). */
 @Composable
 internal fun HeroTitle(name: String, lines: Int = 2) {
     Text(
         name,
-        style = MaterialTheme.typography.titleLarge.copy(fontFamily = QuoteFont, fontSize = 22.sp, lineHeight = 27.sp),
+        style = MaterialTheme.typography.titleLarge.copy(fontSize = 19.sp, lineHeight = 25.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium, letterSpacing = 0.sp),
         maxLines = lines,
         overflow = TextOverflow.Ellipsis,
         modifier = Modifier.padding(top = 2.dp),
@@ -390,119 +408,6 @@ private fun MemoPlay(m: Memo) {
     val playing = Player.playing == m.file && !Player.paused
     IconButton(onClick = { play(ctx, nav, scope, m, here) { here = true } }, enabled = here || Drive.on) {
         Icon(if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, if (playing) "Pause memo" else "Play memo", Modifier.size(22.dp))
-    }
-}
-
-/**
- * A year at a glance (0.41): opened from the Diary's "14 films in 2026 ›". The year card moved here, off the
- * home screen, because its numbers never changed what the owner did next.
- */
-@Composable
-fun YearPage(start: Int) {
-    val nav = LocalNav.current
-    val diary = Store.diary()
-    val years = remember(diary) { diary.filter { !it.watching }.mapNotNull { it.year }.distinct().sortedDescending() }
-    var year by remember { mutableIntStateOf(start) }
-    val ofYear = remember(diary, year) { diary.filter { it.year == year } }
-    val n = remember(ofYear) { Rewind.numbers(ofYear, Store.titles, Store.rewatchIds()) }
-    val head = Store.settings.headline?.id
-    val best = remember(ofYear, head) {
-        if (head == null) emptyList() else ofYear.filter { !it.watching && head in it.scores }
-            .sortedWith(compareByDescending<Watch> { it.scores[head] }.thenByDescending { it.day }).take(5)
-    }
-    val great = remember(ofYear, head) { ofYear.count { !it.watching && Band.of(head?.let { h -> it.scores[h] }) == Band.GOAT } }
-    Page(year.toString(), onBack = { nav.back() }, serif = true, actions = {
-        // The year as a story card (0.46).
-        if (ofYear.any { !it.watching }) {
-            FilledTonalButton(onClick = { nav.open(Route.YearCard(year)) }, contentPadding = PaddingValues(horizontal = 16.dp), modifier = Modifier.padding(end = 12.dp).height(36.dp)) {
-                Text("Share your year")
-            }
-        }
-    }) { pad ->
-        LazyColumn(
-            Modifier.fillMaxSize().padding(pad),
-            state = rememberKeptListState("year"),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 32.dp),
-            verticalArrangement = Arrangement.spacedBy(0.dp),
-        ) {
-            if (years.size > 1) {
-                item("years") {
-                    // Rewind's quiet period line (1.0.7), not chips; it slides sideways once there are many years.
-                    Box(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
-                        QuietSwitch(years.map { it.toString() }, years.indexOf(year), Modifier.padding(bottom = 12.dp)) { year = years[it] }
-                    }
-                }
-            }
-            item("card") {
-                Surface(color = MaterialTheme.colorScheme.surfaceContainer, shape = RoundedCornerShape(28.dp), modifier = Modifier.fillMaxWidth()) {
-                    // Films and shows counted apart (0.76), side by side since 1.0.7, each over its own hours: Rewind's
-                    // card and figures, and no hole where the shows' hours aren't known.
-                    Row(Modifier.padding(horizontal = 24.dp, vertical = 22.dp)) {
-                        YearStat(n.films, if (n.films == 1) "film" else "films", n.filmHours, Modifier.weight(1f))
-                        if (n.shows > 0) YearStat(n.shows, if (n.shows == 1) "show" else "shows", n.showHours, Modifier.weight(1f))
-                    }
-                }
-            }
-            val facts = listOfNotNull(
-                great.takeIf { it > 0 }?.let { "Goated, 9 or more" to it.toString() },
-                n.topGenres.takeIf { it.isNotEmpty() }?.let { "Most watched" to it.joinToString(", ") },
-                n.busiest?.let { (m, c) -> "Busiest month" to "${m.month.getDisplayName(java.time.format.TextStyle.FULL, Locale.getDefault())} · $c" },
-                n.rewatches.takeIf { it > 0 }?.let { "Rewatches" to it.toString() },
-            )
-            if (facts.isNotEmpty()) item("gap") { Spacer(Modifier.height(12.dp)) }
-            facts.forEachIndexed { i, (k, v) ->
-                item(key = "f:$k") {
-                    Box(Modifier.padding(bottom = if (i == facts.lastIndex) 0.dp else ListGap)) {
-                        Surface(color = MaterialTheme.colorScheme.surfaceContainer, shape = groupShape(i, facts.size), modifier = Modifier.fillMaxWidth()) {
-                            Row(Modifier.padding(horizontal = CONTENT_INSET, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Text(k, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-                                Text(v, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            }
-                        }
-                    }
-                }
-            }
-            if (best.isNotEmpty()) {
-                item("best") {
-                    Text(
-                        "Your best of $year",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.padding(start = CONTENT_INSET, top = 24.dp, bottom = 8.dp),
-                    )
-                }
-                best.forEachIndexed { i, w ->
-                    val t = Store.title(w.titleId) ?: return@forEachIndexed
-                    item(key = "b:" + w.id) {
-                        Box(Modifier.padding(bottom = if (i == best.lastIndex) 0.dp else ListGap)) {
-                            // The Diary's row since 1.0.7, as everywhere else: the old one put the score under the date.
-                            PosterRow(
-                                t, groupShape(i, best.size), onClick = { nav.open(Route.TitlePage(t.id)) },
-                                line = {
-                                    val sub = listOfNotNull(
-                                        Fmt.day(w.date).takeIf { w.dated },
-                                        Shows.part(w, t).takeIf { t.kind == Kind.TV && it.isNotBlank() },
-                                        "Rewatch".takeIf { w.id in Store.rewatchIds() },
-                                    ).joinToString(" · ").ifBlank { t.year?.toString() ?: t.kind.label }
-                                    Text(sub, style = rowSub(), color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                },
-                                trailing = { Store.settings.headlineOf(w)?.let { ScorePill(Scores.text(it)) } },
-                            )
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun YearStat(n: Int, label: String, hours: Int, modifier: Modifier) {
-    val muted = MaterialTheme.colorScheme.onSurfaceVariant
-    Column(modifier) {
-        Text(n.toString(), style = MaterialTheme.typography.displayMedium, maxLines = 1)
-        Text(label, style = MaterialTheme.typography.bodyLarge)
-        if (hours > 0) Text(if (hours == 1) "1 hour" else "$hours hours", style = MaterialTheme.typography.bodyMedium, color = muted)
     }
 }
 

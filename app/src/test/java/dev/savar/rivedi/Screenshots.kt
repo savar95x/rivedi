@@ -1,10 +1,15 @@
 package dev.savar.rivedi
 
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.test.assertIsSelected
 import android.content.Context
 import android.graphics.Bitmap
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.SnackbarHostState
@@ -26,6 +31,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
+import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
@@ -56,9 +62,6 @@ class Screenshots {
     private val ctx: Context get() = ApplicationProvider.getApplicationContext()
     private val out = File(System.getProperty("shots.dir") ?: "build/shots").apply { mkdirs() }
 
-    /** Each shot starts at the top: list positions kept between pages (0.81) aren't kept between tests. */
-    @org.junit.Before fun freshLists() = ListMemory.clear()
-
     private fun shot(name: String, black: Boolean = false, content: @Composable () -> Unit) {
         ThemePrefs.force(black)
         compose.mainClock.autoAdvance = false
@@ -86,7 +89,7 @@ class Screenshots {
         compose.mainClock.advanceTimeBy(1_000)
         compose.onRoot().performTouchInput { swipeUp(startY = bottom * 0.8f, endY = bottom * 0.2f, durationMillis = 400) }
         compose.mainClock.advanceTimeBy(1_000)
-        compose.onRoot().performTouchInput { swipeDown(startY = bottom * 0.5f, endY = bottom * 0.62f, durationMillis = 300) }
+        compose.onRoot().performTouchInput { swipeDown(startY = bottom * 0.45f, endY = bottom * 0.57f, durationMillis = 100) }
         compose.mainClock.advanceTimeBy(1_000)
         val bmp = compose.onRoot().captureToImage().asAndroidBitmap()
         File(out, "$name.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
@@ -111,7 +114,7 @@ class Screenshots {
     /** One memo whose transcript isn't in Thoughts (0.74): offered folded; opened, tidied at full width. */
     @Test
     @Config(sdk = [35], qualifiers = "w411dp-h1400dp-xxhdpi")
-    fun titleTranscript() {
+    fun entryTranscript() {
         Fixtures.seed()
         val w = Store.watch("w1")!!
         Store.saveWatch(
@@ -128,7 +131,7 @@ class Screenshots {
         )
         ThemePrefs.force(false)
         compose.mainClock.autoAdvance = false
-        compose.setContent { RivediTheme { RivediRoot(preview = true, startRoute = Route.TitlePage(Fixtures.interstellar.id)) } }
+        compose.setContent { RivediTheme { RivediRoot(preview = true, startRoute = Route.Entry("w1")) } }
         compose.mainClock.advanceTimeBy(1_000)
         compose.mainClock.autoAdvance = true
         compose.waitForIdle()
@@ -137,21 +140,116 @@ class Screenshots {
         compose.mainClock.advanceTimeBy(1_000)
         compose.waitForIdle()
         val bmp = compose.onRoot().captureToImage().asAndroidBitmap()
-        File(out, "title_transcript_dark.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        File(out, "entry_transcript_dark.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 
     @Test
     @Config(sdk = [35], qualifiers = "w411dp-h2400dp-xxhdpi")
     fun titleLongWatch() { longWatch(); shot("title_long_dark") { RivediRoot(preview = true, startRoute = Route.TitlePage(Fixtures.interstellar.id)) } }
 
-    /** The entry page (0.94.35): the title page's language for one watch, long and plain. */
+    /** The entry page (1.1.0): the day, the film in one line, your words. */
     @Test
     @Config(sdk = [35], qualifiers = "w411dp-h2000dp-xxhdpi")
     fun entryPage() { longWatch(); shot("entry_dark") { RivediRoot(preview = true, startRoute = Route.Entry("w1")) } }
 
+    /** Long words are cut short on the entry page; More opens them in place. */
+    @Test fun entryPageMore() {
+        longWatch(); shot("entry_phone_dark") { RivediRoot(preview = true, startRoute = Route.Entry("w1")) }
+        tapText("More"); androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications(); compose.mainClock.advanceTimeBy(1_500); compose.waitForIdle()
+        compose.onNodeWithText("Less").assertExists()
+        capture("entry_more_dark")
+    }
+
+    /** A long state of mind is cut like the rest. */
+    @Test fun entryPageLongMood() {
+        longWatch()
+        Store.saveWatch(Store.watch("w1")!!.let { it.copy(scores = it.scores + ("overall" to 74), memos = it.memos.take(2), mood = "Wiped out after a week of placement prep and two rejections in one day, didn't want to talk to anyone, wanted something enormous and loud to sit in front of until I stopped thinking about it. Nearly slept instead.") })
+        shot("entry_mood_dark") { RivediRoot(preview = true, startRoute = Route.Entry("w1")) }
+        org.junit.Assert.assertEquals(2, compose.onAllNodes(androidx.compose.ui.test.hasText("More")).fetchSemanticsNodes().size)
+    }
+
+    /**
+     * A tapped tab's icon presses in, makes its own move and comes to rest exactly where it was; nothing lights up behind
+     * it. A tap by the bar's edge counts as well.
+     */
+    @Test fun tabsMove() {
+        Fixtures.seed(); shot("tab_rest_dark") { RivediRoot(preview = true) }
+        fun frames(n: Int) = repeat(n) { androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications(); compose.mainClock.advanceTimeByFrame() }
+        fun bar(name: String): Bitmap { capture(name); val b = android.graphics.BitmapFactory.decodeFile(File(out, "$name.png").path); return Bitmap.createBitmap(b, 0, b.height - 190, b.width, 190) }
+        for (t in listOf("Watchlist", "Rewind", "Diary")) {
+            val tab = compose.onNode(androidx.compose.ui.test.hasText(t) and androidx.compose.ui.test.isSelectable())
+            tab.performTouchInput { down(androidx.compose.ui.geometry.Offset(4f, 4f)); up() }
+            frames(90)
+            tab.assertIsSelected()
+            val rest = bar("tab_${t}_rest")
+            tab.performTouchInput { down(center) }; frames(8)
+            org.junit.Assert.assertFalse("$t presses in", bar("tab_${t}_down").sameAs(rest))
+            tab.performTouchInput { up() }; frames(4); bar("tab_${t}_4"); frames(4)
+            org.junit.Assert.assertFalse("$t moves", bar("tab_${t}_8").sameAs(rest))
+            frames(6); bar("tab_${t}_14"); frames(80)
+            org.junit.Assert.assertTrue("$t comes to rest", bar("tab_${t}_end").sameAs(rest))
+        }
+        done()
+    }
+
+    /** A tab's name thickens without its letters moving: each stays within a third of a dp of its place, all the way. */
+    @Test fun tabNamesStayPut() {
+        Fixtures.seed(); shot("tab_rest_dark") { RivediRoot(preview = true) }
+        val px = compose.density.density
+        fun letters(name: String): List<Float> {
+            val n = compose.onNode(androidx.compose.ui.test.hasText(name) and androidx.compose.ui.test.hasAnyAncestor(androidx.compose.ui.test.isSelectable()), useUnmergedTree = true).fetchSemanticsNode()
+            val got = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+            n.config[androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult].action!!(got)
+            return name.indices.map { (n.positionInRoot.x + got[0].getBoundingBox(it).center.x) / px }
+        }
+        val names = Tab.entries.map { it.label }
+        val seen = names.associateWith { mutableListOf(letters(it)) }
+        for (t in listOf("Watchlist", "Rewind", "Diary")) {
+            compose.onNode(androidx.compose.ui.test.hasText(t) and androidx.compose.ui.test.isSelectable()).performTouchInput { down(center); up() }
+            repeat(40) {
+                androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications(); compose.mainClock.advanceTimeByFrame()
+                names.forEach { n -> seen.getValue(n).add(letters(n)) }
+            }
+        }
+        val moved = seen.mapValues { (_, at) -> at[0].indices.maxOf { i -> at.maxOf { it[i] } - at.minOf { it[i] } } }
+        println("tab letters moved, dp: $moved")
+        org.junit.Assert.assertTrue("moved, in dp: $moved", moved.values.all { it < 0.34f })
+        done()
+    }
+
+    /** Nothing on an entry moves up or down as it opens: More is there from the first frame, not added after it. */
+    @Test fun entryPageStaysStill() {
+        longWatch()
+        val w = Store.watch("w1")!!
+        shot("entry_still_diary") { RivediRoot(preview = true) }
+        fun apply() = androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
+        for (memos in listOf(7, 2)) {
+            Store.saveWatch(w.copy(why = "Why first. " + w.thoughts, thoughts = "Then this. " + w.thoughts, mood = "Wiped out", memos = w.memos.take(memos)))
+            nav().open(Route.Entry("w1")); apply()
+            val seen = (0..40).mapNotNull {
+                compose.mainClock.advanceTimeByFrame()
+                listOf("Why first.", "Then this.", "Wiped out").map { t -> compose.onAllNodes(androidx.compose.ui.test.hasText(t, substring = true)).fetchSemanticsNodes().lastOrNull()?.positionInRoot?.y }.takeIf { null !in it }
+            }
+            org.junit.Assert.assertTrue("seen ${seen.size} frames", seen.size > 20)
+            org.junit.Assert.assertEquals("with $memos voice notes: ${seen.distinct()}", 1, seen.distinct().size)
+            nav().back(); apply(); compose.mainClock.advanceTimeBy(1_000)
+        }
+        done()
+    }
+
     @Test fun entryPageScrolled() { longWatch(); shotScrolledBack("entry_scrolled_dark") { RivediRoot(preview = true, startRoute = Route.Entry("w1")) } }
 
     @Test fun entryPageBare() { Fixtures.seed(); shot("entry_bare_dark") { RivediRoot(preview = true, startRoute = Route.Entry("w0")) } }
+
+    /** Only a score: it asks, and Write opens the log on Thoughts. */
+    @Test fun entryPageScoreOnly() {
+        Fixtures.seed(); Store.saveWatch(Store.watch("w0")!!.copy(scores = mapOf("overall" to 72)))
+        shot("entry_score_dark") { RivediRoot(preview = true, startRoute = Route.Entry("w0")) }
+        tapText("Write"); compose.mainClock.advanceTimeBy(1_500); compose.waitForIdle()
+        org.junit.Assert.assertTrue(nav().openKey.startsWith("Log"))
+        compose.onNode(androidx.compose.ui.test.isFocused() and androidx.compose.ui.test.hasSetTextAction()).assertExists()
+        capture("entry_write_dark")
+    }
 
     @Test fun titleScrolled() { longWatch(); shotScrolledBack("title_scrolled_dark") { RivediRoot(preview = true, startRoute = Route.TitlePage(Fixtures.interstellar.id)) } }
 
@@ -159,7 +257,7 @@ class Screenshots {
     @Test fun bigDiaryScrolledBack() { big(); shotScrolledBack("big_diary_scrolled_back_dark") { RivediRoot(preview = true) }; done() }
 
     @Test fun bigWatchlistScrolledBack() {
-        big(); WatchlistPrefs.set(ctx, ListSort.ADDED_NEW, ListView.LIST)
+        big(); WatchlistPrefs.set(ctx, ListSort.ADDED_NEW)
         shotScrolledBack("big_watchlist_scrolled_back_dark") { RivediRoot(preview = true, startTab = Tab.WATCHLIST) }; done()
     }
 
@@ -206,30 +304,19 @@ class Screenshots {
 
     @Test fun diaryDark() { Fixtures.seed(); DiaryPrefs.reset(); shot("diary_dark") { RivediRoot(preview = true) } }
 
-    @Test fun diaryCompact() {
-        Fixtures.seed()
-        DiaryPrefs.reset(); DiaryPrefs.set(ctx, view = DiaryView.LIST)
-        shot("diary_compact_dark") { RivediRoot(preview = true) }
-        DiaryPrefs.reset()
-    }
-
-    @Test fun diaryPostersRating() {
-        Fixtures.seed()
-        DiaryPrefs.reset(); DiaryPrefs.set(ctx, DiarySort.RATING, DiaryView.GALLERY)
-        shot("diary_posters_rating_dark") { RivediRoot(preview = true) }
-        DiaryPrefs.reset()
-    }
-
     // The browsing screens with a lived-in journal (45 to watch, two years of diary) and stand-in posters.
     private val posters = HashMap<String, Bitmap>()
     private fun big() {
         Fixtures.seedBig()
         Images.fake = { url -> posters.getOrPut(url) { fakePoster(url) } }
         DiaryPrefs.reset(); SpotPrefs.reset()
-        WatchlistPrefs.query = ""; WatchlistPrefs.picks = emptyMap(); WatchlistPrefs.segment = Kind.MOVIE
+        WatchlistPrefs.reset()
         ctx.getSharedPreferences("folds", Context.MODE_PRIVATE).edit().clear().commit()
+        // By day, so no screen has the Tonight question on it unless a test sets the evening.
+        TonightAsk.now = { java.time.LocalDate.now().atTime(12, 0) }
+        ctx.getSharedPreferences("watchlist", Context.MODE_PRIVATE).edit().remove("tonight_asked").commit()
     }
-    private fun done() { Images.fake = null; DiaryPrefs.reset(); Imdb.ratings.clear(); LinesPrefs.query = ""; LinesPrefs.view = 0; LinesPrefs.shuffled = false }
+    private fun done() { Images.fake = null; DiaryPrefs.reset(); Imdb.ratings.clear(); LinesPrefs.query = ""; LinesPrefs.view = 0 }
     private fun nav() = lastNav!!
 
     @Test fun bigDiary() { big(); shot("big_diary_dark") { RivediRoot(preview = true) }; done() }
@@ -240,21 +327,14 @@ class Screenshots {
 
     @Test
     @Config(sdk = [35], qualifiers = "w411dp-h1800dp-xxhdpi")
-    fun bigDiaryCompact() { big(); DiaryPrefs.set(ctx, view = DiaryView.LIST); shot("big_diary_list_dark") { RivediRoot(preview = true) }; done() }
+    fun bigDiaryCompact() { big(); DiaryPrefs.set(ctx, DiarySort.DATE); shot("big_diary_list_dark") { RivediRoot(preview = true) }; done() }
 
     /** The top of the Diary with the card slot and Watching (0.79): even gaps from the search bar down. */
     @Test
     @Config(sdk = [35], qualifiers = "w411dp-h1200dp-xxhdpi")
     fun bigDiaryCardCompact() {
-        big(); pending(); DiaryPrefs.set(ctx, view = DiaryView.LIST)
+        big(); pending(); DiaryPrefs.set(ctx, DiarySort.DATE)
         shot("big_diary_card_list_dark") { RivediRoot(preview = true) }; done()
-    }
-
-    @Test
-    @Config(sdk = [35], qualifiers = "w411dp-h1200dp-xxhdpi")
-    fun bigDiaryCardPosters() {
-        big(); pending(); DiaryPrefs.set(ctx, DiarySort.DATE, DiaryView.GALLERY)
-        shot("big_diary_card_posters_dark") { RivediRoot(preview = true) }; done()
     }
 
     /**
@@ -264,18 +344,8 @@ class Screenshots {
     @Test
     @Config(sdk = [35], qualifiers = "w411dp-h3200dp-xxhdpi")
     fun bigDiaryListBusy() {
-        big(); DiaryPrefs.set(ctx, DiarySort.DATE, DiaryView.LIST); busy()
+        big(); DiaryPrefs.set(ctx, DiarySort.DATE); busy()
         shot("big_diary_list_busy_dark") { RivediRoot(preview = true) }; done()
-    }
-
-    /** Posters by year (0.90) through the same busy month, year-only watches and undated ones. */
-    @Test
-    @Config(sdk = [35], qualifiers = "w411dp-h4000dp-xxhdpi")
-    fun bigDiaryPostersBusy() {
-        big(); DiaryPrefs.set(ctx, DiarySort.DATE, DiaryView.GALLERY); busy()
-        val films = Store.titles.values.filter { it.kind == Kind.MOVIE && !it.deleted }.drop(9).take(2)
-        films.forEachIndexed { i, t -> Store.saveWatch(Watch(id = "yearOnly$i", titleId = t.id, day = java.time.LocalDate.of(2025, 1, 1).toEpochDay(), precision = Precision.YEAR)) }
-        shot("big_diary_posters_busy_dark") { RivediRoot(preview = true) }; done()
     }
 
     /** A busy month: 9 films (some with your words, some unrated), a show in full, one season of another, two undated. */
@@ -303,16 +373,8 @@ class Screenshots {
     }
 
     @Test
-    @Config(sdk = [35], qualifiers = "w411dp-h1800dp-xxhdpi")
-    fun bigDiaryCompactRating() { big(); DiaryPrefs.set(ctx, DiarySort.RATING, DiaryView.LIST); shot("big_diary_list_rating_dark") { RivediRoot(preview = true) }; done() }
-
-    @Test
-    @Config(sdk = [35], qualifiers = "w411dp-h1800dp-xxhdpi")
-    fun bigDiaryPosters() { big(); DiaryPrefs.set(ctx, DiarySort.RATING, DiaryView.GALLERY); shot("big_diary_posters_rating_dark") { RivediRoot(preview = true) }; done() }
-
-    @Test
-    @Config(sdk = [35], qualifiers = "w411dp-h1800dp-xxhdpi")
-    fun bigDiaryPostersDate() { big(); DiaryPrefs.set(ctx, DiarySort.DATE, DiaryView.GALLERY); shot("big_diary_posters_date_dark") { RivediRoot(preview = true) }; done() }
+    @Config(sdk = [35], qualifiers = "w411dp-h2600dp-xxhdpi")
+    fun bigDiaryCompactRating() { big(); DiaryPrefs.set(ctx, DiarySort.RATING); shot("big_diary_list_rating_dark") { RivediRoot(preview = true) }; done() }
 
     @Test
     @Config(sdk = [35], qualifiers = "w411dp-h1600dp-xxhdpi")
@@ -331,6 +393,82 @@ class Screenshots {
         ExplorePrefs.reset(); done()
     }
 
+    /** Back from a title, Tonight is as you left it: the same poster in the spotlight (1.1.0, the owner). */
+    @Test
+    fun tonightKeepsItsPlace() {
+        big(); ExplorePrefs.reset()
+        ThemePrefs.force(false)
+        compose.setContent { RivediTheme { RivediRoot(preview = true, startRoute = Route.Tonight) } }
+        compose.waitForIdle()
+        val all = explore(pooled(library(Store.titles.values, Store.diary(), Store.settings.headline?.id), Pool.UNSEEN), emptySet(), TimeFit.ANY, "", Kind.MOVIE).map { it.title }
+        compose.onNodeWithText("Shuffle").performTouchInput { click() }
+        compose.waitForIdle()
+        fun shown() = all.filter { t -> compose.onAllNodes(androidx.compose.ui.test.hasText(t.name)).fetchSemanticsNodes().isNotEmpty() }.map { it.name }
+        val landed = shown()
+        org.junit.Assert.assertEquals("one name under the stage", 1, landed.size)
+        val id = all.first { it.name == landed[0] }.id
+        compose.runOnIdle { nav().open(Route.TitlePage(id)) }
+        compose.waitForIdle()
+        // Its page brings its details up to date, as on the phone.
+        compose.runOnIdle { Store.putTitle(Store.title(id)!!.copy(detailsAt = 5L)) }
+        compose.waitForIdle()
+        compose.runOnIdle { nav().back() }
+        compose.waitForIdle()
+        org.junit.Assert.assertEquals(landed, shown())
+        // Off the watchlist meanwhile: the one after it, not the start of the list again.
+        val after = all[(all.indexOfFirst { it.name == landed[0] } + 1).let { if (it == all.size) it - 2 else it }].name
+        compose.runOnIdle { nav().open(Route.TitlePage(id)) }
+        compose.waitForIdle()
+        compose.runOnIdle { Store.setWatchlist(id, false) }
+        compose.waitForIdle()
+        compose.runOnIdle { nav().back() }
+        compose.waitForIdle()
+        org.junit.Assert.assertEquals(listOf(after), shown())
+        // Other choices start at their own first title.
+        compose.runOnIdle { ExplorePrefs.time = TimeFit.UNDER_2H }
+        compose.waitForIdle()
+        org.junit.Assert.assertEquals(listOf(all.first { it.id != id && TimeFit.UNDER_2H.fits(it.runtime) }.name), shown())
+        ExplorePrefs.reset(); done()
+    }
+
+    /** A swipe on the name turns the stage by one title, however long the swipe; a short nudge settles back. */
+    @Test
+    fun tonightNameSwipe() {
+        big(); ExplorePrefs.reset()
+        ThemePrefs.force(false)
+        compose.setContent { RivediTheme { RivediRoot(preview = true, startRoute = Route.Tonight) } }
+        compose.waitForIdle()
+        val names = explore(pooled(library(Store.titles.values, Store.diary(), Store.settings.headline?.id), Pool.UNSEEN), emptySet(), TimeFit.ANY, "", Kind.MOVIE).map { it.title.name }
+        fun turn(on: String, by: Float) {
+            compose.onNodeWithText(on).performTouchInput { swipe(center, center.copy(x = center.x + by * d()), 300) }
+            compose.waitForIdle()
+        }
+        turn(names[0], -190f); compose.onNodeWithText(names[1]).assertExists()
+        turn(names[1], -40f); compose.onNodeWithText(names[2]).assertExists()
+        turn(names[2], 190f); compose.onNodeWithText(names[1]).assertExists()
+        turn(names[1], 8f); compose.onNodeWithText(names[1]).assertExists()
+        capture("tonight_after_swipes_dark")
+        // Part-way down: the light goes with the stage and the page stays plain.
+        compose.onRoot().performTouchInput { swipeUp(startY = 800f * d(), endY = 650f * d(), durationMillis = 400) }
+        compose.waitForIdle(); capture("tonight_scrolled_dark")
+        compose.onRoot().performTouchInput { swipeDown(startY = 500f * d(), endY = 850f * d(), durationMillis = 400) }
+        compose.waitForIdle()
+        // The menu, as in the search bar.
+        compose.onNode(androidx.compose.ui.test.hasContentDescription("What to pick from", substring = true)).performTouchInput { click() }
+        compose.waitForIdle()
+        capture("tonight_menu_dark")
+        compose.onNodeWithText("Under 2h").performTouchInput { click() }
+        compose.waitForIdle()
+        org.junit.Assert.assertEquals(TimeFit.UNDER_2H, ExplorePrefs.time)
+        // Films or shows is there too, as in the Watchlist.
+        compose.onNode(androidx.compose.ui.test.hasContentDescription("What to pick from", substring = true)).performTouchInput { click() }
+        compose.waitForIdle()
+        compose.onNodeWithText("Shows").performTouchInput { click() }
+        compose.waitForIdle()
+        org.junit.Assert.assertEquals(Kind.TV, ExplorePrefs.kind)
+        ExplorePrefs.reset(); done()
+    }
+
     /** Tonight with Shows (0.76): what you're watching first, at its next episode, then unstarted shows. */
     @Test
     @Config(sdk = [35], qualifiers = "w411dp-h1400dp-xxhdpi")
@@ -340,11 +478,11 @@ class Screenshots {
         ExplorePrefs.reset(); done()
     }
 
-    /** The Watchlist's Shows segment (0.76); Films is the default in the other watchlist shots. */
+    /** The Watchlist showing only shows (0.76). */
     @Test
     @Config(sdk = [35], qualifiers = "w411dp-h1400dp-xxhdpi")
     fun bigWatchlistShows() {
-        big(); WatchlistPrefs.segment = Kind.TV; WatchlistPrefs.set(ctx, ListSort.ADDED_NEW, ListView.LIST)
+        big(); WatchlistPrefs.segment = Kind.TV; WatchlistPrefs.set(ctx, ListSort.ADDED_NEW)
         shot("big_watchlist_shows_dark") { RivediRoot(preview = true, startTab = Tab.WATCHLIST) }
         WatchlistPrefs.segment = Kind.MOVIE; done()
     }
@@ -352,26 +490,9 @@ class Screenshots {
     @Test
     @Config(sdk = [35], qualifiers = "w411dp-h1400dp-xxhdpi")
     fun bigWatchlistFilms() {
-        big(); WatchlistPrefs.set(ctx, ListSort.ADDED_NEW, ListView.LIST)
+        big(); WatchlistPrefs.segment = Kind.MOVIE; WatchlistPrefs.set(ctx, ListSort.ADDED_NEW)
         shot("big_watchlist_films_dark") { RivediRoot(preview = true, startTab = Tab.WATCHLIST) }
         done()
-    }
-
-    /** Posters views (0.78): headings flush with the first poster column, the pill at the inset. */
-    @Test
-    @Config(sdk = [35], qualifiers = "w411dp-h1400dp-xxhdpi")
-    fun bigWatchlistFilmsPosters() {
-        big(); WatchlistPrefs.set(ctx, ListSort.ADDED_NEW, ListView.GALLERY)
-        shot("big_watchlist_films_posters_dark") { RivediRoot(preview = true, startTab = Tab.WATCHLIST) }
-        WatchlistPrefs.set(ctx, ListSort.ADDED_NEW, ListView.LIST); done()
-    }
-
-    @Test
-    @Config(sdk = [35], qualifiers = "w411dp-h1400dp-xxhdpi")
-    fun bigWatchlistShowsPosters() {
-        big(); WatchlistPrefs.segment = Kind.TV; WatchlistPrefs.set(ctx, ListSort.ADDED_NEW, ListView.GALLERY)
-        shot("big_watchlist_shows_posters_dark") { RivediRoot(preview = true, startTab = Tab.WATCHLIST) }
-        WatchlistPrefs.set(ctx, ListSort.ADDED_NEW, ListView.LIST); WatchlistPrefs.segment = Kind.MOVIE; done()
     }
 
     /** Settings → Bin (0.94.39–41): a watch, a title with its watches, and a watchlist removal. */
@@ -391,7 +512,7 @@ class Screenshots {
     @Test
     @Config(sdk = [35], qualifiers = "w411dp-h1400dp-xxhdpi")
     fun bigDiarySelecting() {
-        big(); DiaryPrefs.set(ctx, view = DiaryView.LIST)
+        big(); DiaryPrefs.set(ctx, DiarySort.DATE)
         Select.start(SELECT_DIARY)
         Store.diary().filter { !it.watching }.sortedByDescending { it.day }.take(3).forEach { Select.toggle("d:" + it.id) }
         shot("big_diary_selecting_dark") { RivediRoot(preview = true) }
@@ -401,14 +522,14 @@ class Screenshots {
     @Test
     @Config(sdk = [35], qualifiers = "w411dp-h1400dp-xxhdpi")
     fun bigWatchlistSelectingPosters() {
-        big(); WatchlistPrefs.set(ctx, ListSort.ADDED_NEW, ListView.GALLERY)
+        big(); WatchlistPrefs.set(ctx, ListSort.ADDED_NEW)
         Select.start(SELECT_WATCHLIST)
         Store.watchlist().filter { it.kind == Kind.MOVIE }.take(2).forEach { Select.toggle("t:" + it.id) }
         shot("big_watchlist_selecting_posters_dark") { RivediRoot(preview = true, startTab = Tab.WATCHLIST) }
-        Select.end(); WatchlistPrefs.set(ctx, ListSort.ADDED_NEW, ListView.LIST); done()
+        Select.end(); WatchlistPrefs.set(ctx, ListSort.ADDED_NEW); done()
     }
 
-    // ---------- 0.94.9: Films | Shows as pinned tabs over a pager ----------
+    // ---------- 1.1.0: Films or Shows, chosen in the search bar ----------
 
     private fun watchlistRoot() {
         ThemePrefs.force(false)
@@ -420,117 +541,108 @@ class Screenshots {
     private fun capture(name: String) =
         compose.onRoot().captureToImage().asAndroidBitmap().let { b -> File(out, "$name.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) } }
 
-    /** The expanded header: large title, search bar, the tabs under it. Then collapsed: the tabs pinned under the bar. */
+    private fun d() = ctx.resources.displayMetrics.density
+    /** Opens the search bar's menu and taps Films or Shows in it. */
+    private fun choose(kind: String) {
+        compose.onNode(androidx.compose.ui.test.hasContentDescription("Sort, ", substring = true)).performTouchInput { click() }
+        settle()
+        val nodes = compose.onAllNodes(androidx.compose.ui.test.hasText(kind) and androidx.compose.ui.test.hasClickAction())
+        nodes[nodes.fetchSemanticsNodes().lastIndex].performTouchInput { click() }
+        settle()
+    }
+
+    /** With the clock stopped, a change only reaches the screen once waited for. */
+    private fun settle() {
+        repeat(4) {
+            compose.runOnIdle { androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications() }
+            compose.mainClock.advanceTimeBy(300)
+        }
+        compose.waitForIdle()
+    }
+
+    /** The header at the top, collapsed, and back mid-list over the posters. */
     @Test
-    fun watchlistTabsHeader() {
-        big(); WatchlistPrefs.set(ctx, ListSort.ADDED_NEW, ListView.LIST)
+    fun watchlistHeader() {
+        big(); WatchlistPrefs.set(ctx, ListSort.ADDED_NEW)
         watchlistRoot()
-        capture("watchlist_tabs_expanded_dark")
-        val d = ctx.resources.displayMetrics.density
-        compose.onRoot().performTouchInput { swipeUp(startY = 800f * d, endY = 250f * d, durationMillis = 500) }
+        compose.mainClock.advanceTimeBy(6_000)
+        capture("watchlist_all_gallery_dark")
+        compose.onRoot().performTouchInput { swipeUp(startY = 800f * d(), endY = 150f * d(), durationMillis = 400) }
         compose.mainClock.advanceTimeBy(2_000)
-        compose.onNode(androidx.compose.ui.test.hasText("Shows")).assertExists()
-        capture("watchlist_tabs_collapsed_dark")
-        // 0.94.12: mid-list, a quick scroll back up brings the search bar back and pushes the tabs down over the
-        // posters: they must stay solid, nothing showing through.
-        WatchlistPrefs.set(ctx, ListSort.ADDED_NEW, ListView.GALLERY)
-        compose.mainClock.advanceTimeBy(1_000)
-        compose.onRoot().performTouchInput { swipeUp(startY = 800f * d, endY = 150f * d, durationMillis = 400) }
+        capture("watchlist_all_collapsed_dark")
+        compose.onRoot().performTouchInput { swipeDown(startY = 300f * d(), endY = 420f * d(), durationMillis = 80) }
         compose.mainClock.advanceTimeBy(2_000)
-        compose.onRoot().performTouchInput { swipeDown(startY = 300f * d, endY = 420f * d, durationMillis = 80) }
-        compose.mainClock.advanceTimeBy(2_000)
-        capture("watchlist_tabs_midlist_dark")
+        capture("watchlist_all_midlist_dark")
         done()
     }
 
-    /** Swipe the content sideways to Shows and back (List and Gallery); tap a tab to go to it. Each page keeps its place. */
+    /** Films first, with a dot on the menu until it's opened; Shows opens the shows, at the top, and is remembered. */
     @Test
-    fun watchlistTabsSwipe() {
-        big(); WatchlistPrefs.set(ctx, ListSort.ADDED_NEW, ListView.GALLERY)
+    fun watchlistFilter() {
+        big(); WatchlistPrefs.reset(hint = true)
+        ctx.getSharedPreferences("watchlist", Context.MODE_PRIVATE).edit().remove("menu_seen").commit()
         watchlistRoot()
-        val d = ctx.resources.displayMetrics.density
-        compose.onRoot().performTouchInput { swipeLeft(startX = 380f * d, endX = 40f * d, durationMillis = 300) }
-        compose.mainClock.advanceTimeBy(1_500)
+        capture("watchlist_films_hint_dark")
+        fun there(s: String) = compose.onAllNodes(androidx.compose.ui.test.hasContentDescription(s)).fetchSemanticsNodes().isNotEmpty()
+        org.junit.Assert.assertTrue("films only", there("Seven Samurai") && !there("The Pit"))
+        choose("Shows")
+        org.junit.Assert.assertFalse("the dot is gone", WatchlistPrefs.hint)
         org.junit.Assert.assertEquals(Kind.TV, WatchlistPrefs.segment)
-        capture("watchlist_tabs_shows_gallery_dark")
-        compose.onRoot().performTouchInput { swipeRight(startX = 40f * d, endX = 380f * d, durationMillis = 300) }
-        compose.mainClock.advanceTimeBy(1_500)
-        org.junit.Assert.assertEquals(Kind.MOVIE, WatchlistPrefs.segment)
-        WatchlistPrefs.set(ctx, ListSort.ADDED_NEW, ListView.LIST)
-        compose.mainClock.advanceTimeBy(500)
-        // 0.94.17: at the top, a tap on a word switches; tap back.
-        compose.onNode(androidx.compose.ui.test.hasText("Shows")).performTouchInput { click() }
-        compose.mainClock.advanceTimeBy(1_500)
-        org.junit.Assert.assertEquals(Kind.TV, WatchlistPrefs.segment)
-        capture("watchlist_switch_shows_top_dark")
-        compose.onNode(androidx.compose.ui.test.hasText("Films")).performTouchInput { click() }
-        compose.mainClock.advanceTimeBy(1_500)
-        org.junit.Assert.assertEquals(Kind.MOVIE, WatchlistPrefs.segment)
-        // Films scrolled down (the line has scrolled away); a swipe to Shows: the collapsed bar says "Shows" and Shows
-        // lines up under it (0.94.14). Swipe back: Films is where it was, the bar says "Films".
-        compose.onRoot().performTouchInput { swipeUp(startY = 800f * d, endY = 400f * d, durationMillis = 500) }
-        compose.mainClock.advanceTimeBy(1_500)
-        compose.onRoot().performTouchInput { swipeLeft(startX = 380f * d, endX = 40f * d, durationMillis = 300) }
-        compose.mainClock.advanceTimeBy(1_500)
-        org.junit.Assert.assertEquals(Kind.TV, WatchlistPrefs.segment)
-        capture("watchlist_tabs_to_shows_dark")
-        compose.onRoot().performTouchInput { swipeRight(startX = 40f * d, endX = 380f * d, durationMillis = 300) }
-        compose.mainClock.advanceTimeBy(1_500)
-        org.junit.Assert.assertEquals(Kind.MOVIE, WatchlistPrefs.segment)
-        capture("watchlist_tabs_back_dark")
-        WatchlistPrefs.segment = Kind.MOVIE; done()
+        org.junit.Assert.assertEquals("TV", ctx.getSharedPreferences("watchlist", Context.MODE_PRIVATE).getString("show", null))
+        compose.mainClock.advanceTimeBy(1_000)
+        capture("watchlist_filter_shows_dark")
+        org.junit.Assert.assertTrue("shows only", there("The Pit") && !there("Seven Samurai"))
+        choose("Films")
+        org.junit.Assert.assertTrue("films again", there("Seven Samurai") && !there("The Pit"))
+        done()
     }
 
-    /**
-     * 0.95.17: the Films | Shows pill rides in the search bar. Frames at 60 fps (16 ms apart) of a finger dragging from
-     * Films, scrolled down with the bar brought back, to Shows at its top, then letting go; and of a tap on Shows from
-     * the top. The pill stays put while its thumb follows the finger; the lists move under it.
-     */
+    /** Once an evening Tonight asks, then shrinks to its icon, by itself or when you scroll; what it asked is what it opens. */
     @Test
-    fun watchlistPillFrames() {
-        big(); WatchlistPrefs.set(ctx, ListSort.ADDED_NEW, ListView.LIST)
-        watchlistRoot()
-        capture("watchlist_pill_top_dark")
-        val d = ctx.resources.displayMetrics.density
-        compose.onRoot().performTouchInput { swipeUp(startY = 800f * d, endY = 250f * d, durationMillis = 500) }
-        compose.mainClock.advanceTimeBy(2_000)
-        // A slow scroll back up brings the bar (and the pill) back 1:1, the list stays mid-way.
-        compose.onRoot().performTouchInput { swipeDown(startY = 400f * d, endY = 520f * d, durationMillis = 600) }
-        compose.mainClock.advanceTimeBy(2_000)
-        capture("watchlist_pill_midlist_dark")
-        val frames = mutableListOf<Pair<String, Bitmap>>()
-        fun grab(label: String) { frames += label to compose.onRoot().captureToImage().asAndroidBitmap() }
-        grab("0")
-        compose.onRoot().performTouchInput { down(androidx.compose.ui.geometry.Offset(360f * d, 600f * d)) }
-        compose.mainClock.advanceTimeByFrame()
-        for (k in 1..12) {
-            compose.onRoot().performTouchInput { moveBy(androidx.compose.ui.geometry.Offset(-24f * d, 0f), delayMillis = 16) }
-            compose.mainClock.advanceTimeByFrame()
-            if (k % 2 == 0) grab("${k * 16}")
+    fun tonightAsks() {
+        big(); WatchlistPrefs.set(ctx, ListSort.ADDED_NEW)
+        // The Tuesday after "today": Andor, moved on today, is on the go.
+        val tuesday = java.time.LocalDate.now().with(java.time.temporal.TemporalAdjusters.next(java.time.DayOfWeek.TUESDAY))
+        TonightAsk.now = { tuesday.atTime(20, 0) }
+        ThemePrefs.force(false)
+        compose.mainClock.autoAdvance = false
+        compose.setContent { RivediTheme { RivediRoot(preview = true, startTab = Tab.WATCHLIST) } }
+        fun strip(from: Int, to: Int, step: Int): List<Pair<String, Bitmap>> = (from..to step step).map { at ->
+            compose.mainClock.advanceTimeBy(step.toLong())
+            val b = compose.onRoot().captureToImage().asAndroidBitmap()
+            "$at" to Bitmap.createBitmap(b, 0, 0, b.width, (190 * d()).toInt())
         }
-        compose.onRoot().performTouchInput { up() }
-        for (k in 1..16) {
-            compose.mainClock.advanceTimeByFrame()
-            if (k % 3 == 0) grab("up+${k * 16}")
-        }
-        compose.mainClock.advanceTimeBy(1_500)
-        grab("settled")
-        org.junit.Assert.assertEquals(Kind.TV, WatchlistPrefs.segment)
-        sheet("watchlist_pill_swipe_frames", frames)
-        capture("watchlist_pill_shows_dark")
-        // Back to Films at the top, then a tap on Shows: the thumb slides with the pages.
-        compose.onNode(androidx.compose.ui.test.hasText("Films") and androidx.compose.ui.test.hasClickAction()).performTouchInput { click() }
-        compose.mainClock.advanceTimeBy(1_500)
-        compose.onRoot().performTouchInput { swipeDown(startY = 300f * d, endY = 900f * d, durationMillis = 200) }
+        compose.mainClock.advanceTimeBy(600)
+        sheet("tonight_ask_frames", strip(48, 1_104, 48))
+        fun width() = compose.onNode(androidx.compose.ui.test.hasContentDescription("Tonight")).fetchSemanticsNode().boundsInRoot.width / d()
+        org.junit.Assert.assertTrue("it asks", width() > 150f)
+        compose.onNodeWithText("More of Andor?").assertExists()
+        capture("watchlist_tonight_asking_dark")
+        compose.mainClock.advanceTimeBy(3_500)
+        sheet("tonight_fold_frames", strip(48, 768, 48))
         compose.mainClock.advanceTimeBy(2_000)
-        val tap = mutableListOf<Pair<String, Bitmap>>()
-        compose.onNode(androidx.compose.ui.test.hasText("Shows") and androidx.compose.ui.test.hasClickAction()).performTouchInput { click() }
-        for (k in 0..10) {
-            tap += "${k * 32}" to compose.onRoot().captureToImage().asAndroidBitmap()
-            compose.mainClock.advanceTimeByFrame(); compose.mainClock.advanceTimeByFrame()
-        }
-        sheet("watchlist_pill_tap_frames", tap)
-        WatchlistPrefs.segment = Kind.MOVIE; done()
+        org.junit.Assert.assertTrue("only the icon is left", width() < 50f)
+        fun tab(name: String) { tapTab(name); settle(); settle() }
+        tab("Diary"); tab("Watchlist")
+        org.junit.Assert.assertTrue("once an evening", width() < 50f)
+        // The next evening, late: a scroll puts it away at once.
+        TonightAsk.now = { tuesday.plusDays(1).atTime(22, 30) }
+        tab("Diary"); tab("Watchlist")
+        org.junit.Assert.assertTrue("it asks again", width() > 150f)
+        compose.onRoot().performTouchInput { swipeUp(startY = 700f * d(), endY = 500f * d(), durationMillis = 200) }
+        compose.mainClock.advanceTimeBy(900)
+        org.junit.Assert.assertTrue("a scroll puts it away", width() < 50f)
+        // Tapped while it asks, Tonight opens on what it asked: shows.
+        TonightAsk.now = { tuesday.plusDays(2).atTime(19, 0) }
+        tab("Diary"); tab("Watchlist")
+        org.junit.Assert.assertTrue("scrolled, the search bar is beside it, so it waits", width() < 50f)
+        tab("Watchlist") // to the top
+        tab("Diary"); tab("Watchlist")
+        compose.onNodeWithText("More of Andor?").performTouchInput { click() }
+        settle()
+        org.junit.Assert.assertEquals(Kind.TV, ExplorePrefs.kind)
+        ExplorePrefs.opened(Kind.MOVIE)
+        done()
     }
 
     /**
@@ -640,15 +752,17 @@ class Screenshots {
         File(this.out, "$name.png").outputStream().use { out.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 
-    /** Searching on Films for something only a show matches: the counts follow, Films stays, with its no-matches line. */
+    /** Searching the films for a show says it's among the shows, and goes there with the words kept. */
     @Test
-    fun watchlistTabsSearch() {
-        big(); WatchlistPrefs.set(ctx, ListSort.ADDED_NEW, ListView.LIST)
-        WatchlistPrefs.query = "Mourinho"
+    fun watchlistSearchElsewhere() {
+        big(); WatchlistPrefs.query = "Mourinho"
         watchlistRoot()
-        org.junit.Assert.assertEquals(Kind.MOVIE, WatchlistPrefs.segment)
-        capture("watchlist_tabs_search_dark")
-        WatchlistPrefs.query = ""; done()
+        capture("watchlist_search_elsewhere_dark")
+        tapText("1 in Shows  ›"); settle()
+        org.junit.Assert.assertEquals(Kind.TV, WatchlistPrefs.segment)
+        org.junit.Assert.assertEquals("Mourinho", WatchlistPrefs.query)
+        compose.onNodeWithText("1 of", substring = true).assertExists()
+        WatchlistPrefs.reset(); done()
     }
 
     /** A show in progress (0.76): +1 episode, season and episode, Finished season, Stop watching. */
@@ -664,7 +778,7 @@ class Screenshots {
     @Test
     @Config(sdk = [35], qualifiers = "w411dp-h1400dp-xxhdpi")
     fun bigTonightSeen() {
-        big(); ExplorePrefs.reset(); ExplorePrefs.pool = Pool.SEEN
+        big(); ExplorePrefs.reset(); ExplorePrefs.pool = Pool.SEEN; ExplorePrefs.time = TimeFit.UNDER_2H
         shot("big_tonight_seen_dark") { RivediRoot(preview = true, startRoute = Route.Tonight) }
         ExplorePrefs.reset(); done()
     }
@@ -689,6 +803,41 @@ class Screenshots {
     fun bigRewindWhole() {
         rewindSeed()
         shot("big_rewind_whole_dark") { RivediRoot(preview = true, startTab = Tab.REWIND) }
+        done()
+    }
+
+    /** A narrow phone with large text: every answer still on one line. */
+    @Test
+    @Config(sdk = [35], qualifiers = "w360dp-h4600dp-xxhdpi")
+    fun rewindLargeText() {
+        org.robolectric.RuntimeEnvironment.setFontScale(1.3f)
+        rewindSeed()
+        shot("rewind_large_text_dark") { RivediRoot(preview = true, startTab = Tab.REWIND) }
+        org.robolectric.RuntimeEnvironment.setFontScale(1f); done()
+    }
+
+    /** An entry with the line kept that day, under what you said about it. */
+    @Test
+    @Config(sdk = [35], qualifiers = "w411dp-h1000dp-xxhdpi")
+    fun entryLine() {
+        rewindSeed()
+        val w = Store.diary().first { it.thoughts.isNotBlank() }
+        Store.saveLine(w.titleId, Line(id = "el", text = "A line kept from the film, long enough to wrap onto a second line.", who = "Someone", watchId = w.id))
+        shot("entry_line_dark") { RivediRoot(preview = true, startRoute = Route.Entry(w.id)) }
+        done()
+    }
+
+    /** One film, two or three, held like cards. */
+    @Test
+    @Config(sdk = [35], qualifiers = "w411dp-h500dp-xxhdpi")
+    fun posterFans() {
+        big()
+        val ground = androidx.compose.ui.graphics.Color(0xFF1B1B1E)
+        shot("poster_fans_dark") {
+            androidx.compose.foundation.layout.Row(androidx.compose.ui.Modifier.background(ground).padding(24.dp)) {
+                for (n in 1..3) androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.padding(end = 24.dp)) { PosterFan(Fixtures.bigSeen.drop(n).take(n), 40.dp, ground) }
+            }
+        }
         done()
     }
 
@@ -738,12 +887,44 @@ class Screenshots {
         Imdb.ratings.clear(); done()
     }
 
+    /** Each tab's menu has only what belongs there. */
+    @Test fun tabMenus() {
+        rewindSeed(); compose.mainClock.autoAdvance = false
+        val tab = androidx.compose.runtime.mutableStateOf(Tab.DIARY)
+        compose.setContent { RivediTheme { androidx.compose.runtime.key(tab.value) { RivediRoot(preview = true, startTab = tab.value) } } }
+        val all = listOf("Select", "Lines you kept", "Add past watches", "Settings")
+        val want = mapOf(Tab.DIARY to all, Tab.WATCHLIST to listOf("Select", "Settings"), Tab.REWIND to listOf("Settings"))
+        want.forEach { (t, items) ->
+            compose.runOnUiThread { tab.value = t }
+            androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications(); settle()
+            val more = compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("More"))
+            val w = compose.onAllNodes(androidx.compose.ui.test.isRoot()).fetchSemanticsNodes().first().size.width
+            val k = more.fetchSemanticsNodes().indexOfFirst { it.positionInRoot.x in 0f..w.toFloat() }
+            more[k].performTouchInput { click() }; settle()
+            fun has(s: String) = compose.onAllNodes(androidx.compose.ui.test.hasText(s) and androidx.compose.ui.test.hasClickAction() and androidx.compose.ui.test.hasAnyAncestor(androidx.compose.ui.test.isPopup())).fetchSemanticsNodes().isNotEmpty()
+            org.junit.Assert.assertEquals("$t", items, all.filter(::has))
+        }
+        done()
+    }
+
+    /** A bar in a page's chart takes you to its films. */
+    @Test fun rewindBarJumps() {
+        rewindSeed(); compose.mainClock.autoAdvance = false
+        compose.setContent { RivediTheme { RivediRoot(preview = true, startRoute = Route.RewindDetail("genre")) } }
+        settle()
+        fun bar() = compose.onAllNodes(androidx.compose.ui.test.hasText("Comedy") and androidx.compose.ui.test.hasClickAction())
+        bar()[0].performTouchInput { click() }; settle()
+        org.junit.Assert.assertEquals("the chart has scrolled away", 0, bar().fetchSemanticsNodes().size)
+        compose.onNodeWithText("Comedy").assertExists()
+        done()
+    }
+
     /** A detail page as a story card (0.94.60). */
     @Test
     fun detailCards() {
         rewindSeed()
-        val input = insightInput(Span.YEAR)
-        for (id in listOf("crowd", "genre")) {
+        val input = insightInput(java.time.LocalDate.now().year)
+        for (id in listOf("crowd", "genre", "year")) {
             val d = RewindDetails.of(input, id)!!
             val bmp = runBlocking { Story.detailCard(ctx, d, java.time.LocalDate.now().year.toString()) }
             File(out, "detail_card_$id.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
@@ -856,7 +1037,6 @@ class Screenshots {
 
     /** A few kept lines across the fixtures' films, three from the first (placeholder words, not real quotes). */
     private fun keepLines() {
-        LinesPrefs.seed = 3
         val words = listOf(
             "A short one.",
             "A line kept from the film, long enough to wrap onto a second line of the card.",
@@ -904,6 +1084,51 @@ class Screenshots {
         Fixtures.seed()
         Store.saveLine(Fixtures.interstellar.id, Line(id = "k2", text = "A short one.", who = "Someone"))
         shot("title_keep_line_dark") { RivediRoot(preview = true, startRoute = Route.TitlePage(Fixtures.interstellar.id)) }
+    }
+
+    /** Tapping the open tab from down the page: the big title waits for the list, and never floats over its cards. */
+    @Test fun rewindReselect() {
+        InsightPrefs.span = Span.YEAR; rewindSeed()
+        ThemePrefs.force(false); compose.mainClock.autoAdvance = false
+        compose.setContent { RivediTheme { RivediRoot(preview = true, startTab = Tab.REWIND) } }
+        settle()
+        val h = compose.onRoot().fetchSemanticsNode().size.height.toFloat()
+        fun button() = compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("Show All time")).fetchSemanticsNodes().firstOrNull()
+        fun card() = compose.onAllNodesWithText("films").fetchSemanticsNodes().firstOrNull()?.positionInRoot?.y
+        repeat(2) { compose.onRoot().performTouchInput { swipe(androidx.compose.ui.geometry.Offset(width * 0.3f, h * 0.8f), androidx.compose.ui.geometry.Offset(width * 0.3f, h * 0.2f), 400) }; settle() }
+        org.junit.Assert.assertNull("gone once scrolled", button())
+        val frames = mutableListOf<Pair<String, Bitmap>>()
+        tapTab("Rewind")
+        for (i in 1..40) {
+            compose.mainClock.advanceTimeBy(16)
+            val b = button()
+            if (b != null) org.junit.Assert.assertTrue("frame $i: the title is over the cards", (card() ?: -1f) >= b.boundsInRoot.top)
+            if (i % 4 == 0) frames += "${i * 16}" to compose.onRoot().captureToImage().asAndroidBitmap()
+        }
+        settle()
+        org.junit.Assert.assertTrue("open again at the top", button() != null && card()!! > button()!!.boundsInRoot.bottom)
+        sheet("rewind_reselect", frames); done()
+    }
+
+    /** Rewind's period, beside its title: back a year, forward to All time, and it stops at both ends. */
+    @Test fun rewindPeriod() {
+        InsightPrefs.span = Span.YEAR; rewindSeed()
+        val year = java.time.LocalDate.now().year.toString()
+        shot("rewind_period_dark") { RivediRoot(preview = true, startTab = Tab.REWIND) }
+        fun button(s: String) = compose.onNode(androidx.compose.ui.test.hasContentDescription("Show $s"))
+        // The numbers come in late; the page still opens at its top.
+        val glance = compose.onNodeWithText("films").fetchSemanticsNode().positionInRoot.y
+        org.junit.Assert.assertTrue("the first card is under the title", glance > button("All time").fetchSemanticsNode().boundsInRoot.bottom)
+        button("All time").performTouchInput { click() }; settle()
+        org.junit.Assert.assertEquals(null, InsightPrefs.year)
+        button("All time").assertDoesNotExist()
+        capture("rewind_period_all_dark")
+        button(year).performTouchInput { click() }; settle()
+        val before = (year.toInt() - 1).toString()
+        button(before).performTouchInput { click() }; settle()
+        org.junit.Assert.assertEquals(year.toInt() - 1, InsightPrefs.year)
+        capture("rewind_period_past_dark")
+        InsightPrefs.span = Span.YEAR; done()
     }
 
     @Test fun rewindEmpty() {
@@ -955,30 +1180,22 @@ class Screenshots {
     @Test
     @Config(sdk = [35], qualifiers = "w411dp-h2000dp-xxhdpi")
     fun bigWatchlist() {
-        big(); WatchlistPrefs.set(ctx, ListSort.ADDED_NEW, ListView.LIST)
+        big(); WatchlistPrefs.set(ctx, ListSort.ADDED_NEW)
         shot("big_watchlist_dark") { RivediRoot(preview = true, startTab = Tab.WATCHLIST) }; done()
     }
 
     @Test
     @Config(sdk = [35], qualifiers = "w411dp-h2000dp-xxhdpi")
     fun bigWatchlistTitles() {
-        big(); WatchlistPrefs.set(ctx, ListSort.IMDB, ListView.LIST)
+        big(); WatchlistPrefs.set(ctx, ListSort.IMDB)
         shot("big_watchlist_list_top_dark", black = true) { RivediRoot(preview = true, startTab = Tab.WATCHLIST) }; done()
-    }
-
-    @Test
-    @Config(sdk = [35], qualifiers = "w411dp-h1800dp-xxhdpi")
-    fun bigDiaryGallery() {
-        big(); DiaryPrefs.set(ctx, DiarySort.DATE, DiaryView.GALLERY)
-        shot("big_diary_gallery_dark") { RivediRoot(preview = true) }
-        DiaryPrefs.set(ctx, DiarySort.DATE, DiaryView.LIST); done()
     }
 
     /** 0.93.1: hiding the card shows a message at the bottom, the Log button risen above it. */
     @Test
     @Config(sdk = [35], qualifiers = "w411dp-h900dp-xxhdpi")
     fun snackbarLift() {
-        big(); pending(); DiaryPrefs.set(ctx, DiarySort.DATE, DiaryView.LIST)
+        big(); pending(); DiaryPrefs.set(ctx, DiarySort.DATE)
         ThemePrefs.force(false)
         compose.mainClock.autoAdvance = false
         compose.setContent { RivediTheme { RivediRoot(preview = true) } }
@@ -990,31 +1207,10 @@ class Screenshots {
         SpotPrefs.reset(); done()
     }
 
-    /** 0.93.1: long-press a poster in the Diary's Gallery opens the peek card. */
-    @Test
-    @Config(sdk = [35], qualifiers = "w411dp-h1800dp-xxhdpi")
-    fun galleryPeek() {
-        big(); DiaryPrefs.set(ctx, DiarySort.DATE, DiaryView.GALLERY)
-        ThemePrefs.force(false)
-        compose.mainClock.autoAdvance = false
-        compose.setContent { RivediTheme { RivediRoot(preview = true) } }
-        compose.mainClock.advanceTimeBy(1_000)
-        val d = ctx.resources.displayMetrics.density
-        compose.onRoot().performTouchInput { longClick(androidx.compose.ui.geometry.Offset(78f * d, 330f * d)) }
-        // Mid-flight (0.93.2): the poster on its way out of the wall.
-        compose.mainClock.advanceTimeBy(140)
-        compose.onRoot().captureToImage().asAndroidBitmap().let { b -> File(out, "gallery_peek_mid_dark.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) } }
-        compose.mainClock.advanceTimeBy(1_000)
-        // The first poster is a rewatch of Interstellar.
-        compose.onNode(androidx.compose.ui.test.hasText("Rewatch", substring = true)).assertExists()
-        compose.onRoot().captureToImage().asAndroidBitmap().let { b -> File(out, "gallery_peek_dark.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) } }
-        DiaryPrefs.set(ctx, DiarySort.DATE, DiaryView.LIST); done()
-    }
-
     /** Long-press on a Diary List row (0.93.11): the row lifts and the same window opens. */
     @Test
     fun diaryRowPeek() {
-        big(); DiaryPrefs.set(ctx, DiarySort.RATING, DiaryView.LIST)
+        big(); DiaryPrefs.set(ctx, DiarySort.RATING)
         ThemePrefs.force(false)
         compose.mainClock.autoAdvance = false
         compose.setContent { RivediTheme { RivediRoot(preview = true) } }
@@ -1024,45 +1220,37 @@ class Screenshots {
         compose.onRoot().performTouchInput { longClick(androidx.compose.ui.geometry.Offset(200f * d, 690f * d)) }
         compose.mainClock.advanceTimeBy(1_000)
         compose.onNode(androidx.compose.ui.test.hasText("Delete")).assertExists()
+        // The row stays where it was, and the actions start under its name.
+        val story = compose.onNodeWithText("Story").fetchSemanticsNode().boundsInRoot
+        val name = compose.onAllNodes(androidx.compose.ui.test.hasText("Succession")).fetchSemanticsNodes().map { it.boundsInRoot }
+        org.junit.Assert.assertTrue("in place: $name", name.all { it.top == name[0].top && it.left == name[0].left })
+        org.junit.Assert.assertTrue("under the row: $story", story.top >= name[0].bottom && story.top < name[0].bottom + 14 * d)
+        // Its touch area starts 15 dp before its word, which is in line with the name at 68.
+        org.junit.Assert.assertEquals("in line with the name", 53f, story.left / d, 1f)
         compose.onRoot().captureToImage().asAndroidBitmap().let { b -> File(out, "diary_row_peek_dark.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) } }
-        DiaryPrefs.set(ctx, DiarySort.DATE, DiaryView.LIST); done()
+        DiaryPrefs.set(ctx, DiarySort.DATE); done()
     }
 
-    /** A show lifted from the Diary's Gallery (0.93.7): long lines get the card's full width. */
+    /** A show you're watching: where you are under its facts, and "+ Episode" moves you on. */
     @Test
-    fun galleryPeekShow() {
-        big(); DiaryPrefs.set(ctx, DiarySort.DATE, DiaryView.GALLERY)
-        ThemePrefs.force(false)
-        compose.mainClock.autoAdvance = false
-        compose.setContent { RivediTheme { RivediRoot(preview = true) } }
-        compose.mainClock.advanceTimeBy(1_000)
-        val d = ctx.resources.displayMetrics.density
-        compose.onRoot().performTouchInput { longClick(androidx.compose.ui.geometry.Offset(77f * d, 490f * d)) }
-        compose.mainClock.advanceTimeBy(1_200)
-        compose.onRoot().captureToImage().asAndroidBitmap().let { b -> File(out, "gallery_peek_show_dark.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) } }
-        DiaryPrefs.set(ctx, DiarySort.DATE, DiaryView.LIST); done()
-    }
-
-    /** 0.94.31: long-press on a Watchlist List row gets the Diary's action pill (Pin · Log · Remove). */
-    @Test
-    fun watchlistRowPeek() {
-        big(); WatchlistPrefs.set(ctx, ListSort.ADDED_NEW, ListView.LIST)
+    fun watchingPress() {
+        Fixtures.seed(); WatchlistPrefs.choose(ctx, Kind.TV)
         ThemePrefs.force(false)
         compose.mainClock.autoAdvance = false
         compose.setContent { RivediTheme { RivediRoot(preview = true, startTab = Tab.WATCHLIST) } }
+        settle()
+        val at = compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("Andor")).fetchSemanticsNodes().first().boundsInRoot
+        compose.onRoot().performTouchInput { longClick(at.center) }
         compose.mainClock.advanceTimeBy(1_000)
-        val d = ctx.resources.displayMetrics.density
-        compose.onRoot().performTouchInput { longClick(androidx.compose.ui.geometry.Offset(200f * d, 450f * d)) }
-        compose.mainClock.advanceTimeBy(1_200)
-        compose.onNode(androidx.compose.ui.test.hasText("Remove")).assertExists()
-        compose.onRoot().captureToImage().asAndroidBitmap().let { b -> File(out, "watchlist_row_peek_dark.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) } }
-        done()
+        compose.onRoot().captureToImage().asAndroidBitmap().let { b -> File(out, "watching_press_dark.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) } }
+        compose.onNodeWithText("+ Episode").assertExists()
+        WatchlistPrefs.choose(ctx, Kind.MOVIE); done()
     }
 
-    /** The Watchlist's lifted card (0.93.6): details in the card, Pin / Remove in the menu under it. */
+    /** The Watchlist's lifted poster: its name and facts, then the words. */
     @Test
     fun watchlistPeek() {
-        big(); WatchlistPrefs.set(ctx, ListSort.ADDED_NEW, ListView.GALLERY)
+        big(); WatchlistPrefs.set(ctx, ListSort.ADDED_NEW)
         ThemePrefs.force(false)
         compose.mainClock.autoAdvance = false
         compose.setContent { RivediTheme { RivediRoot(preview = true, startTab = Tab.WATCHLIST) } }
@@ -1072,23 +1260,24 @@ class Screenshots {
         compose.mainClock.advanceTimeBy(1_200)
         compose.onNode(androidx.compose.ui.test.hasText("Remove")).assertExists()
         compose.onRoot().captureToImage().asAndroidBitmap().let { b -> File(out, "watchlist_peek_dark.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) } }
-        WatchlistPrefs.set(ctx, ListSort.ADDED_NEW, ListView.LIST); done()
+        WatchlistPrefs.set(ctx, ListSort.ADDED_NEW); done()
     }
 
     @Test fun bigWatchlistGallery() {
-        big(); WatchlistPrefs.set(ctx, ListSort.ADDED_NEW, ListView.GALLERY)
+        big(); WatchlistPrefs.set(ctx, ListSort.ADDED_NEW)
         shot("big_watchlist_gallery_dark") { RivediRoot(preview = true, startTab = Tab.WATCHLIST) }
-        WatchlistPrefs.set(ctx, ListSort.ADDED_NEW, ListView.LIST); done()
+        WatchlistPrefs.set(ctx, ListSort.ADDED_NEW); done()
     }
 
     @Test fun bigWatchlistImdb() {
-        big(); WatchlistPrefs.set(ctx, ListSort.IMDB, ListView.LIST)
+        big(); Store.watchlist().forEachIndexed { i, t -> Store.putTitle(t.copy(imdb = "tt$i")); if (i % 6 != 5) Imdb.ratings["tt$i"] = listOf("9.0", "8.1", "7.7", "7.2")[i % 4] }
+        WatchlistPrefs.set(ctx, ListSort.IMDB)
         shot("big_watchlist_imdb_dark") { RivediRoot(preview = true, startTab = Tab.WATCHLIST) }
-        WatchlistPrefs.set(ctx, ListSort.ADDED_NEW, ListView.LIST); done()
+        WatchlistPrefs.set(ctx, ListSort.ADDED_NEW); done()
     }
 
     @Test fun bigWatchlistGrid() {
-        big(); WatchlistPrefs.set(ctx, ListSort.ADDED_OLD, ListView.GALLERY)
+        big(); WatchlistPrefs.set(ctx, ListSort.ADDED_OLD)
         shot("big_watchlist_posters_dark") { RivediRoot(preview = true, startTab = Tab.WATCHLIST) }; done()
     }
 
@@ -1172,7 +1361,7 @@ class Screenshots {
     @Config(sdk = [35], qualifiers = "w411dp-h1400dp-xxhdpi")
     fun bigYear() {
         big()
-        shot("big_year_dark") { RivediRoot(preview = true, startRoute = Route.YearPage(java.time.LocalDate.now().year)) }
+        shot("big_year_dark") { RivediRoot(preview = true, startRoute = Route.RewindDetail("year")) }
         done()
     }
 
@@ -1212,16 +1401,8 @@ class Screenshots {
     @Test fun watchlist() {
         Fixtures.seed()
         WatchlistPrefs.query = ""; WatchlistPrefs.picks = emptyMap()
-        WatchlistPrefs.set(ctx, ListSort.ADDED_NEW, ListView.GALLERY)
+        WatchlistPrefs.set(ctx, ListSort.ADDED_NEW)
         shot("watchlist_dark") { RivediRoot(preview = true, startTab = Tab.WATCHLIST) }
-    }
-
-    @Test fun watchlistList() {
-        Fixtures.seed()
-        WatchlistPrefs.query = ""; WatchlistPrefs.picks = emptyMap()
-        WatchlistPrefs.set(ctx, ListSort.ADDED_OLD, ListView.LIST)
-        shot("watchlist_list_dark") { RivediRoot(preview = true, startTab = Tab.WATCHLIST) }
-        WatchlistPrefs.set(ctx, ListSort.ADDED_NEW, ListView.GALLERY)
     }
 
     @Test fun titlePage() {
@@ -1234,6 +1415,15 @@ class Screenshots {
     fun titlePageFull() {
         Fixtures.seed()
         shot("title_full_dark") { RivediRoot(preview = true, startRoute = Route.TitlePage(Fixtures.interstellar.id)) }
+    }
+
+    /** A show you haven't started, on a narrow phone with large text: both buttons keep their words. */
+    @Test @Config(sdk = [35], qualifiers = "w360dp-h1100dp-xxhdpi") fun titleShowNew() {
+        org.robolectric.RuntimeEnvironment.setFontScale(1.3f)
+        Fixtures.seed(); Images.fake = { url -> if (url.isBlank()) null else fakePoster(url) }
+        Store.putTitle(Title("wd:Qfr", Kind.TV, "Friends", 1994, qid = "Qfr", poster = "Friends", seasons = 10, endYear = 2004, scores = listOf(Score("Rotten Tomatoes", "78%"), Score("IMDb", "8.9"))))
+        shot("title_show_new_dark") { RivediRoot(preview = true, startRoute = Route.TitlePage("wd:Qfr")) }
+        org.robolectric.RuntimeEnvironment.setFontScale(1f); done()
     }
 
     @Test fun titleShow() {
@@ -1362,7 +1552,7 @@ class Screenshots {
     /** Hold a Gallery poster, drag over Pin and let go: Pin runs, and the wall hasn't moved an inch. */
     @Test
     fun galleryPressDragRelease() {
-        big(); WatchlistPrefs.set(ctx, ListSort.ADDED_NEW, ListView.GALLERY)
+        big(); WatchlistPrefs.segment = Kind.MOVIE; WatchlistPrefs.set(ctx, ListSort.ADDED_NEW)
         ThemePrefs.force(false)
         compose.mainClock.autoAdvance = false
         compose.setContent { RivediTheme { RivediRoot(preview = true, startTab = Tab.WATCHLIST) } }
@@ -1396,13 +1586,13 @@ class Screenshots {
         compose.mainClock.advanceTimeBy(600)
         // Released without a drag: the window stays open for taps.
         org.junit.Assert.assertNotNull(nav().peek)
-        WatchlistPrefs.set(ctx, ListSort.ADDED_NEW, ListView.LIST); done()
+        WatchlistPrefs.set(ctx, ListSort.ADDED_NEW); done()
     }
 
     /** 0.94.4: a Gallery poster half under the tab bar slides up into view, its window above it, nothing cut off. */
     @Test
     fun galleryPeekBottomEdge() {
-        big(); WatchlistPrefs.set(ctx, ListSort.ADDED_NEW, ListView.GALLERY)
+        big(); WatchlistPrefs.set(ctx, ListSort.ADDED_NEW)
         ThemePrefs.force(false)
         compose.mainClock.autoAdvance = false
         compose.setContent { RivediTheme { RivediRoot(preview = true, startTab = Tab.WATCHLIST) } }
@@ -1412,13 +1602,13 @@ class Screenshots {
         compose.mainClock.advanceTimeBy(1_200)
         compose.onNode(androidx.compose.ui.test.hasText("Remove")).assertExists()
         compose.onRoot().captureToImage().asAndroidBitmap().let { b -> File(out, "gallery_peek_bottom_dark.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) } }
-        WatchlistPrefs.set(ctx, ListSort.ADDED_NEW, ListView.LIST); done()
+        WatchlistPrefs.set(ctx, ListSort.ADDED_NEW); done()
     }
 
     /** 0.94.27: the top-centre poster of an unscrolled Watchlist stays put, its window below it. */
     @Test
     fun galleryPeekTopUnscrolled() {
-        big(); WatchlistPrefs.set(ctx, ListSort.ADDED_NEW, ListView.GALLERY)
+        big(); WatchlistPrefs.set(ctx, ListSort.ADDED_NEW)
         ThemePrefs.force(false)
         compose.mainClock.autoAdvance = false
         compose.setContent { RivediTheme { RivediRoot(preview = true, startTab = Tab.WATCHLIST) } }
@@ -1428,13 +1618,13 @@ class Screenshots {
         compose.mainClock.advanceTimeBy(1_200)
         compose.onNode(androidx.compose.ui.test.hasText("Remove")).assertExists()
         compose.onRoot().captureToImage().asAndroidBitmap().let { b -> File(out, "gallery_peek_top_dark.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) } }
-        WatchlistPrefs.set(ctx, ListSort.ADDED_NEW, ListView.LIST); done()
+        WatchlistPrefs.set(ctx, ListSort.ADDED_NEW); done()
     }
 
     /** 0.94.24: a Gallery poster behind the floating button moves up clear of it, its window right above it. */
     @Test
     fun galleryPeekUnderFab() {
-        big(); WatchlistPrefs.set(ctx, ListSort.ADDED_NEW, ListView.GALLERY)
+        big(); WatchlistPrefs.set(ctx, ListSort.ADDED_NEW)
         ThemePrefs.force(false)
         compose.mainClock.autoAdvance = false
         compose.setContent { RivediTheme { RivediRoot(preview = true, startTab = Tab.WATCHLIST) } }
@@ -1445,30 +1635,46 @@ class Screenshots {
         compose.mainClock.advanceTimeBy(1_200)
         compose.onNode(androidx.compose.ui.test.hasText("Remove")).assertExists()
         compose.onRoot().captureToImage().asAndroidBitmap().let { b -> File(out, "gallery_peek_fab_dark.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) } }
-        WatchlistPrefs.set(ctx, ListSort.ADDED_NEW, ListView.LIST); done()
+        WatchlistPrefs.set(ctx, ListSort.ADDED_NEW); done()
     }
 
-    /** The Diary row's action pill on the bottom-most row: the row slides up clear of the tab bar, the pill above it. */
+    /** The Diary row's action pill on the bottom-most row: the row slides up clear of the tab bar and the button, the pill still under it. */
     @Test
     fun diaryPillBottom() {
-        big(); DiaryPrefs.set(ctx, DiarySort.RATING, DiaryView.LIST)
+        big(); DiaryPrefs.set(ctx, DiarySort.RATING)
         ThemePrefs.force(false)
         compose.mainClock.autoAdvance = false
         compose.setContent { RivediTheme { RivediRoot(preview = true) } }
         compose.mainClock.advanceTimeBy(1_000)
         val d = ctx.resources.displayMetrics.density
-        // Just above the tab bar: the row there is partly under it.
-        compose.onRoot().performTouchInput { longClick(androidx.compose.ui.geometry.Offset(200f * d, 845f * d)) }
+        // The big title collapsed first (a short swipe springs back), then a row nudged partly behind the tab bar and pressed
+        // on the part that shows.
+        compose.onRoot().performTouchInput { swipeUp(startY = 700f * d, endY = 640f * d, durationMillis = 1_500) }
+        compose.mainClock.advanceTimeBy(1_000)
+        fun place() = compose.onAllNodes(androidx.compose.ui.test.hasText("Sinners") and androidx.compose.ui.test.hasClickAction()).fetchSemanticsNodes().firstOrNull()
+            ?.let { it.positionInRoot.y / d to it.size.height / d } ?: (9_999f to 0f) // Not laid out yet: further down.
+        var row = place()
+        var tries = 0
+        while (row.first >= 840f && tries++ < 12) {
+            compose.onRoot().performTouchInput { swipeUp(startY = 700f * d, endY = 670f * d, durationMillis = 300) }
+            compose.mainClock.advanceTimeBy(1_000)
+            row = place()
+        }
+        org.junit.Assert.assertTrue("partly behind the bar: $row", row.first < 843f && row.first + row.second > 853f)
+        compose.onRoot().performTouchInput { longClick(androidx.compose.ui.geometry.Offset(200f * d, (row.first + 6f) * d)) }
         compose.mainClock.advanceTimeBy(1_000)
         compose.onNode(androidx.compose.ui.test.hasText("Delete")).assertExists()
+        val kept = compose.onAllNodes(androidx.compose.ui.test.hasText("Sinners")).fetchSemanticsNodes().last().boundsInRoot
+        val actions = compose.onNodeWithText("Story").fetchSemanticsNode().boundsInRoot
+        org.junit.Assert.assertTrue("clear of the bar, the actions still under it: $kept $actions", kept.bottom <= actions.top && actions.bottom / d < 851f)
         compose.onRoot().captureToImage().asAndroidBitmap().let { b -> File(out, "diary_pill_bottom_dark.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) } }
-        DiaryPrefs.set(ctx, DiarySort.DATE, DiaryView.LIST); done()
+        DiaryPrefs.set(ctx, DiarySort.DATE); done()
     }
 
     /** The top-most visible Diary row, scrolled under the bar: the pill goes below it, or the row slides down. */
     @Test
     fun diaryPillTop() {
-        big(); DiaryPrefs.set(ctx, DiarySort.RATING, DiaryView.LIST)
+        big(); DiaryPrefs.set(ctx, DiarySort.RATING)
         ThemePrefs.force(false)
         compose.mainClock.autoAdvance = false
         compose.setContent { RivediTheme { RivediRoot(preview = true) } }
@@ -1480,7 +1686,7 @@ class Screenshots {
         compose.mainClock.advanceTimeBy(1_000)
         compose.onNode(androidx.compose.ui.test.hasText("Story")).assertExists()
         compose.onRoot().captureToImage().asAndroidBitmap().let { b -> File(out, "diary_pill_top_dark.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) } }
-        DiaryPrefs.set(ctx, DiarySort.DATE, DiaryView.LIST); done()
+        DiaryPrefs.set(ctx, DiarySort.DATE); done()
     }
 
     @Test fun pastSheet() {
@@ -1659,23 +1865,449 @@ class Screenshots {
         compose.mainClock.advanceTimeBy(1_000)
     }
 
-    private val pageTimes = listOf(16L, 48L, 80L, 112L, 144L, 176L, 224L, 272L, 336L, 420L)
+    private val pageTimes = listOf(16L, 33L, 50L, 66L, 83L, 100L, 133L, 166L, 200L, 250L)
+
+    private fun tapTab(name: String) = compose.onNode(androidx.compose.ui.test.hasText(name) and androidx.compose.ui.test.hasClickAction())
+        .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
 
     private fun tapText(text: String) = compose.onAllNodes(androidx.compose.ui.test.hasText(text) and androidx.compose.ui.test.hasClickAction())[0]
         .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
 
+    /**
+     * 1.1.0: scrolling down, the title and the search bar leave and the tab bar stays; a slow scroll up leaves them
+     * away, a flick brings them back, and at the top the big title is there. In the Gallery and in the List.
+     */
+    @Test
+    fun headerHides() {
+        big()
+        val frames = mutableListOf<Pair<String, Bitmap>>()
+        ThemePrefs.force(false)
+        compose.mainClock.autoAdvance = false
+        WatchlistPrefs.set(ctx, ListSort.ADDED_NEW)
+        DiaryPrefs.set(ctx, DiarySort.DATE)
+        compose.setContent { RivediTheme { RivediRoot(preview = true, startTab = Tab.WATCHLIST) } }
+        settle()
+        val h = compose.onRoot().fetchSemanticsNode().size.height.toFloat()
+        // The tests' fingers move on the test clock; the bar times real ones, so its speed is told apart by the flick.
+        fun drag(from: Float, to: Float, ms: Long) {
+            compose.onRoot().performTouchInput { swipe(androidx.compose.ui.geometry.Offset(width * 0.4f, h * from), androidx.compose.ui.geometry.Offset(width * 0.4f, h * to), ms) }
+            settle()
+        }
+        fun bar() = compose.onNode(androidx.compose.ui.test.hasContentDescription("Sort, ", substring = true)).fetchSemanticsNode().positionInRoot.y / d()
+        fun check(name: String) {
+            val top = bar()
+            frames += "$name top" to compose.onRoot().captureToImage().asAndroidBitmap()
+            drag(0.8f, 0.2f, 400); drag(0.8f, 0.3f, 400)
+            org.junit.Assert.assertTrue("$name: gone going down (${bar()})", bar() < 0f)
+            compose.onNode(androidx.compose.ui.test.hasText("Watchlist") and androidx.compose.ui.test.hasClickAction()).assertExists()
+            frames += "$name down" to compose.onRoot().captureToImage().asAndroidBitmap()
+            drag(0.4f, 0.7f, 150)
+            // In the title's row, beside the buttons, and it can be tapped there.
+            org.junit.Assert.assertEquals("$name: back in one row after a flick", 10f, bar(), 6f)
+            val sort = compose.onNode(androidx.compose.ui.test.hasContentDescription("Sort, ", substring = true)).fetchSemanticsNode().boundsInRoot
+            val menu = compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("More")).fetchSemanticsNodes().map { it.boundsInRoot }.filter { it.top < 64 * d() && it.left >= 0f && it.right <= compose.onRoot().fetchSemanticsNode().size.width }
+            org.junit.Assert.assertTrue("$name: clear of the buttons ($sort, $menu)", menu.all { sort.right <= it.left + 1f })
+            frames += "$name flick up" to compose.onRoot().captureToImage().asAndroidBitmap()
+            repeat(4) { drag(0.2f, 0.9f, 150) }
+            org.junit.Assert.assertEquals("$name: whole again at the top", top, bar(), 2f)
+            frames += "$name at the top" to compose.onRoot().captureToImage().asAndroidBitmap()
+        }
+        check("Gallery")
+        tapTab("Diary"); settle()
+        check("Diary")
+        sheet("header_hides", frames)
+        done()
+    }
+
+    /** Films and shows each come back where you left them, under the row; a new sort starts both over. The menu opens at the page's edge, clear of the row. */
+    @Test
+    fun watchlistKeepsPlaces() {
+        big(); repeat(18) { Store.putTitle(Title(id = "custom:show$it", name = "Show $it", kind = Kind.TV)); Store.setWatchlist("custom:show$it", true) }
+        ThemePrefs.force(false); compose.mainClock.autoAdvance = false
+        WatchlistPrefs.set(ctx, ListSort.ADDED_NEW); WatchlistPrefs.choose(ctx, Kind.MOVIE)
+        compose.setContent { RivediTheme { RivediRoot(preview = true, startTab = Tab.WATCHLIST) } }
+        settle()
+        val h = compose.onRoot().fetchSemanticsNode().size.height.toFloat()
+        fun go(k: Kind) { WatchlistPrefs.choose(ctx, k); androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications(); settle() }
+        fun drag(from: Float, to: Float, ms: Long) { compose.onRoot().performTouchInput { swipe(androidx.compose.ui.geometry.Offset(width * 0.4f, h * from), androidx.compose.ui.geometry.Offset(width * 0.4f, h * to), ms) }; settle() }
+        val button = androidx.compose.ui.test.hasContentDescription("Sort, ", substring = true)
+        fun bar() = compose.onNode(button).fetchSemanticsNode().positionInRoot.y / d()
+        /** Which posters are on screen, and where. */
+        fun look() = compose.onAllNodes(androidx.compose.ui.test.hasClickAction() and androidx.compose.ui.test.hasAnyAncestor(androidx.compose.ui.test.hasScrollAction())).fetchSemanticsNodes()
+            .map { n -> ((n.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.ContentDescription).orEmpty() + n.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.Text).orEmpty().map { it.text }).joinToString()) to n.positionInRoot }.filter { it.second.x in 0f..(411 * d()) && it.second.y in (66 * d())..(760 * d()) }.map { it.first to (it.second.y / d()).toInt() }.toSet()
+        fun menu(name: String, row: Float) {
+            compose.onNode(button).performTouchInput { click() }; settle()
+            val item = compose.onNodeWithText("Oldest added").fetchSemanticsNode()
+            var top = item; while (top.parent != null) top = top.parent!!
+            val panel = top.positionOnScreen.x to top.positionOnScreen.x + top.size.width
+            org.junit.Assert.assertEquals("$name: ends with the posters", 395f, panel.second / d(), 1f)
+            org.junit.Assert.assertEquals("$name: just under the row", row + 12f, top.positionOnScreen.y / d(), 3f)
+            tapText(ListSort.ADDED_NEW.label); settle()
+        }
+        menu("top", bar() + 42)
+        repeat(3) { drag(0.8f, 0.2f, 700) }; drag(0.4f, 0.5f, 100)
+        val row = bar(); org.junit.Assert.assertEquals("in its row", 10f, row, 6f)
+        menu("row", row + 42)
+        val films = look(); org.junit.Assert.assertTrue(films.isNotEmpty())
+        go(Kind.TV)
+        val showsTop = look(); org.junit.Assert.assertEquals("the row stays", row, bar(), 1f)
+        drag(0.6f, 0.45f, 700); val shows = look(); org.junit.Assert.assertNotEquals(showsTop, shows)
+        go(Kind.MOVIE); org.junit.Assert.assertEquals("films where they were", films, look()); org.junit.Assert.assertEquals("under the row", row, bar(), 1f)
+        go(Kind.TV); org.junit.Assert.assertEquals("shows too", shows, look())
+        go(Kind.MOVIE)
+        // A search in between doesn't disturb either.
+        fun ask(q: String) { WatchlistPrefs.query = q; androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications(); settle() }
+        ask("a"); go(Kind.TV); ask(""); org.junit.Assert.assertEquals("shows after a search", shows, look())
+        go(Kind.MOVIE); org.junit.Assert.assertEquals("films after a search", films, look())
+        // From the whole title at the top, back down to where the films were.
+        go(Kind.TV); repeat(3) { drag(0.3f, 0.8f, 150) }; org.junit.Assert.assertTrue("whole", bar() > 60f)
+        go(Kind.MOVIE); org.junit.Assert.assertEquals(films, look()); org.junit.Assert.assertEquals("in the row again", row, bar(), 1f)
+        WatchlistPrefs.set(ctx, ListSort.ADDED_OLD); androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications(); settle()
+        go(Kind.TV); val fresh = look(); go(Kind.MOVIE); go(Kind.TV); org.junit.Assert.assertEquals(fresh, look())
+        WatchlistPrefs.set(ctx, ListSort.ADDED_NEW); WatchlistPrefs.choose(ctx, Kind.MOVIE); done()
+    }
+
+    /** Scrolling down from the top: the search bar goes up with the page into the buttons' row, clear of them, and only then does the row leave. */
+    @Test
+    fun headerSlidesIn() {
+        big()
+        ThemePrefs.force(false)
+        compose.mainClock.autoAdvance = false
+        WatchlistPrefs.set(ctx, ListSort.ADDED_NEW); DiaryPrefs.set(ctx, DiarySort.DATE)
+        compose.setContent { RivediTheme { RivediRoot(preview = true, startTab = Tab.WATCHLIST) } }
+        settle()
+        for (t in listOf("Watchlist", "Diary")) {
+            tapTab(t); settle()
+            fun box(m: androidx.compose.ui.test.SemanticsMatcher) = compose.onAllNodes(m).fetchSemanticsNodes().first { it.positionInRoot.x in 0f..(411 * d()) }.let { it.positionInRoot to it.size }
+            val sort = androidx.compose.ui.test.hasContentDescription("Sort, ", substring = true)
+            val more = androidx.compose.ui.test.hasContentDescription("More")
+            val beside = if (t == "Watchlist") androidx.compose.ui.test.hasContentDescription("Tonight", substring = true) else more
+            val rest = box(more).first.y
+            val frames = mutableListOf<Pair<String, Bitmap>>()
+            val way = mutableListOf<Pair<Float, Float>>()
+            compose.onRoot().performTouchInput { down(androidx.compose.ui.geometry.Offset(width * 0.4f, height * 0.75f)) }
+            for (i in 1..44) {
+                compose.onRoot().performTouchInput { moveBy(androidx.compose.ui.geometry.Offset(0f, -7f * d()), 40) }
+                compose.mainClock.advanceTimeByFrame(); compose.mainClock.advanceTimeByFrame()
+                val (at, size) = box(sort); val row = box(more).first.y; val next = box(beside)
+                way += at.y / d() to (row - rest) / d()
+                if (row >= rest - 1f && at.y < next.first.y + next.second.height) org.junit.Assert.assertTrue("$t: clear of the buttons at ${at.y / d()}", at.x + size.width <= next.first.x + 1f)
+                if (i % 3 == 0) frames += "${i * 7} dp" to compose.onRoot().captureToImage().asAndroidBitmap().let { Bitmap.createBitmap(it, 0, 0, it.width, (330 * d()).toInt()) }
+            }
+            compose.onRoot().performTouchInput { up() }; settle()
+            sheet("header_slides_$t", frames)
+            org.junit.Assert.assertTrue("$t: never faster than the finger: $way", way.zipWithNext().all { (a, b) -> b.first <= a.first + 0.5f && a.first - b.first <= 7.6f })
+            org.junit.Assert.assertTrue("$t: the row waits for the search bar: $way", way.all { (bar, row) -> row > -1f || bar < 16f })
+            org.junit.Assert.assertTrue("$t: then it leaves: $way", way.last().second < -60f)
+        }
+        done()
+    }
+
+    /** The row stays put when the list under it changes: the other kind, a sort, a search, down to one result; and it's never left between. */
+    @Test
+    fun headerHolds() {
+        big()
+        ThemePrefs.force(false)
+        compose.mainClock.autoAdvance = false
+        WatchlistPrefs.set(ctx, ListSort.ADDED_NEW); WatchlistPrefs.choose(ctx, Kind.MOVIE); DiaryPrefs.set(ctx, DiarySort.DATE)
+        compose.setContent { RivediTheme { RivediRoot(preview = true, startTab = Tab.WATCHLIST) } }
+        settle()
+        val h = compose.onRoot().fetchSemanticsNode().size.height.toFloat()
+        val button = androidx.compose.ui.test.hasContentDescription("Sort, ", substring = true)
+        fun bar() = compose.onNode(button).fetchSemanticsNode().positionInRoot.y / d()
+        fun drag(from: Float, to: Float, ms: Long) {
+            compose.onRoot().performTouchInput { swipe(androidx.compose.ui.geometry.Offset(width * 0.4f, h * from), androidx.compose.ui.geometry.Offset(width * 0.4f, h * to), ms) }
+            settle()
+        }
+        fun row() { repeat(2) { drag(0.8f, 0.2f, 700) }; drag(0.4f, 0.5f, 100); org.junit.Assert.assertEquals("in its row", 10f, bar(), 6f) }
+        val frames = mutableListOf<Pair<String, Bitmap>>()
+        fun grab(name: String) { frames += name to compose.onRoot().captureToImage().asAndroidBitmap().let { Bitmap.createBitmap(it, 0, 0, it.width, (330 * d()).toInt()) } }
+        fun changes(name: String, change: () -> Unit) {
+            val from = bar(); grab("before $name"); change(); androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
+            var off = 0f
+            repeat(40) { i ->
+                compose.mainClock.advanceTimeByFrame()
+                off = maxOf(off, kotlin.math.abs(bar() - from))
+                if (i == 1 || i == 6 || i == 39) grab("$name ${i * 16} ms")
+            }
+            org.junit.Assert.assertEquals("$name: the search bar doesn't move", 0f, off, 1f)
+        }
+        val top = bar()
+        row()
+        changes("Shows") { WatchlistPrefs.choose(ctx, Kind.TV) }
+        changes("Films") { WatchlistPrefs.choose(ctx, Kind.MOVIE) }
+        row()
+        changes("search") { WatchlistPrefs.query = "a" }
+        changes("one result") { WatchlistPrefs.query = "Oldboy" }
+        changes("cleared") { WatchlistPrefs.query = "" }
+        sheet("header_holds_Watchlist", frames); frames.clear()
+        // To the top from a held list, and from a drag that stops just short of it.
+        WatchlistPrefs.choose(ctx, Kind.TV); androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications(); settle()
+        drag(0.4f, 0.5f, 600); settle(); org.junit.Assert.assertEquals("pulled open", top, bar(), 1f)
+        tapTab("Diary"); settle()
+        val topDiary = bar()
+        row()
+        changes("Rating") { DiaryPrefs.set(ctx, DiarySort.RATING) }
+        changes("Date") { DiaryPrefs.set(ctx, DiarySort.DATE) }
+        sheet("header_holds_Diary", frames)
+        tapTab("Diary"); settle(); org.junit.Assert.assertEquals("tapped to the top", topDiary, bar(), 1f)
+        for (dp in listOf(-30, -70, 20, 200, -110, 60, 90, 200, -170)) {
+            drag(0.6f, 0.6f + dp * d() / h, 500); settle()
+            val at = bar(); org.junit.Assert.assertTrue("after $dp dp: at the top, in the row or gone, not $at", kotlin.math.abs(at - topDiary) < 1f || kotlin.math.abs(at - 10f) < 6f || at < 0f)
+        }
+        done()
+    }
+
+    /** Back after a flick, the search bar is in the title's row; dragged on to the top, it slides out under the title again. */
+    @Test
+    fun headerDocks() {
+        big()
+        ThemePrefs.force(false)
+        compose.mainClock.autoAdvance = false
+        WatchlistPrefs.set(ctx, ListSort.ADDED_NEW); DiaryPrefs.set(ctx, DiarySort.DATE)
+        compose.setContent { RivediTheme { RivediRoot(preview = true, startTab = Tab.WATCHLIST) } }
+        settle()
+        val h = compose.onRoot().fetchSemanticsNode().size.height.toFloat()
+        fun drag(from: Float, to: Float, ms: Long) {
+            compose.onRoot().performTouchInput { swipe(androidx.compose.ui.geometry.Offset(width * 0.4f, h * from), androidx.compose.ui.geometry.Offset(width * 0.4f, h * to), ms) }
+            settle()
+        }
+        for (t in listOf("Watchlist", "Diary")) {
+            tapTab(t); settle()
+            val frames = mutableListOf<Pair<String, Bitmap>>()
+            fun grab(name: String) { frames += name to compose.onRoot().captureToImage().asAndroidBitmap() }
+            drag(0.8f, 0.45f, 700); grab("down"); drag(0.4f, 0.5f, 100); grab("flicked")
+            val sort = compose.onNode(androidx.compose.ui.test.hasContentDescription("Sort, ", substring = true))
+            sort.performTouchInput { click() }; settle()
+            tapText(if (t == "Diary") DiarySort.DATE.label else ListSort.ADDED_NEW.label); settle() // the one it's on: that closes the menu
+            // A finger that stays down, a little at a time.
+            compose.onRoot().performTouchInput { down(androidx.compose.ui.geometry.Offset(width * 0.4f, h * 0.3f)) }
+            repeat(26) { i ->
+                compose.onRoot().performTouchInput { moveBy(androidx.compose.ui.geometry.Offset(0f, 14f * d()), 60) }
+                compose.mainClock.advanceTimeByFrame(); compose.mainClock.advanceTimeByFrame()
+                if (i % 2 == 1) grab("${(i + 1) * 14} dp")
+            }
+            compose.onRoot().performTouchInput { up() }; settle()
+            if (t == "Watchlist") {
+                val tonight = compose.onNode(androidx.compose.ui.test.hasContentDescription("Tonight", substring = true)).fetchSemanticsNode().boundsInRoot.center.y
+                val more = compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("More")).fetchSemanticsNodes().first { it.positionInRoot.x in 0f..(411 * d()) }.boundsInRoot.center.y
+                org.junit.Assert.assertEquals("the buttons are level", more, tonight, 2f)
+            }
+            sheet("header_docks_$t", frames.map { (n, b) -> n to Bitmap.createBitmap(b, 0, 0, b.width, (330 * d()).toInt()) })
+        }
+        // Rewind has no search bar, so its title comes back on the same ground.
+        tapTab("Rewind"); settle(); repeat(3) { drag(0.8f, 0.2f, 700) }; drag(0.4f, 0.5f, 100)
+        capture("header_rewind_dark")
+        done()
+    }
+
+    /** With the header away, posters and rows run up under the clock and fade there (1.1.0). A status bar is played in. */
+    @Test
+    fun topFades() {
+        big(); busy()
+        val frames = mutableListOf<Pair<String, Bitmap>>()
+        ThemePrefs.force(false)
+        compose.mainClock.autoAdvance = false
+        DiaryPrefs.set(ctx, DiarySort.DATE)
+        WatchlistPrefs.set(ctx, ListSort.ADDED_NEW)
+        var view: android.view.View? = null
+        compose.setContent { view = androidx.compose.ui.platform.LocalView.current; RivediTheme { RivediRoot(preview = true) } }
+        compose.runOnUiThread {
+            val bars = androidx.core.view.WindowInsetsCompat.Builder()
+                .setInsets(androidx.core.view.WindowInsetsCompat.Type.statusBars(), androidx.core.graphics.Insets.of(0, (44 * d()).toInt(), 0, 0)).build()
+            androidx.core.view.ViewCompat.dispatchApplyWindowInsets(view!!.rootView, bars)
+        }
+        settle()
+        val h = compose.onRoot().fetchSemanticsNode().size.height.toFloat()
+        fun drag(from: Float, to: Float) {
+            compose.onRoot().performTouchInput { swipe(androidx.compose.ui.geometry.Offset(width * 0.4f, h * from), androidx.compose.ui.geometry.Offset(width * 0.4f, h * to), 700) }
+            settle()
+        }
+        fun grab(name: String) { frames += name to compose.onRoot().captureToImage().asAndroidBitmap() }
+        grab("Diary, top")
+        drag(0.8f, 0.3f); drag(0.8f, 0.5f)
+        grab("Diary, scrolled")
+        val field = compose.onNode(androidx.compose.ui.test.hasContentDescription("Sort, ", substring = true)).fetchSemanticsNode()
+        org.junit.Assert.assertTrue("the search bar is right off the screen", field.positionInRoot.y + field.size.height <= 0f)
+        // The header on its way back, out of the fade.
+        compose.onRoot().performTouchInput { swipe(androidx.compose.ui.geometry.Offset(width * 0.4f, h * 0.4f), androidx.compose.ui.geometry.Offset(width * 0.4f, h * 0.6f), 120) }
+        val back = mutableListOf<Pair<String, Bitmap>>()
+        for (i in 1..6) { compose.mainClock.advanceTimeBy(48); back += "back ${i * 48} ms" to compose.onRoot().captureToImage().asAndroidBitmap() }
+        settle(); back += "there" to compose.onRoot().captureToImage().asAndroidBitmap()
+        sheet("top_back", back)
+        tapTab("Rewind"); settle(); drag(0.8f, 0.3f); drag(0.8f, 0.5f)
+        grab("Rewind")
+        sheet("top_fades", frames)
+        done()
+    }
+
+    /** The Diary's list (1.1.0) through a busy month, by rating, and selecting. */
+    @Test
+    @Config(sdk = [35], qualifiers = "w411dp-h2400dp-xxhdpi")
+    fun diaryLists() {
+        big(); busy()
+        ThemePrefs.force(false)
+        compose.mainClock.autoAdvance = false
+        compose.setContent { RivediTheme { RivediRoot(preview = true) } }
+        val frames = mutableListOf<Pair<String, Bitmap>>()
+        fun grab(name: String) { settle(); frames += name to compose.onRoot().captureToImage().asAndroidBitmap() }
+        grab("By date")
+        compose.runOnUiThread { DiaryPrefs.set(ctx, DiarySort.RATING) }
+        grab("By rating")
+        compose.runOnUiThread {
+            DiaryPrefs.set(ctx, DiarySort.DATE)
+            Select.start(SELECT_DIARY); Select.toggle("d:" + Store.diary().first { !it.watching }.id)
+        }
+        grab("Selecting")
+        compose.runOnUiThread { Select.end() }
+        sheet("diary_lists", frames)
+        done()
+    }
+
+    /** Long names take a second line, so the films of a series can be told apart; short ones stay as they are. */
+    @Test
+    fun diaryLongNames() {
+        val names = listOf("Harry Potter and the Prisoner of Azkaban", "Harry Potter and the Deathly Hallows: Part 2", "Dune", "The Lord of the Rings: The Fellowship of the Ring",
+            "Dr. Strangelove or: How I Learned to Stop Worrying and Love the Bomb", "Heat")
+        val today = java.time.LocalDate.now()
+        val titles = names.mapIndexed { i, n -> Title("wd:long$i", Kind.MOVIE, n, 2004 + i, poster = "https://example/$n") } +
+            Title("wd:longS", Kind.TV, "The Lord of the Rings: The Rings of Power", 2022, seasons = 2)
+        Store.seed(titles, titles.mapIndexed { i, t -> Watch(id = "l$i", titleId = t.id, day = today.withDayOfMonth(1).toEpochDay() - (i + 1) / 2, createdAt = 100L - i, scores = mapOf("overall" to 70 + i * 4),
+            seasons = if (t.kind == Kind.TV) listOf(2) else emptyList(), memos = if (i % 2 == 0) listOf(Memo("m$i.opus", 150_000, 0)) else emptyList()) })
+        shot("diary_long_names_dark") { RivediRoot(preview = true) }
+        fun height(s: String) = compose.onNode(androidx.compose.ui.test.hasText(s, substring = true) and androidx.compose.ui.test.hasClickAction()).fetchSemanticsNode().size.height / d()
+        org.junit.Assert.assertTrue("a long one grows", height("Azkaban") > height("Dune"))
+        done()
+    }
+
+    /** Two films on one day: the day is said once, and pressing the second doesn't add it. */
+    @Test
+    fun diarySameDayPress() {
+        val day = java.time.LocalDate.now().withDayOfMonth(1).minusDays(5)
+        val titles = listOf(Title("wd:a", Kind.MOVIE, "The Shining", 1980), Title("wd:b", Kind.MOVIE, "The Green Mile", 1999), Title("wd:c", Kind.MOVIE, "Heat", 1995))
+        Store.seed(titles, titles.mapIndexed { i, t -> Watch(id = "s$i", titleId = t.id, day = day.toEpochDay() - i / 2, createdAt = 100L - i, scores = mapOf("overall" to 84)) })
+        ThemePrefs.force(false)
+        compose.mainClock.autoAdvance = false
+        compose.setContent { RivediTheme { RivediRoot(preview = true) } }
+        settle()
+        val n = day.dayOfMonth.toString()
+        fun days() = compose.onAllNodesWithText(n, useUnmergedTree = true).fetchSemanticsNodes().size
+        val before = days()
+        val row = compose.onNode(androidx.compose.ui.test.hasText("The Green Mile") and androidx.compose.ui.test.hasClickAction()).fetchSemanticsNode().boundsInRoot
+        compose.onRoot().performTouchInput { longClick(row.center) }
+        compose.mainClock.advanceTimeBy(1_000)
+        compose.onRoot().captureToImage().asAndroidBitmap().let { b -> File(out, "diary_same_day_dark.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) } }
+        org.junit.Assert.assertEquals(1, before)
+        org.junit.Assert.assertEquals("still once", before, days())
+        done()
+    }
+
+    /** A Diary row opens that watch, not the film (1.1.0); its other watches and the film are a tap from there, and Back
+     *  never piles the same two pages up. */
+    @Test
+    @Config(sdk = [35], qualifiers = "w411dp-h2000dp-xxhdpi")
+    fun diaryOpensEntry() {
+        Fixtures.seed()
+        DiaryPrefs.set(ctx, DiarySort.DATE)
+        shot("diary_names_dark") { RivediRoot(preview = true) }
+        fun wait() { compose.mainClock.advanceTimeBy(1_000); compose.waitForIdle() }
+        val old = Route.Entry("w0").toString(); val new = Route.Entry("w1").toString(); val film = Route.TitlePage(Fixtures.interstellar.id).toString()
+        tapText("Interstellar ↺"); wait()
+        org.junit.Assert.assertEquals(new, nav().openKey)
+        capture("entry_others_dark")
+        compose.onNodeWithText("First watch", substring = true).assertExists()
+        nav().toOrBack(Route.Entry("w0")); wait()
+        org.junit.Assert.assertEquals(old, nav().openKey)
+        nav().toOrBack(Route.Entry("w1")); wait() // where we came from: Back
+        org.junit.Assert.assertEquals(new, nav().openKey)
+        compose.onNode(androidx.compose.ui.test.hasText("Interstellar", substring = true) and androidx.compose.ui.test.hasClickAction()).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick); wait()
+        org.junit.Assert.assertEquals(film, nav().openKey)
+        nav().back(); wait(); nav().back(); wait()
+        org.junit.Assert.assertEquals("tabs", nav().openKey)
+        done()
+    }
+
+    /** A slow scroll up leaves the header away; near the top it comes in with the list; a fast one brings it back. */
+    @Test
+    fun headerBySpeed() {
+        val s = QuickBarState(8f, 24f, 1_000f)
+        s.bar = 64f; s.search = 60f
+        val list = androidx.compose.foundation.lazy.LazyListState(20, 0)
+        s.list = list
+        fun scroll(dy: Float, every: Long) { repeat(12) { Thread.sleep(every); s.connection.onPostScroll(androidx.compose.ui.geometry.Offset(0f, dy), androidx.compose.ui.geometry.Offset.Zero, androidx.compose.ui.input.nestedscroll.NestedScrollSource.UserInput) } }
+        // Not laid out yet, so it counts as the top: give it a place away from it.
+        compose.setContent { androidx.compose.foundation.lazy.LazyColumn(Modifier.fillMaxSize(), state = list) { items(100) { Box(Modifier.height(80.dp)) } } }
+        compose.waitForIdle()
+        org.junit.Assert.assertFalse(s.pinned)
+        scroll(-20f, 1)
+        org.junit.Assert.assertTrue("gone", s.hidden)
+        org.junit.Assert.assertFalse(s.fabExpanded)
+        scroll(4f, 12) // about 300 a second
+        org.junit.Assert.assertTrue("still gone", s.hidden && !s.returning && !s.fabExpanded)
+        scroll(60f, 12) // about 4,500
+        org.junit.Assert.assertTrue("on its way back", s.returning && s.fabExpanded)
+        scroll(-2f, 1)
+        org.junit.Assert.assertFalse("a scroll down calls it off", s.returning)
+    }
+
+    /** 1.1.0: a swipe moves between the tabs, with their neighbours kept ready; the Watchlist asks nothing unseen. */
+    @Test
+    fun swipeTabs() {
+        big(); WatchlistPrefs.set(ctx, ListSort.ADDED_NEW)
+        TonightAsk.now = { java.time.LocalDate.now().with(java.time.temporal.TemporalAdjusters.next(java.time.DayOfWeek.TUESDAY)).plusDays(14).atTime(20, 0) }
+        ThemePrefs.force(false)
+        compose.mainClock.autoAdvance = false
+        compose.setContent { RivediTheme { RivediRoot(preview = true, ready = true) } }
+        repeat(4) { settle() }
+        fun on(name: String) = compose.onNode(androidx.compose.ui.test.hasText(name) and androidx.compose.ui.test.hasClickAction()).assertIsSelected()
+        on("Diary")
+        fun tonight() = compose.onNode(androidx.compose.ui.test.hasContentDescription("Tonight")).fetchSemanticsNode().boundsInRoot.width / d()
+        val frames = mutableListOf<Pair<String, Bitmap>>()
+        compose.onRoot().performTouchInput { down(androidx.compose.ui.geometry.Offset(width * 0.85f, height * 0.5f)) }
+        repeat(6) { i ->
+            compose.onRoot().performTouchInput { moveBy(androidx.compose.ui.geometry.Offset(-width * 0.11f, 0f)) }
+            compose.mainClock.advanceTimeBy(16)
+            if (i % 2 == 1) frames += "held ${i + 1}" to compose.onRoot().captureToImage().asAndroidBitmap()
+        }
+        compose.onRoot().performTouchInput { up() }
+        for (t in listOf(33L, 33L, 66L, 133L)) { compose.mainClock.advanceTimeBy(t); frames += "after" to compose.onRoot().captureToImage().asAndroidBitmap() }
+        settle(); settle()
+        on("Watchlist")
+        org.junit.Assert.assertTrue("it asks once you're there", tonight() > 150f)
+        sheet("tabs_swipe", frames)
+        // Tapped, the names change weight over the same 150 ms as the pill.
+        val names = mutableListOf<Pair<String, Bitmap>>()
+        fun bar(label: String) { val b = compose.onRoot().captureToImage().asAndroidBitmap(); val h = (68 * d()).toInt(); names += label to Bitmap.createBitmap(b, 0, b.height - h, b.width, h) }
+        bar("before"); tapTab("Diary")
+        for (i in 1..7) { compose.mainClock.advanceTimeBy(32); bar("${i * 32} ms") }
+        sheet("tabs_names", names)
+        tapTab("Watchlist"); settle()
+        // On to Rewind, and not past it.
+        repeat(2) { compose.onRoot().performTouchInput { swipeLeft(startX = width * 0.9f, endX = width * 0.3f, durationMillis = 200) }; settle(); settle() }
+        on("Rewind")
+        capture("tabs_rewind_dark")
+        // While selecting, a swipe stays put.
+        tapTab("Watchlist"); settle()
+        compose.runOnIdle { Select.start(SELECT_WATCHLIST) }; settle()
+        compose.onRoot().performTouchInput { swipeLeft(startX = width * 0.9f, endX = width * 0.3f, durationMillis = 200) }; settle()
+        on("Watchlist")
+        tapTab("Diary"); settle()
+        org.junit.Assert.assertNull("leaving ends it", Select.scope)
+        done()
+    }
+
     @Test
     fun motionTabs() {
-        big(); WatchlistPrefs.set(ctx, ListSort.ADDED_NEW, ListView.GALLERY)
+        big(); WatchlistPrefs.set(ctx, ListSort.ADDED_NEW)
         shot("motion_tabs_start_dark") { RivediRoot(preview = true) }
-        strip("motion_tabs_to_watchlist", listOf(0L, 16L, 33L, 50L, 66L, 83L, 100L, 150L)) { tapText("Watchlist") }
+        strip("motion_tabs_to_watchlist", listOf(0L, 16L, 33L, 50L, 66L, 83L, 100L, 150L)) { tapTab("Watchlist") }
         done()
     }
 
     /** One rule for every page: from a poster, a menu, a search and a card alike it slides in, and Back slides it off. */
     @Test
     fun motionPages() {
-        big(); WatchlistPrefs.set(ctx, ListSort.ADDED_NEW, ListView.GALLERY)
+        big(); WatchlistPrefs.set(ctx, ListSort.ADDED_NEW)
         shot("motion_start_dark") { RivediRoot(preview = true, startTab = Tab.WATCHLIST) }
         val size = compose.onRoot().fetchSemanticsNode().size
         strip("motion_poster_open", pageTimes) {
@@ -1706,18 +2338,18 @@ class Screenshots {
         compose.mainClock.advanceTimeBy(1_500)
         nav().open(Route.SettingsPage)
         compose.mainClock.advanceTimeBy(1_000)
-        org.junit.Assert.assertTrue("kept while a page is over it", (ListMemory.get("AllLines|lines") ?: (0 to 0)) != (0 to 0))
+        org.junit.Assert.assertTrue("kept while a page is over it", (nav().lists.get("AllLines|lines") ?: (0 to 0)) != (0 to 0))
         nav().back(); compose.mainClock.advanceTimeBy(1_000)
         nav().back(); compose.mainClock.advanceTimeBy(1_000)
         compose.waitForIdle()
-        org.junit.Assert.assertNull("forgotten once it's closed", ListMemory.get("AllLines|lines"))
+        org.junit.Assert.assertNull("forgotten once it's closed", nav().lists.get("AllLines|lines"))
         done()
     }
 
     /** Pressed quickly, a move carries on from where things are: open, Back half way, open again, two at once. */
     @Test
     fun motionInterrupted() {
-        big(); WatchlistPrefs.set(ctx, ListSort.ADDED_NEW, ListView.GALLERY)
+        big(); WatchlistPrefs.set(ctx, ListSort.ADDED_NEW)
         shot("motion_interrupted_start_dark") { RivediRoot(preview = true, startTab = Tab.WATCHLIST) }
         val a = Route.TitlePage(Fixtures.bigSeen[0].id)
         val b = Route.TitlePage(Fixtures.bigSeen[1].id)
@@ -1736,7 +2368,7 @@ class Screenshots {
      *  carry it through and it goes. */
     @Test
     fun motionBackSwipe() {
-        big(); WatchlistPrefs.set(ctx, ListSort.ADDED_NEW, ListView.GALLERY)
+        big(); WatchlistPrefs.set(ctx, ListSort.ADDED_NEW)
         shot("motion_swipe_start_dark") { RivediRoot(preview = true, startTab = Tab.WATCHLIST) }
         nav().open(Route.TitlePage(Fixtures.bigSeen[0].id))
         compose.mainClock.advanceTimeBy(1_000)
@@ -1776,14 +2408,66 @@ class Screenshots {
     /** Tapping the open tab again takes its list, and its big title, back to the top. */
     @Test
     fun tabTappedAgain() {
-        big(); WatchlistPrefs.set(ctx, ListSort.ADDED_NEW, ListView.GALLERY)
+        big(); WatchlistPrefs.set(ctx, ListSort.ADDED_NEW)
         shot("tab_again_start_dark") { RivediRoot(preview = true, startTab = Tab.WATCHLIST) }
         compose.onRoot().performTouchInput { swipeUp(startY = bottom * 0.8f, endY = bottom * 0.2f, durationMillis = 300) }
         compose.mainClock.advanceTimeBy(1_500)
         capture("tab_again_scrolled_dark")
-        tapText("Watchlist")
+        tapTab("Watchlist")
         compose.mainClock.advanceTimeBy(2_000)
         capture("tab_again_top_dark")
+        done()
+    }
+
+    /** The Watchlist tab held switches between films and shows and leaves the search bar in its row; from another tab it opens on the other one. */
+    @Test
+    fun watchlistHeld() {
+        big(); WatchlistPrefs.set(ctx, ListSort.ADDED_NEW); WatchlistPrefs.choose(ctx, Kind.MOVIE)
+        shot("watchlist_held_start_dark") { RivediRoot(preview = true, startTab = Tab.WATCHLIST) }
+        val h = compose.onRoot().fetchSemanticsNode().size.height.toFloat()
+        fun hold() { compose.onNode(androidx.compose.ui.test.hasText("Watchlist") and androidx.compose.ui.test.isSelectable()).performTouchInput { longClick(center) }; settle() }
+        fun drag(from: Float, to: Float, ms: Long) { compose.onRoot().performTouchInput { swipe(androidx.compose.ui.geometry.Offset(width * 0.4f, h * from), androidx.compose.ui.geometry.Offset(width * 0.4f, h * to), ms) }; settle() }
+        fun bar() = compose.onNode(androidx.compose.ui.test.hasContentDescription("Sort, ", substring = true)).fetchSemanticsNode().positionInRoot.y / d()
+        repeat(2) { drag(0.8f, 0.2f, 700) }; drag(0.4f, 0.5f, 100)
+        val row = bar(); org.junit.Assert.assertEquals("in its row", 10f, row, 6f)
+        hold()
+        org.junit.Assert.assertEquals(Kind.TV, WatchlistPrefs.segment)
+        org.junit.Assert.assertEquals("the row stays", row, bar(), 1f)
+        capture("watchlist_held_dark")
+        hold()
+        org.junit.Assert.assertEquals(Kind.MOVIE, WatchlistPrefs.segment)
+        tapTab("Watchlist"); settle(); tapTab("Watchlist"); settle()
+        org.junit.Assert.assertEquals("taps only go to the top", Kind.MOVIE, WatchlistPrefs.segment)
+        org.junit.Assert.assertTrue("at the top", bar() > 60f)
+        tapTab("Diary"); settle(); hold()
+        org.junit.Assert.assertEquals(Kind.TV, WatchlistPrefs.segment)
+        compose.onNode(androidx.compose.ui.test.hasText("Watchlist") and androidx.compose.ui.test.isSelectable()).assertIsSelected()
+        WatchlistPrefs.choose(ctx, Kind.MOVIE); done()
+    }
+
+    /**
+     * Closed and opened again while Android still has the process: every tab starts at its top. The lists used to come
+     * back part way down under a big title that was open again (the title's state goes with the screen, theirs didn't).
+     */
+    @Test
+    fun reopenedAtTheTop() {
+        big(); InsightPrefs.span = Span.YEAR
+        fun period() = compose.onNode(androidx.compose.ui.test.hasContentDescription("Show All time"))
+        val run = androidx.compose.runtime.mutableIntStateOf(0)
+        shot("reopened_first_dark") { androidx.compose.runtime.key(run.intValue) { RivediRoot(preview = true, startTab = Tab.REWIND) } }
+        period().assertExists()
+        repeat(2) {
+            compose.onRoot().performTouchInput { swipeUp(startY = bottom * 0.8f, endY = bottom * 0.2f, durationMillis = 300) }
+            compose.mainClock.advanceTimeBy(1_500)
+        }
+        period().assertDoesNotExist()
+        val before = nav()
+        compose.runOnUiThread { run.intValue = 1 }
+        androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
+        compose.mainClock.advanceTimeBy(2_000)
+        capture("reopened_again_dark")
+        org.junit.Assert.assertNotSame("a new screen, not the old one", before, nav())
+        period().assertExists()
         done()
     }
 
@@ -1832,40 +2516,45 @@ class Screenshots {
         compose.mainClock.advanceTimeBy(1_000)
     }
 
+    /** Tapping what you held closes the menu and opens nothing (1.1.0): a Gallery poster and a Diary row. */
+    @Test
+    fun heldTapCloses() {
+        big(); WatchlistPrefs.set(ctx, ListSort.ADDED_NEW); compose.mainClock.autoAdvance = false
+        val tab = androidx.compose.runtime.mutableStateOf(Tab.WATCHLIST)
+        compose.setContent { RivediTheme { androidx.compose.runtime.key(tab.value) { RivediRoot(preview = true, startTab = tab.value) } } }
+        val d = ctx.resources.displayMetrics.density
+        listOf(Tab.WATCHLIST to 450f, Tab.DIARY to 690f).forEach { (t, y) ->
+            compose.runOnUiThread { tab.value = t }
+            androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications(); compose.mainClock.advanceTimeBy(1_500)
+            val open = nav().openKey
+            compose.onRoot().performTouchInput { longClick(androidx.compose.ui.geometry.Offset(80f * d, y * d)) }
+            compose.mainClock.advanceTimeBy(1_000)
+            val held = nav().peek
+            org.junit.Assert.assertNotNull("$t: held", held)
+            compose.onRoot().performTouchInput { click(held!!.from.center) }
+            compose.mainClock.advanceTimeBy(1_000)
+            org.junit.Assert.assertNull("$t: closed", nav().peek)
+            org.junit.Assert.assertEquals("$t: nothing opened", open, nav().openKey)
+        }
+        done()
+    }
+
     /** Opening a lifted Gallery poster (1.0.8): the page slides in while the lift settles back under it. */
     @Test
     fun galleryLiftOpen() {
-        big(); WatchlistPrefs.set(ctx, ListSort.ADDED_NEW, ListView.GALLERY)
+        big(); WatchlistPrefs.set(ctx, ListSort.ADDED_NEW)
         shot("gallery_lift_open_start_dark") { RivediRoot(preview = true, startTab = Tab.WATCHLIST) }
         val d = ctx.resources.displayMetrics.density
         compose.onRoot().performTouchInput { longClick(androidx.compose.ui.geometry.Offset(80f * d, 350f * d)) }
         compose.mainClock.advanceTimeBy(1_000)
         val spec = nav().peek!!
+        val name = compose.onAllNodes(androidx.compose.ui.test.hasText(spec.title.name)).fetchSemanticsNodes().map { it.boundsInRoot }.first { it.width > 0f && !spec.from.contains(it.center) }
         strip("gallery_lift_open", pageTimes) {
-            compose.onRoot().performTouchInput { click(spec.from.center) }
+            compose.onRoot().performTouchInput { click(name.center) }
         }
         org.junit.Assert.assertNull("the lift is gone once the page is in", nav().peek)
         done()
     }
-
-    // ---------- 1.0.3: the Films | Shows switch apart from the search bar ----------
-
-    /** Films | Shows with its coral bar, and the tab bar without a mark (1.0.5), in Pure black and dark; Shows too. */
-    private fun switchBar(black: Boolean) {
-        big(); WatchlistPrefs.set(ctx, ListSort.ADDED_NEW, ListView.GALLERY)
-        val name = "watchlist_switch_${if (black) "black" else "dark"}"
-        try {
-            shot(name, black) { RivediRoot(preview = true, startTab = Tab.WATCHLIST) }
-            compose.onNode(androidx.compose.ui.test.hasText("Shows")).performTouchInput { click() }
-            compose.mainClock.advanceTimeBy(1_500)
-            capture("${name}_shows")
-        } finally {
-            WatchlistPrefs.segment = Kind.MOVIE; done()
-        }
-    }
-
-    @Test fun watchlistSwitchBlack() = switchBar(true)
-    @Test fun watchlistSwitchDark() = switchBar(false)
 
     /**
      * 1.0.3 (the owner): a long-press on a Gallery tile under the Add button. The tile slides out from behind the
@@ -1874,7 +2563,7 @@ class Screenshots {
      */
     @Test
     fun galleryLiftUnderFab() {
-        big(); WatchlistPrefs.set(ctx, ListSort.ADDED_NEW, ListView.GALLERY)
+        big(); WatchlistPrefs.set(ctx, ListSort.ADDED_NEW)
         shot("gallery_lift_fab_start_dark") { RivediRoot(preview = true, startTab = Tab.WATCHLIST) }
         val size = compose.onRoot().fetchSemanticsNode().size
         val w = size.width.toFloat(); val h = size.height.toFloat()

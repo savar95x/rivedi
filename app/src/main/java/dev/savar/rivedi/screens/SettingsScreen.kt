@@ -205,10 +205,11 @@ fun SettingsScreen(onBack: (() -> Unit)? = null) {
                     runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull() ?: ""
                 }
                 val u = Updater.state
+                val dev = remember { Updater.isDev(ctx) }
                 SettingRow(
                     Icons.Rounded.SystemUpdate,
-                    "Rivedi $version",
-                    when (u) {
+                    if (dev) "Rivedi Dev ${version.removeSuffix("-dev")}" else "Rivedi $version",
+                    if (dev) "Installed from your laptop" else when (u) {
                         is Updater.State.Available -> "Update available: ${u.release.version}"
                         is Updater.State.Ready -> "${u.release.version} ready · tap to install"
                         is Updater.State.Downloading -> "Downloading ${u.release.version}… ${(u.progress * 100).toInt()}%"

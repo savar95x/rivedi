@@ -197,9 +197,9 @@ object Store {
         else -> a.seasons.any { it in b.seasons }
     }
 
-    /** Finished watches this year, exact date or just the year. */
+    /** Films or shows finished this year, exact date or just the year. Each counts once, watched again or not, as on Rewind. */
     fun countThisYear(kind: Kind, year: Int = LocalDate.now().year): Int =
-        diary().count { titles[it.titleId]?.kind == kind && !it.watching && it.year == year }
+        diary().filter { titles[it.titleId]?.kind == kind && !it.watching && it.year == year }.distinctBy { it.titleId }.size
 
     // ---------- writes ----------
 

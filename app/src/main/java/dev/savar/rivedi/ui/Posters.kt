@@ -24,6 +24,7 @@ import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -51,6 +52,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
@@ -67,10 +70,16 @@ import java.util.concurrent.atomic.AtomicLong
  * keeps the download in memory only, so the disk holds nothing but the shrunk copies.
  */
 object Images {
-    // An eighth of the app's memory (0.81; 24 MB before), so a screen or two of grid posters stay decoded.
-    private val mem = object : LruCache<String, Bitmap>((Runtime.getRuntime().maxMemory() / 8).coerceIn(24L shl 20, 128L shl 20).toInt()) {
+    // Half the size of the app's own heap (1.1.0; an eighth before), 128 MB on most phones: about 130 grid posters stay
+    // decoded, so going back to a grid finds it as it was. An eighth held some 30, a screen and what's loaded ahead of it,
+    // and opening one film pushed the grid out. Bitmaps live outside the heap since Android 8, so this takes none of it;
+    // [trim] gives most back when the app is left.
+    private val mem = object : LruCache<String, Bitmap>((Runtime.getRuntime().maxMemory() / 2).coerceIn(64L shl 20, 160L shl 20).toInt()) {
         override fun sizeOf(key: String, value: Bitmap) = value.byteCount
     }
+    /** The app is out of sight: keep a screenful, so coming back is still instant. */
+    fun trim() = mem.trimToSize(32 shl 20)
+
     private val gate = Semaphore(4)
     private val failed = HashMap<String, Long>()
     private const val RETRY_MS = 10 * 60_000L
@@ -160,6 +169,26 @@ object Images {
         if (fromHires || HiresV1.none(url)) HiresV1.fetched(ctx, f.name)
         PosterDisk.added(ctx, f)
         return runCatching { decode(f, px) }.getOrNull()
+    }
+
+    /**
+     * The journal's posters not on this phone yet, stored quietly in the background, three at a time (1.1.0): after a
+     * restore or a reinstall, a fast scroll of the Gallery was a wall of empty tiles, each downloaded only once
+     * reached. On Wi-Fi only, never past the disk's target size, and stops when downloads keep failing. Nothing is
+     * decoded into memory or counted as failed: a poster you reach still loads the usual way.
+     */
+    suspend fun keepAll(ctx: Context, urls: List<String>) = withContext(Dispatchers.IO) {
+        if (offline || fake != null) return@withContext
+        PosterDisk.ready(ctx)
+        val todo = urls.filter { it.isNotBlank() }.distinct().filter { file(ctx, it).length() <= 0 }
+        var bad = 0
+        for (few in todo.chunked(3)) {
+            if (bad >= 2 || !PosterDisk.hasRoom() || !Net.unmetered(ctx)) break
+            val got = kotlinx.coroutines.coroutineScope {
+                few.map { url -> async { stored(ctx, file(ctx, url), url, STORED_PX)?.recycle() != null } }.awaitAll()
+            }
+            bad = if (got.any { it }) 0 else bad + 1
+        }
     }
 
     // Posters whose re-download is under way this run, so each starts once.
@@ -404,6 +433,9 @@ internal object PosterDisk {
         }
     }
 
+    /** Room for more without a trim soon after. */
+    fun hasRoom(): Boolean = total.get() < TARGET
+
     fun remove(f: File) {
         if (!f.exists()) return
         val n = f.length()
@@ -574,6 +606,46 @@ fun Poster(
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+/**
+ * Your best films building up to the first of [titles]: each a little larger and brighter than the one behind it, the
+ * first in front at the right. One picture, not a row of films to press: the card it sits on is what opens. [ground] is
+ * the colour behind it, drawn round each poster so the edges read; [shows] is how much of each the next leaves uncovered.
+ */
+@Composable
+fun PosterStack(titles: List<Title>, front: Dp, shows: Dp, ground: androidx.compose.ui.graphics.Color, corner: Dp = 10.dp) {
+    val back = titles.lastIndex
+    if (back < 0) return
+    Box(Modifier.size(front + shows * back, front * 1.5f)) {
+        for (k in back downTo 0) {
+            var w = front
+            repeat(k) { w *= 0.88f }
+            Box(Modifier.align(Alignment.BottomStart).offset(x = shows * (back - k))) {
+                Poster(titles[k], w, corner = corner, showName = false, edge = androidx.compose.foundation.BorderStroke(1.5.dp, ground))
+                if (k > 0) Box(Modifier.size(w, w * 1.5f).clip(RoundedCornerShape(corner)).background(ground.copy(alpha = 0.18f * k)))
+            }
+        }
+    }
+}
+
+/**
+ * Up to three films held like a hand of cards: each turned about one point under them, the first of [titles] on top at
+ * the right. Two lean apart evenly and one stands straight, so any number looks meant. Always the same size.
+ */
+@Composable
+fun PosterFan(titles: List<Title>, width: Dp, ground: androidx.compose.ui.graphics.Color, modifier: Modifier = Modifier) {
+    val hand = titles.take(3).reversed()
+    Box(modifier.size(width * 1.9f, width * 1.66f), contentAlignment = Alignment.Center) {
+        hand.forEachIndexed { k, t ->
+            val turn = (k - (hand.size - 1) / 2f) * 14f
+            Box(Modifier.graphicsLayer { rotationZ = turn; transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 1.25f) }) {
+                Poster(t, width, corner = 5.dp, showName = false, edge = androidx.compose.foundation.BorderStroke(1.dp, ground))
+                val behind = hand.lastIndex - k
+                if (behind > 0) Box(Modifier.size(width, width * 1.5f).clip(RoundedCornerShape(5.dp)).background(ground.copy(alpha = 0.16f * behind)))
             }
         }
     }

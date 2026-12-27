@@ -1,5 +1,50 @@
 # Changelog
 
+## [1.1.0] - 2026-12-27
+- Swipe left or right to move between Diary, Watchlist and Rewind. The icons at the bottom go along with your finger: the coral drains from one as it fills the next, and the names thicken and thin. Tap one and its icon answers with a small move of its own. Nothing lights up behind it.
+- Scrolling down slides the search bar up beside the buttons, then hides that row too, and leaves the bar at the bottom. Scrolling back up slowly keeps them away; a quick scroll up brings the search bar back, in one row with the buttons.
+- Pages slide in and out faster.
+- The look of 1.0.0 is back for the headers, chips and Rewind cards.
+- Watchlist: all posters, and films and shows each have their own list, since a film is one evening and a show is weeks. Choose Films or Shows in the search bar's menu, with the sort; it remembers. Shows you're watching come first, marked with the episode you're at.
+- The Tonight page is calmer and looks like the rest of the app: a plain page with a soft light behind the poster only, no colour sliding around as you scroll. Shuffle no longer spins past empty posters, and coming back from a title finds Tonight as you left it. Films or shows, length, and unseen or seen are in one menu, the same one as in the Watchlist.
+- Hold a show in the Gallery and its window says just its years and seasons, as short as a film's; the button for the next episode is no longer cut off.
+- Rewind goes back to any year: arrows beside the title step through your years and on to All time, and every page follows.
+- Your year is a page like the others now: its months, your ten best, what you watched again and where it began.
+- Rewind's pages work the same way. Tap a bar to jump to its films, and films sorted by score show their place, so one without an exact date fits in. Directors count everything you've seen, not just this year.
+- One bar to switch views on Lines and "When did you watch it?".
+- Tapping the open tab to go back to its top no longer floats the title over the page on the way.
+- Rewind is easier to read. Each box says one thing and shows the rest: your year, a film from this day, your four best posters building up to the first with how your scores fall, which day films are for, and your words, larger the more you say them. Every other answer is one short line beside its films, held like a hand of cards. Tap any of them for its page, with a new chart: your hottest takes against IMDb, what you talked about most, and what you've watched from your watchlist, with the three that have waited longest.
+- The Diary's count for the year matches Rewind's: a film or show counts once, however often you watched it.
+- Each tab's ⋮ menu has only what belongs there. Add past watches is in the Diary's.
+- Lines you kept have a proper home: on their film's page and on the diary entry you kept them with, in the serif. All of them are in the Diary's ⋮ menu. Keep one and you can share it as a card right away, or later from its own page. They no longer turn up on Rewind.
+- A film's or show's page has room: a larger poster with one line under its name, then your watches and lines, then ratings, genre, director and cast as you scroll. On a show you're watching, a line says how far you are, with the next episode one tap away.
+- Logging and editing have no boxes: the film, your voice, your scores and your words are simply on the page.
+- Lines are on a timeline by the day you kept them.
+- Pinned titles have a small pin in the Gallery too.
+- On Tonight, a swipe on the film's name goes to the next one, not through all of them.
+- Tonight is a small icon that speaks up once an evening: more of the show you're on, a film on a Friday or Saturday, something short when it's late. Not by day, and not once you've watched something.
+- The Log and Add button is a rounded square again, as Material You draws it.
+- Going back to a grid shows its posters at once instead of loading them again.
+- Reopening Rivedi starts every list at its top. It could open part way down, under a big title that was open again.
+- Pages open and close more smoothly right after an update: each update now brings along what Android needs to optimise the app as it installs. It starts with the update after this one, since the version you have now does the installing.
+- Posters are fetched ahead on Wi-Fi, so after a restore a fast scroll of the Gallery no longer runs into empty tiles.
+- Keep a line: the film's line no longer ends in a cut-off runtime.
+- Rewind: a coloured "28 min" no longer splits over two lines.
+- The Diary is one calm timeline about you: the day, the name, and under it small marks for a film or a show, its year, and how many voice notes you left. Your score sits in a small grey pill, its number coral from 8, and only each month's best is filled in, if you scored it 7 or more and it had something to beat.
+- Sorted by rating, the Diary is the same calm list with each film's place in front instead of its date. Your best five come first, a little larger. The scrollbar shows the score you're at.
+- Hold the Watchlist tab to switch between films and shows. Each comes back where you left it.
+- Dates, counts and scores in the Diary are in a monospace font, like a logbook.
+- Long-press is much lighter: just a few words on the page, with no card, buttons or outline. In the Diary the entry stays as it is, with Story, Edit and Delete right under it. Tap what you're holding again to close it.
+- Long names in the Diary get a second line, so you can tell one Harry Potter from the next.
+- The small text under names is larger and easier to read in every list.
+- The choice of views is gone: the Diary is a list, the Watchlist is posters.
+- Tapping a watch in the Diary opens that watch, on a new page that reads like a diary: the day, the film, then your own words, in the app's plain font, and your voice, each note playable on its own. How you watched, Memorable and your other watches are a few quiet lines at the end. If you never said anything about it, Talk or Write is right there.
+- Posters and rows now scroll all the way up behind the clock and fade out there, instead of stopping at a black strip.
+- Going back to a page finds it as you left it: what you had opened, picked or scrolled sideways.
+- Sorting the Watchlist by IMDb rating shows the rating on each poster.
+- Searching your films for a show, or the other way round, tells you it's in the other list.
+- Delete and Remove are no longer the colour of a great score. They're cream, since both can be undone; red is only for "Delete for good" and "Empty bin".
+
 ## [1.0.8] - 2026-12-24
 - One way to move. Every page now slides in from the right and Back slides it off, whether you tapped a poster, a row, a card, a button or a menu. Posters no longer zoom into some pages while others slide, and search, sharing, the date page and recording no longer fade in their own way.
 - Back follows your finger. Swipe back slowly and the page moves with you, with the one you came from showing under it; let go early and it settles back.

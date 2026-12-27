@@ -45,6 +45,13 @@ object Fonts {
         }
     }
 
+    private val between = HashMap<Int, FontFamily?>()
+
+    /** DM Sans at any weight between the named ones, for a word that thickens as you watch (1.1.0, the tab bar). */
+    fun at(ctx: Context, weight: Int): FontFamily? = between.getOrPut(weight) {
+        typeface(ctx, weight)?.let { FontFamily(androidx.compose.ui.text.font.Typeface(it)) }
+    }
+
     /** DM Sans as a platform Typeface at [weight], for drawing the story cards. Null only if the file won't load. */
     fun typeface(ctx: Context, weight: Int): Typeface? = synchronized(faces) {
         faces.getOrPut(weight) {
@@ -57,3 +64,14 @@ object Fonts {
         }
     }
 }
+
+/**
+ * The Diary's logged facts (1.1.0, the owner's pick): months, days, years, counts and scores, never a name or your words.
+ * Fragment Mono (SIL OFL 1.1, licence in `assets/fonts/FragmentMono-OFL.txt`), cut to Latin, its plain zero in place of
+ * the slashed one (every year has a zero). It comes only in regular, so the medium is that one with thicker strokes.
+ * Other scripts fall back to the system font.
+ */
+internal val MonoFont = FontFamily(
+    Font(R.font.mono_regular, FontWeight.Normal),
+    Font(R.font.mono_medium, FontWeight.Medium),
+)

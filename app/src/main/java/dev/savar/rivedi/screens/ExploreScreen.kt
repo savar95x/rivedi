@@ -1,5 +1,6 @@
 package dev.savar.rivedi
 
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.material.icons.rounded.Replay
 import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.Landscape
@@ -37,7 +38,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.animateScrollBy
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -56,18 +56,13 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PageSize
-import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ArrowDropDown
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Explore
 import androidx.compose.material.icons.rounded.Shuffle
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -85,7 +80,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -95,7 +89,12 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
+import androidx.compose.material.icons.rounded.Tv
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.gestures.stopScroll
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import kotlin.math.abs
@@ -156,8 +155,16 @@ object ExplorePrefs {
     /** Episode length, for shows (0.94.18). */
     var episode by mutableStateOf(EpisodeFit.ANY)
     fun reset() { query = ""; kind = openedKind; genres = emptySet(); time = TimeFit.ANY; episode = EpisodeFit.ANY; pool = Pool.UNSEEN }
-    /** Tonight opening: unseen, on the Watchlist's list (Films or Shows). */
-    fun opened(from: Kind = Kind.MOVIE) { pool = Pool.UNSEEN; kind = from; openedKind = from }
+    /**
+     * Tonight opening: unseen, on films or shows. [fit]: the length the Watchlist's question was about
+     * ([TonightAsk], "Something short tonight?"), undone the next time it opens without one.
+     */
+    fun opened(from: Kind = Kind.MOVIE, fit: TimeFit = TimeFit.ANY) {
+        pool = Pool.UNSEEN; kind = from; openedKind = from
+        if (fit != TimeFit.ANY || lent) time = fit
+        lent = fit != TimeFit.ANY
+    }
+    private var lent = false
 }
 
 /**
@@ -349,9 +356,14 @@ fun ExploreScreen() {
     val shown = remember(all, p.kind, p.genres, time, episode) { explore(all, p.genres, time, "", p.kind, episode = episode) }
 
     // A page of its own since 0.42, opened from the Watchlist's Tonight button (a mode of the tab in 0.38–0.41).
-    var stagePager by remember { mutableStateOf<androidx.compose.foundation.pager.PagerState?>(null) }
     val list = rememberKeptListState("tonight")
-    Page("Tonight", onBack = { nav.back() }, serif = true, backdrop = { TonightBackdrop(stagePager, shown, list) }) { pad ->
+    // Where the stage was, for when you come back from a title (1.1.0): kept here, by the title itself, so it holds even
+    // if the list has changed meanwhile. Different choices start at their first title.
+    val choice = "${p.kind} ${p.pool} ${p.time} ${p.episode} ${p.genres.sorted()}"
+    val spot = androidx.compose.runtime.saveable.rememberSaveable(saver = StageSpot.Saver) { StageSpot() }
+    Page("Tonight", onBack = { nav.back() }, serif = true, actions = {
+        if (lib.isNotEmpty()) { TonightOptions(); Spacer(Modifier.width(8.dp)) }
+    }) { pad ->
         LazyColumn(
             Modifier.fillMaxSize().padding(pad),
             state = list,
@@ -368,8 +380,7 @@ fun ExploreScreen() {
                 }
                 return@LazyColumn
             }
-            item("chips") { Choices() }
-            item("stage") { Stage(shown) { stagePager = it } }
+            item("stage") { Stage(shown, spot, choice) }
             if (moodList.isNotEmpty()) {
                 item("moods-head") {
                     Row(Modifier.fillMaxWidth().padding(start = CONTENT_INSET, top = 16.dp, bottom = 8.dp).height(32.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -398,89 +409,35 @@ fun ExploreScreen() {
 }
 
 /**
- * The quick chips (0.41): the time you have and films or shows, each a small menu; moods are the tiles below the
- * stage. Reset appears once anything narrows.
+ * What Tonight picks from, in the menu the Diary and the Watchlist have at the end of their search bar (1.1.0, the
+ * owner: "in watchlist we have the films and shows thing in one manner, and then in tonight we have it in separate
+ * manner"): Films or Shows on top, as there, then the time you have, then unseen or seen. The coral dot says it leaves
+ * something out.
  */
 @Composable
-private fun Choices() {
+private fun TonightOptions() {
     val p = ExplorePrefs
-    Row(
-        Modifier.bleed(16.dp).horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        MenuChip(p.pool.label, p.pool != Pool.UNSEEN, Pool.entries.map { o -> o.label to { p.pool = o } }, p.pool.ordinal)
-        if (p.kind != Kind.TV) {
-            MenuChip(
-                if (p.time == TimeFit.ANY) "Time" else p.time.label,
-                p.time != TimeFit.ANY,
-                TimeFit.entries.map { t -> t.label to { p.time = t } },
-                p.time.ordinal,
-            )
-        } else {
-            // Shows: the episode's length (0.94.18).
-            MenuChip(
-                if (p.episode == EpisodeFit.ANY) "Time" else p.episode.label,
-                p.episode != EpisodeFit.ANY,
-                EpisodeFit.entries.map { t -> t.label to { p.episode = t } },
-                p.episode.ordinal,
-            )
-        }
-        // Films | Shows (0.76): films each time Tonight opens; shows bring what you're watching first.
-        val kinds = listOf(Kind.MOVIE, Kind.TV)
-        MenuChip(
-            if (p.kind == Kind.TV) "Shows" else "Films",
-            p.kind == Kind.TV,
-            kinds.map { k -> (if (k == Kind.TV) "Shows" else "Films") to { p.kind = k } },
-            kinds.indexOf(p.kind),
+    val tv = p.kind == Kind.TV
+    val time = if (tv) p.episode.label.takeIf { p.episode != EpisodeFit.ANY } else p.time.label.takeIf { p.time != TimeFit.ANY }
+    val picked = listOfNotNull(p.pool.label.takeIf { p.pool != Pool.UNSEEN }, time)
+    OptionsButton((listOf("What to pick from", if (tv) "Shows" else "Films") + picked).joinToString(", "), marked = picked.isNotEmpty(), size = 22.dp) { close ->
+        OptionsPanel(
+            sorts = if (tv) EpisodeFit.entries.map { it.label } else TimeFit.entries.map { it.label },
+            sort = if (tv) p.episode.ordinal else p.time.ordinal,
+            onSort = { if (tv) p.episode = EpisodeFit.entries[it] else p.time = TimeFit.entries[it]; close() },
+            views = Pool.entries.map { it.label }, view = p.pool.ordinal, onView = { p.pool = Pool.entries[it]; close() },
+            kinds = listOf("Films", "Shows"), kind = if (tv) 1 else 0, onKind = { p.kind = if (it == 1) Kind.TV else Kind.MOVIE; close() },
         )
-        val narrowing = p.kind != p.openedKind || p.genres.isNotEmpty() || p.time != TimeFit.ANY || p.episode != EpisodeFit.ANY || p.query.isNotBlank() || p.pool != Pool.UNSEEN
-        AnimatedVisibility(narrowing, enter = fadeIn() + scaleIn(), exit = fadeOut() + scaleOut()) {
-            TextButton(onClick = { p.reset() }) { Text("Reset") }
-        }
     }
 }
 
 @Composable
-private fun MenuChip(label: String, selected: Boolean, options: List<Pair<String, () -> Unit>>, current: Int) {
-    var open by remember { mutableStateOf(false) }
-    Box {
-        FilterChip(
-            selected = selected,
-            onClick = { open = true },
-            label = { Text(label) },
-            trailingIcon = { Icon(Icons.Rounded.ArrowDropDown, null, Modifier.size(18.dp)) },
-            shape = androidx.compose.foundation.shape.CircleShape,
-            colors = chipColors(),
-            // 0.95.18 (the owner found the borders "a bit weird"): the default outline is an opaque grey that reads
-            // as a dull line on the poster's light; a see-through cream hairline instead, as on the Watchlist's
-            // Tonight button, so it takes the backdrop's colour.
-            border = androidx.compose.material3.FilterChipDefaults.filterChipBorder(
-                enabled = true,
-                selected = selected,
-                borderColor = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.16f),
-                selectedBorderColor = androidx.compose.ui.graphics.Color.Transparent,
-                borderWidth = 1.dp,
-            ),
-        )
-        DropdownMenu(open, onDismissRequest = { open = false }) {
-            options.forEachIndexed { i, (text, pick) -> MenuChoice(text, i == current) { pick(); open = false } }
-        }
-    }
-}
-
-/**
- * The stage: one poster in the spotlight, the others turning away to either side as on a revolver's cylinder,
- * endlessly round (the last wraps to the first). Each step ticks. Tap the one in the spotlight to open it, a side
- * one to bring it round; Shuffle spins the cylinder and lands somewhere.
- */
-@Composable
-private fun Stage(shown: List<Found>, onPager: (androidx.compose.foundation.pager.PagerState?) -> Unit) {
+private fun Stage(shown: List<Found>, spot: StageSpot, choice: String) {
     val nav = LocalNav.current
     if (shown.isEmpty()) {
-        LaunchedEffect(Unit) { onPager(null) }
-        Box(Modifier.fillMaxWidth().height(160.dp), contentAlignment = Alignment.Center) {
+        Column(Modifier.fillMaxWidth().padding(vertical = 56.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Text("Nothing fits", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            TextButton(onClick = { ExplorePrefs.reset() }, modifier = Modifier.padding(top = 4.dp)) { Text("Reset") }
         }
         return
     }
@@ -489,9 +446,28 @@ private fun Stage(shown: List<Found>, onPager: (androidx.compose.foundation.page
     key(shown.map { it.title.id }) {
         // Two titles don't loop (0.31): on a cylinder the same other poster would sit on both sides.
         val looped = n > 2
-        val start = if (looped) (Int.MAX_VALUE / 2).let { it - it % n } else 0
-        val pager = rememberPagerState(initialPage = start) { if (looped) Int.MAX_VALUE else n }
+        val at = remember { spot.find(choice, shown.map { it.title.id }) }
+        val start = if (looped) (Int.MAX_VALUE / 2).let { it - it % n } + at else at
+        // Not rememberPagerState: that restores its own page on the way back, which means nothing to a fresh [Reel].
+        val pager = remember { androidx.compose.foundation.pager.PagerState(currentPage = start) { if (looped) Int.MAX_VALUE else n } }
         val scope = rememberCoroutineScope()
+        val reel = remember { Reel(n) }
+        // Where the next Shuffle lands, dealt ahead so the posters it runs past are loaded before it's pressed.
+        var landing by remember { mutableStateOf(Random.nextInt(n)) }
+        LaunchedEffect(pager) {
+            snapshotFlow { reel.index(pager.currentPage) }.collect { spot.keep(choice, shown[it].title.id, it) }
+        }
+        val ctx = androidx.compose.ui.platform.LocalContext.current
+        // Half size is plenty at speed and a quarter of the memory; each poster sharpens as it comes to rest.
+        val passing = with(androidx.compose.ui.platform.LocalDensity.current) { STAGE_POSTER.roundToPx() / 2 }
+        if (!androidx.compose.ui.platform.LocalInspectionMode.current) LaunchedEffect(landing) {
+            snapshotFlow { pager.settledPage }.collectLatest { page ->
+                reel.ahead(page, landing).forEach { i ->
+                    val url = shown[i].title.poster
+                    if (url.isNotBlank() && Images.anySize(url) == null) Images.load(ctx, url, passing)
+                }
+            }
+        }
         val view = androidx.compose.ui.platform.LocalView.current
         val tick = remember(view) { Tick(view) }
         // The faintest tick the phone has, at most one every 90 ms (0.32: even SegmentFrequentTick was too strong for
@@ -506,34 +482,33 @@ private fun Stage(shown: List<Found>, onPager: (androidx.compose.foundation.page
                 }
             }
         }
-        // Sliding sideways on the title runs through the titles, one per 6 dp (0.33: the owner wanted it far more sensitive; 18 dp felt slow): the fast way through a long set
-        // (0.32: no visible scrubber; the owner wanted the dots gone). Only sideways drags count, so the page
-        // still scrolls up and down from here. While sliding, the facts line becomes "12 / 45".
-        var sliding by remember { mutableStateOf(false) }
+        // A swipe on the name turns the stage by one title, under the finger, as a swipe on the poster does (1.1.0, the
+        // owner: 0.31–1.0.8 ran through a title every 6 dp, "it just goes through all of the movies"). Only sideways
+        // drags count, so the page still scrolls up and down from here.
         val slide = Modifier.pointerInput(n, looped) {
-            var acc = 0f
-            var at = 0
-            val step = 6.dp.toPx()
-            fun go(d: Int) {
-                at = if (looped) at + d else (at + d).coerceIn(0, n - 1)
-                val to = at
-                scope.launch { pager.scrollToPage(to) }
+            var from = 0
+            var drag = 0f
+            fun settle() {
+                val to = nameTurn(from, drag, 24.dp.toPx(), if (looped) Int.MAX_VALUE else n)
+                scope.launch { pager.animateScrollToPage(to) }
             }
             detectHorizontalDragGestures(
-                onDragStart = { acc = 0f; at = pager.currentPage; sliding = true },
-                onDragEnd = { sliding = false },
-                onDragCancel = { sliding = false },
+                onDragStart = { from = pager.currentPage; drag = 0f; scope.launch { pager.stopScroll() } },
+                onDragEnd = { settle() },
+                onDragCancel = { drag = 0f; settle() },
             ) { change, dx ->
                 change.consume()
-                acc += dx
-                // Drag left for the next title, as the posters move.
-                while (acc <= -step) { acc += step; go(1) }
-                while (acc >= step) { acc -= step; go(-1) }
+                // The stage follows, but never past the next title, however far the finger goes.
+                val page = (pager.layoutInfo.pageSize + pager.layoutInfo.pageSpacing).toFloat()
+                val was = drag.coerceIn(-page, page)
+                drag += dx
+                pager.dispatchRawDelta(was - drag.coerceIn(-page, page))
             }
         }
-        // The glow behind the page follows this cylinder (0.50): hand it up.
-        LaunchedEffect(pager) { onPager(pager) }
-        Column(Modifier.fillMaxWidth().padding(top = 28.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        // A soft light behind the poster, in its own colours, blending into the next one's as you swipe (1.1.0). It's part
+        // of the stage, so it scrolls with it and the rest of the page stays plain.
+        val glows = remember(shown) { shown.map { f -> Glow.now(f.title).map { Glow.tone(it) } } }
+        Column(Modifier.fillMaxWidth().drawBehind { stageGlow(pager, glows, reel) }.padding(top = 28.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             BoxWithConstraints(Modifier.bleed(16.dp)) {
                 // 0.95.16, the owner's pick ("poster as light"): the spotlight is no wider than [STAGE_POSTER], so a
                 // ~260 px Wikipedia poster is drawn at about 1.6x instead of 2.5x and stays sharp; the size lives in
@@ -551,7 +526,7 @@ private fun Stage(shown: List<Found>, onPager: (androidx.compose.foundation.page
                     ),
                     modifier = Modifier.fillMaxWidth(),
                 ) { page ->
-                    val f = shown[page % n]
+                    val f = shown[reel.index(page)]
                     Box(
                         Modifier.graphicsLayer {
                             val o = ((pager.currentPage - page) + pager.currentPageOffsetFraction).coerceIn(-2f, 2f)
@@ -572,6 +547,7 @@ private fun Stage(shown: List<Found>, onPager: (androidx.compose.foundation.page
                     ) {
                         Poster(
                             f.title, w, corner = STAGE_CORNER,
+                            edge = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.06f)),
                             modifier = Modifier.clip(RoundedCornerShape(STAGE_CORNER)).clickable {
                                 if (page != pager.currentPage) scope.launch { pager.animateScrollToPage(page) }
                                 else if (f.watchId != null) nav.open(Route.Progress(f.watchId))
@@ -583,58 +559,43 @@ private fun Stage(shown: List<Found>, onPager: (androidx.compose.foundation.page
                     }
                 }
             }
-            val now = shown[pager.currentPage % n]
+            val now = shown[reel.index(pager.currentPage)]
             // A crossfade, not AnimatedContent: no size animation, so nothing below jumps or overlaps mid-scrub.
             androidx.compose.animation.Crossfade(now, Modifier.then(if (n > 1) slide else Modifier), animationSpec = tween(180), label = "spotlight") { f ->
-                Column(Modifier.fillMaxWidth().padding(top = 24.dp, bottom = 4.dp, start = 24.dp, end = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    // The film's name in the serif, as on its title page (DESIGN.md: serif means "this is the film").
+                // The title page's own order and type (1.1.0): genres in small spaced capitals, the name in the serif, then
+                // the facts with a dot between. Every row keeps its height, so nothing below moves as the stage turns.
+                Column(Modifier.fillMaxWidth().padding(top = 26.dp, start = 24.dp, end = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        Genres.of(f.title).take(2).joinToString(" · ").uppercase(),
+                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.5.sp, letterSpacing = 0.2.em, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                     Text(
                         f.title.name,
                         style = MaterialTheme.typography.headlineLarge.copy(fontFamily = QuoteFont, fontSize = 34.sp, lineHeight = 40.sp),
                         textAlign = TextAlign.Center,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(top = 8.dp, bottom = 8.dp),
                     )
-                    Text(
-                        if (sliding) "${pager.currentPage % n + 1} / $n" else if (f.next != null) "Up next · " + f.next.short else listOfNotNull(
-                            Fmt.years(f.title, short = true),
-                            Fmt.length(f.title),
-                        ).joinToString(" · "),
-                        style = MaterialTheme.typography.bodyMedium,
-                        // Cream at 80 %, not the page's muted grey (1.0.7): it sits on the poster's light, where grey sank.
-                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f),
-                        textAlign = TextAlign.Center,
-                        maxLines = 1,
-                        modifier = Modifier.padding(top = 4.dp),
-                    )
-                    // Its genres as quiet pills (0.95.16): the row keeps its height when a title has none, so nothing
-                    // below moves as the stage turns.
-                    Row(
-                        Modifier.padding(top = 10.dp).height(24.dp),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Genres.of(f.title).take(2).forEach { g ->
-                            Box(
-                                Modifier.clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(horizontal = 10.dp, vertical = 3.dp),
-                            ) {
-                                Text(g, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
-                            }
-                        }
+                    Box(Modifier.height(20.dp), contentAlignment = Alignment.Center) {
+                        DateLine(if (f.next != null) listOf("Up next", f.next.short) else listOfNotNull(Fmt.years(f.title, short = true), Fmt.length(f.title)).filter { it.isNotBlank() })
                     }
-                    if (f.seen && !sliding) {
+                    // The score is the pill on the poster; here, only when you last saw it.
+                    if (f.seen) {
                         Text(
-                            listOfNotNull("Seen", f.score?.let(Scores::text), f.last?.takeIf { it.precision != Precision.UNKNOWN }?.let { "last watched " + lastWatched(it) }).joinToString(" · "),
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f), // scores aren't coral (0.84)
-                            textAlign = TextAlign.Center,
+                            f.last?.takeIf { it.precision != Precision.UNKNOWN }?.let { "Last watched " + lastWatched(it) } ?: "Seen",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
-                            modifier = Modifier.padding(top = 4.dp),
+                            modifier = Modifier.padding(top = 8.dp),
                         )
                     }
                 }
             }
-            Row(Modifier.fillMaxWidth().padding(top = 18.dp), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally)) {
+            Row(Modifier.fillMaxWidth().padding(top = 24.dp), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally)) {
                 // A seen title's main action is a rewatch (0.47).
                 if (now.seen) {
                     androidx.compose.material3.Button(onClick = { nav.open(Route.Log(now.title.id)) }) {
@@ -645,16 +606,19 @@ private fun Stage(shown: List<Found>, onPager: (androidx.compose.foundation.page
                 }
                 FilledTonalButton(
                     onClick = {
-                        // A real spin: at least once round (a few chambers for a big set), landing anywhere.
-                        val steps = minOf(n, 12) + Random.nextInt(n)
+                        // A real spin, always about as long (1.1.0: it used to run through the whole list, too fast
+                        // to see), landing on any other title ([Reel]).
                         // Scrolled by distance, not animateScrollToPage: that jumps most of a long way and only animates
                         // the end, which looks like a cut, not a spin. Then settle exactly on a poster. Two titles
                         // don't loop: just turn to the other one.
                         if (!looped) scope.launch { pager.animateScrollToPage(1 - pager.currentPage) } else scope.launch {
-                            val target = pager.currentPage + steps
+                            val from = pager.currentPage
+                            val target = reel.turn(from, landing)
+                            val steps = target - from
+                            landing = Random.nextInt(n)
                             val step = pager.layoutInfo.pageSize + pager.layoutInfo.pageSpacing
                             val left = steps * step - pager.currentPageOffsetFraction * step
-                            pager.animateScrollBy(left, tween(1100 + minOf(steps, 30) * 30, easing = FastOutSlowInEasing))
+                            pager.animateScrollBy(left, tween(1500, easing = FastOutSlowInEasing))
                             pager.animateScrollToPage(target)
                         }
                     },
@@ -669,86 +633,96 @@ private fun Stage(shown: List<Found>, onPager: (androidx.compose.foundation.page
     }
 }
 
-/** The spotlight poster's width (0.95.16): about 1.6x a ~260 px Wikipedia file, the most it takes and stays sharp. */
-private val STAGE_POSTER = 140.dp
-private val STAGE_CORNER = 16.dp
+/** Which title was in the spotlight, and under which choices (1.1.0). */
+internal class StageSpot(private var choice: String = "", private var id: String = "", private var index: Int = 0) {
+    fun keep(choice: String, id: String, index: Int) { this.choice = choice; this.id = id; this.index = index }
 
-/** The backdrop's blur (0.95.16): heavy enough that no poster's resolution can show through. */
-private val BACKDROP_BLUR = 28.dp
+    /** Where to start among [ids]: the same title, else the one that took its place (you just logged it), else the first. */
+    fun find(choice: String, ids: List<String>): Int = when {
+        choice != this.choice -> 0
+        id in ids -> ids.indexOf(id)
+        else -> index.coerceIn(0, ids.lastIndex)
+    }
 
-/** How much of the page's height the backdrop covers before it has faded into the page. */
-private const val BACKDROP_BAND = 0.72f
-
-/** The page colour laid over the backdrop, so cream text on it stays easy to read. */
-private const val BACKDROP_VEIL = 0.3f
-
-/**
- * Tonight's backdrop. 0.50–0.95.15: the glow of the poster in the spotlight. **0.95.16, the owner's pick ("poster as
- * light"):** the spotlight's poster itself, blurred into a soft wash across the top of the page and fading into it,
- * blending into the next poster's as you swipe; the glow stays underneath while a blur is being made and for titles
- * without a poster. Blurs are pre-blurred and cached (`rememberBlurred`), never a live blur. Only the page changes
- * recompose this (to fetch the neighbours' blurs); the swipe itself is read while drawing.
- */
-@Composable
-private fun TonightBackdrop(pager: androidx.compose.foundation.pager.PagerState?, shown: List<Found>, list: androidx.compose.foundation.lazy.LazyListState) {
-    // It scrolls with the page too (0.59): drawn from where the list's top is now, gone within about a screen.
-    val extent = remember(list) { Extent() }
-    val glows = remember(shown) { shown.map { f -> Glow.now(f.title).map { Glow.tone(it) } } }
-    val alpha = GLOW_DARK
-    val page = MaterialTheme.colorScheme.surface
-    val vivid = remember { androidx.compose.ui.graphics.ColorFilter.colorMatrix(androidx.compose.ui.graphics.ColorMatrix().apply { setToSaturation(1.3f) }) }
-    BoxWithConstraints(Modifier.fillMaxSize()) {
-        val density = androidx.compose.ui.platform.LocalDensity.current
-        val px = with(density) { maxWidth.roundToPx() }
-        val r = with(density) { BACKDROP_BLUR.roundToPx() }
-        val n = shown.size
-        val here = pager?.currentPage ?: 0
-        // The blurs of the spotlight and its two neighbours, kept by page so a step reuses what's already made.
-        val near = if (pager == null || n == 0) emptyMap() else (here - 1..here + 1).associateWith { pg ->
-            key(pg) { rememberBlurred(shown[Math.floorMod(pg, n)].title.poster, px, r) }
-        }
-        Box(
-            Modifier.fillMaxSize().drawBehind {
-                val p = pager ?: return@drawBehind
-                if (n == 0) return@drawBehind
-                // Page and fraction kept apart (0.51): the looping pager sits near Int.MAX_VALUE / 2, where a Float
-                // can't hold "page + fraction" (it rounds to multiples of 128), which pinned the glow to one title.
-                val (i, f) = glowSpot(p.currentPage, p.currentPageOffsetFraction)
-                val info = list.layoutInfo
-                extent.note(info)
-                val first = info.visibleItemsInfo.firstOrNull()
-                val scrolled = if (first == null) 0f else extent.before(first.index) - first.offset
-                val h = size.height * BACKDROP_BAND
-                if (scrolled >= h) return@drawBehind
-                translate(top = -scrolled) {
-                    if (glows.isNotEmpty()) {
-                        val (main, second) = mixGlow(glows[Math.floorMod(i, glows.size)], glows[Math.floorMod(i + 1, glows.size)], f)
-                        glowBand(main, second, alpha, size.height * 0.9f)
-                    }
-                    val dst = androidx.compose.ui.unit.IntSize(size.width.toInt(), h.toInt())
-                    fun layer(img: androidx.compose.ui.graphics.ImageBitmap?, a: Float) {
-                        if (img == null || a <= 0f) return
-                        drawImage(img, dstSize = dst, alpha = a, colorFilter = vivid)
-                    }
-                    layer(near[i], 1f - f)
-                    // Over the first at its own share, so the two cross-fade; alone when the first isn't made yet.
-                    layer(near[i + 1], f)
-                    if (near[i] != null || near[i + 1] != null) {
-                        drawRect(
-                            Brush.verticalGradient(
-                                0f to page.copy(alpha = BACKDROP_VEIL),
-                                0.5f to page.copy(alpha = BACKDROP_VEIL),
-                                1f to page,
-                                endY = h,
-                            ),
-                            size = androidx.compose.ui.geometry.Size(size.width, h),
-                        )
-                    }
-                }
-            },
-        )
+    companion object {
+        val Saver = androidx.compose.runtime.saveable.listSaver<StageSpot, Any>({ listOf(it.choice, it.id, it.index) }, { StageSpot(it[0] as String, it[1] as String, it[2] as Int) })
     }
 }
+
+/**
+ * Which title each page of the stage shows (1.1.0): your list round and round, except that a Shuffle joins on another
+ * stretch of it just out of sight, so a spin of [SPIN] posters can land on any title. Until then it ran through
+ * everything on the way, up to 150 posters in two seconds, each gone before its picture had loaded.
+ */
+internal class Reel(private val n: Int) {
+    private var seam by androidx.compose.runtime.mutableIntStateOf(Int.MAX_VALUE)
+    private var before by androidx.compose.runtime.mutableIntStateOf(0)
+    private var after by androidx.compose.runtime.mutableIntStateOf(0)
+
+    private fun shift(page: Int) = if (page >= seam) after else before
+    fun index(page: Int): Int = (Math.floorMod(page, n) + shift(page)) % n
+
+    /** Where a spin to [to] ends: never on the title it starts from. */
+    private fun end(page: Int, to: Int) = if (to == index(page)) (to + 1) % n else to
+
+    /** Joins on the stretch that ends at title [to], and gives the page to stop on. */
+    fun turn(page: Int, to: Int): Int {
+        val end = end(page, to)
+        val target = page + SPIN
+        val here = shift(page)
+        after = Math.floorMod(end - Math.floorMod(target, n), n)
+        before = here
+        seam = page + JOIN
+        return target
+    }
+
+    /** The titles a flick or the next Shuffle will run past, nearest first. */
+    fun ahead(page: Int, to: Int): List<Int> {
+        val near = (0..12).flatMap { listOf(index(page + it), index(page - it)) }
+        val end = end(page, to)
+        val spin = (JOIN - SPIN..2).map { Math.floorMod(end + it, n) }
+        return (near.take(6) + spin + near).distinct()
+    }
+
+    companion object {
+        const val SPIN = 16
+        /** Pages from the spotlight that are out of sight: two show on each side. */
+        const val JOIN = 3
+    }
+}
+
+/** The spotlight poster's width (0.95.16): about 1.6x a ~260 px Wikipedia file, the most it takes and stays sharp. */
+private val STAGE_POSTER = 140.dp
+private val STAGE_CORNER = 14.dp
+
+/**
+ * The light behind the spotlight (1.1.0): a round glow in the poster's colours, gone well before the page's edges. Until
+ * then the whole page was coloured (the glow, then from 0.95.16 the blurred poster) on a layer of its own, which slid
+ * apart from the page while the big title folded.
+ */
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.stageGlow(pager: androidx.compose.foundation.pager.PagerState, glows: List<List<Color>>, reel: Reel) {
+    if (glows.isEmpty()) return
+    // Page and fraction kept apart (0.51): the looping pager sits near Int.MAX_VALUE / 2, where a Float can't hold
+    // "page + fraction" (it rounds to multiples of 128), which pinned the glow to one title.
+    val (i, f) = glowSpot(pager.currentPage, pager.currentPageOffsetFraction)
+    val (main, second) = mixGlow(glows[reel.index(i)], glows[reel.index(i + 1)], f)
+    val c = androidx.compose.ui.geometry.Offset(size.width / 2, 28.dp.toPx() + STAGE_POSTER.toPx() * 0.8f)
+    val r = STAGE_LIGHT.toPx()
+    fun light(color: Color, a: Float, at: androidx.compose.ui.geometry.Offset, radius: Float) =
+        drawCircle(Brush.radialGradient(0f to color.copy(alpha = a), 0.55f to color.copy(alpha = a * 0.4f), 1f to Color.Transparent, center = at, radius = radius), radius, at)
+    // Flattened to end where the stage does: the list cuts it off there, and that showed as a line under the title.
+    withTransform({ scale(1f, c.y / r, c) }) {
+        light(main, GLOW_DARK * 1.3f, c, r)
+        light(second, GLOW_DARK * 0.5f, c + androidx.compose.ui.geometry.Offset(r * 0.3f, r * 0.15f), r * 0.75f)
+    }
+}
+
+/** How far the light reaches from the poster's middle. */
+private val STAGE_LIGHT = 190.dp
+
+/** Where the stage goes when a swipe of [drag] px on the name, begun on [from], ends: one title on or back, never more. */
+internal fun nameTurn(from: Int, drag: Float, enough: Float, count: Int): Int =
+    (if (drag <= -enough) from + 1 else if (drag >= enough) from - 1 else from).coerceIn(0, count - 1)
 
 /** The page the glow comes from and how far toward the next: a negative offset is part-way from the one before. */
 internal fun glowSpot(page: Int, offset: Float): Pair<Int, Float> = if (offset < 0f) (page - 1) to (1f + offset) else page to offset
@@ -761,9 +735,9 @@ private fun MoodTile(m: Mood, selected: Boolean, dimmed: Boolean, modifier: Modi
     val scheme = MaterialTheme.colorScheme
     val grow by animateFloatAsState(if (selected) 1f else if (dimmed) 0.94f else 0.97f, spring(dampingRatio = 0.55f, stiffness = 500f), label = "mood")
     val fade by animateFloatAsState(if (dimmed) 0.55f else 1f, label = "dim")
-    val ring by animateDpAsState(if (selected) 3.dp else 0.dp, label = "ring")
+    val ring by animateDpAsState(if (selected) 2.dp else 0.dp, label = "ring")
     val ringColor by animateColorAsState(if (selected) scheme.primary else Color.Transparent, label = "ringColor")
-    val shape = RoundedCornerShape(22.dp)
+    val shape = RoundedCornerShape(STAGE_CORNER)
     Box(
         modifier
             .width(112.dp)
