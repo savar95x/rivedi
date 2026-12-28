@@ -9,7 +9,7 @@ import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.unit.dp
 
 /**
- * The tab bar's own icons (1.0.8): a book, a bookmark and rewind, drawn as one 1.5-unit line with round ends on a
+ * The tab bar's own icons (1.0.8): a book and a bookmark, drawn as one 1.5-unit line with round ends on a
  * 24-unit grid, about three quarters the weight of Material's (the owner found those too heavy). Each has a filled
  * twin with the same outline for the open tab, so choosing one lights it up without its shape changing.
  */
@@ -21,8 +21,6 @@ internal object TabIcons {
     private const val PAGE_RIGHT = "M12 7.1C13.7 5.8 16.1 5.1 19.4 5.05C19.9 5.05 20.25 5.4 20.25 5.9V17.3C20.25 17.8 19.9 18.15 19.4 18.15C16.1 18.2 13.7 18.8 12 20"
     private const val SPINE = "M12 7.1V20"
     private const val BOOKMARK = "M8.3 4H15.7C16.95 4 17.75 4.8 17.75 6.05V19.3C17.75 19.95 17.05 20.3 16.55 19.9L12 16.45L7.45 19.9C6.95 20.3 6.25 19.95 6.25 19.3V6.05C6.25 4.8 7.05 4 8.3 4Z"
-    private const val BACK_ONE = "M11.4 7.6V16.4C11.4 17.05 10.7 17.4 10.2 17L3.95 12.6C3.5 12.3 3.5 11.7 3.95 11.4L10.2 7C10.7 6.6 11.4 6.95 11.4 7.6Z"
-    private const val BACK_TWO = "M20.4 7.6V16.4C20.4 17.05 19.7 17.4 19.2 17L12.95 12.6C12.5 12.3 12.5 11.7 12.95 11.4L19.2 7C19.7 6.6 20.4 6.95 20.4 7.6Z"
 
     val Diary = icon("Diary", lines = listOf(PAGE_LEFT, PAGE_RIGHT, SPINE))
     // Filled page by page, the spine left clear between them so it still reads as a book.
@@ -35,11 +33,6 @@ internal object TabIcons {
     )
     val Watchlist = icon("Watchlist", lines = listOf(BOOKMARK))
     val WatchlistOpen = icon("WatchlistOpen", fills = listOf(BOOKMARK))
-    val Rewind = icon("Rewind", lines = listOf(BACK_ONE, BACK_TWO))
-    val RewindOpen = icon("RewindOpen", fills = listOf(BACK_ONE, BACK_TWO))
-
-    /** Rewind's two arrows, left then right, each with its filled twin: the bar moves them one after the other. */
-    val RewindArrows = listOf(BACK_ONE, BACK_TWO).map { icon("RewindArrow", lines = listOf(it)) to icon("RewindArrowOpen", fills = listOf(it)) }
 
     /** Drawn in black: the bar tints them. A filled shape keeps the line around it, so both twins are the same size. */
     private fun icon(name: String, lines: List<String> = emptyList(), fills: List<String> = emptyList()): ImageVector =

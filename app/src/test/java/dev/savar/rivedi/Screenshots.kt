@@ -176,7 +176,7 @@ class Screenshots {
         Fixtures.seed(); shot("tab_rest_dark") { RivediRoot(preview = true) }
         fun frames(n: Int) = repeat(n) { androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications(); compose.mainClock.advanceTimeByFrame() }
         fun bar(name: String): Bitmap { capture(name); val b = android.graphics.BitmapFactory.decodeFile(File(out, "$name.png").path); return Bitmap.createBitmap(b, 0, b.height - 190, b.width, 190) }
-        for (t in listOf("Watchlist", "Rewind", "Diary")) {
+        for (t in listOf("Watchlist", "Diary")) {
             val tab = compose.onNode(androidx.compose.ui.test.hasText(t) and androidx.compose.ui.test.isSelectable())
             tab.performTouchInput { down(androidx.compose.ui.geometry.Offset(4f, 4f)); up() }
             frames(90)
@@ -204,7 +204,7 @@ class Screenshots {
         }
         val names = Tab.entries.map { it.label }
         val seen = names.associateWith { mutableListOf(letters(it)) }
-        for (t in listOf("Watchlist", "Rewind", "Diary")) {
+        for (t in listOf("Watchlist", "Diary")) {
             compose.onNode(androidx.compose.ui.test.hasText(t) and androidx.compose.ui.test.isSelectable()).performTouchInput { down(center); up() }
             repeat(40) {
                 androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications(); compose.mainClock.advanceTimeByFrame()
@@ -793,7 +793,7 @@ class Screenshots {
     @Config(sdk = [35], qualifiers = "w411dp-h2000dp-xxhdpi")
     fun bigRewind() {
         rewindSeed()
-        shot("big_rewind_dark") { RivediRoot(preview = true, startTab = Tab.REWIND) }
+        shot("big_rewind_dark") { RivediRoot(preview = true, startRoute = Route.RewindPage) }
         done()
     }
 
@@ -802,7 +802,7 @@ class Screenshots {
     @Config(sdk = [35], qualifiers = "w411dp-h4400dp-xxhdpi")
     fun bigRewindWhole() {
         rewindSeed()
-        shot("big_rewind_whole_dark") { RivediRoot(preview = true, startTab = Tab.REWIND) }
+        shot("big_rewind_whole_dark") { RivediRoot(preview = true, startRoute = Route.RewindPage) }
         done()
     }
 
@@ -812,7 +812,7 @@ class Screenshots {
     fun rewindLargeText() {
         org.robolectric.RuntimeEnvironment.setFontScale(1.3f)
         rewindSeed()
-        shot("rewind_large_text_dark") { RivediRoot(preview = true, startTab = Tab.REWIND) }
+        shot("rewind_large_text_dark") { RivediRoot(preview = true, startRoute = Route.RewindPage) }
         org.robolectric.RuntimeEnvironment.setFontScale(1f); done()
     }
 
@@ -846,7 +846,7 @@ class Screenshots {
     @Config(sdk = [35], qualifiers = "w411dp-h4400dp-xxhdpi")
     fun bigRewindAllTime() {
         rewindSeed(); InsightPrefs.span = Span.ALL
-        shot("big_rewind_alltime_dark") { RivediRoot(preview = true, startTab = Tab.REWIND) }
+        shot("big_rewind_alltime_dark") { RivediRoot(preview = true, startRoute = Route.RewindPage) }
         InsightPrefs.span = Span.YEAR; done()
     }
 
@@ -893,7 +893,7 @@ class Screenshots {
         val tab = androidx.compose.runtime.mutableStateOf(Tab.DIARY)
         compose.setContent { RivediTheme { androidx.compose.runtime.key(tab.value) { RivediRoot(preview = true, startTab = tab.value) } } }
         val all = listOf("Select", "Lines you kept", "Add past watches", "Settings")
-        val want = mapOf(Tab.DIARY to all, Tab.WATCHLIST to listOf("Select", "Settings"), Tab.REWIND to listOf("Settings"))
+        val want = mapOf(Tab.DIARY to all, Tab.WATCHLIST to listOf("Select", "Settings"))
         want.forEach { (t, items) ->
             compose.runOnUiThread { tab.value = t }
             androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications(); settle()
@@ -903,6 +903,34 @@ class Screenshots {
             more[k].performTouchInput { click() }; settle()
             fun has(s: String) = compose.onAllNodes(androidx.compose.ui.test.hasText(s) and androidx.compose.ui.test.hasClickAction() and androidx.compose.ui.test.hasAnyAncestor(androidx.compose.ui.test.isPopup())).fetchSemanticsNodes().isNotEmpty()
             org.junit.Assert.assertEquals("$t", items, all.filter(::has))
+        }
+        done()
+    }
+
+    /** The ⋮ and its menu are the same size in the same place on every screen, whatever is in the menu. */
+    @Test fun moreMenusMatch() {
+        rewindSeed(); compose.mainClock.autoAdvance = false
+        val w = Store.diary().first { Store.titles[it.titleId] != null }
+        val at = androidx.compose.runtime.mutableStateOf<Pair<Tab, Route?>>(Tab.DIARY to null)
+        compose.setContent { RivediTheme { androidx.compose.runtime.key(at.value) { RivediRoot(preview = true, startTab = at.value.first, startRoute = at.value.second) } } }
+        val frames = mutableListOf<Pair<String, Bitmap>>()
+        val seen = listOf("Diary" to (Tab.DIARY to null), "Watchlist" to (Tab.WATCHLIST to null), "Title" to (Tab.DIARY to Route.TitlePage(w.titleId)), "Entry" to (Tab.DIARY to Route.Entry(w.id))).map { (name, where) ->
+            compose.runOnUiThread { at.value = where }
+            androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications(); settle()
+            val more = compose.onNode(androidx.compose.ui.test.hasContentDescription("More"))
+            val button = more.fetchSemanticsNode().boundsInRoot
+            more.performTouchInput { click() }; settle()
+            // The rows are as wide as the menu.
+            val row = compose.onAllNodes(androidx.compose.ui.test.hasClickAction() and androidx.compose.ui.test.hasAnyAncestor(androidx.compose.ui.test.isPopup())).fetchSemanticsNodes().first()
+            capture("more_$name")
+            frames += name to android.graphics.BitmapFactory.decodeFile(File(out, "more_$name.png").path)
+            Triple(name, button, row.positionOnScreen to row.size)
+        }
+        sheet("more_menus", frames)
+        println("more menus: $seen")
+        seen.drop(1).forEach { (name, button, menu) ->
+            org.junit.Assert.assertEquals("$name: the button", seen[0].second, button)
+            org.junit.Assert.assertEquals("$name: the menu", seen[0].third, menu)
         }
         done()
     }
@@ -1086,35 +1114,11 @@ class Screenshots {
         shot("title_keep_line_dark") { RivediRoot(preview = true, startRoute = Route.TitlePage(Fixtures.interstellar.id)) }
     }
 
-    /** Tapping the open tab from down the page: the big title waits for the list, and never floats over its cards. */
-    @Test fun rewindReselect() {
-        InsightPrefs.span = Span.YEAR; rewindSeed()
-        ThemePrefs.force(false); compose.mainClock.autoAdvance = false
-        compose.setContent { RivediTheme { RivediRoot(preview = true, startTab = Tab.REWIND) } }
-        settle()
-        val h = compose.onRoot().fetchSemanticsNode().size.height.toFloat()
-        fun button() = compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("Show All time")).fetchSemanticsNodes().firstOrNull()
-        fun card() = compose.onAllNodesWithText("films").fetchSemanticsNodes().firstOrNull()?.positionInRoot?.y
-        repeat(2) { compose.onRoot().performTouchInput { swipe(androidx.compose.ui.geometry.Offset(width * 0.3f, h * 0.8f), androidx.compose.ui.geometry.Offset(width * 0.3f, h * 0.2f), 400) }; settle() }
-        org.junit.Assert.assertNull("gone once scrolled", button())
-        val frames = mutableListOf<Pair<String, Bitmap>>()
-        tapTab("Rewind")
-        for (i in 1..40) {
-            compose.mainClock.advanceTimeBy(16)
-            val b = button()
-            if (b != null) org.junit.Assert.assertTrue("frame $i: the title is over the cards", (card() ?: -1f) >= b.boundsInRoot.top)
-            if (i % 4 == 0) frames += "${i * 16}" to compose.onRoot().captureToImage().asAndroidBitmap()
-        }
-        settle()
-        org.junit.Assert.assertTrue("open again at the top", button() != null && card()!! > button()!!.boundsInRoot.bottom)
-        sheet("rewind_reselect", frames); done()
-    }
-
     /** Rewind's period, beside its title: back a year, forward to All time, and it stops at both ends. */
     @Test fun rewindPeriod() {
         InsightPrefs.span = Span.YEAR; rewindSeed()
         val year = java.time.LocalDate.now().year.toString()
-        shot("rewind_period_dark") { RivediRoot(preview = true, startTab = Tab.REWIND) }
+        shot("rewind_period_dark") { RivediRoot(preview = true, startRoute = Route.RewindPage) }
         fun button(s: String) = compose.onNode(androidx.compose.ui.test.hasContentDescription("Show $s"))
         // The numbers come in late; the page still opens at its top.
         val glance = compose.onNodeWithText("films").fetchSemanticsNode().positionInRoot.y
@@ -1133,7 +1137,7 @@ class Screenshots {
 
     @Test fun rewindEmpty() {
         Fixtures.seed(); Store.seed(emptyList(), emptyList())
-        shot("rewind_empty_dark") { RivediRoot(preview = true, startTab = Tab.REWIND) }
+        shot("rewind_empty_dark") { RivediRoot(preview = true, startRoute = Route.RewindPage) }
     }
 
     @Test fun calendar() {
@@ -1385,7 +1389,7 @@ class Screenshots {
         Store.seed(emptyList(), emptyList())
         Drive.seed(on = true, email = "savar@gmail.com")
         Drive.restore.listed(localItems = 0, pulling = 80); Drive.restore.progress(61)
-        shot("rewind_restoring_dark") { RivediRoot(preview = true, startTab = Tab.REWIND) }
+        shot("rewind_restoring_dark") { RivediRoot(preview = true, startRoute = Route.RewindPage) }
         Drive.seed(on = false)
     }
 
@@ -2095,9 +2099,6 @@ class Screenshots {
             }
             sheet("header_docks_$t", frames.map { (n, b) -> n to Bitmap.createBitmap(b, 0, 0, b.width, (330 * d()).toInt()) })
         }
-        // Rewind has no search bar, so its title comes back on the same ground.
-        tapTab("Rewind"); settle(); repeat(3) { drag(0.8f, 0.2f, 700) }; drag(0.4f, 0.5f, 100)
-        capture("header_rewind_dark")
         done()
     }
 
@@ -2135,8 +2136,6 @@ class Screenshots {
         for (i in 1..6) { compose.mainClock.advanceTimeBy(48); back += "back ${i * 48} ms" to compose.onRoot().captureToImage().asAndroidBitmap() }
         settle(); back += "there" to compose.onRoot().captureToImage().asAndroidBitmap()
         sheet("top_back", back)
-        tapTab("Rewind"); settle(); drag(0.8f, 0.3f); drag(0.8f, 0.5f)
-        grab("Rewind")
         sheet("top_fades", frames)
         done()
     }
@@ -2282,10 +2281,9 @@ class Screenshots {
         for (i in 1..7) { compose.mainClock.advanceTimeBy(32); bar("${i * 32} ms") }
         sheet("tabs_names", names)
         tapTab("Watchlist"); settle()
-        // On to Rewind, and not past it.
+        // The last tab: a swipe goes no further.
         repeat(2) { compose.onRoot().performTouchInput { swipeLeft(startX = width * 0.9f, endX = width * 0.3f, durationMillis = 200) }; settle(); settle() }
-        on("Rewind")
-        capture("tabs_rewind_dark")
+        on("Watchlist")
         // While selecting, a swipe stays put.
         tapTab("Watchlist"); settle()
         compose.runOnIdle { Select.start(SELECT_WATCHLIST) }; settle()
@@ -2331,7 +2329,7 @@ class Screenshots {
     @Test
     fun poppedPageForgetsItsScroll() {
         big(); feedLines()
-        shot("motion_lines_start_dark") { RivediRoot(preview = true, startTab = Tab.REWIND) }
+        shot("motion_lines_start_dark") { RivediRoot(preview = true) }
         nav().open(Route.AllLines)
         compose.mainClock.advanceTimeBy(1_000)
         compose.onRoot().performTouchInput { swipeUp(startY = bottom * 0.8f, endY = bottom * 0.3f, durationMillis = 300) }
@@ -2451,23 +2449,23 @@ class Screenshots {
      */
     @Test
     fun reopenedAtTheTop() {
-        big(); InsightPrefs.span = Span.YEAR
-        fun period() = compose.onNode(androidx.compose.ui.test.hasContentDescription("Show All time"))
+        big(); DiaryPrefs.set(ctx, DiarySort.DATE)
         val run = androidx.compose.runtime.mutableIntStateOf(0)
-        shot("reopened_first_dark") { androidx.compose.runtime.key(run.intValue) { RivediRoot(preview = true, startTab = Tab.REWIND) } }
-        period().assertExists()
+        fun bar() = compose.onNode(androidx.compose.ui.test.hasContentDescription("Sort, ", substring = true)).fetchSemanticsNode().positionInRoot.y / d()
+        shot("reopened_first_dark") { androidx.compose.runtime.key(run.intValue) { RivediRoot(preview = true) } }
+        val top = bar()
         repeat(2) {
             compose.onRoot().performTouchInput { swipeUp(startY = bottom * 0.8f, endY = bottom * 0.2f, durationMillis = 300) }
             compose.mainClock.advanceTimeBy(1_500)
         }
-        period().assertDoesNotExist()
+        org.junit.Assert.assertTrue("scrolled away", bar() < top - 60f)
         val before = nav()
         compose.runOnUiThread { run.intValue = 1 }
         androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
         compose.mainClock.advanceTimeBy(2_000)
         capture("reopened_again_dark")
         org.junit.Assert.assertNotSame("a new screen, not the old one", before, nav())
-        period().assertExists()
+        org.junit.Assert.assertEquals("at its top again", top, bar(), 1f)
         done()
     }
 

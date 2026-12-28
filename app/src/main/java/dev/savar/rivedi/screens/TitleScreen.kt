@@ -71,7 +71,6 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Mic
-import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Link
@@ -80,7 +79,6 @@ import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Tv
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledIconButton
@@ -883,7 +881,6 @@ internal object EntryWords {
 @Composable
 private fun EntryBar(t: Title, name: Float, onEdit: () -> Unit, onStory: () -> Unit, onDelete: () -> Unit) {
     val nav = LocalNav.current
-    var menu by remember { mutableStateOf(false) }
     val surface = MaterialTheme.colorScheme.surface
     val colors = IconButtonDefaults.filledIconButtonColors(containerColor = surface.copy(alpha = 0.7f), contentColor = MaterialTheme.colorScheme.onSurface)
     Row(Modifier.fillMaxWidth().height(TitleBarHeight).padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -897,17 +894,14 @@ private fun EntryBar(t: Title, name: Float, onEdit: () -> Unit, onStory: () -> U
         )
         FilledIconButton(onClick = onEdit, colors = colors) { Icon(Icons.Rounded.Edit, "Edit") }
         FilledIconButton(onClick = onStory, colors = colors) { Icon(Icons.Rounded.Share, "Share to story") }
-        Box {
-            FilledIconButton(onClick = { menu = true }, colors = colors) { Icon(Icons.Rounded.MoreVert, "More") }
-            DropdownMenu(menu, onDismissRequest = { menu = false }) {
-                DropdownMenuItem(text = { Text("Delete") }, leadingIcon = { Icon(Icons.Rounded.Delete, null) }, onClick = { menu = false; onDelete() })
-            }
+        MoreMenu(filled = true) { close ->
+            DropdownMenuItem(text = { Text("Delete") }, leadingIcon = { Icon(Icons.Rounded.Delete, null) }, onClick = { close(); onDelete() })
         }
     }
 }
 
-/** The top bar's height under the status bar: back and ⋮ (40 dp buttons with 4 dp around). */
-internal val TitleBarHeight = 56.dp
+/** The top bar's height under the status bar: as tall as every other page's, so back and ⋮ stay in one place. */
+internal val TitleBarHeight = 64.dp
 
 /** Back; then the watchlist bookmark and the ⋮ menu (share, refresh, pin, link, remove; 0.94.25 dropped Trailer, Wikipedia and Add a line). */
 @Composable
@@ -915,7 +909,6 @@ private fun TitleBar(t: Title, onDelete: () -> Unit, onLink: () -> Unit, name: F
     val nav = LocalNav.current
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
-    var menu by remember { mutableStateOf(false) }
     val surface = MaterialTheme.colorScheme.surface
     Row(Modifier.fillMaxWidth().height(TitleBarHeight).padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
         FilledIconButton(
@@ -942,52 +935,46 @@ private fun TitleBar(t: Title, onDelete: () -> Unit, onLink: () -> Unit, name: F
         ) {
             Icon(if (t.onWatchlist) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder, if (t.onWatchlist) "Remove from watchlist" else "Add to watchlist")
         }
-        Box {
-            FilledIconButton(
-                onClick = { menu = true },
-                colors = IconButtonDefaults.filledIconButtonColors(containerColor = surface.copy(alpha = 0.7f), contentColor = MaterialTheme.colorScheme.onSurface),
-            ) { Icon(Icons.Rounded.MoreVert, "More") }
-            DropdownMenu(menu, onDismissRequest = { menu = false }) {
+        MoreMenu(filled = true) { close ->
+            DropdownMenuItem(
+                text = { Text("Share with friends") },
+                leadingIcon = { Icon(Icons.Rounded.Share, null) },
+                onClick = { close(); nav.open(Route.Invite(t.id)) },
+            )
+            if (t.qid.isNotBlank()) {
                 DropdownMenuItem(
-                    text = { Text("Share with friends") },
-                    leadingIcon = { Icon(Icons.Rounded.Share, null) },
-                    onClick = { menu = false; nav.open(Route.Invite(t.id)) },
-                )
-                if (t.qid.isNotBlank()) {
-                    DropdownMenuItem(
-                        text = { Text("Refresh details") },
-                        leadingIcon = { Icon(Icons.Rounded.Refresh, null) },
-                        onClick = {
-                            menu = false
-                            scope.launch {
-                                val r = withContext(Dispatchers.IO) { runCatching { Wiki.refresh(t) } }
-                                r.onSuccess { n -> if (n != null) { Store.putTitle(n); nav.toast("Details updated") } }
-                                    .onFailure { nav.toast(describeLookup(it)) }
-                            }
-                        },
-                    )
-                }
-                if (t.onWatchlist) {
-                    DropdownMenuItem(
-                        text = { Text(if (t.pinnedAt != null) "Unpin from watchlist" else "Pin to top of watchlist") },
-                        leadingIcon = { Icon(Icons.Rounded.PushPin, null) },
-                        onClick = { menu = false; togglePin(nav, t) },
-                    )
-                }
-                if (t.qid.isBlank()) {
-                    // Added by hand: link it, so it gets details and the ids later analysis groups by.
-                    DropdownMenuItem(
-                        text = { Text("Link to Wikidata") },
-                        leadingIcon = { Icon(Icons.Rounded.Link, null) },
-                        onClick = { menu = false; onLink() },
-                    )
-                }
-                DropdownMenuItem(
-                    text = { Text("Remove from Rivedi") },
-                    leadingIcon = { Icon(Icons.Rounded.Delete, null) },
-                    onClick = { menu = false; onDelete() },
+                    text = { Text("Refresh details") },
+                    leadingIcon = { Icon(Icons.Rounded.Refresh, null) },
+                    onClick = {
+                        close()
+                        scope.launch {
+                            val r = withContext(Dispatchers.IO) { runCatching { Wiki.refresh(t) } }
+                            r.onSuccess { n -> if (n != null) { Store.putTitle(n); nav.toast("Details updated") } }
+                                .onFailure { nav.toast(describeLookup(it)) }
+                        }
+                    },
                 )
             }
+            if (t.onWatchlist) {
+                DropdownMenuItem(
+                    text = { Text(if (t.pinnedAt != null) "Unpin from watchlist" else "Pin to top of watchlist") },
+                    leadingIcon = { Icon(Icons.Rounded.PushPin, null) },
+                    onClick = { close(); togglePin(nav, t) },
+                )
+            }
+            if (t.qid.isBlank()) {
+                // Added by hand: link it, so it gets details and the ids later analysis groups by.
+                DropdownMenuItem(
+                    text = { Text("Link to Wikidata") },
+                    leadingIcon = { Icon(Icons.Rounded.Link, null) },
+                    onClick = { close(); onLink() },
+                )
+            }
+            DropdownMenuItem(
+                text = { Text("Remove from Rivedi") },
+                leadingIcon = { Icon(Icons.Rounded.Delete, null) },
+                onClick = { close(); onDelete() },
+            )
         }
     }
 }

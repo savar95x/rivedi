@@ -38,6 +38,7 @@ import androidx.compose.material.icons.rounded.CloudSync
 import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.Contrast
 import androidx.compose.material.icons.rounded.DataObject
+import androidx.compose.material.icons.rounded.FastRewind
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Restore
@@ -84,7 +85,7 @@ val SPEECH_LANGS = listOf(
 /**
  * Settings (0.94.36, in the Diary's look): the serif title, sentence-case cream headings at [CONTENT_INSET] like the
  * Diary's months, rows as the Diary's grouped pills (title over a muted line, the icon plain and muted beside it, no
- * tinted circle). No coral, no sheets. Look · Voice memos · Sync · Your data · About.
+ * tinted circle). No coral, no sheets. Rewind · Look · Voice memos · Sync · Your data · About.
  */
 @Composable
 fun SettingsScreen(onBack: (() -> Unit)? = null) {
@@ -128,7 +129,11 @@ fun SettingsScreen(onBack: (() -> Unit)? = null) {
 
     Page("Settings", onBack = onBack, serif = true) { pad ->
     Column(Modifier.fillMaxSize().padding(pad).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 40.dp)) {
-        SettingsHeading("Look", first = true)
+        // Rewind isn't a tab for now (1.1.3): this is the way to it.
+        Spacer(Modifier.height(8.dp))
+        Group { item { SettingRow(Icons.Rounded.FastRewind, "Rewind", "Your years, taste and habits") { nav.open(Route.RewindPage) } } }
+
+        SettingsHeading("Look")
         Group {
             // Dark only since 0.93.12: Pure black is the one choice left.
             item { SettingSwitch(Icons.Rounded.Contrast, "Pure black", "For OLED screens", ThemePrefs.pureBlack) { ThemePrefs.setPureBlack(ctx, it) } }

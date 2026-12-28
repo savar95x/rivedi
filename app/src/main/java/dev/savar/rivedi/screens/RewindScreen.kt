@@ -112,7 +112,7 @@ object Rewind {
 }
 
 /**
- * The third tab (0.40): the period beside the title ([RewindPeriod]), then your year, one memory (on this day), your
+ * A page opened from Settings (a tab from 0.40 to 1.1.2): the period beside the title ([RewindPeriod]), then your year, one memory (on this day), your
  * taste with your best posters, your rhythm, a line with a fan of posters for each other answer ([RewindFacts]), and your words. The
  * Diary is your words, so it has no posters; this looks back at the films, so it does. The other charts are on the pages. Everything but the memory follows the period and hides until it has something true to
  * say. Counts only: no averaged score anywhere (CLAUDE.md, rule 5).
@@ -128,16 +128,13 @@ fun RewindScreen() {
     val data = rememberRewind(year)
     fun detail(id: String) = nav.open(Route.RewindDetail(id))
 
-    val header = rememberQuickBarState()
     val period: (@Composable () -> Unit)? = if (diary.isEmpty()) null else ({ RewindPeriod() })
-    Page("Rewind", serif = true, header = header, actions = { TabMenu() }, titleEnd = period) { pad ->
+    Page("Rewind", onBack = { nav.back() }, serif = true, titleEnd = period) { pad ->
         val list = rememberKeptListState("rewind")
-        androidx.compose.runtime.SideEffect { header.list = list }
-        TopOnReselect(list)
         LazyColumn(
             Modifier.fillMaxSize().padding(pad),
             state = list,
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = headerHeight(), bottom = 32.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 32.dp),
         ) {
             if (diary.isEmpty()) {
                 val restore = Drive.restore.shown

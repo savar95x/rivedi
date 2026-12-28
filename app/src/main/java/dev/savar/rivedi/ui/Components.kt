@@ -222,7 +222,7 @@ internal fun Page(
     header: QuickBarState? = null,
     /** The tab's search field ([QuickReturnBar]): under the large title at the top, and in the bar's own row once you've scrolled. */
     search: (@Composable () -> Unit)? = null,
-    /** Beside the large title, at the right edge, gone once it collapses (1.1.0: Rewind's period). */
+    /** Beside the large title, at the right edge, gone once it collapses (Rewind's period). */
     titleEnd: (@Composable () -> Unit)? = null,
     content: @Composable (PaddingValues) -> Unit,
 ) {

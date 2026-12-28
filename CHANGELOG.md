@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.1.3] - 2026-12-29
+- Rewind is no longer a tab: it opens from the top of Settings, with everything still in it.
+- The ⋮ at the top right is in the same place on every screen, and its menu is always the same width and shape.
+
 ## [1.1.2] - 2026-12-29
 - Selecting in the Diary: the faint line between joined entries stops before the ratings.
 

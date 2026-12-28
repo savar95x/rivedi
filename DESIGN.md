@@ -92,11 +92,13 @@ waveforms, insights and story cards, `rememberGlow` / `filmGlow` for poster colo
 - Buttons are fully round, chips have Material's corners, the floating button is a squircle (`FAB_CORNER` 16 dp).
 - `SwitchBar` is the one switch between views of a page. No chips, tabs or plain words for that.
   Rewind's period is the exception: `RewindPeriod`, the year in 15 sp mono between two arrows, beside the title (in the bar on its detail pages).
+- **The ⋮ at the top right** is always `MoreMenu`: a 24 dp icon in a 64 dp bar, 4 dp from the edge, and a menu 232 dp wide with 18 dp corners that ends 16 dp from the edge,
+  whatever is in it. Over a poster the button has a soft disc behind it, the same size as Back's.
 - Task pages end in one fixed cream button, 58 dp, above the keyboard. Never a second Save in the top bar.
 - The log's text fields have no box: their name, then your words on the page (`PageField`). Elsewhere they are filled and borderless (`SoftField`).
 - **Tab bar:** Rivedi's own line icons (`TabIcons`) over their names. The open one is filled with coral, its name semibold;
   both follow a swipe, one draining as the next fills. No pill. No ripple: a tapped icon presses in and
-  springs back, and makes its own move (`TabMove`): the book closes a little, the bookmark sinks, rewind nudges back, each about 2 dp and straight back. The name stays still:
+  springs back, and makes its own move (`TabMove`): the book closes a little, the bookmark sinks, each about 2 dp and straight back. The name stays still:
   every weight is letter-spaced to one width, so it thickens in place.
 - **Tonight's icon:** a coral clapperboard on a circle of coral at 15 %.
 
@@ -106,7 +108,7 @@ waveforms, insights and story cards, `rememberGlow` / `filmGlow` for poster colo
 - **The header** folds its title as you scroll down, slides the search bar up into the buttons' row, then that row leaves with the list. It returns only on a quick scroll up or at the top. Away, there's
   only a fade under the clock. Back, it's one row on the page's colour, closed by the tab bar's thin line (`headerGround`): the search bar
   in the title's place, stopping short of the buttons. Near the top it slides out under the title again.
-  Near the top it rests only whole or as that row, never between (`finishTitle`), and the row stays still when the list under it changes (films to shows, a sort, a search). Rewind, with no search, keeps its title there.
+  Near the top it rests only whole or as that row, never between (`finishTitle`), and the row stays still when the list under it changes (films to shows, a sort, a search).
 - **Long-press:** the menu is words on the page (15 sp medium, 48 dp to touch, 30 dp apart), never a card, a pill or icons, on a band of the
   dimmed page that fades out over 32 dp. A poster lifts in place (1.14 at most: posters are low resolution) with no outline and no rounder than it was; its name (18 sp
   medium) and one mono line of facts come before the words, lined up with it. A Diary row doesn't lift: the words sit under it, in line with

@@ -76,9 +76,6 @@ class RivediApp : Application() {
 enum class Tab(val label: String, val icon: androidx.compose.ui.graphics.vector.ImageVector, val openIcon: androidx.compose.ui.graphics.vector.ImageVector) {
     DIARY("Diary", TabIcons.Diary, TabIcons.DiaryOpen),
     WATCHLIST("Watchlist", TabIcons.Watchlist, TabIcons.WatchlistOpen),
-    // Explore folded into the Watchlist in 0.38 (its Tonight mode). The third tab was Lines (0.38–0.39); since 0.40
-    // it's Rewind, for looking back: on this day, your lines, your numbers.
-    REWIND("Rewind", TabIcons.Rewind, TabIcons.RewindOpen),
 }
 
 /** Which tab a screen is drawn in; null on a page over the tabs. */
@@ -91,7 +88,7 @@ internal val LocalTab = staticCompositionLocalOf<Tab?> { null }
 internal val LocalTabOpen = androidx.compose.runtime.compositionLocalOf { true }
 
 /**
- * The tab bar: 1.0.8's look with 1.1.0's motion (the owner's ask). Three fine line icons of Rivedi's own ([TabIcons])
+ * The tab bar: 1.0.8's look with 1.1.0's motion (the owner's ask). Two fine line icons of Rivedi's own ([TabIcons])
  * over their names, on the page's ink with a thin line above; the open one is filled with coral and its name semibold.
  * Both go along with a swipe between tabs ([at]): the coral drains from one icon as it fills the next, and the names
  * thicken and thin ([TabItem]). No pill under them: the icon is the mark, and it answers a tap too, with no ripple ([TabMove]). Tapping the open tab again takes its list back to the top ([Nav.toTop]).
@@ -175,9 +172,6 @@ private fun TabItem(t: Tab, touch: androidx.compose.foundation.interaction.Inter
             when (t) {
                 Tab.DIARY -> glyph(Modifier.graphicsLayer { scaleX = TabMove.bookWidth(since.value) }, t.icon, t.openIcon)
                 Tab.WATCHLIST -> glyph(Modifier.graphicsLayer { translationY = TabMove.markDown(since.value).dp.toPx() }, t.icon, t.openIcon)
-                Tab.REWIND -> TabIcons.RewindArrows.forEachIndexed { i, (line, full) ->
-                    glyph(Modifier.graphicsLayer { translationX = -TabMove.arrowBack(since.value, i * 40f).dp.toPx() }, line, full)
-                }
             }
         }
         androidx.compose.foundation.layout.Spacer(Modifier.height(4.dp))
@@ -204,8 +198,7 @@ private fun TabItem(t: Tab, touch: androidx.compose.foundation.interaction.Inter
 
 /**
  * How a tab answers a tap (the owner's pick, over a ripple): its icon presses in under the finger and springs back, and
- * once tapped it makes its own small move: the book closes a little, the bookmark sinks, rewind's arrows nudge back one
- * after the other. All three go about [FAR] dp and straight back, from rest, with no jump and no bounce: bigger ones
+ * once tapped it makes its own small move: the book closes a little, the bookmark sinks. Both go about [FAR] dp and straight back, from rest, with no jump and no bounce: bigger ones
  * drew the eye from the page that was opening. The name stays still, and a swipe between tabs moves nothing.
  */
 private object TabMove {
@@ -224,8 +217,6 @@ private object TabMove {
     fun bookWidth(ms: Float) = 1f - FAR / 12f * away(ms)
     /** How far the bookmark has sunk, in dp. */
     fun markDown(ms: Float) = FAR * away(ms)
-    /** How far left an arrow is, in dp; the second one sets off [late] ms after the first. */
-    fun arrowBack(ms: Float, late: Float) = FAR * away(ms - late)
 }
 
 private const val NAME_STEPS = 10
@@ -264,6 +255,8 @@ sealed interface Route {
     data object Tonight : Route
     /** A line you kept as a story card (0.94.51), from its own page or right after you keep it. */
     data class LineCard(val titleId: String, val lineId: String) : Route
+    /** Looking back: a tab until 1.1.3, now opened from the top of Settings. */
+    data object RewindPage : Route
     /** A Rewind section's detail page (0.94.60): one of [RewindDetails.IDS]. */
     data class RewindDetail(val id: String) : Route
     /** A detail page as a story card (0.94.60). */
@@ -465,7 +458,8 @@ fun RivediRoot(
     val ctx = LocalContext.current
     // The tabs side by side (1.1.0, the owner's ask): swipe between them, or tap one.
     val pager = rememberPagerState(startTab.ordinal) { Tab.entries.size }
-    val tab = Tab.entries[pager.currentPage]
+    // An update can bring back a screen saved on a tab that's gone (Rewind, until 1.1.3).
+    val tab = Tab.entries.getOrElse(pager.currentPage) { Tab.DIARY }
     val tabFade = remember { androidx.compose.animation.core.Animatable(1f) }
     val stack = remember { mutableStateListOf<Route>().apply { startRoute?.let { add(it) } } }
     val snackbar = remember { SnackbarHostState() }
@@ -592,7 +586,6 @@ fun RivediRoot(
                                     when (t) {
                                         Tab.DIARY -> DiaryScreen(onLog = { nav.open(Route.Search(SearchFor.LOG)) }, onPast = { nav.open(Route.Search(SearchFor.PAST)) })
                                         Tab.WATCHLIST -> WatchlistScreen(onAdd = { nav.open(Route.Search(SearchFor.WATCHLIST)) })
-                                        Tab.REWIND -> RewindScreen()
                                     }
                                 }
                             }
@@ -636,6 +629,7 @@ fun RivediRoot(
                                 Route.AllLines -> LinesScreen()
                                 Route.Tonight -> ExploreScreen()
                                 is Route.LineCard -> LineCardPage(r.titleId, r.lineId)
+                                Route.RewindPage -> RewindScreen()
                                 is Route.RewindDetail -> RewindDetailPage(r.id)
                                 is Route.DetailCard -> DetailCardPage(r.id)
                                 is Route.YearCard -> YearCardPage(r.year)

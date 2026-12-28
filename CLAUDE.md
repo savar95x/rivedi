@@ -112,7 +112,7 @@ route stack (`Route`, `Nav`, `LocalNav`); `Updater.kt` updates from GitHub Relea
 - The lists must stay smooth with thousands of entries (`ModelTest.scalesToThousands`).
 
 ## Screens
-**Tabs: Diary · Watchlist · Rewind.** Each tab's ⋮ has only what belongs there: Select, Lines you kept and Add past watches on the Diary, Select on the Watchlist, and Settings on all three.
+**Tabs: Diary · Watchlist.** Each tab's ⋮ has only what belongs there: Select, Lines you kept and Add past watches on the Diary, Select on the Watchlist, and Settings on both. Every ⋮ at the top right is `MoreMenu`.
 
 - **Diary** (`DiaryScreen.kt`): finished watches only. Update card, year line, one card slot (`Spotlight.kt`: an action, else
   a memory or a line you kept), then the list, its only view: a thin timeline with the day (`railDay`), the
@@ -128,7 +128,7 @@ route stack (`Route`, `Nav`, `LocalNav`); `Updater.kt` updates from GitHub Relea
 - **Tonight** (`ExploreScreen.kt`, `TonightAsk.kt`): opened from the Watchlist's icon, which asks at most once an evening, and only with the list at its top.
   A looping stage of posters, moods and Shuffle; kind, length and Unseen · Seen · Both are in its one menu. It always
   opens on Unseen. A swipe on the name turns one title.
-- **Rewind** (`RewindScreen.kt`, `RewindCharts.kt`, `RewindStats.kt`): one page, for any year or All time (`RewindPeriod` beside the title and on its pages: an arrow back a year, one forward, All time after this year). A year that's over (`InsightInput.past`) is worked out as of 31 December, in the past tense. **The Diary is your words, so it has no posters;
+- **Rewind** (`RewindScreen.kt`, `RewindCharts.kt`, `RewindStats.kt`): not a tab for now (the owner's ask), it opens from the first row of Settings (`Route.RewindPage`). One page, for any year or All time (`RewindPeriod` beside the title and on its pages: an arrow back a year, one forward, All time after this year). A year that's over (`InsightInput.past`) is worked out as of 31 December, in the past tense. **The Diary is your words, so it has no posters;
   Rewind looks back at the films, so it has boxes and posters.** Each box says one thing in a headline and shows the rest; no explanations. **No serif here but the page title:** words in the sans, numbers in `MonoFont`. In this order: the year (headline, films, shows and hours, bars per month
   or year; opens Your year, as the Diary's year line does), On this day, **Your taste** (`TasteCard`: your four best building up to the first, `PosterStack`, and the band strip), then a row for each other answer; **Your habits** (`RhythmCard` first:
   "Fridays are for films.", the weekday circles, the year's grid); **Your words** (`WordsCard`, one box for one page: a waveform and your words, larger the more you say them).
