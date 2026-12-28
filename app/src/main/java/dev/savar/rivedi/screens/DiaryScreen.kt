@@ -420,6 +420,8 @@ internal val DIARY_SHAPE = RoundedCornerShape(DIARY_CORNER)
 internal val RAIL = 30.dp
 internal val RAIL_SPACE = 14.dp
 private val RAIL_GAP = 14.dp
+/** A quiet [ScorePill]'s width: the column the scores keep at a row's end. */
+private val SCORE_WIDTH = 40.dp
 
 /** A row's place on the timeline: its day, whether the row over it already says that day
  *  ([again]: then this one doesn't), and if the line goes on either way. By rating, its rank and no line; the first few
@@ -475,7 +477,7 @@ private fun ListRow(t: Title, w: Watch, rail: Rail, best: Boolean, /** The watch
     }, selected = selected, hairline = joinsBelow)
 }
 
-/** [DIARY_SHAPE] with the ends that touch another ticked row squared off. Never a spring: a corner can't be under 0. */
+/** [DIARY_SHAPE] with the ends that touch another ticked row squared off. Never a bouncy spring: a corner can't be under 0. */
 @Composable
 private fun blockShape(joinsAbove: Boolean, joinsBelow: Boolean): androidx.compose.ui.graphics.Shape {
     val spec = MaterialTheme.motionScheme.fastEffectsSpec<Dp>()
@@ -507,10 +509,11 @@ internal fun ListRowContent(t: Title, w: Watch, rail: Rail, shape: androidx.comp
                     val mid = size.height / 2f
                     if (rail.up) drawLine(hair, androidx.compose.ui.geometry.Offset(x, 0f), androidx.compose.ui.geometry.Offset(x, mid - gap), 1.dp.toPx())
                     if (rail.down) drawLine(hair, androidx.compose.ui.geometry.Offset(x, mid + gap), androidx.compose.ui.geometry.Offset(x, size.height), 1.dp.toPx())
-                    // From the name to the score, clear of the timeline.
+                    // Under the words only, clear of the timeline and the scores, and as long on an unrated row.
                     if (hairline) {
                         val y = size.height - 0.5.dp.toPx()
-                        drawLine(between, androidx.compose.ui.geometry.Offset((DIARY_INSET + RAIL + RAIL_SPACE).toPx(), y), androidx.compose.ui.geometry.Offset(size.width - DIARY_INSET.toPx(), y), 1.dp.toPx())
+                        val end = size.width - (DIARY_INSET + SCORE_WIDTH * fontScale.coerceAtLeast(1f) + 8.dp).toPx()
+                        drawLine(between, androidx.compose.ui.geometry.Offset((DIARY_INSET + RAIL + RAIL_SPACE).toPx(), y), androidx.compose.ui.geometry.Offset(end, y), 1.dp.toPx())
                     }
                 }
                 .padding(horizontal = DIARY_INSET, vertical = DIARY_PAD),

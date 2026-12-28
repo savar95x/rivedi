@@ -1,5 +1,8 @@
 # Changelog
 
+## [1.1.2] - 2026-12-29
+- Selecting in the Diary: the faint line between joined entries stops before the ratings.
+
 ## [1.1.1] - 2026-12-28
 - Selecting in the Diary: entries next to each other now join into one block, rounded only at its ends, with a faint line between them.
 
