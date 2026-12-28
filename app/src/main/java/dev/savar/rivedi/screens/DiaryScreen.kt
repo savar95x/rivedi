@@ -396,7 +396,7 @@ private fun diaryGroup(
             // The line is time, so by rating there is none, and no date: the day's place holds the film's rank.
             val rank = ranks[w.id]
             val rail = if (byDate) Rail(railDay(w), again, up = i > 0, down = i < rows.lastIndex) else Rail(rank?.toString(), again = false, up = false, down = false, top = rank != null && rank <= TOP && ranks.size > TOP * 2)
-            ListRow(t, w, rail, w.id in best) { nav.open(Route.Entry(w.id)) }
+            ListRow(t, w, rail, w.id in best, above = rows.getOrNull(i - 1)?.second?.id, below = rows.getOrNull(i + 1)?.second?.id) { nav.open(Route.Entry(w.id)) }
         }
     }
     return true
@@ -414,7 +414,8 @@ internal fun GroupHeading(label: String, top: Dp, start: Dp) {
  *  owner: flush with the title was "just not enough"), with touch and selection reaching into those 8 dp. */
 private val DIARY_PAD = 12.dp
 internal val DIARY_INSET = 8.dp
-internal val DIARY_SHAPE = RoundedCornerShape(16.dp)
+private val DIARY_CORNER = 16.dp
+internal val DIARY_SHAPE = RoundedCornerShape(DIARY_CORNER)
 /** The timeline's width, and the gap its line leaves around a day; then the space before the name. */
 internal val RAIL = 30.dp
 internal val RAIL_SPACE = 14.dp
@@ -449,32 +450,48 @@ internal fun railDay(w: Watch): String? = if (w.dated) w.date.dayOfMonth.toStrin
  * unrated. No cards, no posters (the Watchlist is the posters). Names in the sans, dates, counts and scores in [MonoFont].
  */
 @androidx.compose.runtime.Composable
-private fun ListRow(t: Title, w: Watch, rail: Rail, best: Boolean, onClick: () -> Unit) {
+private fun ListRow(t: Title, w: Watch, rail: Rail, best: Boolean, /** The watches over and under this one, under the same heading. */ above: String?, below: String?, onClick: () -> Unit) {
     // Long-press leaves the row as it is, dims the rest and puts the actions under it ([PeekAnchor.ROW]).
     val nav = LocalNav.current
     val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
     val anchor = rememberLiftAnchor()
     val key = "d:" + w.id
     val lifted = nav.isLifted(key)
-    val corners = rememberCorners(DIARY_SHAPE)
     val page = MaterialTheme.colorScheme.surface
     // 0.94.37: while selecting, a tap ticks the row; long-press still lifts it, as ever.
     val selected = Select.state(SELECT_DIARY, "d:" + w.id)
+    // Ticked rows that touch are one block (1.1.1): round only at its ends, a hairline between them, as in the Mac's Finder.
+    val joinsAbove = selected == true && above != null && Select.state(SELECT_DIARY, "d:$above") == true
+    val joinsBelow = selected == true && below != null && Select.state(SELECT_DIARY, "d:$below") == true
+    val shape = blockShape(joinsAbove, joinsBelow)
+    val corners = rememberCorners(shape)
     val tap = if (selected != null) ({ Select.toggle("d:" + w.id) }) else onClick
-    ListRowContent(t, w, rail, DIARY_SHAPE, best, tap, Modifier.liftAnchor(anchor, lifted).liftDrag(nav, key, anchor), onLongClick = {
+    ListRowContent(t, w, rail, shape, best, tap, Modifier.liftAnchor(anchor, lifted).liftDrag(nav, key, anchor), onLongClick = {
         nav.lift(haptics, PeekSpec(key, t, anchor.rect, LiftShape(corners, corners), 1f, diaryPeek(nav, t, w), onClick, PeekAnchor.ROW, start = DIARY_INSET + RAIL + RAIL_SPACE) { open ->
             // The same row, drawn over the dim; only the line to its neighbours fades with them.
             val l = LocalLiftProgress.current
             ListRowContent(t, w, rail, androidx.compose.ui.graphics.RectangleShape, best, open, Modifier, null, color = dimmedPage(page, l), selected = selected, line = 1f - l)
         })
-    }, selected = selected)
+    }, selected = selected, hairline = joinsBelow)
+}
+
+/** [DIARY_SHAPE] with the ends that touch another ticked row squared off. Never a spring: a corner can't be under 0. */
+@Composable
+private fun blockShape(joinsAbove: Boolean, joinsBelow: Boolean): androidx.compose.ui.graphics.Shape {
+    val spec = MaterialTheme.motionScheme.fastEffectsSpec<Dp>()
+    val top by androidx.compose.animation.core.animateDpAsState(if (joinsAbove) 0.dp else DIARY_CORNER, spec, label = "top corners")
+    val bottom by androidx.compose.animation.core.animateDpAsState(if (joinsBelow) 0.dp else DIARY_CORNER, spec, label = "bottom corners")
+    val t = top.coerceAtLeast(0.dp)
+    val b = bottom.coerceAtLeast(0.dp)
+    return RoundedCornerShape(topStart = t, topEnd = t, bottomEnd = b, bottomStart = b)
 }
 
 @androidx.compose.runtime.Composable
-internal fun ListRowContent(t: Title, w: Watch, rail: Rail, shape: androidx.compose.ui.graphics.Shape, best: Boolean, onClick: () -> Unit, modifier: Modifier, onLongClick: (() -> Unit)?, color: androidx.compose.ui.graphics.Color? = null, selected: Boolean? = null, /** How much of the timeline's line shows. */ line: Float = 1f, /** On its own title's page: which watch it was, not the film again. */ own: Boolean = false) {
+internal fun ListRowContent(t: Title, w: Watch, rail: Rail, shape: androidx.compose.ui.graphics.Shape, best: Boolean, onClick: () -> Unit, modifier: Modifier, onLongClick: (() -> Unit)?, color: androidx.compose.ui.graphics.Color? = null, selected: Boolean? = null, /** How much of the timeline's line shows. */ line: Float = 1f, /** On its own title's page: which watch it was, not the film again. */ own: Boolean = false, /** A line under it, to the next row of the same selected block. */ hairline: Boolean = false) {
     val part = if (t.kind == Kind.TV && !own) Shows.part(w, t).ifBlank { null } else null
     val scheme = MaterialTheme.colorScheme
     val hair = scheme.onSurface.copy(alpha = 0.14f * line)
+    val between = scheme.onSurface.copy(alpha = 0.10f)
     val medium = androidx.compose.ui.text.font.FontWeight.Medium
     Pill(
         onClick, modifier, shape, onLongClick,
@@ -490,6 +507,11 @@ internal fun ListRowContent(t: Title, w: Watch, rail: Rail, shape: androidx.comp
                     val mid = size.height / 2f
                     if (rail.up) drawLine(hair, androidx.compose.ui.geometry.Offset(x, 0f), androidx.compose.ui.geometry.Offset(x, mid - gap), 1.dp.toPx())
                     if (rail.down) drawLine(hair, androidx.compose.ui.geometry.Offset(x, mid + gap), androidx.compose.ui.geometry.Offset(x, size.height), 1.dp.toPx())
+                    // From the name to the score, clear of the timeline.
+                    if (hairline) {
+                        val y = size.height - 0.5.dp.toPx()
+                        drawLine(between, androidx.compose.ui.geometry.Offset((DIARY_INSET + RAIL + RAIL_SPACE).toPx(), y), androidx.compose.ui.geometry.Offset(size.width - DIARY_INSET.toPx(), y), 1.dp.toPx())
+                    }
                 }
                 .padding(horizontal = DIARY_INSET, vertical = DIARY_PAD),
             verticalAlignment = Alignment.CenterVertically,

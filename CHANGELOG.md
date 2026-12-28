@@ -1,5 +1,8 @@
 # Changelog
 
+## [1.1.1] - 2026-12-28
+- Selecting in the Diary: entries next to each other now join into one block, rounded only at its ends, with a faint line between them.
+
 ## [1.1.0] - 2026-12-27
 - Swipe left or right to move between Diary, Watchlist and Rewind. The icons at the bottom go along with your finger: the coral drains from one as it fills the next, and the names thicken and thin. Tap one and its icon answers with a small move of its own. Nothing lights up behind it.
 - Scrolling down slides the search bar up beside the buttons, then hides that row too, and leaves the bar at the bottom. Scrolling back up slowly keeps them away; a quick scroll up brings the search bar back, in one row with the buttons.

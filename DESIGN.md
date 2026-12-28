@@ -71,7 +71,7 @@ waveforms, insights and story cards, `rememberGlow` / `filmGlow` for poster colo
   (the day, 15 sp, on a 1 dp line that runs through the month; a day is said once) · name (16 sp medium, up to two lines, broken evenly) over
   one quiet line · the score pill. The quiet line is 14 sp at 85 %: a 14 dp outlined film or TV mark, the year, a mic and a number or a pen.
   Months are 18 sp medium with 28 dp above. By rating the day's place holds the rank, with no line, and the first five, under "Your best five", have 20 sp names; every name is
-  the same colour. On other pages (`fullRail`) the month goes under the day at 11 sp, and the year under that once it's past. A row's touch and selection reach 8 dp past its ends.
+  the same colour. On other pages (`fullRail`) the month goes under the day at 11 sp, and the year under that once it's past. A row's touch and selection reach 8 dp past its ends. Selected rows that touch are one block: 16 dp corners at its ends only, and a 1 dp line at 10 % between them, from the name to the score.
 - **Second lines (`rowSub`)** are 14 sp with no extra letter spacing, in every list.
 - **Gallery (the Watchlist):** three across, 2 dp gaps, 4 dp corners, no captions. Only a small cream-on-ink badge: an episode, a pin, or
   IMDb's rating when that's the sort.

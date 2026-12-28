@@ -514,7 +514,7 @@ class Screenshots {
     fun bigDiarySelecting() {
         big(); DiaryPrefs.set(ctx, DiarySort.DATE)
         Select.start(SELECT_DIARY)
-        Store.diary().filter { !it.watching }.sortedByDescending { it.day }.take(3).forEach { Select.toggle("d:" + it.id) }
+        Store.diary().filter { !it.watching }.sortedByDescending { it.day }.let { it.take(3) + it[4] + it[6] + it[7] }.forEach { Select.toggle("d:" + it.id) }
         shot("big_diary_selecting_dark") { RivediRoot(preview = true) }
         Select.end(); done()
     }
