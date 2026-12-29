@@ -599,15 +599,18 @@ private fun SaidLine(t: Title, w: Watch, own: Boolean = false) {
     }
 }
 
-/** The Diary's long-press menu: Story · Edit · Delete. The row over it says the rest. */
+/**
+ * The Diary's long-press menu: Story · Edit · Select. The row over it says the rest. Select starts selecting with this one
+ * ticked, or ticks it too when you already are; Delete is in the bar that comes with it, and on the entry's page.
+ */
 private fun diaryPeek(nav: Nav, t: Title, w: Watch): PeekContent = PeekContent(
     actions = listOf(
         PeekAction("Story", opens = true) { nav.open(Route.Story(w.id)) },
         PeekAction("Edit", opens = true) { nav.open(Route.Log(t.id, w.id)) },
-        // Into the bin, with Undo. A rewatch is logged from the title page.
-        PeekAction("Delete", collapses = true) {
-            Store.binWatches(listOf(w.id))
-            nav.undo("Moved to the bin") { Store.restoreWatch(w.id) }
+        // A rewatch is logged from the title page.
+        PeekAction(if (Select.state(SELECT_DIARY, "d:" + w.id) == true) "Unselect" else "Select") {
+            if (!Select.on(SELECT_DIARY)) Select.start(SELECT_DIARY)
+            Select.toggle("d:" + w.id)
         },
     ),
 )

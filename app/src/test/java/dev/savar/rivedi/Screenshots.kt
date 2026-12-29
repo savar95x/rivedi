@@ -1223,7 +1223,7 @@ class Screenshots {
         // Oppenheimer's row, by rating.
         compose.onRoot().performTouchInput { longClick(androidx.compose.ui.geometry.Offset(200f * d, 690f * d)) }
         compose.mainClock.advanceTimeBy(1_000)
-        compose.onNode(androidx.compose.ui.test.hasText("Delete")).assertExists()
+        compose.onNode(androidx.compose.ui.test.hasText("Select")).assertExists()
         // The row stays where it was, and the actions start under its name.
         val story = compose.onNodeWithText("Story").fetchSemanticsNode().boundsInRoot
         val name = compose.onAllNodes(androidx.compose.ui.test.hasText("Succession")).fetchSemanticsNodes().map { it.boundsInRoot }
@@ -1233,6 +1233,32 @@ class Screenshots {
         org.junit.Assert.assertEquals("in line with the name", 53f, story.left / d, 1f)
         compose.onRoot().captureToImage().asAndroidBitmap().let { b -> File(out, "diary_row_peek_dark.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) } }
         DiaryPrefs.set(ctx, DiarySort.DATE); done()
+    }
+
+    /** Long-press, Select: that entry is ticked, and a tap ticks more. Long-press on another adds it, keeping the rest. */
+    @Test
+    fun diaryPeekSelect() {
+        big(); DiaryPrefs.set(ctx, DiarySort.DATE)
+        ThemePrefs.force(false)
+        compose.mainClock.autoAdvance = false
+        compose.setContent { RivediTheme { RivediRoot(preview = true) } }
+        settle()
+        fun row(name: String) = compose.onAllNodes(androidx.compose.ui.test.hasText(name) and androidx.compose.ui.test.hasClickAction())[0]
+        fun hold(name: String) { row(name).performTouchInput { longClick(center) }; settle() }
+        hold("Interstellar ↺")
+        compose.onNodeWithText("Select").performTouchInput { click() }; settle()
+        org.junit.Assert.assertTrue(Select.on(SELECT_DIARY))
+        org.junit.Assert.assertEquals("only what was held", 1, Select.keys.size)
+        row("The Fugitive").performTouchInput { click() }; settle()
+        org.junit.Assert.assertEquals("a tap ticks another", 2, Select.keys.size)
+        capture("diary_peek_select")
+        hold("The Fugitive")
+        compose.onNodeWithText("Unselect").performTouchInput { click() }; settle()
+        org.junit.Assert.assertEquals("the first is still ticked", 1, Select.keys.size)
+        hold("The Fugitive")
+        compose.onNodeWithText("Select").performTouchInput { click() }; settle()
+        org.junit.Assert.assertEquals("added to the first", 2, Select.keys.size)
+        Select.end(); done()
     }
 
     /** A show you're watching: where you are under its facts, and "+ Episode" moves you on. */
@@ -1667,7 +1693,7 @@ class Screenshots {
         org.junit.Assert.assertTrue("partly behind the bar: $row", row.first < 843f && row.first + row.second > 853f)
         compose.onRoot().performTouchInput { longClick(androidx.compose.ui.geometry.Offset(200f * d, (row.first + 6f) * d)) }
         compose.mainClock.advanceTimeBy(1_000)
-        compose.onNode(androidx.compose.ui.test.hasText("Delete")).assertExists()
+        compose.onNode(androidx.compose.ui.test.hasText("Select")).assertExists()
         val kept = compose.onAllNodes(androidx.compose.ui.test.hasText("Sinners")).fetchSemanticsNodes().last().boundsInRoot
         val actions = compose.onNodeWithText("Story").fetchSemanticsNode().boundsInRoot
         org.junit.Assert.assertTrue("clear of the bar, the actions still under it: $kept $actions", kept.bottom <= actions.top && actions.bottom / d < 851f)

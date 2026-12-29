@@ -92,7 +92,7 @@ waveforms, insights and story cards, `rememberGlow` / `filmGlow` for poster colo
 - Buttons are fully round, chips have Material's corners, the floating button is a squircle (`FAB_CORNER` 16 dp).
 - `SwitchBar` is the one switch between views of a page. No chips, tabs or plain words for that.
   Rewind's period is the exception: `RewindPeriod`, the year in 15 sp mono between two arrows, beside the title (in the bar on its detail pages).
-- **The ⋮ at the top right** is always `MoreMenu`: a 24 dp icon in a 64 dp bar, 4 dp from the edge, and a menu 232 dp wide with 18 dp corners that ends 16 dp from the edge,
+- **The ⋮ at the top right** is always `MoreMenu`: a 24 dp icon in a 64 dp bar, 4 dp from the edge, and a menu 196 dp wide, like the sort menu, in Material's own colour and corners, that ends 16 dp from the edge,
   whatever is in it. Over a poster the button has a soft disc behind it, the same size as Back's.
 - Task pages end in one fixed cream button, 58 dp, above the keyboard. Never a second Save in the top bar.
 - The log's text fields have no box: their name, then your words on the page (`PageField`). Elsewhere they are filled and borderless (`SoftField`).

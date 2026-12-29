@@ -957,7 +957,7 @@ private fun TitleBar(t: Title, onDelete: () -> Unit, onLink: () -> Unit, name: F
             }
             if (t.onWatchlist) {
                 DropdownMenuItem(
-                    text = { Text(if (t.pinnedAt != null) "Unpin from watchlist" else "Pin to top of watchlist") },
+                    text = { Text(if (t.pinnedAt != null) "Unpin" else "Pin to top") },
                     leadingIcon = { Icon(Icons.Rounded.PushPin, null) },
                     onClick = { close(); togglePin(nav, t) },
                 )

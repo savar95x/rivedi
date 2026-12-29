@@ -162,7 +162,7 @@ route stack (`Route`, `Nav`, `LocalNav`); `Updater.kt` updates from GitHub Relea
   default.
 - **Settings, Bin:** Material list groups, no coral, no sheets.
 - **Long-press** opens a few plain words on the page, no card, pill or icons. Tapping what you held closes it again. A poster lifts, with its name and facts over them. A
-  Diary row stays as it is, with them under it, and slides up only from behind the Log button or a bar. Diary: Story · Edit · Delete. Watchlist: Pin · Log · Remove. Watching: + Episode · Log · Remove. **Select** starts from ⋮, never from a long-press.
+  Diary row stays as it is, with them under it, and slides up only from behind the Log button or a bar. Diary: Story · Edit · Select (it ticks what you held, then you tap more; Delete is in the bar). Watchlist: Pin · Log · Remove. Watching: + Episode · Log · Remove. Select is in the Diary's and Watchlist's ⋮ too.
 
 ## Turned down, don't bring back
 The owner tried or rejected each of these. `docs/history/` has the why.

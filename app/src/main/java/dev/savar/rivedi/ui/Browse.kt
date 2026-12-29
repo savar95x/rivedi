@@ -723,8 +723,8 @@ internal fun MenuChoice(text: String, selected: Boolean, icon: ImageVector? = nu
 
 /**
  * The ⋮ at the top right, the same on every screen that has one (1.1.3, the owner's ask): the same place, and a menu of
- * one width and shape that ends 16 dp from the edge like the sort menu, whatever is in it. Before, each menu was as wide
- * as its longest words. [filled]: over a poster, the button has a soft disc behind it. The bars it sits in are both 64 dp
+ * one width that ends 16 dp from the edge like the sort menu, whatever is in it. Its colour and corners are Material's own,
+ * as before 1.1.3 (the owner prefers them). [filled]: over a poster, the button has a soft disc behind it. The bars it sits in are both 64 dp
  * with 4 dp at the end ([Page]'s and [TitleBarHeight]).
  */
 @Composable
@@ -742,21 +742,19 @@ internal fun MoreMenu(filled: Boolean = false, items: @Composable ColumnScope.(c
             // At least, not exactly: with large text the words still fit.
             modifier = Modifier.widthIn(min = MORE_WIDTH),
             offset = androidx.compose.ui.unit.DpOffset((-12).dp, 0.dp),
-            shape = RoundedCornerShape(18.dp),
-            containerColor = scheme.surfaceContainer,
         ) { items { open = false } }
     }
 }
 
-/** Fits the longest row, "Unpin from watchlist" with its icon. */
-private val MORE_WIDTH = 232.dp
+/** The sort menu's width. It fits "Remove from Rivedi" with its icon: a longer row would make that one menu wider. */
+private val MORE_WIDTH = 196.dp
 
 /** The ⋮ at the top of each tab: what belongs to that tab, and Settings. */
 @Composable
 internal fun TabMenu(onPast: (() -> Unit)? = null, lines: Boolean = false, onSelect: (() -> Unit)? = null) {
     val nav = LocalNav.current
     MoreMenu { close ->
-        // 0.94.37: picking several at once starts here, so long-press stays the lift and its window.
+        // Picking several at once: nothing ticked yet. Long-press on a Diary row has it too, with that row ticked.
         if (onSelect != null) DropdownMenuItem(text = { Text("Select") }, leadingIcon = { Icon(Icons.Rounded.Checklist, null) }, onClick = { close(); onSelect() })
         if (lines) DropdownMenuItem(text = { Text("Lines you kept") }, leadingIcon = { Icon(Icons.Rounded.FormatQuote, null) }, onClick = { close(); nav.open(Route.AllLines) })
         if (onPast != null) DropdownMenuItem(text = { Text("Add past watches") }, leadingIcon = { Icon(Icons.Rounded.History, null) }, onClick = { close(); onPast() })
