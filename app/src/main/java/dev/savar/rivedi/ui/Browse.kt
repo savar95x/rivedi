@@ -723,7 +723,7 @@ internal fun MenuChoice(text: String, selected: Boolean, icon: ImageVector? = nu
 
 /**
  * The ⋮ at the top right, the same on every screen that has one (1.1.3, the owner's ask): the same place, and a menu of
- * one width that ends 16 dp from the edge like the sort menu, whatever is in it. Its colour and corners are Material's own,
+ * one width that ends 16 dp from the edge like the sort menu, whatever is in it. Its corners are Material's own,
  * as before 1.1.3 (the owner prefers them). [filled]: over a poster, the button has a soft disc behind it. The bars it sits in are both 64 dp
  * with 4 dp at the end ([Page]'s and [TitleBarHeight]).
  */

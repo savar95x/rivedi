@@ -1,7 +1,7 @@
 # Changelog
 
 ## [1.1.4] - 2026-12-29
-- The ⋮ menu has its earlier colour and corners back, and is narrower, still the same width on every screen.
+- The ⋮ menu has its earlier corners back, and is narrower, still the same width on every screen.
 - Diary: hold an entry and choose Select to select it, then tap others to add them. It takes Delete's place there; Delete is in the bar at the bottom while selecting, and in the entry's own ⋮ menu.
 
 ## [1.1.3] - 2026-12-29

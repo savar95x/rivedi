@@ -1243,19 +1243,20 @@ class Screenshots {
         compose.mainClock.autoAdvance = false
         compose.setContent { RivediTheme { RivediRoot(preview = true) } }
         settle()
+        // Not The Fugitive: the card over the list says it too.
         fun row(name: String) = compose.onAllNodes(androidx.compose.ui.test.hasText(name) and androidx.compose.ui.test.hasClickAction())[0]
         fun hold(name: String) { row(name).performTouchInput { longClick(center) }; settle() }
         hold("Interstellar ↺")
         compose.onNodeWithText("Select").performTouchInput { click() }; settle()
         org.junit.Assert.assertTrue(Select.on(SELECT_DIARY))
         org.junit.Assert.assertEquals("only what was held", 1, Select.keys.size)
-        row("The Fugitive").performTouchInput { click() }; settle()
+        row("Sinners").performTouchInput { click() }; settle()
         org.junit.Assert.assertEquals("a tap ticks another", 2, Select.keys.size)
         capture("diary_peek_select")
-        hold("The Fugitive")
+        hold("Sinners")
         compose.onNodeWithText("Unselect").performTouchInput { click() }; settle()
         org.junit.Assert.assertEquals("the first is still ticked", 1, Select.keys.size)
-        hold("The Fugitive")
+        hold("Sinners")
         compose.onNodeWithText("Select").performTouchInput { click() }; settle()
         org.junit.Assert.assertEquals("added to the first", 2, Select.keys.size)
         Select.end(); done()
