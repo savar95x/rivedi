@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.1.5] - 2026-12-31
+- Each voice note now has its own words, right under it, instead of one long text for all of them. Entries you already have are split the same way.
+- Tap a note's words in the log to correct them, with play just above to check what you said. Edit does the same for older entries.
+- Nothing is written on the screen while you record. Your words are under the note once you stop.
+- A pause no longer puts a full stop in the middle of a sentence, and speech to text is told the names of the film, its director and its cast.
+- Transcribing a note again swaps its words only once the new ones are ready, with Undo.
+
 ## [1.1.4] - 2026-12-29
 - The ⋮ menu has its earlier corners back, and is narrower, still the same width on every screen.
 - Diary: hold an entry and choose Select to select it, then tap others to add them. It takes Delete's place there; Delete is in the bar at the bottom while selecting, and in the entry's own ⋮ menu.
