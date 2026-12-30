@@ -340,7 +340,7 @@ fun MemoStack(memos: List<Memo>, words: Map<String, String> = emptyMap()) {
                 }
             }
         }
-        if (open) Box(Modifier.padding(top = if (words.isEmpty()) 0.dp else 8.dp)) { MemoPlayers(memos, words) }
+        if (open) Box(if (words.isEmpty()) Modifier else Modifier.padding(horizontal = 4.dp).padding(top = 8.dp)) { MemoPlayers(memos, words) }
     }
 }
 

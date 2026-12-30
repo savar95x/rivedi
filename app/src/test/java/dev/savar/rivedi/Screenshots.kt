@@ -166,7 +166,7 @@ class Screenshots {
         shot("log_notes_dark") { WithNav { LogScreen(Fixtures.interstellar.id, "w1") } }
         // Correcting a word in one note changes that note only.
         compose.onNodeWithText("I watched this one with mom", substring = true).performTextReplacement("I watched this one with my mom.")
-        compose.waitForIdle()
+        settle()
         compose.onNodeWithText("I watched this one with my mom.").assertExists()
         compose.onNodeWithText("The Hindi dubbing", substring = true).assertExists()
     }
