@@ -1,9 +1,9 @@
 package dev.savar.rivedi
 
 /**
- * Transcripts tidied for reading (0.74, the owner's ask), on the phone, by rules: nothing leaves the device. The
- * stored transcript is never changed (an opened transcript has an "Original" toggle, and Export keeps the original);
- * this is only how it's shown. Pure, tested in ModelTest.
+ * Transcripts tidied for reading (0.74, the owner's ask), on the phone, by rules: nothing leaves the device. Each piece
+ * is tidied as it's written down (`Said.join`); after that a note's words are yours and never touched. The recording is
+ * the original. Pure, tested in ModelTest.
  *
  * What it does: drops fillers ("uh", "um", "erm", "hmm"), "you know" where it's filler (not "do you know", "you know
  * what I mean"), collapses stuttered repeats ("the the", "I I"), and fixes spacing, stray commas, a lone "i", and

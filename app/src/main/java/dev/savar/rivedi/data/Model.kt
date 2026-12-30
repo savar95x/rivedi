@@ -465,7 +465,7 @@ data class Watch(
     val effort: String = "", // what the film asks: easy watch … demanding
     val bestWith: String = "", // what the film asks: alone … a cinema
     val mood: String = "", // state of mind
-    val thoughts: String = "", // transcript + typing
+    val thoughts: String = "", // typing, then every memo's words, as one text; taken apart by Said
     val why: String = "", // why the score is what it is (0.37); private like the thoughts
     val line: String = "", // optional public line for the story card
     val memos: List<Memo> = emptyList(),

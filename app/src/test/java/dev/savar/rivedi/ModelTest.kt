@@ -1266,9 +1266,52 @@ class ModelTest {
         assertFalse(Memo("c.ogg", 1, 2).toJson().has("wave"))
     }
 
-    @Test fun spokenSentences() {
-        assertEquals(listOf("It was loud.", "Too loud?", "No"), sentences("It was loud. Too loud? No"))
-        assertEquals(emptyList<String>(), sentences("  "))
+    // ---------- Said: each note's own words ----------
+
+    private fun note(file: String, words: String) = Memo(file, 1_000, 1, transcript = words)
+
+    @Test fun saidSplitsOldThoughts() {
+        // As saved until 1.1.4: every note's words in one text, a full stop between them, typing before and after.
+        val a = note("a", "The whole time we are rooting for him. As"); val b = note("b", "I watched it with mom")
+        val p = Said.split("Typed first. The whole time we are rooting for him. As. I watched it with mom. Typed last", listOf(a, b))
+        assertEquals(mapOf("a" to a.transcript, "b" to b.transcript), p.spoken)
+        assertEquals("Typed first.\n\nTyped last", p.typed)
+        assertEquals(Said.Parts("Only typed.\n\nTwo paragraphs", emptyMap()), Said.split("Only typed.\n\nTwo paragraphs", listOf(Memo("x", 1, 1))))
+    }
+
+    @Test fun saidRoundTrips() {
+        val memos = listOf(note("a", "It was good"), note("b", "It was good"), note("c", "Mom didn't like it.\n\nNot at all."), Memo("d", 1, 1))
+        val whole = Said.whole("It was good, typed", memos)
+        assertEquals("It was good, typed\n\nIt was good\n\nIt was good\n\nMom didn't like it.\n\nNot at all.", whole)
+        val p = Said.split(whole, memos)
+        assertEquals("It was good, typed", p.typed)
+        assertEquals(memos.filter { it.transcript.isNotEmpty() }.associate { it.file to it.transcript }, p.spoken)
+        assertEquals("", Said.split(Said.whole("", memos), memos).typed)
+    }
+
+    @Test fun saidKeepsHandCorrections() {
+        // Corrected in Thoughts back when that was the only place: the corrected words are the note's.
+        val m = note("a", "I have come to a conclusion that edivers actually insane by the end of it")
+        val p = Said.split("I have come to a conclusion that Teddy was actually insane by the end of it", listOf(m))
+        assertEquals("", p.typed); assertEquals("I have come to a conclusion that Teddy was actually insane by the end of it", p.spoken["a"])
+        // Never in Thoughts: its own, tidied. Mixed into more typing: left there, never shown twice.
+        assertEquals("The organ does it", Said.split("Something else", listOf(note("a", "um the the organ does it"))).spoken["a"])
+        val mixed = "I loved the ending and the light on the water and everything the film does with silence before it"
+        val q = Said.split(mixed, listOf(note("a", "I loved the ending")))
+        assertEquals("I loved the ending", q.spoken["a"]); assertEquals("and the light on the water and everything the film does with silence before it", q.typed)
+        val r = Said.split(mixed, listOf(note("a", "loved ending I the")))
+        assertTrue(r.spoken.isEmpty()); assertEquals(mixed, r.typed)
+        assertEquals(mixed, Said.whole(r.typed, listOf(note("a", "loved ending I the")), setOf("a")))
+    }
+
+    @Test fun saidJoinsPauses() {
+        fun all(vararg p: String) = p.fold("") { a, b -> Said.join(a, b) }
+        // A pause isn't the end of a sentence.
+        assertEquals("As he did like he did surprise his feelings of his wife. And I just feel betrayed", all("as", "he did", "like he did surprise his feelings of his wife", "and I just feel betrayed"))
+        assertEquals("This movie the way it was made is because the main turning points", all("this movie the way it was made is because", "the main turning points"))
+        // The recognizer's own punctuation is kept as it is.
+        assertEquals("It was loud. Too loud? No, I think, it was fine.", all("It was loud.", "Too loud?", "No, I think,", "it was fine."))
+        assertEquals("And I liked it", all("and", "I liked it")); assertEquals("Fine", all("fine", "um", " "))
     }
 
     // ---------- 0.45: insights ----------

@@ -1,14 +1,9 @@
 package dev.savar.rivedi
 
 import android.content.Context
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -206,12 +201,10 @@ fun LiveWave(level: () -> Float, paused: Boolean, modifier: Modifier = Modifier,
 
 /**
  * A memo you can play and scrub on its own waveform (0.44, title page): tap a bar to jump there, drag along it to
- * scrub. Its transcript (0.74) stays folded behind a quiet "Transcript" until asked for, and isn't offered at all when
- * its words are already in [thoughts] (`Tidy.covered`): the same text never shows twice. Opened, it reads at the
- * card's full width in the upright serif, tidied (`Tidy.tidy`), with Hide and an Original toggle for the raw words.
+ * scrub. Under it, its own [words] (`Said`), cut to six lines with More.
  */
 @Composable
-fun MemoPlayer(m: Memo, label: String?, modifier: Modifier = Modifier, thoughts: String = "") {
+fun MemoPlayer(m: Memo, label: String?, modifier: Modifier = Modifier, words: String? = null) {
     val ctx = LocalContext.current
     val nav = LocalNav.current
     val scope = rememberCoroutineScope()
@@ -269,53 +262,21 @@ fun MemoPlayer(m: Memo, label: String?, modifier: Modifier = Modifier, thoughts:
         if (!enabled) {
             Text("On another phone", style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant, modifier = Modifier.padding(start = 52.dp, top = 2.dp))
         }
-        val offer = remember(m.transcript, thoughts) { m.transcript.isNotBlank() && !Tidy.covered(m.transcript, thoughts) }
-        if (offer) {
-            var open by remember(m.file) { mutableStateOf(false) }
-            var raw by remember(m.file) { mutableStateOf(false) }
-            val tidied = remember(m.transcript) { Tidy.tidy(m.transcript) }
-            if (!open) {
-                Text(
-                    "Transcript",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = scheme.onSurfaceVariant,
-                    modifier = Modifier.padding(start = 44.dp, top = 2.dp).clip(RoundedCornerShape(8.dp))
-                        .clickable { open = true }.padding(horizontal = 8.dp, vertical = 6.dp),
-                )
-            }
-            AnimatedVisibility(open, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
-                Column(Modifier.fillMaxWidth().padding(top = 10.dp)) {
-                    Text(
-                        if (raw) m.transcript else tidied,
-                        style = MaterialTheme.typography.bodyLarge.copy(fontSize = 16.sp, lineHeight = 25.sp, letterSpacing = 0.sp),
-                        color = scheme.onSurface,
-                    )
-                    Row(Modifier.padding(top = 4.dp)) {
-                        TranscriptAction("Hide") { open = false; raw = false }
-                        if (tidied != m.transcript) TranscriptAction(if (raw) "Tidied" else "Original") { raw = !raw }
-                    }
-                }
-            }
+        if (!words.isNullOrBlank()) Box(Modifier.padding(top = 10.dp)) {
+            ExpandableText(
+                words, lines = 6,
+                style = MaterialTheme.typography.bodyLarge.copy(fontSize = 16.sp, lineHeight = 25.sp, letterSpacing = 0.sp, color = scheme.onSurface.copy(alpha = 0.87f)),
+            )
         }
     }
 }
 
+/** Every memo of a watch, one player each, in order, with when it was recorded and its words ([words]: by file). */
 @Composable
-private fun TranscriptAction(label: String, onClick: () -> Unit) {
-    Text(
-        label,
-        style = MaterialTheme.typography.labelLarge,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onClick).padding(end = 16.dp, top = 6.dp, bottom = 6.dp),
-    )
-}
-
-/** Every memo of a watch, one player each, in order, with when it was recorded. */
-@Composable
-fun MemoPlayers(memos: List<Memo>, thoughts: String = "") {
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+fun MemoPlayers(memos: List<Memo>, words: Map<String, String> = emptyMap()) {
+    Column(verticalArrangement = Arrangement.spacedBy(if (words.isEmpty()) 12.dp else 28.dp)) {
         memos.forEachIndexed { i, m ->
-            MemoPlayer(m, listOfNotNull("${i + 1}".takeIf { memos.size > 1 }, Waves.day(m).ifBlank { null }).joinToString(" · ").ifBlank { null }, thoughts = thoughts)
+            MemoPlayer(m, listOfNotNull("${i + 1}".takeIf { memos.size > 1 }, Waves.day(m).ifBlank { null }).joinToString(" · ").ifBlank { null }, words = words[m.file])
         }
     }
 }
@@ -323,14 +284,14 @@ fun MemoPlayers(memos: List<Memo>, thoughts: String = "") {
 /**
  * A watch's memos as one row (0.51): "7 memos · 6:23" with Play all (one after another, from the first on this phone);
  * tap the row for the list of players. While one of them plays, its waveform shows under the row with the played part
- * in coral, so the folded row still shows where you are. A single memo is just its player.
+ * in coral, so the folded row still shows where you are. Notes with words open unfolded. A single memo is just its player.
  */
 @Composable
-fun MemoStack(memos: List<Memo>, thoughts: String = "") {
-    if (memos.size == 1) { MemoPlayer(memos[0], Waves.day(memos[0]).ifBlank { null }, thoughts = thoughts); return }
+fun MemoStack(memos: List<Memo>, words: Map<String, String> = emptyMap()) {
+    if (memos.size == 1) { MemoPlayer(memos[0], Waves.day(memos[0]).ifBlank { null }, words = words[memos[0].file]); return }
     val ctx = LocalContext.current
     val scheme = MaterialTheme.colorScheme
-    var open by remember(memos.map { it.file }) { mutableStateOf(false) }
+    var open by remember(memos.map { it.file }) { mutableStateOf(words.isNotEmpty()) }
     val files = memos.map { it.file }
     val loaded = memos.indexOfFirst { it.file == Player.playing }
     val all = Player.playingAll != null && Player.playingAll in files
@@ -379,7 +340,7 @@ fun MemoStack(memos: List<Memo>, thoughts: String = "") {
                 }
             }
         }
-        if (open) MemoPlayers(memos, thoughts)
+        if (open) Box(Modifier.padding(top = if (words.isEmpty()) 0.dp else 8.dp)) { MemoPlayers(memos, words) }
     }
 }
 

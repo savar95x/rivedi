@@ -27,6 +27,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
@@ -111,7 +112,7 @@ class Screenshots {
         )
     }
 
-    /** One memo whose transcript isn't in Thoughts (0.74): offered folded; opened, tidied at full width. */
+    /** One memo whose words were never in Thoughts: under it, tidied. */
     @Test
     @Config(sdk = [35], qualifiers = "w411dp-h1400dp-xxhdpi")
     fun entryTranscript() {
@@ -135,12 +136,39 @@ class Screenshots {
         compose.mainClock.advanceTimeBy(1_000)
         compose.mainClock.autoAdvance = true
         compose.waitForIdle()
-        compose.onAllNodesWithText("Transcript", useUnmergedTree = true)[0].performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
-        compose.waitForIdle()
-        compose.mainClock.advanceTimeBy(1_000)
-        compose.waitForIdle()
+        compose.onNodeWithText("the thing about the organ is it does half the work", substring = true).assertExists()
         val bmp = compose.onRoot().captureToImage().asAndroidBitmap()
         File(out, "entry_transcript_dark.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
+    /** Four notes, each with its own words, saved as one text the way 1.1.4 did. */
+    private fun fourNotes() {
+        Fixtures.seed()
+        val said = listOf(
+            "I came to the conclusion that Cooper was never going to make it back in time, and the film tells you so early. The whole time we're rooting for him anyway. " +
+                "The second time you see the messages you already know the number, and it's still the hardest scene in it. I'd rate it a bit lower than I did, though it's still up there",
+            "I watched this one with mom. She was engaged the whole time but she didn't like how it ended",
+            "The Hindi dubbing was pretty fine to be honest. We had English subtitles as well, so I could follow the real dialogue",
+            "I don't think it's as rewatchable as it once was for me",
+        )
+        val w = Store.watch("w1")!!
+        Store.saveWatch(w.copy(why = "", thoughts = said.joinToString(". "), memos = said.mapIndexed { i, tx -> Memo("four$i.m4a", 38_000L + i * 21_000, 1_765_300_000_000, wave = demoWave(i + 1), transcript = tx) }))
+    }
+
+    @Test
+    @Config(sdk = [35], qualifiers = "w411dp-h2000dp-xxhdpi")
+    fun entryNotes() { fourNotes(); shot("entry_notes_dark") { RivediRoot(preview = true, startRoute = Route.Entry("w1")) } }
+
+    @Test
+    @Config(sdk = [35], qualifiers = "w411dp-h2400dp-xxhdpi")
+    fun logNotes() {
+        fourNotes()
+        shot("log_notes_dark") { WithNav { LogScreen(Fixtures.interstellar.id, "w1") } }
+        // Correcting a word in one note changes that note only.
+        compose.onNodeWithText("I watched this one with mom", substring = true).performTextReplacement("I watched this one with my mom.")
+        compose.waitForIdle()
+        compose.onNodeWithText("I watched this one with my mom.").assertExists()
+        compose.onNodeWithText("The Hindi dubbing", substring = true).assertExists()
     }
 
     @Test

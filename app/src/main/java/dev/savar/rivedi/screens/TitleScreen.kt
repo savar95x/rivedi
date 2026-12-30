@@ -743,12 +743,14 @@ fun EntryPage(watchId: String) {
             val large = MaterialTheme.typography.bodyLarge.copy(fontSize = 17.sp, lineHeight = 26.sp, letterSpacing = 0.sp, color = scheme.onSurface)
             val small = large.copy(fontSize = 16.sp, lineHeight = 25.sp, color = scheme.onSurface.copy(alpha = 0.87f))
             if (w.why.isNotBlank()) Box(Modifier.padding(horizontal = 24.dp).padding(top = 26.dp)) { ExpandableText(w.why, lines = 3, style = large.copy(fontWeight = FontWeight.Medium)) }
-            if (w.thoughts.isNotBlank()) {
-                Box(Modifier.padding(horizontal = 24.dp).padding(top = if (w.why.isBlank()) 26.dp else 18.dp)) { ExpandableText(w.thoughts, lines = 5, style = if (w.why.isBlank()) large else small) }
+            // Each voice note has its own words under it; Thoughts here is only what you typed.
+            val said = remember(w.thoughts, w.memos) { Said.split(w.thoughts, w.memos) }
+            if (said.typed.isNotBlank()) {
+                Box(Modifier.padding(horizontal = 24.dp).padding(top = if (w.why.isBlank()) 26.dp else 18.dp)) { ExpandableText(said.typed, lines = 5, style = if (w.why.isBlank()) large else small) }
             }
             if (w.memos.isNotEmpty()) Box(Modifier.padding(horizontal = if (w.memos.size > 3) 20.dp else 24.dp).padding(top = 26.dp)) {
                 // A few show their waveforms; more fold into one row that opens to each of them.
-                if (w.memos.size in 2..3) MemoPlayers(w.memos, w.thoughts) else MemoStack(w.memos, w.thoughts)
+                if (w.memos.size in 2..3) MemoPlayers(w.memos, said.spoken) else MemoStack(w.memos, said.spoken)
             }
             if (w.why.isBlank() && w.thoughts.isBlank() && w.memos.isEmpty() && !w.watching) {
                 Text("What do you remember of it?", style = large, color = scheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 24.dp).padding(top = 26.dp))

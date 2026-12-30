@@ -83,9 +83,14 @@ route stack (`Route`, `Nav`, `LocalNav`); `Updater.kt` updates from GitHub Relea
 - `HiresV1.kt`: temporary IMDb posters, **not for a public release**; removal steps are in its header.
 
 **`audio/`**
-- `Voice.kt`: recorder, transcriber (on-device when the phone has the language, else online), player. It fails soft: the
-  memo is always saved. `OggPack.kt` packs memos into `.opus`; older `.ogg` and `.m4a` still play.
+- `Voice.kt`: recorder, transcriber (on-device when the phone has the language, else online; told the film's, director's and
+  cast's names), player. It fails soft: the memo is always saved. `OggPack.kt` packs memos into `.opus`; older `.ogg` and `.m4a` still play.
 - `Waves.kt`: `Brand` colours, waveforms, memo players. `HoldToSay.kt`: speech for a line, no recording kept.
+
+- **Each note has its own words** (`Memo.transcript`), shown and corrected under that note, never as one long text.
+  `Watch.thoughts` still holds everything as one text (typed, then each note's words), because search, Rewind, Export and
+  the web app read it. `logic/Said.kt` takes it apart for the log and the entry page (`split`), puts it together on Save
+  (`whole`) and joins speech across pauses (`join`: a pause isn't a full stop).
 
 **`ui/`**
 - `Motion.kt` (`PageStack`, `OverPage`), `Peek.kt` (long-press), `Select.kt`, `Browse.kt` (lists, rows, search bar, fast
@@ -147,13 +152,13 @@ route stack (`Route`, `Nav`, `LocalNav`); `Updater.kt` updates from GitHub Relea
   quiet), yours (your watches as Diary rows, `ListRowContent(own = true)`, and lines), then what the world says: ratings side by side (never called "critics": IMDb is viewers), genre, director and cast (`TitlePage.about`), Search on Google. A show you're on has its
   progress line (opens `ProgressPage`), + Episode and Log it.
   Nothing about the story. **Entry page** (`EntryPage`): one watch as a diary page. The day is the title, in `MonoFont`, its weekday the page's only coral, then the film
-  with its poster (the way to its page) and your score, your words, your voice (each note can be played on its own). The rest is a few quiet lines at the
+  with its poster (the way to its page) and your score, what you typed, then your voice: each note on its own, with its words under it. The rest is a few quiet lines at the
   end: state of mind and how you watched (`EntryWords.how`), Memorable, your other watches. Edit and Share are icons in the bar. With nothing said it asks, and Talk or Write open
   the log on just that (`LogStart`). **The Diary opens entries, not titles;**
   `Nav.toOrBack` keeps an entry and its film from piling up.
 - **Log** (`LogScreen.kt`): on the page, no boxes: the film as a Diary row with its date and From memory as words under it, Talk about it, Overall, then the optional rest: Thoughts, Why this score, State of
   mind, Energy, Setup, Attention, With. Talk first, rate after. Memorable is asked from two days on. Recording is
-  full screen, the signature moment. A log for today goes on to the ending page, a backfill to its story card.
+  full screen, the signature moment, with no words on it; they're under the note once you stop, where a tap corrects them. A log for today goes on to the ending page, a backfill to its story card.
 - **Shows** (`Shows.kt`): an entry is the whole show unless seasons are picked (`Shows.part` is the only way coverage is
   shown). Episodes are progress, never reviewed. `ProgressPage` moves you on.
 - **Search** (`Search.kt`): for a log, your watchlist comes first, then the web.
@@ -179,6 +184,7 @@ The owner tried or rejected each of these. `docs/history/` has the why.
   grid, a `SwitchBar` for films and shows, strong haptic ticks.
 - **Rewind:** a front page with a chart for every stat, answers as plain text with no boxes or posters, one poster on a row, posters side by side on the taste card, blank cards filling a stack, a sentence under each answer or no words at all (it felt empty), answers long enough to wrap, serif headlines, answers or words, a line you kept, two boxes that open one page, the rhythm only behind a row, a full-width bar or the title itself as the period switch, a menu or a bar of years to pick from (it looked swipeable), a year page of boxes, film names in a row cut off with dots, a section of plain numbers, monospace labels, averaged scores, poster tints on cards, a 2 by 2 grid of stats, words inside the scatter, month names or
   stacked blocks in the rhythm grid, "grew on you / faded", plain words as a period switch.
+- **Recording:** your words appearing as you speak (wrong ones made you stop and repeat yourself). **Voice notes:** all their words as one text.
 - **Log:** the Advanced switch, extra or custom scores, detailed viewing dimensions, what it asks, best with, story line
   and line fields, boxed fields. Old data keeps them, read-only.
 - **Long-press:** a card or a pill of buttons for the menu, its words in monospace, a cream outline on the poster, a Diary row in a box with an outline, a coral score or a poster's colour, posters scaled past 1.14, a window that drags or follows the finger, the iOS-style menu, a grown card, Log

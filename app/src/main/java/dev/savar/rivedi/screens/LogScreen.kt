@@ -103,6 +103,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -114,7 +115,7 @@ enum class LogStart { TALK, WRITE }
 
 /**
  * Log (or edit) one watch. The heart of it is "Talk about it": one tap records a voice memo and, on Android 13+,
- * writes what you say into Thoughts as you speak. Everything else is optional.
+ * writes down what you said under that memo once you stop, where you can correct it. Everything else is optional.
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -128,6 +129,13 @@ fun LogScreen(titleId: String, watchId: String?, finish: Boolean = false, previe
         return
     }
     val existing = remember { watchId?.let { Store.watch(it) } }
+    // On this screen each memo has its own words and Thoughts is only what you typed (`Said`); Save makes it one text again.
+    val parts = remember { existing?.let { Said.split(it.thoughts, it.memos) } }
+    val base = remember { existing?.let { e -> e.copy(thoughts = parts!!.typed, memos = e.memos.map { m -> parts.spoken[m.file]?.let { m.copy(transcript = it) } ?: m }) } }
+    // An old entry's memos whose words can't be told apart from Thoughts: they stay there.
+    val inTyped = remember { mutableStateListOf<String>().apply { base?.memos?.forEach { if (it.transcript.isNotBlank() && it.file !in parts!!.spoken) add(it.file) } } }
+    // Memos whose words show under them, also while they're empty.
+    val worded = remember { mutableStateListOf<String>().apply { addAll(parts?.spoken?.keys.orEmpty()) } }
     // A new log starts on the setup you chose last (0.93.19): most watches happen on the same screen. One tap changes it.
     val fresh = remember {
         Watch(titleId = titleId, whole = t.kind == Kind.TV).let { w -> HowWatched.lastSetup(Store.diary())?.let { HowWatched.withPlace(w, it) } ?: w }
@@ -135,7 +143,7 @@ fun LogScreen(titleId: String, watchId: String?, finish: Boolean = false, previe
     var draft by remember {
         mutableStateOf(
             // Finishing a show logs the whole show (0.80, "the show, not seasons"); one season stays a tap away below.
-            existing?.let { if (finish) it.copy(watching = false, day = LocalDate.now().toEpochDay(), precision = Precision.DAY, whole = t.kind == Kind.TV || it.whole, seasons = if (t.kind == Kind.TV) emptyList() else it.seasons) else it }
+            base?.let { if (finish) it.copy(watching = false, day = LocalDate.now().toEpochDay(), precision = Precision.DAY, whole = t.kind == Kind.TV || it.whole, seasons = if (t.kind == Kind.TV) emptyList() else it.seasons) else it }
                 ?: fresh,
         )
     }
@@ -158,7 +166,7 @@ fun LogScreen(titleId: String, watchId: String?, finish: Boolean = false, previe
     val settings = Store.settings
     // "From memory" follows the date (a year, or more than two weeks ago) until you flip it yourself.
     var backfillSet by remember { mutableStateOf(existing != null) }
-    val dirty = draft != (existing ?: fresh.copy(id = draft.id, day = draft.day, createdAt = draft.createdAt, updatedAt = draft.updatedAt)) ||
+    val dirty = draft != (base ?: fresh.copy(id = draft.id, day = draft.day, createdAt = draft.createdAt, updatedAt = draft.updatedAt)) ||
         recordedHere.isNotEmpty() ||
         lines.filter { it.text.isNotBlank() } != linesBefore
 
@@ -166,7 +174,8 @@ fun LogScreen(titleId: String, watchId: String?, finish: Boolean = false, previe
     val recorder = remember { Recorder() }
     val view = androidx.compose.ui.platform.LocalView.current
     var transcriber by remember { mutableStateOf<Transcriber?>(null) }
-    var partial by remember { mutableStateOf(if (previewRecording) "and the organ in the docking scene" else "") }
+    val writing = remember { mutableStateListOf<String>() } // memo files whose last words are still coming
+    var saving by remember { mutableStateOf(false) } // Save was pressed while they were
     var voiceNote by remember { mutableStateOf<String?>(null) }
     var file by remember { mutableStateOf<File?>(null) }
     var transcribing by remember { mutableStateOf<String?>(null) } // memo file being transcribed
@@ -187,65 +196,48 @@ fun LogScreen(titleId: String, watchId: String?, finish: Boolean = false, previe
         focusNext = "line:${l.id}"
     }
 
-    fun appendThought(seg: String) {
-        // Saying "quote" first keeps the rest as a line instead of a thought ("quote, do not go gentle…").
-        SPOKEN_LINE.find(seg)?.let { m -> addSpokenLine(m.groupValues[1].replace(END_QUOTE, "")); return }
-        val s = seg.trim().replaceFirstChar { it.uppercase() }
-        if (s.isEmpty()) return
-        val cur = draft.thoughts.trimEnd()
-        val joined = when {
-            cur.isEmpty() -> s
-            cur.endsWith('.') || cur.endsWith('!') || cur.endsWith('?') -> "$cur $s"
-            else -> "$cur. $s"
-        }
-        draft = draft.copy(thoughts = joined)
-    }
-
     // Which languages the phone has offline, so the first memo goes to the right recognizer (0.94.36).
     LaunchedEffect(Unit) { if (!SpeechSupport.checked) SpeechSupport.refresh(ctx) }
 
-    // What each memo said (0.44): its own transcript, kept on the memo, as well as landing in Thoughts. Segments can
-    // arrive after stop, so they're added to the memo in the draft whenever they come.
-    val memoText = remember { androidx.compose.runtime.mutableStateMapOf<String, String>().apply { if (previewRecording) put("preview", "The docking scene is still the best thing Nolan has shot. I'd forgotten how much the silence in space does.") } }
-    fun noteSegment(target: String?, seg: String) {
-        if (target == null) return
-        val s = seg.trim().replaceFirstChar { it.uppercase() }
-        if (s.isEmpty()) return
-        val cur = memoText[target].orEmpty().trimEnd()
-        val joined = when {
-            cur.isEmpty() -> s
-            cur.endsWith('.') || cur.endsWith('!') || cur.endsWith('?') -> "$cur $s"
-            else -> "$cur. $s"
-        }
-        memoText[target] = joined
-        if (draft.memos.any { it.file == target }) draft = draft.copy(memos = draft.memos.map { if (it.file == target) it.copy(transcript = joined) else it })
+    // What each memo said, as it comes. Pieces can arrive after stop, and by then you may be correcting the first ones,
+    // so they go on the end of whatever the memo says in the draft.
+    val memoText = remember { HashMap<String, String>() }
+    fun noteSegment(target: String, seg: String) {
+        // Saying "quote" first keeps the rest as a line instead ("quote, do not go gentle…").
+        SPOKEN_LINE.find(seg)?.let { m -> addSpokenLine(m.groupValues[1].replace(END_QUOTE, "")); return }
+        val now = Said.join(draft.memos.firstOrNull { it.file == target }?.transcript ?: memoText[target].orEmpty(), seg)
+        memoText[target] = now
+        if (draft.memos.any { it.file == target }) draft = draft.copy(memos = draft.memos.map { if (it.file == target) it.copy(transcript = now) else it })
     }
 
-    /** [intoThoughts]: false when re-transcribing a memo that already had a transcript, so Thoughts don't repeat. */
-    fun newTranscriber(target: String?, intoThoughts: Boolean = true, onDone: () -> Unit = {}): Transcriber = Transcriber(
-        ctx, Store.settings.speechLang,
-        onPartial = { partial = it },
-        onSegment = { if (intoThoughts) appendThought(it); noteSegment(target, it) },
-        onDone = { err ->
-            if (err != null) voiceNote = err
-            transcriber = null
-            onDone()
-        },
-    )
+    fun newTranscriber(onSegment: (String) -> Unit, onDone: (error: String?) -> Unit): Transcriber {
+        var self: Transcriber? = null
+        return Transcriber(
+            ctx, Store.settings.speechLang,
+            onPartial = {},
+            onSegment = onSegment,
+            onDone = { err ->
+                if (err != null) voiceNote = err
+                if (transcriber === self) transcriber = null // a second memo may have started by now
+                onDone(err)
+            },
+            names = (listOf(t.name) + t.credit.split(",") + t.cast).map { it.trim() }.filter { it.isNotEmpty() }.distinct(),
+        ).also { self = it }
+    }
 
     fun startRecording() {
         Player.stop()
         voiceNote = null
         val f = File(Store.memoDir(ctx), UUID.randomUUID().toString() + "." + Recorder.extension)
         memoText[f.name] = ""
-        partial = ""
-        val tr = if (Transcriber.supported(ctx)) newTranscriber(f.name) else null
+        val tr = if (Transcriber.supported(ctx)) newTranscriber({ noteSegment(f.name, it) }) { writing -= f.name } else null
         val live = tr?.start() == true
         transcriber = if (live) tr else null
-        if (!live) voiceNote = "Live transcript isn't available on this phone. Your memo is still saved."
+        if (live) writing += f.name else voiceNote = "Speech to text isn't available on this phone. Your memo is still saved."
         if (!recorder.start(f) { b, n -> tr?.feed(b, n) }) {
             tr?.destroy()
             transcriber = null
+            writing -= f.name
             voiceNote = "Couldn't open the microphone"
             return
         }
@@ -260,9 +252,9 @@ fun LogScreen(titleId: String, watchId: String?, finish: Boolean = false, previe
         scope.launch {
             val ms = withContext(Dispatchers.IO) { recorder.stop() }
             transcriber?.finish()
-            partial = ""
             if (ms != null && ms >= 700) {
                 val m = Memo(f.name, ms, System.currentTimeMillis(), wave = recorder.wave(), transcript = memoText[f.name].orEmpty())
+                worded += f.name
                 recordedHere += m
                 draft = draft.copy(memos = draft.memos + m)
             } else {
@@ -274,11 +266,23 @@ fun LogScreen(titleId: String, watchId: String?, finish: Boolean = false, previe
 
     fun transcribe(m: Memo) {
         if (transcribing != null || recording) return
-        // A memo that already has a transcript (live, or an earlier run) only gets its own transcript replaced; its
-        // words are in Thoughts already (0.61: they used to be added a second time). One without lands in Thoughts.
-        val had = (draft.memos.firstOrNull { it.file == m.file } ?: m).transcript.isNotBlank()
-        memoText[m.file] = "" // transcribing again replaces the memo's own transcript
-        val tr = newTranscriber(m.file, intoThoughts = !had) { transcribing = null }
+        // Its new words take the old ones' place only once they're all there, with Undo: you may have corrected the old.
+        var fresh = ""
+        val tr = newTranscriber({ fresh = Said.join(fresh, it) }) { err ->
+            transcribing = null
+            val was = draft.memos.firstOrNull { it.file == m.file }
+            if (was != null && fresh.isNotBlank() && (err == null || was.transcript.isBlank())) {
+                val hidden = m.file in inTyped
+                fun put(words: String) { draft = draft.copy(memos = draft.memos.map { if (it.file == m.file) it.copy(transcript = words) else it }) }
+                inTyped -= m.file
+                if (m.file !in worded) worded += m.file
+                put(fresh)
+                if (was.transcript.isNotBlank()) nav.undo("Written down again") {
+                    put(was.transcript)
+                    if (hidden) { inTyped += m.file; worded -= m.file }
+                }
+            }
+        }
         if (!tr.start()) { voiceNote = "Transcription isn't available on this phone"; return }
         transcriber = tr
         transcribing = m.file
@@ -327,7 +331,9 @@ fun LogScreen(titleId: String, watchId: String?, finish: Boolean = false, previe
             val gone = (recordedHere + saved).filter { it.file !in keep }.distinctBy { it.file }
             gone.forEach { Store.memoFile(ctx, it).delete() }
             Drive.forget(saved.filter { it.file !in keep }.map { it.file })
-            Store.saveWatch(draft)
+            // Nothing said or typed has changed: the text stays exactly as it was.
+            val same = base != null && draft.thoughts == base.thoughts && draft.memos == base.memos
+            Store.saveWatch(if (same) draft.copy(thoughts = existing!!.thoughts, memos = existing.memos) else draft.copy(thoughts = Said.whole(draft.thoughts, draft.memos, inTyped.toSet())))
             val kept = lines.filter { it.text.isNotBlank() }.map { it.copy(text = it.text.trim(), who = it.who.trim(), watchId = draft.id) }
             linesBefore.filter { b -> kept.none { it.id == b.id } }.forEach { Store.deleteLine(titleId, it.id) }
             kept.filter { it !in linesBefore }.forEach { Store.saveLine(titleId, it) }
@@ -349,6 +355,13 @@ fun LogScreen(titleId: String, watchId: String?, finish: Boolean = false, previe
         }
     }
 
+    // Save pressed right after Stop: the last words are a second or two behind your voice, so it waits for them.
+    LaunchedEffect(saving) {
+        if (!saving) return@LaunchedEffect
+        kotlinx.coroutines.withTimeoutOrNull(8_000) { androidx.compose.runtime.snapshotFlow { writing.isEmpty() }.first { it } }
+        close(true)
+    }
+
     // Only when leaving would lose something (1.0.8); otherwise Back is the page's own, and follows the finger.
     BackHandler(enabled = dirty || recordedHere.isNotEmpty()) { if (dirty) discard = true else close(false) }
 
@@ -362,8 +375,6 @@ fun LogScreen(titleId: String, watchId: String?, finish: Boolean = false, previe
             elapsedMs = if (previewRecording) 83_000 else recorder.elapsedMs,
             level = { recorder.level },
             paused = recorder.paused,
-            words = memoText[file?.name ?: "preview"].orEmpty(),
-            partial = partial,
             preview = previewRecording,
             onPause = { if (recorder.paused) recorder.resume() else recorder.pause() },
             onStop = { stopRecording() },
@@ -478,7 +489,13 @@ fun LogScreen(titleId: String, watchId: String?, finish: Boolean = false, previe
                                         }),
                                         onTranscribe = if (Transcriber.supported(ctx) && !recording) ({ transcribe(m) }) else null,
                                         transcribeEnabled = transcribing == null,
-                                        busy = transcribing == m.file,
+                                        busy = transcribing == m.file || m.file in writing,
+                                    )
+                                    // Its words, right under it: tap one to correct it, with play beside you to check.
+                                    if (m.file in worded) NoteWords(
+                                        m.transcript,
+                                        { tx -> draft = draft.copy(memos = draft.memos.map { if (it.file == m.file) it.copy(transcript = tx) else it }) },
+                                        hint = if (transcribing == m.file || m.file in writing) "Writing it down…" else "No words heard. Tap to write them.",
                                     )
                                 }
                             }
@@ -533,7 +550,7 @@ fun LogScreen(titleId: String, watchId: String?, finish: Boolean = false, previe
             // until they hold something (0.61), and an emptied one folds back into its chip when you leave it.
             Column(verticalArrangement = Arrangement.spacedBy(24.dp)) {
                     PageField(
-                        draft.thoughts, { draft = draft.copy(thoughts = it) }, "Thoughts", "Speak above, or type",
+                        draft.thoughts, { draft = draft.copy(thoughts = it) }, "Thoughts", if (draft.memos.isEmpty()) "Speak above, or type" else "Anything to add",
                         Modifier.focusRequester(thoughtsFocus),
                     )
                     // The reasoning behind the number (0.37, the owner's ask): what earned it, what held it back.
@@ -594,9 +611,9 @@ fun LogScreen(titleId: String, watchId: String?, finish: Boolean = false, previe
                 }
             }
         }
-        SaveBar(if (existing == null) "Save to diary" else "Save", enabled = !recording, more = scroll.canScrollForward) {
+        SaveBar(if (saving) "Writing it down…" else if (existing == null) "Save to diary" else "Save", enabled = !recording && !saving, more = scroll.canScrollForward) {
             haptics.performHapticFeedback(HapticFeedbackType.Confirm)
-            close(true)
+            if (writing.isEmpty()) close(true) else saving = true
         }
         }
     }
@@ -1067,13 +1084,10 @@ private fun buzz(view: android.view.View, start: Boolean) {
     view.performHapticFeedback(c)
 }
 
-/** Splits what you've said into sentences, so each can fade in on its own as it arrives. */
-internal fun sentences(text: String): List<String> = text.trim().split(Regex("(?<=[.!?])\\s+")).filter { it.isNotBlank() }
-
 /**
  * Recording (0.44): the main event, near full screen. The film's poster blurred and dimmed behind; the title in the
- * serif; the time; your words appearing as you say them, each sentence fading in, the half-heard one quieter; a live
- * waveform; big pause/resume and stop. Not a sheet: a layer over the log that settles back into it on stop.
+ * serif; the time; a live waveform; big pause/resume and stop. No words while you talk: half-heard ones made you stop and
+ * repeat yourself. They're under the memo once you stop. Not a sheet: a layer over the log that settles back into it on stop.
  */
 @Composable
 private fun RecordingView(
@@ -1081,8 +1095,6 @@ private fun RecordingView(
     elapsedMs: Long,
     level: () -> Float,
     paused: Boolean,
-    words: String,
-    partial: String,
     preview: Boolean,
     onPause: () -> Unit,
     onStop: () -> Unit,
@@ -1124,31 +1136,12 @@ private fun RecordingView(
             )
             Fmt.years(t)?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = cream.copy(alpha = 0.6f), modifier = Modifier.padding(top = 4.dp)) }
 
-            // Your words, newest at the bottom, scrolled along as they come.
-            val scroll = rememberScrollState()
-            LaunchedEffect(words, partial) { scroll.animateScrollTo(scroll.maxValue) }
             Box(Modifier.weight(1f).fillMaxWidth().padding(vertical = 24.dp), contentAlignment = Alignment.BottomStart) {
-                Column(Modifier.verticalScroll(scroll)) {
-                    val said = sentences(words)
-                    if (said.isEmpty() && partial.isBlank()) {
-                        Text(
-                            "Say what you thought. No one else will hear it.",
-                            style = MaterialTheme.typography.titleLarge.copy(fontFamily = QuoteFont, fontStyle = FontStyle.Italic),
-                            color = cream.copy(alpha = 0.4f),
-                        )
-                    }
-                    said.forEachIndexed { i, line ->
-                        key(i) { FadeInText(line, cream.copy(alpha = 0.92f)) }
-                    }
-                    if (partial.isNotBlank()) {
-                        Text(
-                            partial,
-                            style = MaterialTheme.typography.titleLarge.copy(fontFamily = QuoteFont, fontStyle = FontStyle.Italic),
-                            color = cream.copy(alpha = 0.5f),
-                            modifier = Modifier.padding(top = 6.dp),
-                        )
-                    }
-                }
+                Text(
+                    "Say what you thought. No one else will hear it.",
+                    style = MaterialTheme.typography.titleLarge.copy(fontFamily = QuoteFont, fontStyle = FontStyle.Italic),
+                    color = cream.copy(alpha = 0.4f),
+                )
             }
 
             LiveWave(level, paused, Modifier.fillMaxWidth().height(72.dp), fake = preview)
@@ -1181,7 +1174,7 @@ private fun RecordingView(
                 Spacer(Modifier.size(72.dp)) // keeps stop centred
             }
             Text(
-                if (paused) "Paused: tap the mic to carry on" else "Stop to keep it",
+                if (paused) "Paused: tap the mic to carry on" else "Your words are written down when you stop",
                 style = MaterialTheme.typography.labelMedium,
                 color = cream.copy(alpha = 0.5f),
                 modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 14.dp),
@@ -1189,20 +1182,6 @@ private fun RecordingView(
         }
     }
 }
-
-/** A sentence that fades and drifts in the first time it appears. */
-@Composable
-private fun FadeInText(text: String, color: Color) {
-    val a = remember { androidx.compose.animation.core.Animatable(0f) }
-    LaunchedEffect(Unit) { a.animateTo(1f, androidx.compose.animation.core.tween(420)) }
-    Text(
-        text,
-        style = MaterialTheme.typography.titleLarge.copy(fontFamily = QuoteFont),
-        color = color,
-        modifier = Modifier.padding(top = 6.dp).graphicsLayer { alpha = a.value; translationY = (1f - a.value) * 12f },
-    )
-}
-
 
 /** The film at the top of the log, as the Diary's row (1.1.0): the day on the left, the name, then a mark, year and length. */
 @Composable
@@ -1237,6 +1216,21 @@ private fun WordButton(text: String, on: Boolean, toggle: Boolean = false, tick:
         if (tick && on) Icon(Icons.Rounded.Check, null, Modifier.padding(end = 4.dp).size(16.dp))
         Text(text, style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.5.sp), color = if (on) scheme.onSurface else scheme.onSurfaceVariant)
     }
+}
+
+/** A memo's own words under it in the log: on the page, no box, and yours to correct. */
+@Composable
+private fun NoteWords(value: String, onValueChange: (String) -> Unit, hint: String) {
+    val scheme = MaterialTheme.colorScheme
+    val words = MaterialTheme.typography.bodyLarge.copy(fontSize = 16.sp, lineHeight = 24.sp, letterSpacing = 0.sp)
+    androidx.compose.foundation.text.BasicTextField(
+        value, onValueChange,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = DIARY_INSET).padding(top = 2.dp, bottom = 18.dp),
+        textStyle = words.copy(color = scheme.onSurface.copy(alpha = 0.9f)),
+        cursorBrush = androidx.compose.ui.graphics.SolidColor(scheme.onSurface),
+        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+        decorationBox = { field -> Box { if (value.isEmpty()) Text(hint, style = words, color = scheme.onSurfaceVariant.copy(alpha = 0.8f)); field() } },
+    )
 }
 
 /** Your words on the page, no box: the field's name over what you wrote, one thing to tap. */

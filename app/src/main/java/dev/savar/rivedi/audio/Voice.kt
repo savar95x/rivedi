@@ -360,6 +360,8 @@ class Transcriber(
     private val onPartial: (String) -> Unit,
     private val onSegment: (String) -> Unit,
     private val onDone: (error: String?) -> Unit,
+    /** Names it should expect: the film, who made it, who's in it. */
+    private val names: List<String> = emptyList(),
 ) {
     private var recognizer: SpeechRecognizer? = null
     private var readEnd: ParcelFileDescriptor? = null
@@ -410,6 +412,9 @@ class Transcriber(
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             if (lang.isNotBlank()) putExtra(RecognizerIntent.EXTRA_LANGUAGE, lang)
             putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+            // Its own commas and full stops where it has them, and better words over quick ones: nobody watches them come.
+            putExtra(RecognizerIntent.EXTRA_ENABLE_FORMATTING, RecognizerIntent.FORMATTING_OPTIMIZE_QUALITY)
+            if (names.isNotEmpty()) putStringArrayListExtra(RecognizerIntent.EXTRA_BIASING_STRINGS, ArrayList(names))
             // Only when the phone has the language: asking the online recognizer to prefer offline for a language
             // it hasn't downloaded fails the same way.
             if (onDevice) putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)

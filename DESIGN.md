@@ -84,8 +84,9 @@ waveforms, insights and story cards, `rememberGlow` / `filmGlow` for poster colo
   One cream button at a time: beside it, a second action is tonal.
 - **Entry page:** left-aligned, like a page in a diary: the day in `MonoFont` (25/33 sp medium, the weekday in coral), the film with a 40 dp
   poster and your score, your words, your voice. No hairlines, headings or glow. Everything else is 14.5 sp and grey at the end, its scores in
-  cream and mono, not coral. Up to three voice notes show their waves; more fold into one row that opens to each.
-  Why this score is cut to 3 lines, Thoughts to 5 and State of mind to 2, each with a grey More, so the page fits about one screen.
+  cream and mono, not coral. Up to three voice notes show their waves; more go under one row that folds them. Each note's
+  words are under its wave, 16/25 sp, 28 dp between notes.
+  Why this score is cut to 3 lines, Thoughts to 5, a note's words to 6 and State of mind to 2, each with a grey More.
   Its one accent is the weekday, in coral (or the whole line when there's no weekday, like "Date unknown"). A voice note is coral only while it plays.
 
 ## Controls
