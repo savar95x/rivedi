@@ -874,9 +874,18 @@ internal object EntryWords {
             null -> null
         },
         HowWatched.company(w)?.phrase?.lowercase(),
-        w.energy.takeIf { it.isNotBlank() }?.let { "going in " + Opts.label(it).lowercase() },
+        goingIn(w),
         w.wanted.trim().takeIf { it.isNotBlank() && it !in Watching.WANTED }?.let { "wanted $it" },
     ).joinToString(", ").ifBlank { null }?.replaceFirstChar { it.uppercase() }
+
+    /** "going in fresh and worried". */
+    private fun goingIn(w: Watch): String? {
+        val energy = w.energy.takeIf { it.isNotBlank() && it != "distracted" }?.let { Opts.label(it).lowercase() }
+        val mood = when (val m = HowWatched.mood(w)) { null -> null; "good" -> "in a good mood"; "low" -> "feeling low"; else -> Opts.label(m).lowercase() }
+        // "In a good mood" and "feeling low" stand on their own; "worried" needs its "going in".
+        if (energy == null && mood != null && ' ' in mood) return mood
+        return listOfNotNull(energy, mood).joinToString(" and ").ifBlank { null }?.let { "going in $it" }
+    }
 }
 
 /** The title page's bar for an entry: back; the film's name fading in; Edit, Share to story, and ⋮ with Delete. */

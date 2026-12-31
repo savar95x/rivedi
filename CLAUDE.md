@@ -161,8 +161,9 @@ route stack (`Route`, `Nav`, `LocalNav`); `Updater.kt` updates from GitHub Relea
   end: state of mind and how you watched (`EntryWords.how`), Memorable, your other watches. Edit and Share are icons in the bar. With nothing said it asks, and Talk or Write open
   the log on just that (`LogStart`). **The Diary opens entries, not titles;**
   `Nav.toOrBack` keeps an entry and its film from piling up.
-- **Log** (`LogScreen.kt`): on the page, no boxes: the film as a Diary row with its date and From memory as words under it, Talk about it, Overall, then the optional rest: Thoughts, Why this score, State of
-  mind, Energy, Setup, Attention, With. Talk first, rate after. Memorable is asked from two days on. Recording is
+- **Log** (`LogScreen.kt`): on the page, no boxes: the film as a Diary row with its date and From memory as words under it, Talk about it, Overall, then the optional rest: Thoughts, Energy, Mood
+  (how you felt, apart from energy: `HowWatched.mood`), Setup, Attention, With. **One place for words:** `TALK_PROMPT` reminds you what to say, on the
+  recording page and in Thoughts; Why this score and State of mind show only on entries that already have them. Talk first, rate after. Memorable is asked from two days on. Recording is
   full screen, the signature moment, with no words on it; they're under the note once you stop, where a tap corrects them. A log for today goes on to the ending page, a backfill to its story card.
 - **Shows** (`Shows.kt`): an entry is the whole show unless seasons are picked (`Shows.part` is the only way coverage is
   shown). Episodes are progress, never reviewed. `ProgressPage` moves you on.
@@ -190,7 +191,7 @@ The owner tried or rejected each of these. `docs/history/` has the why.
 - **Rewind:** a front page with a chart for every stat, answers as plain text with no boxes or posters, one poster on a row, posters side by side on the taste card, blank cards filling a stack, a sentence under each answer or no words at all (it felt empty), answers long enough to wrap, serif headlines, answers or words, a line you kept, two boxes that open one page, the rhythm only behind a row, a full-width bar or the title itself as the period switch, a menu or a bar of years to pick from (it looked swipeable), a year page of boxes, film names in a row cut off with dots, a section of plain numbers, monospace labels, averaged scores, poster tints on cards, a 2 by 2 grid of stats, words inside the scatter, month names or
   stacked blocks in the rhythm grid, "grew on you / faded", plain words as a period switch.
 - **Recording:** your words appearing as you speak (wrong ones made you stop and repeat yourself). **Voice notes:** all their words as one text.
-- **Log:** the Advanced switch, extra or custom scores, detailed viewing dimensions, what it asks, best with, story line
+- **Log:** boxes for Why this score and State of mind (he says both as he talks), the Advanced switch, extra or custom scores, detailed viewing dimensions, what it asks, best with, story line
   and line fields, boxed fields. Old data keeps them, read-only.
 - **Long-press:** a card or a pill of buttons for the menu, its words in monospace, a cream outline on the poster, a Diary row in a box with an outline, a coral score or a poster's colour, posters scaled past 1.14, a window that drags or follows the finger, the iOS-style menu, a grown card, Log
   again in it. **Select:** an All button.

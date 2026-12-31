@@ -98,6 +98,7 @@ object Opts {
         "my_room" to "My room", "friends_room" to "Friend's room", "living_room" to "Living room", "travelling" to "Travelling",
         "something_easy" to "Something easy", "to_think" to "To think", "blown_away" to "To be blown away", "with_people" to "To watch with people", "comfort_rewatch" to "A comfort rewatch",
         "fresh" to "Fresh", "tired" to "Tired", "distracted" to "Distracted",
+        "good" to "Good", "worried" to "Worried", "low" to "Low",
         "easy_watch" to "Easy watch", "needs_attention" to "Needs attention", "demanding" to "Demanding, worth it",
         "one_person" to "One person", "a_group" to "A group", "a_cinema" to "A cinema",
     )
@@ -191,6 +192,8 @@ object HowWatched {
     const val SETUP = "setup"
     const val FOCUS = "focus"
     const val WITH = "with"
+    /** How you felt, apart from how much energy you had: you can be fresh and worried. */
+    const val MOOD = "mind"
     /** 0.93.16–0.93.18's Where (cinema / home / on_the_go): read, never written again. */
     const val WHERE = "where"
     /** Stored when you clear a choice on an older watch, so its old detail doesn't show through again. */
@@ -247,6 +250,16 @@ object HowWatched {
     fun withCompany(w: Watch, c: WatchCompany?): Watch = w.copy(context = w.context + (WITH to (c?.key ?: NONE)))
     fun withAttention(w: Watch, a: WatchAttention?): Watch = w.copy(context = w.context + (FOCUS to (a?.key ?: NONE)))
 
+    /** One of [Watching.MOOD], or null. Before 1.1.7 "distracted" was an energy. */
+    fun mood(w: Watch): String? = when (val v = w.context[MOOD]) {
+        null -> "distracted".takeIf { w.energy == it }
+        NONE -> null
+        else -> v
+    }
+
+    fun withMood(w: Watch, m: String?): Watch =
+        w.copy(context = w.context + (MOOD to (m ?: NONE)), energy = if (w.energy == "distracted") "" else w.energy)
+
     /** The setup you chose most recently on a new log, the default for the next one (0.93.19), or null. */
     fun lastSetup(watches: List<Watch>): WatchPlace? = watches
         .filter { it.context[SETUP] != null && it.context[SETUP] != NONE }
@@ -271,6 +284,9 @@ object Watching {
     // Going in (you), and what the film asks (the film). Keys, like the dimensions.
     val WANTED = listOf("something_easy", "to_think", "blown_away", "with_people", "comfort_rewatch")
     val ENERGY = listOf("fresh", "tired", "distracted")
+    /** What the log asks now: energy is only fresh or tired, and the mood is its own answer. */
+    val ENERGY_ASKED = listOf("fresh", "tired")
+    val MOOD = listOf("good", "worried", "low", "distracted")
     val EFFORT = listOf("easy_watch", "needs_attention", "demanding")
     val BEST_WITH = listOf("alone", "one_person", "a_group", "a_cinema")
 

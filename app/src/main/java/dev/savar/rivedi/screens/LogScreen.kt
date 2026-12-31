@@ -95,7 +95,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -109,6 +108,9 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.time.LocalDate
 import java.util.UUID
+
+/** What to talk about, where you talk and where you'd type: a reminder instead of a box for each. */
+internal const val TALK_PROMPT = "What stayed with you? Why that score? What was going on in your life?"
 
 /** What the log opens on, from an entry with nothing said yet (1.1.0): recording, or the Thoughts field. */
 enum class LogStart { TALK, WRITE }
@@ -158,9 +160,6 @@ fun LogScreen(titleId: String, watchId: String?, finish: Boolean = false, previe
     val adopts = existing == null || finish
     val adoptSince = remember { System.currentTimeMillis() - KeepLine.ADOPT_WINDOW }
     val adoptable = if (adopts) KeepLine.adoptable(t.lines, adoptSince) else 0
-    // Optional fields shown though still empty (tapped open from their chip), and the one to focus next.
-    var revealed by remember { mutableStateOf(emptySet<OptField>()) }
-    var focusNext by remember { mutableStateOf<String?>(null) }
     var datePicker by remember { mutableStateOf(false) }
     var discard by remember { mutableStateOf(false) }
     val settings = Store.settings
@@ -189,13 +188,6 @@ fun LogScreen(titleId: String, watchId: String?, finish: Boolean = false, previe
         if (tx.isEmpty()) return
         val i = lines.indexOfFirst { it.text.isBlank() }
         if (i >= 0) lines[i] = lines[i].copy(text = tx) else lines += Line(text = tx, watchId = draft.id)
-    }
-
-    /** A new, empty line field, focused. */
-    fun addLine() {
-        val l = Line(text = "", watchId = draft.id)
-        lines += l
-        focusNext = "line:${l.id}"
     }
 
     // Which languages the phone has offline, so the first memo goes to the right recognizer (0.94.36).
@@ -576,45 +568,16 @@ fun LogScreen(titleId: String, watchId: String?, finish: Boolean = false, previe
                 }
             }
 
-            // Optional: all of it can wait, or never come. Thoughts is always a field; the rest are small "+" chips
-            // until they hold something (0.61), and an emptied one folds back into its chip when you leave it.
+            // Optional: it can wait, or never come.
             Column(verticalArrangement = Arrangement.spacedBy(24.dp)) {
                     PageField(
-                        draft.thoughts, { draft = draft.copy(thoughts = it) }, "Thoughts", if (draft.memos.isEmpty()) "Speak above, or type" else "Anything to add",
+                        draft.thoughts, { draft = draft.copy(thoughts = it) }, "Thoughts", TALK_PROMPT,
                         Modifier.focusRequester(thoughtsFocus),
                     )
-                    // The reasoning behind the number (0.37, the owner's ask): what earned it, what held it back.
-                    if (draft.why.isNotBlank() || OptField.WHY in revealed) {
-                        PageField(
-                            draft.why, { draft = draft.copy(why = it) }, "Why this score", "What earned it, what held it back",
-                            Modifier.optional(OptField.WHY.name, focusNext, { focusNext = null }, { draft.why.isBlank() }) { revealed = revealed - OptField.WHY },
-                        )
-                    }
-                    // State of mind (back in 0.93.17, the owner's call): free text, how you were going in.
-                    if (draft.mood.isNotBlank() || OptField.MOOD in revealed) {
-                        PageField(
-                            draft.mood, { draft = draft.copy(mood = it) }, "State of mind", "How you were, going in",
-                            Modifier.optional(OptField.MOOD.name, focusNext, { focusNext = null }, { draft.mood.isBlank() }) { revealed = revealed - OptField.MOOD },
-                        )
-                    }
-                    // What isn't there yet, as small chips in one row.
-                    val chips = buildList {
-                        if (draft.why.isBlank() && OptField.WHY !in revealed) add(OptField.WHY)
-                        if (draft.mood.isBlank() && OptField.MOOD !in revealed) add(OptField.MOOD)
-                    }
-                    if (chips.isNotEmpty()) {
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            chips.forEach { o ->
-                                Row(
-                                    Modifier.clip(RoundedCornerShape(12.dp)).clickable { revealed = revealed + o; focusNext = o.name }.padding(horizontal = DIARY_INSET, vertical = 10.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    Icon(Icons.Rounded.Add, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    Text(o.chip, style = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp, letterSpacing = 0.sp), color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 6.dp))
-                                }
-                            }
-                        }
-                    }
+                    // One place for words (1.1.7, the owner's call): he says why the score and how he was as he talks. An entry
+                    // that has these from before keeps them, still yours to change.
+                    if (!base?.why.isNullOrBlank()) PageField(draft.why, { draft = draft.copy(why = it) }, "Why this score", "What earned it, what held it back")
+                    if (!base?.mood.isNullOrBlank()) PageField(draft.mood, { draft = draft.copy(mood = it) }, "State of mind", "How you were, going in")
                     // No line fields here (0.93.18, the owner's call): lines are kept on their own page, from the
                     // ending page, the title page or the app shortcut (0.94.47). Lines kept today before logging go
                     // with this watch; saying "quote" while you record still keeps one.
@@ -633,7 +596,12 @@ fun LogScreen(titleId: String, watchId: String?, finish: Boolean = false, previe
             Section("How you watched") {
                 Column(Modifier.padding(start = DIARY_INSET), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     // Going in: your energy (back in 0.93.17). One tap, optional.
-                    OneTap("Energy", Watching.ENERGY, draft.energy.ifBlank { null }, { Opts.label(it) }) { draft = draft.copy(energy = it.orEmpty()) }
+                    OneTap("Energy", Watching.ENERGY_ASKED, draft.energy.ifBlank { null }, { Opts.label(it) }) {
+                        // An old "distracted" is a mood now: kept as one when the energy changes.
+                        draft = HowWatched.mood(draft).let { m -> if (m != null) HowWatched.withMood(draft, m) else draft }.copy(energy = it.orEmpty())
+                    }
+                    // How you felt is its own answer (1.1.7): fresh and worried, tired and good.
+                    OneTap("Mood", Watching.MOOD, HowWatched.mood(draft), { Opts.label(it) }) { draft = HowWatched.withMood(draft, it) }
                     // Setup (0.93.19): what you watched it on, each implying how immersive it was; then how much of you it got.
                     OneTap("Setup", WatchPlace.entries, HowWatched.place(draft), { it.label }) { draft = HowWatched.withPlace(draft, it) }
                     OneTap("Attention", WatchAttention.entries, HowWatched.attention(draft), { it.label }) { draft = HowWatched.withAttention(draft, it) }
@@ -658,24 +626,6 @@ fun LogScreen(titleId: String, watchId: String?, finish: Boolean = false, previe
             confirmButton = { TextButton(onClick = { discard = false; close(false) }) { Text("Discard") } },
             dismissButton = { TextButton(onClick = { discard = false }) { Text("Keep editing") } },
         )
-    }
-}
-
-/** The log's optional fields that wait as "+" chips until they hold something (0.61). */
-internal enum class OptField(val chip: String) { WHY("Why this score"), MOOD("State of mind") }
-
-/**
- * An optional field: focused when [focusNext] names it (just tapped open from its chip); left empty, it calls
- * [onLeftEmpty] so it folds back into its chip.
- */
-@Composable
-private fun Modifier.optional(key: String, focusNext: String?, onFocusDone: () -> Unit, isEmpty: () -> Boolean, onLeftEmpty: () -> Unit): Modifier {
-    val focus = remember { androidx.compose.ui.focus.FocusRequester() }
-    var had by remember { mutableStateOf(false) }
-    LaunchedEffect(focusNext) { if (focusNext == key) { runCatching { focus.requestFocus() }; onFocusDone() } }
-    return focusRequester(focus).onFocusChanged { f ->
-        if (f.isFocused) had = true
-        else if (had && isEmpty()) { had = false; onLeftEmpty() }
     }
 }
 
@@ -1168,7 +1118,7 @@ private fun RecordingView(
 
             Box(Modifier.weight(1f).fillMaxWidth().padding(vertical = 24.dp), contentAlignment = Alignment.BottomStart) {
                 Text(
-                    "Say what you thought. No one else will hear it.",
+                    TALK_PROMPT,
                     style = MaterialTheme.typography.titleLarge.copy(fontFamily = QuoteFont, fontStyle = FontStyle.Italic),
                     color = cream.copy(alpha = 0.4f),
                 )

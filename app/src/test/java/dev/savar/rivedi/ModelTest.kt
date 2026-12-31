@@ -469,7 +469,7 @@ class ModelTest {
 
     @Test fun optionKeysAreStable() {
         // Every built-in option is a key with a label, and keys never collide with a different label.
-        val all = Watching.DIMENSIONS.flatMap { it.options } + Watching.WANTED + Watching.ENERGY + Watching.EFFORT + Watching.BEST_WITH
+        val all = Watching.DIMENSIONS.flatMap { it.options } + Watching.WANTED + Watching.ENERGY + Watching.MOOD + Watching.EFFORT + Watching.BEST_WITH
         all.forEach { k -> assertTrue("$k has no label", k in Opts.ALL); assertEquals(k, Opts.key(Opts.label(k))) }
         // Frozen: these are in people's data now. Rewording a label is fine; changing a key is not.
         assertEquals("4K OLED TV", Opts.label("4k_oled_tv")); assertEquals("Half-watching", Opts.label("half_watching"))
@@ -709,6 +709,23 @@ class ModelTest {
         assertEquals(2, EntryWords.others(film, two) { true }.count { it.contains("25 Dec") }) // two rewatches: their days
         assertEquals("Going in tired", EntryWords.how(w.copy(context = emptyMap(), energy = "tired")))
         assertEquals(null, EntryWords.how(w.copy(context = emptyMap())))
+    }
+
+    /** Energy and mood are two answers; an old "distracted" energy reads as a mood and moves there once touched. */
+    @Test fun moodIsItsOwnAnswer() {
+        val w = Watch(titleId = "x", energy = "fresh")
+        assertEquals(null, HowWatched.mood(w))
+        val worried = HowWatched.withMood(w, "worried")
+        assertEquals("worried", HowWatched.mood(worried)); assertEquals("fresh", worried.energy)
+        assertEquals("Going in fresh and worried", EntryWords.how(worried))
+        assertEquals(worried, Watch.fromJson(worried.toJson()))
+        assertEquals(null, HowWatched.mood(HowWatched.withMood(worried, null)))
+        val old = Watch(titleId = "x", energy = "distracted")
+        assertEquals("distracted", HowWatched.mood(old)); assertEquals("Going in distracted", EntryWords.how(old))
+        val changed = HowWatched.withMood(old, "low")
+        assertEquals("", changed.energy); assertEquals("Feeling low", EntryWords.how(changed))
+        assertEquals("In a good mood", EntryWords.how(HowWatched.withMood(Watch(titleId = "x"), "good")))
+        assertEquals("Going in tired and feeling low", EntryWords.how(changed.copy(energy = "tired")))
     }
 
     @Test fun exportShape() {

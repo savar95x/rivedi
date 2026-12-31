@@ -73,7 +73,7 @@ have them empty until then.
 | `overallRatedAt`, `engagementRatedAt`, `memorableRatedAt` | instant \| null | When that score was last set. `null` for scores given before 0.16. |
 | `scores` | object | Every score: axis id → tenths (includes the three above) |
 | `scoredAt` | object | Axis id → instant, where known |
-| `context` | object | How you watched: dimension → option key. Dimensions `screen`, `sound`, `light`, `company`, `attention`, `place`. Built-in option keys below; an option you added yourself is its own text. |
+| `context` | object | How you watched: dimension → option key. Dimensions `screen`, `sound`, `light`, `company`, `attention`, `place`; since app 1.1.7 also `mind` (how you felt: `good`, `worried`, `low`, `distracted`; `none` = cleared). Built-in option keys below; an option you added yourself is its own text. |
 | `wanted`, `energy` | string \| null | Going in, as keys |
 | `effort`, `bestWith` | string \| null | What the film asks, as keys |
 | `seasons` | int[] | Shows: seasons this watch covers |
