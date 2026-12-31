@@ -267,9 +267,9 @@ private fun statusText(st: SpeechSupport.Status): String? = when (st) {
 
 /** How Parakeet stands, in a few words. [short]: on Settings' own row, null once it's simply working. */
 private fun parakeetText(short: Boolean = false): String? = when (Parakeet.state) {
-    Parakeet.State.ABSENT -> if (short) "not downloaded" else "English only, on your phone, with punctuation · 482 MB to download"
+    Parakeet.State.ABSENT -> if (short) "not downloaded" else "English only, on your phone, with punctuation · 482\u00A0MB to download"
     Parakeet.State.DOWNLOADING -> "Downloading, ${(Parakeet.progress * 100).toInt()}%"
-    Parakeet.State.NO_WIFI -> if (short) "waiting for Wi-Fi" else "Waiting for Wi-Fi · tap to use mobile data (482 MB)"
+    Parakeet.State.NO_WIFI -> if (short) "waiting for Wi-Fi" else "Waiting for Wi-Fi · tap to use mobile data (482\u00A0MB)"
     Parakeet.State.UNPACKING -> "Installing, ${(Parakeet.progress * 100).toInt()}%"
     Parakeet.State.READY -> if (short) null else "English only, on your phone, with punctuation"
     Parakeet.State.FAILED -> (Parakeet.error ?: "Couldn't download it") + if (short) "" else " · tap to try again"

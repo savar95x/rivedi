@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.1.6] - 2026-12-31
+- Settings → Speech to text: choose Google, as until now, or Parakeet. Parakeet is English only, works entirely on your phone with no internet, and adds its own commas and full stops. It's a 482 MB download, on Wi-Fi unless you say otherwise.
+- With Parakeet, your words come a little after you stop. You can save straight away: they reach the entry by themselves.
+- To compare the two on the same note, choose the other one, then use Transcribe again in the note's ⋯ menu. Undo brings the first words back.
+- The app itself is about 9 MB bigger, for the part that runs Parakeet.
+
 ## [1.1.5] - 2026-12-31
 - Each voice note now has its own words, right under it, instead of one long text for all of them. Entries you already have are split the same way.
 - Tap a note's words in the log to correct them, with play just above to check what you said. Edit does the same for older entries.
