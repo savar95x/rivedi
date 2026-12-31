@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.1.8] - 2026-12-31
+- The recording page: your voice is large in the middle under the time, and what to talk about is under the film's name. The waveform follows a loud voice better instead of going flat at the top.
+- With Parakeet installed, every note is written down by both Google and Parakeet, and you tap the closer one. They have no names on them; Settings → Speech to text keeps count and turns this off. Transcribe again does the same for older notes.
+
 ## [1.1.7] - 2026-12-31
 - Logging has one place for words. Why this score and State of mind are gone from the log; the recording page and Thoughts remind you what to say instead. Entries that already have them keep them, and you can still change them there.
 - Mood is its own tap, apart from Energy: good, worried, low or distracted. You can be fresh and worried.
