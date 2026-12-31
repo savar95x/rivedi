@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="dev.savar.rivedi.PosterDiskTest" tests="8" skipped="0" failures="0" errors="0" timestamp="2026-12-31T09:36:56.698Z" hostname="runnervmee2he" time="0.119">
+  <properties/>
+  <testcase name="capAndTarget" classname="dev.savar.rivedi.PosterDiskTest" time="0.018"/>
+  <testcase name="thenTheOldestJournalPosters" classname="dev.savar.rivedi.PosterDiskTest" time="0.014"/>
+  <testcase name="smallDownloadsAreKeptAsTheyCame" classname="dev.savar.rivedi.PosterDiskTest" time="0.012"/>
+  <testcase name="nothingWhenUnderTarget" classname="dev.savar.rivedi.PosterDiskTest" time="0.012"/>
+  <testcase name="nonJournalFilesGoFirstAndItStopsAtTarget" classname="dev.savar.rivedi.PosterDiskTest" time="0.017"/>
+  <testcase name="fileNamesMatchTheCache" classname="dev.savar.rivedi.PosterDiskTest" time="0.015"/>
+  <testcase name="slowDownWaits" classname="dev.savar.rivedi.PosterDiskTest" time="0.014"/>
+  <testcase name="webpHeader" classname="dev.savar.rivedi.PosterDiskTest" time="0.015"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

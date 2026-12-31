@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="dev.savar.rivedi.HiresV1Test" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-12-31T09:36:48.029Z" hostname="runnervmee2he" time="4.914">
+  <properties/>
+  <testcase name="parseTakesTheMatchingTitlesImage" classname="dev.savar.rivedi.HiresV1Test" time="2.309"/>
+  <testcase name="sizedSwapsTheV1Suffix" classname="dev.savar.rivedi.HiresV1Test" time="0.05"/>
+  <testcase name="parseNullWithoutAnImageOrAMatch" classname="dev.savar.rivedi.HiresV1Test" time="0.037"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>
