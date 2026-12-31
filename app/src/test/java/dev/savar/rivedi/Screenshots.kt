@@ -1801,6 +1801,37 @@ class Screenshots {
 
     @Test fun changelogPage() { Fixtures.seed(); shot("changelog_page_dark") { RivediRoot(preview = true, startRoute = Route.ChangelogPage) } }
 
+    // ---------- speech test v1: from here to its end ----------
+
+    @Test
+    @Config(sdk = [35], qualifiers = "w411dp-h2400dp-xxhdpi")
+    fun speechTestPick() {
+        val two = mapOf("four1.m4a" to SpeechTest.Two("I watched this one with mom she was in gauge the whole time", "I watched this one with mom. She was engaged the whole time.", flip = false))
+        try {
+            fourNotes(); SpeechTest.seed(two)
+            shot("log_speech_test_dark") { WithNav { LogScreen(Fixtures.interstellar.id, "w1") } }
+            compose.onAllNodesWithText("This one")[1].performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick); settle()
+            compose.onNodeWithText("She was engaged the whole time.", substring = true).assertExists()
+            compose.onNodeWithText("Which is closer to what you said?").assertDoesNotExist()
+            org.junit.Assert.assertEquals(1, SpeechTest.tally.parakeet)
+        } finally { SpeechTest.seed() }
+    }
+
+    /** Saved before picking: the entry asks, and the pick is what it keeps. */
+    @Test
+    @Config(sdk = [35], qualifiers = "w411dp-h2400dp-xxhdpi")
+    fun speechTestOnAnEntry() {
+        try {
+            fourNotes(); SpeechTest.seed(mapOf("four3.m4a" to SpeechTest.Two("I do think its as rewatchable", "It isn't as rewatchable for me.", flip = true)))
+            shot("entry_speech_test_dark") { RivediRoot(preview = true, startRoute = Route.Entry("w1")) }
+            compose.onAllNodesWithText("This one")[0].performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick); settle()
+            org.junit.Assert.assertEquals("It isn't as rewatchable for me.", Store.watch("w1")!!.memos.last().transcript)
+            org.junit.Assert.assertTrue(Store.watch("w1")!!.thoughts.endsWith("It isn't as rewatchable for me."))
+        } finally { SpeechTest.seed() }
+    }
+
+    // ---------- speech test v1: end ----------
+
     // ---------- chapters v1: from here to its end ----------
 
     private fun chapters() {

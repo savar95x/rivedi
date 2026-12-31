@@ -256,13 +256,19 @@ object Parakeet {
                     keep(ctx)
                     val said = words.getOrDefault("")
                     val err = if (words.isFailure) "Parakeet couldn't write this one down. Your memo is still saved." else null
-                    val taken = listener?.invoke(file, said, err) == true
-                    if (!taken && !again && said.isNotBlank()) Store.written(file, said)
+                    if (SpeechTest.takes(file)) { SpeechTest.parakeet(file, said); continue } // speech test v1
+                    hand(file, said, err, again)
                 }
             } finally {
                 runCatching { model?.release() } // about a gigabyte: never kept around
             }
         }
+    }
+
+    /** The words of [file] to whoever holds it: the open log, else its saved entry. */
+    internal fun hand(file: String, said: String, err: String?, again: Boolean = false) {
+        val taken = listener?.invoke(file, said, err) == true
+        if (!taken && !again && said.isNotBlank()) Store.written(file, said)
     }
 
     private fun open(dir: File): OfflineRecognizer = OfflineRecognizer(

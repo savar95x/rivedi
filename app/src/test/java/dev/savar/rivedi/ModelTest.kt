@@ -740,6 +740,27 @@ class ModelTest {
         assertEquals(listOf(b.copy(deleted = true, updatedAt = 9)), Chapters.merged(listOf(b), listOf(b.copy(deleted = true, updatedAt = 9))))
     }
 
+    // ---------- speech test v1: this test ----------
+
+    @Test fun speechTestPicks() {
+        Parakeet.listener = null
+        try {
+            SpeechTest.seed()
+            SpeechTest.start("a"); assertTrue(SpeechTest.waiting("a")); assertTrue(SpeechTest.takes("a"))
+            SpeechTest.google("a", "a funny review"); assertEquals(null, SpeechTest.ready("a")); assertTrue(SpeechTest.waiting("a"))
+            SpeechTest.parakeet("a", "A dummy review."); assertFalse(SpeechTest.waiting("a")); assertFalse(SpeechTest.takes("a"))
+            assertEquals(setOf("a funny review", "A dummy review."), SpeechTest.ready("a")!!.shown().map { it.second }.toSet())
+            assertEquals("A dummy review.", SpeechTest.pick("a", SpeechTest.Pick.PARAKEET))
+            assertEquals(null, SpeechTest.pick("a", SpeechTest.Pick.PARAKEET)) // once
+            // The same words with other commas: nothing to pick. Nothing from one of them: not counted.
+            SpeechTest.start("b"); SpeechTest.parakeet("b", "Well, it was good."); SpeechTest.google("b", "well it was good"); assertEquals(null, SpeechTest.ready("b"))
+            SpeechTest.start("c"); SpeechTest.google("c", "words"); SpeechTest.parakeet("c", ""); assertEquals(null, SpeechTest.ready("c"))
+            assertEquals(SpeechTest.Tally(0, 1, 1), SpeechTest.tally)
+            // An old note keeps its words on show while the two are written.
+            SpeechTest.start("d", again = true); assertFalse(SpeechTest.waiting("d")); SpeechTest.drop("d"); assertFalse(SpeechTest.takes("d"))
+        } finally { SpeechTest.seed() }
+    }
+
     /** Energy and mood are two answers; an old "distracted" energy reads as a mood and moves there once touched. */
     @Test fun moodIsItsOwnAnswer() {
         val w = Watch(titleId = "x", energy = "fresh")

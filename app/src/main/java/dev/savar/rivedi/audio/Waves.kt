@@ -262,10 +262,13 @@ fun MemoPlayer(m: Memo, label: String?, modifier: Modifier = Modifier, words: St
         if (!enabled) {
             Text("On another phone", style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant, modifier = Modifier.padding(start = 52.dp, top = 2.dp))
         }
-        if (words.isNullOrBlank() && m.file in Parakeet.pending) {
+        // speech test v1: the two versions, or neither until both are in. (To remove: these three lines, and "else" below.)
+        val two = SpeechTest.ready(m.file)
+        if (two != null) SpeechPick(m.file, two, Modifier.padding(top = 12.dp)) { if (it != null) Store.written(m.file, it, over = true) } else
+        if (words.isNullOrBlank() && m.file in Parakeet.pending || SpeechTest.waiting(m.file) /* speech test v1 */) {
             Text("Writing it down…", style = MaterialTheme.typography.bodyLarge.copy(fontSize = 16.sp, lineHeight = 25.sp, letterSpacing = 0.sp), color = scheme.onSurfaceVariant, modifier = Modifier.padding(top = 10.dp))
         }
-        if (!words.isNullOrBlank()) Box(Modifier.padding(top = 10.dp)) {
+        else if (!words.isNullOrBlank()) Box(Modifier.padding(top = 10.dp)) {
             ExpandableText(
                 words, lines = 6,
                 style = MaterialTheme.typography.bodyLarge.copy(fontSize = 16.sp, lineHeight = 25.sp, letterSpacing = 0.sp, color = scheme.onSurface.copy(alpha = 0.87f)),

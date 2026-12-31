@@ -351,8 +351,8 @@ object Store {
     }
 
     /** A memo's words, ready after its entry was saved (Parakeet). Not if it has words by now: they may be your own. */
-    fun written(file: String, words: String) {
-        val w = watches.firstOrNull { x -> !x.deleted && x.memos.any { it.file == file && it.transcript.isBlank() } } ?: return
+    fun written(file: String, words: String, over: Boolean = false /* speech test v1: picked by hand, so over what's there */) {
+        val w = watches.firstOrNull { x -> !x.deleted && x.memos.any { it.file == file && (over || it.transcript.isBlank()) } } ?: return
         val now = System.currentTimeMillis()
         watches = watches.map { if (it.id == w.id) Said.put(it, file, words).copy(updatedAt = now) else it }
         changed()

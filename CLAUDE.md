@@ -92,6 +92,9 @@ route stack (`Route`, `Nav`, `LocalNav`); `Updater.kt` updates from GitHub Relea
   replace the file, test the new one and change `SHA` and `BYTES`. A memo is written down after it's recorded, also after
   Save (`pending`, then `Store.written`), in pieces of at most 24 s (`Pieces`): longer ones run a phone out of memory.
   Saying "quote" to keep a line works only with Google. The library is why the APK holds native code, for arm64 only.
+- `SpeechTest.kt`: **speech test v1, temporary.** With Parakeet installed, both write every note down and he taps the closer one, unnamed;
+  Settings → Speech to text counts. **"Remove speech test v1" means:** delete the file and everything marked `speech test v1` (grep it). Until
+  he picks, the note holds Google's words. When it's settled, the winner is the default and the loser may go.
 - **Each note has its own words** (`Memo.transcript`), shown and corrected under that note, never as one long text.
   `Watch.thoughts` still holds everything as one text (typed, then each note's words), because search, Rewind, Export and
   the web app read it. `logic/Said.kt` takes it apart for the log and the entry page (`split`), puts it together on Save
@@ -169,7 +172,7 @@ or more entries offers Chapter; "During …" on the entry and the log; the Diary
 - **Log** (`LogScreen.kt`): on the page, no boxes: the film as a Diary row with its date and From memory as words under it, Talk about it, Overall, then the optional rest: Thoughts, Energy, Mood
   (how you felt, apart from energy: `HowWatched.mood`), Setup, Attention, With. **One place for words:** `TALK_PROMPT` reminds you what to say, on the
   recording page and in Thoughts; Why this score and State of mind show only on entries that already have them. Talk first, rate after. Memorable is asked from two days on. Recording is
-  full screen, the signature moment, with no words on it; they're under the note once you stop, where a tap corrects them. A log for today goes on to the ending page, a backfill to its story card.
+  full screen, the signature moment: the questions under the film's name, the time over a large waveform in the middle, and none of your words on it; they're under the note once you stop, where a tap corrects them. A log for today goes on to the ending page, a backfill to its story card.
 - **Shows** (`Shows.kt`): an entry is the whole show unless seasons are picked (`Shows.part` is the only way coverage is
   shown). Episodes are progress, never reviewed. `ProgressPage` moves you on.
 - **Search** (`Search.kt`): for a log, your watchlist comes first, then the web.
@@ -195,7 +198,7 @@ The owner tried or rejected each of these. `docs/history/` has the why.
   grid, a `SwitchBar` for films and shows, strong haptic ticks.
 - **Rewind:** a front page with a chart for every stat, answers as plain text with no boxes or posters, one poster on a row, posters side by side on the taste card, blank cards filling a stack, a sentence under each answer or no words at all (it felt empty), answers long enough to wrap, serif headlines, answers or words, a line you kept, two boxes that open one page, the rhythm only behind a row, a full-width bar or the title itself as the period switch, a menu or a bar of years to pick from (it looked swipeable), a year page of boxes, film names in a row cut off with dots, a section of plain numbers, monospace labels, averaged scores, poster tints on cards, a 2 by 2 grid of stats, words inside the scatter, month names or
   stacked blocks in the rhythm grid, "grew on you / faded", plain words as a period switch.
-- **Recording:** your words appearing as you speak (wrong ones made you stop and repeat yourself). **Voice notes:** all their words as one text.
+- **Recording:** your words appearing as you speak (wrong ones made you stop and repeat yourself), a thin waveform under an empty page (it looked like a placeholder). **Voice notes:** all their words as one text.
 - **Log:** boxes for Why this score and State of mind (he says both as he talks), the Advanced switch, extra or custom scores, detailed viewing dimensions, what it asks, best with, story line
   and line fields, boxed fields. Old data keeps them, read-only.
 - **Long-press:** a card or a pill of buttons for the menu, its words in monospace, a cream outline on the poster, a Diary row in a box with an outline, a coral score or a poster's colour, posters scaled past 1.14, a window that drags or follows the finger, the iOS-style menu, a grown card, Log

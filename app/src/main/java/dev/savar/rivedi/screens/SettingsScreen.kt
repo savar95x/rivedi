@@ -31,6 +31,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Backup
+import androidx.compose.material.icons.rounded.Balance // speech test v1
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.SignalCellularAlt
 import androidx.compose.material.icons.rounded.Check
@@ -284,7 +285,7 @@ fun SpeechPage() {
         Column(Modifier.fillMaxSize().padding(pad).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 40.dp)) {
             val muted = MaterialTheme.colorScheme.onSurfaceVariant
             Text(
-                "What writes down your voice notes. To compare the two on one note, choose the other here, then use Transcribe again in the note's ⋯ menu.",
+                "What writes down your voice notes.",
                 style = MaterialTheme.typography.bodyMedium, color = muted,
                 modifier = Modifier.padding(start = CONTENT_INSET, end = CONTENT_INSET, top = 4.dp, bottom = 20.dp),
             )
@@ -298,6 +299,16 @@ fun SpeechPage() {
                 style = MaterialTheme.typography.bodyMedium, color = muted, modifier = Modifier.padding(horizontal = CONTENT_INSET, vertical = 16.dp),
             ) else Spacer(Modifier.height(20.dp))
             if (coming) Group { item { SettingRow(Icons.Rounded.Close, "Stop the download", null) { Parakeet.remove(ctx) } } }
+            // speech test v1: this block
+            if (Parakeet.state == Parakeet.State.READY) {
+                Group { item { SettingSwitch(Icons.Rounded.Balance, "Test them against each other", "Every note is written down twice; you tap the closer one", SpeechTest.wanted) { SpeechTest.want(it) } } }
+                val n = SpeechTest.tally
+                Text(
+                    if (n.all == 0) "No names on the two versions, so you judge the words. Transcribe again, in a note's ⋯ menu, tests your older notes too."
+                    else "Closer so far: Google ${n.google}, Parakeet ${n.parakeet}, no difference ${n.same}. About 20 notes settle it.",
+                    style = MaterialTheme.typography.bodyMedium, color = muted, modifier = Modifier.padding(horizontal = CONTENT_INSET, vertical = 16.dp),
+                )
+            }
             if (Parakeet.state == Parakeet.State.READY && Parakeet.pending.isEmpty()) Group {
                 item { SettingRow(Icons.Rounded.Delete, "Delete Parakeet", "Frees 660 MB; your words stay") { Parakeet.remove(ctx) } }
             }

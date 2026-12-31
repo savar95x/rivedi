@@ -71,6 +71,7 @@ class RivediApp : Application() {
         Imdb.load(this)
         Drive.load(this)
         Parakeet.load(this)
+        SpeechTest.load(this) // speech test v1
         Chapters.load(this) // chapters v1
     }
 }

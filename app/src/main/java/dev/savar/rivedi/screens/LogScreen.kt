@@ -174,6 +174,7 @@ fun LogScreen(titleId: String, watchId: String?, finish: Boolean = false, previe
     val view = androidx.compose.ui.platform.LocalView.current
     var transcriber by remember { mutableStateOf<Transcriber?>(null) }
     val writing = remember { mutableStateListOf<String>() } // memo files whose last words are still coming
+    var testing by remember { mutableStateOf(false) } // speech test v1: this recording is written down by both
     var byParakeet by remember { mutableStateOf(false) } // this recording is written down by Parakeet, once it's done
     var saving by remember { mutableStateOf(false) } // Save was pressed while they were
     var voiceNote by remember { mutableStateOf<String?>(null) }
@@ -224,15 +225,19 @@ fun LogScreen(titleId: String, watchId: String?, finish: Boolean = false, previe
         voiceNote = null
         val f = File(Store.memoDir(ctx), UUID.randomUUID().toString() + "." + Recorder.extension)
         memoText[f.name] = ""
-        byParakeet = Parakeet.on
-        val tr = if (!byParakeet && Transcriber.supported(ctx)) newTranscriber({ noteSegment(f.name, it) }) { writing -= f.name } else null
+        testing = SpeechTest.on // speech test v1
+        if (testing) SpeechTest.start(f.name) // speech test v1
+        byParakeet = Parakeet.on && !testing
+        val tr = if (!byParakeet && Transcriber.supported(ctx)) newTranscriber({ noteSegment(f.name, it) }) { writing -= f.name; SpeechTest.google(f.name, memoText[f.name].orEmpty()) /* speech test v1 */ } else null
         val live = tr?.start() == true
+        if (testing && !live) SpeechTest.google(f.name, "") // speech test v1
         transcriber = if (live) tr else null
         if (live) writing += f.name else if (!byParakeet) voiceNote = "Speech to text isn't available on this phone. Your memo is still saved."
         if (!recorder.start(f) { b, n -> tr?.feed(b, n) }) {
             tr?.destroy()
             transcriber = null
             writing -= f.name
+            SpeechTest.drop(f.name) // speech test v1
             voiceNote = "Couldn't open the microphone"
             return
         }
@@ -252,8 +257,9 @@ fun LogScreen(titleId: String, watchId: String?, finish: Boolean = false, previe
                 worded += f.name
                 recordedHere += m
                 draft = draft.copy(memos = draft.memos + m)
-                if (byParakeet && !closed[0]) Parakeet.write(ctx, f.name)
+                if ((byParakeet || testing /* speech test v1 */) && !closed[0]) Parakeet.write(ctx, f.name)
             } else {
+                SpeechTest.drop(f.name) // speech test v1
                 f.delete()
                 if (ms == null) voiceNote = "Recording failed"
             }
@@ -297,14 +303,22 @@ fun LogScreen(titleId: String, watchId: String?, finish: Boolean = false, previe
 
     fun transcribe(m: Memo) {
         if (transcribing != null || recording) return
-        if (Parakeet.on) {
+        val both = SpeechTest.on // speech test v1: this, and where it's used below
+        if (both) {
+            SpeechTest.start(m.file, again = m.transcript.isNotBlank())
+            Parakeet.write(ctx, m.file)
+        } else if (Parakeet.on) {
             transcribing = m.file
             Parakeet.write(ctx, m.file, again = true)
             return
         }
         var fresh = ""
-        val tr = newTranscriber({ fresh = Said.join(fresh, it) }) { err -> writtenAgain(m.file, fresh, err) }
-        if (!tr.start()) { voiceNote = "Transcription isn't available on this phone"; return }
+        val tr = newTranscriber({ fresh = Said.join(fresh, it) }) { err -> if (both) { SpeechTest.google(m.file, fresh); transcribing = null } else writtenAgain(m.file, fresh, err) }
+        if (!tr.start()) {
+            if (both) SpeechTest.google(m.file, "")
+            voiceNote = "Transcription isn't available on this phone"
+            return
+        }
         transcriber = tr
         transcribing = m.file
         scope.launch(Dispatchers.IO) {
@@ -351,11 +365,15 @@ fun LogScreen(titleId: String, watchId: String?, finish: Boolean = false, previe
             val keep = draft.memos.map { it.file }.toSet()
             val saved = existing?.memos.orEmpty()
             val gone = (recordedHere + saved).filter { it.file !in keep }.distinctBy { it.file }
-            gone.forEach { Parakeet.cancel(ctx, it.file); Store.memoFile(ctx, it).delete() }
+            gone.forEach { SpeechTest.drop(it.file) /* speech test v1 */; Parakeet.cancel(ctx, it.file); Store.memoFile(ctx, it).delete() }
             Drive.forget(saved.filter { it.file !in keep }.map { it.file })
             // Nothing said or typed has changed: the text stays exactly as it was.
             val same = base != null && draft.thoughts == base.thoughts && draft.memos == base.memos
             Store.saveWatch(if (same) draft.copy(thoughts = existing!!.thoughts, memos = existing.memos) else draft.copy(thoughts = Said.whole(draft.thoughts, draft.memos, inTyped.toSet())))
+            // speech test v1: this block. What Google wrote so far is its version; an old note half done keeps its words.
+            draft.memos.filter { SpeechTest.needsGoogle(it.file) }.forEach {
+                if (SpeechTest.isAgain(it.file)) { SpeechTest.drop(it.file); Parakeet.cancel(ctx, it.file) } else SpeechTest.google(it.file, it.transcript)
+            }
             val kept = lines.filter { it.text.isNotBlank() }.map { it.copy(text = it.text.trim(), who = it.who.trim(), watchId = draft.id) }
             linesBefore.filter { b -> kept.none { it.id == b.id } }.forEach { Store.deleteLine(titleId, it.id) }
             kept.filter { it !in linesBefore }.forEach { Store.saveLine(titleId, it) }
@@ -372,6 +390,7 @@ fun LogScreen(titleId: String, watchId: String?, finish: Boolean = false, previe
                 },
             )
         } else {
+            (recordedHere + draft.memos.filter { SpeechTest.needsGoogle(it.file) }).forEach { SpeechTest.drop(it.file); Parakeet.cancel(ctx, it.file) } // speech test v1
             recordedHere.forEach { Parakeet.cancel(ctx, it.file); Store.memoFile(ctx, it).delete() }
             nav.back()
         }
@@ -514,6 +533,18 @@ fun LogScreen(titleId: String, watchId: String?, finish: Boolean = false, previe
                                         busy = transcribing == m.file || m.file in writing || m.file in Parakeet.pending,
                                     )
                                     // Its words, right under it: tap one to correct it, with play beside you to check.
+                                    // speech test v1: from here to the "else" before the note's own words
+                                    val two = SpeechTest.ready(m.file)
+                                    if (two != null) SpeechPick(m.file, two, Modifier.padding(horizontal = DIARY_INSET).padding(top = 4.dp, bottom = 18.dp)) { words ->
+                                        if (words != null) {
+                                            inTyped -= m.file
+                                            if (m.file !in worded) worded += m.file
+                                            draft = draft.copy(memos = draft.memos.map { if (it.file == m.file) it.copy(transcript = words) else it })
+                                        }
+                                    } else if (SpeechTest.waiting(m.file)) Text(
+                                        "Writing it down…", style = MaterialTheme.typography.bodyLarge.copy(fontSize = 16.sp, lineHeight = 24.sp, letterSpacing = 0.sp),
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.fillMaxWidth().padding(horizontal = DIARY_INSET).padding(top = 2.dp, bottom = 18.dp),
+                                    ) else
                                     if (m.file in worded) NoteWords(
                                         m.transcript,
                                         { tx -> draft = draft.copy(memos = draft.memos.map { if (it.file == m.file) it.copy(transcript = tx) else it }) },
@@ -1067,7 +1098,7 @@ private fun buzz(view: android.view.View, start: Boolean) {
 
 /**
  * Recording (0.44): the main event, near full screen. The film's poster blurred and dimmed behind; the title in the
- * serif; the time; a live waveform; big pause/resume and stop. No words while you talk: half-heard ones made you stop and
+ * serif, what to talk about under it; the time over a large live waveform in the middle; big pause/resume and stop. No words while you talk: half-heard ones made you stop and
  * repeat yourself. They're under the memo once you stop. Not a sheet: a layer over the log that settles back into it on stop.
  */
 @Composable
@@ -1104,8 +1135,6 @@ private fun RecordingView(
                     style = MaterialTheme.typography.labelMedium.copy(letterSpacing = androidx.compose.ui.unit.TextUnit(2.4f, androidx.compose.ui.unit.TextUnitType.Sp)),
                     color = Brand.Coral,
                 )
-                Spacer(Modifier.weight(1f))
-                Text(Fmt.duration(elapsedMs), style = MaterialTheme.typography.titleMedium, color = cream.copy(alpha = 0.85f))
             }
             Spacer(Modifier.height(20.dp))
             Text(
@@ -1117,16 +1146,19 @@ private fun RecordingView(
             )
             Fmt.years(t)?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = cream.copy(alpha = 0.6f), modifier = Modifier.padding(top = 4.dp)) }
 
-            Box(Modifier.weight(1f).fillMaxWidth().padding(vertical = 24.dp), contentAlignment = Alignment.BottomStart) {
-                Text(
-                    TALK_PROMPT,
-                    style = MaterialTheme.typography.titleLarge.copy(fontFamily = QuoteFont, fontStyle = FontStyle.Italic),
-                    color = cream.copy(alpha = 0.4f),
-                )
+            // What to talk about, one question a line: read once, then the voice has the page.
+            Column(Modifier.padding(top = 22.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                TALK_PROMPT.split(Regex("(?<=\\?) ")).forEach {
+                    Text(it, style = MaterialTheme.typography.titleLarge.copy(fontFamily = QuoteFont, fontStyle = FontStyle.Italic, fontSize = 20.sp, lineHeight = 27.sp), color = cream.copy(alpha = 0.55f))
+                }
             }
 
-            LiveWave(level, paused, Modifier.fillMaxWidth().height(72.dp), fake = preview)
-            Spacer(Modifier.height(28.dp))
+            // Your voice, large, in the middle of the page (1.1.8): the time over the wave.
+            Column(Modifier.weight(1f).fillMaxWidth().padding(vertical = 20.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                Text(Fmt.duration(elapsedMs), style = MaterialTheme.typography.displayLarge.copy(fontFamily = MonoFont, fontSize = 54.sp, lineHeight = 62.sp, letterSpacing = (-2).sp), color = cream.copy(alpha = if (paused) 0.5f else 1f))
+                Spacer(Modifier.height(20.dp))
+                LiveWave(level, paused, Modifier.fillMaxWidth().weight(1f, fill = false).height(190.dp), fake = preview)
+            }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
                 Surface(
                     onClick = onPause,

@@ -181,7 +181,7 @@ class Recorder {
                 }
                 onPcm(buf, n)
                 val r = rms(buf, n)
-                level = level * 0.6f + r * 0.4f
+                level = level * 0.5f + Math.pow(r.toDouble(), 0.75).toFloat() * 0.5f
                 synchronized(peaks) { peaks.add(r) }
                 var off = 0
                 while (off < n) {
@@ -265,7 +265,7 @@ class Recorder {
             i += 2
         }
         val r = sqrt(sum / (n / 2).coerceAtLeast(1)) / 32768.0
-        return (r * 6).coerceIn(0.0, 1.0).toFloat()
+        return (r * 3).coerceIn(0.0, 1.0).toFloat() // was 6: a voice close to the phone hit the top and its wave went flat
     }
 }
 
