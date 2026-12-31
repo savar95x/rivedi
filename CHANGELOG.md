@@ -1,5 +1,10 @@
 # Changelog
 
+## [1.1.7] - 2026-12-31
+- Logging has one place for words. Why this score and State of mind are gone from the log; the recording page and Thoughts remind you what to say instead. Entries that already have them keep them, and you can still change them there.
+- Mood is its own tap, apart from Energy: good, worried, low or distracted. You can be fresh and worried.
+- Chapters: name a stretch of your life, like "Waiting for the offer", and what you watch in those days belongs to it. Diary → ⋮ → Chapters, or select the first and last film of it in the Diary and tap Chapter. Entries say which chapter they're in, and about once a month the Diary asks if it's still going.
+
 ## [1.1.6] - 2026-12-31
 - Settings → Speech to text: choose Google, as until now, or Parakeet. Parakeet is English only, works entirely on your phone with no internet, and adds its own commas and full stops. It's a 482 MB download, on Wi-Fi unless you say otherwise.
 - With Parakeet, your words come a little after you stop. You can save straight away: they reach the entry by themselves.
