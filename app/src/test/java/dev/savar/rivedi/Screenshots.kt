@@ -1801,6 +1801,61 @@ class Screenshots {
 
     @Test fun changelogPage() { Fixtures.seed(); shot("changelog_page_dark") { RivediRoot(preview = true, startRoute = Route.ChangelogPage) } }
 
+    // ---------- chapters v1: from here to its end ----------
+
+    private fun chapters() {
+        Fixtures.seed(); DiaryPrefs.reset(); SpotPrefs.reset()
+        val today = java.time.LocalDate.now().toEpochDay()
+        val long = System.currentTimeMillis() - 40L * 24 * 3600 * 1000
+        Chapters.seed(listOf(
+            Chapter(id = "c1", name = "Waiting on the offer", from = today - 45, about = "Placements, two rejections in a week, barely sleeping. I watched films to get out of my own head.", createdAt = long),
+            Chapter(id = "c2", name = "Last months on campus", from = today - 300, to = today - 60, ending = "It ended quietly. Packed on a Sunday and left.", createdAt = long),
+        ))
+    }
+
+    @Test fun chaptersPages() {
+        try {
+            chapters()
+            val at = androidx.compose.runtime.mutableStateOf<Route>(Route.Chapters)
+            shot("chapters_dark") { androidx.compose.runtime.key(at.value) { RivediRoot(preview = true, startRoute = at.value) } }
+            compose.onNodeWithText("Waiting on the offer").assertExists()
+            at.value = Route.ChapterPage("c1"); settle(); compose.mainClock.advanceTimeBy(1_000); capture("chapter_dark")
+            compose.onNodeWithText("It's over").assertExists()
+            at.value = Route.ChapterEdit("c1", ending = true); settle(); compose.mainClock.advanceTimeBy(1_000); capture("chapter_edit_dark")
+            compose.onNodeWithText("How did it end?").assertExists()
+            compose.onNodeWithText("Save").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick); settle()
+            org.junit.Assert.assertEquals(java.time.LocalDate.now().toEpochDay(), Chapters.get("c1")!!.to)
+        } finally { Chapters.seed(emptyList()) }
+    }
+
+    @Test fun chaptersEmpty() {
+        Fixtures.seed(); Chapters.seed(emptyList())
+        shot("chapters_empty_dark") { RivediRoot(preview = true, startRoute = Route.Chapters) }
+    }
+
+    /** The Diary asks once a month, and an entry says which chapter it's in. */
+    @Test fun chapterInTheDiary() {
+        try {
+            chapters()
+            shot("diary_chapter_dark") { RivediRoot(preview = true) }
+            compose.onNodeWithText("Is this still going?").assertExists()
+            compose.onNodeWithText("Yes").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick); settle()
+            compose.onNodeWithText("Is this still going?").assertDoesNotExist()
+        } finally { Chapters.seed(emptyList()) }
+    }
+
+    @Test
+    @Config(sdk = [35], qualifiers = "w411dp-h2000dp-xxhdpi")
+    fun chapterOnAnEntry() {
+        try {
+            chapters()
+            shot("entry_chapter_dark") { RivediRoot(preview = true, startRoute = Route.Entry("w1")) }
+            compose.onNodeWithText("During Waiting on the offer", substring = true).assertExists()
+        } finally { Chapters.seed(emptyList()) }
+    }
+
+    // ---------- chapters v1: end ----------
+
     /** Speech to text: Google by default; Parakeet on its way, and in use. */
     @Test fun speechPage() {
         Fixtures.seed()

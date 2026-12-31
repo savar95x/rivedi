@@ -574,6 +574,7 @@ fun LogScreen(titleId: String, watchId: String?, finish: Boolean = false, previe
                         draft.thoughts, { draft = draft.copy(thoughts = it) }, "Thoughts", TALK_PROMPT,
                         Modifier.focusRequester(thoughtsFocus),
                     )
+                    if (!draft.watching) DuringNote(draft) // chapters v1
                     // One place for words (1.1.7, the owner's call): he says why the score and how he was as he talks. An entry
                     // that has these from before keeps them, still yours to change.
                     if (!base?.why.isNullOrBlank()) PageField(draft.why, { draft = draft.copy(why = it) }, "Why this score", "What earned it, what held it back")
@@ -1215,7 +1216,7 @@ private fun NoteWords(value: String, onValueChange: (String) -> Unit, hint: Stri
 
 /** Your words on the page, no box: the field's name over what you wrote, one thing to tap. */
 @Composable
-private fun PageField(value: String, onValueChange: (String) -> Unit, name: String, hint: String, modifier: Modifier = Modifier, minLines: Int = 1, singleLine: Boolean = false) {
+internal fun PageField(value: String, onValueChange: (String) -> Unit, name: String, hint: String, modifier: Modifier = Modifier, minLines: Int = 1, singleLine: Boolean = false) {
     val scheme = MaterialTheme.colorScheme
     val words = MaterialTheme.typography.bodyLarge.copy(fontSize = 16.sp, lineHeight = 24.sp, letterSpacing = 0.sp)
     androidx.compose.foundation.text.BasicTextField(

@@ -370,6 +370,15 @@ object Drive {
             saveIndex(ctx, ix)
         }
 
+        // chapters v1: this block. A problem with it never stops the journal's sync.
+        runCatching {
+            Chapters.sync(
+                ix.files[Chapters.FILE]?.u,
+                download = { downloadText(token, ix.files[Chapters.FILE]!!.id) },
+                upload = { json, u -> ix.files[Chapters.FILE] = upload(token, Chapters.FILE, json, "application/json", ix.files[Chapters.FILE]?.id, u) },
+            )
+        }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }
+
         // 4. Audio: forget what was deleted here, upload what's missing, clear week-old orphans.
         val gone = p.getStringSet("gone", emptySet()) ?: emptySet()
         gone.forEach { name -> ix.files.remove(name)?.let { delete(token, it.id) } }

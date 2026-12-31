@@ -711,6 +711,35 @@ class ModelTest {
         assertEquals(null, EntryWords.how(w.copy(context = emptyMap())))
     }
 
+    // ---------- chapters v1: these three tests ----------
+
+    @Test fun chaptersCoverTheirDays() {
+        val c = Chapter(id = "c", name = "Waiting", from = 100, to = 110)
+        fun on(d: Long, p: Precision = Precision.DAY) = Watch(id = "w$d", titleId = "t", day = d, precision = p)
+        assertEquals(listOf(false, true, true, false), listOf(99L, 100L, 110L, 111L).map { c.covers(on(it)) })
+        assertTrue(c.copy(to = null).covers(on(5_000))); assertFalse(c.covers(on(105, Precision.YEAR)))
+        assertEquals(listOf("w110", "w100"), Chapters.watches(c, listOf(on(100), on(110), on(111), on(105).copy(watching = true))).map { it.id })
+        assertEquals(listOf(c, c.copy(to = null, deleted = true)), Chapters.read(Chapters.text(listOf(c, c.copy(to = null, deleted = true)))))
+        val d = java.time.LocalDate.of(2026, 11, 10).toEpochDay()
+        assertEquals("10 Nov – 1 Dec 2026", Chapters.dates(c.copy(from = d, to = d + 21))); assertEquals("10 Nov 2026 – now", Chapters.dates(c.copy(from = d, to = null)))
+        assertEquals("10 Nov 2026 – 9 Jan 2027", Chapters.dates(c.copy(from = d, to = d + 60)))
+    }
+
+    @Test fun chaptersAskOnceAMonth() {
+        val day = 24L * 3600 * 1000
+        val c = Chapter(id = "c", name = "Waiting", from = 0, createdAt = 0)
+        assertEquals(null, Chapters.due(listOf(c), 29 * day)); assertEquals("c", Chapters.due(listOf(c), 31 * day)?.id)
+        assertEquals(null, Chapters.due(listOf(c.copy(askedAt = 20 * day)), 31 * day)); assertEquals(null, Chapters.due(listOf(c.copy(to = 9)), 99 * day))
+    }
+
+    /** Two phones, one file: each one's newer copy wins, and nothing either wrote is lost. */
+    @Test fun chaptersMerge() {
+        val a = Chapter(id = "a", name = "Mine", from = 1, createdAt = 1, updatedAt = 10)
+        val b = Chapter(id = "b", name = "Theirs", from = 2, createdAt = 1, updatedAt = 5)
+        assertEquals(setOf(a, b), Chapters.merged(listOf(a, b.copy(name = "Old", updatedAt = 1)), listOf(b)).toSet())
+        assertEquals(listOf(b.copy(deleted = true, updatedAt = 9)), Chapters.merged(listOf(b), listOf(b.copy(deleted = true, updatedAt = 9))))
+    }
+
     /** Energy and mood are two answers; an old "distracted" energy reads as a mood and moves there once touched. */
     @Test fun moodIsItsOwnAnswer() {
         val w = Watch(titleId = "x", energy = "fresh")

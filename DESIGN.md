@@ -89,6 +89,8 @@ waveforms, insights and story cards, `rememberGlow` / `filmGlow` for poster colo
   Why this score is cut to 3 lines, Thoughts to 5, a note's words to 6 and State of mind to 2, each with a grey More.
   Its one accent is the weekday, in coral (or the whole line when there's no weekday, like "Date unknown"). A voice note is coral only while it plays.
 
+- **Chapters (chapters v1):** plain rows on the page (18 sp medium name, mono dates and counts), a page of its words and Diary rows. The Diary's rows show nothing of them.
+
 ## Controls
 - Buttons are fully round, chips have Material's corners, the floating button is a squircle (`FAB_CORNER` 16 dp).
 - `SwitchBar` is the one switch between views of a page. No chips, tabs or plain words for that.

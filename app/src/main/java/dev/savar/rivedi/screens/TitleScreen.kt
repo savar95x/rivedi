@@ -771,6 +771,7 @@ fun EntryPage(watchId: String) {
             val mood = w.mood.isNotBlank()
             if (mood) Box(Modifier.padding(horizontal = 24.dp).padding(top = 28.dp)) { ExpandableText(w.mood, lines = 2, style = quiet.copy(color = scheme.onSurfaceVariant)) }
             EntryWords.how(w)?.let { Text(it, style = quiet, color = scheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 24.dp).padding(top = if (mood) 10.dp else 28.dp)) }
+            if (!w.watching) DuringLines(w, quiet) // chapters v1
             if (w.line.isNotBlank()) Text("“" + w.line.trim() + "”", style = quiet, color = scheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 24.dp).padding(top = 10.dp))
             if (memorable != null || nudge || others.isNotEmpty() || !w.watching) FlowRow(Modifier.padding(horizontal = 14.dp).padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 // Memorable is its own question, days later: never beside Overall as if it were a rescore.

@@ -71,6 +71,7 @@ class RivediApp : Application() {
         Imdb.load(this)
         Drive.load(this)
         Parakeet.load(this)
+        Chapters.load(this) // chapters v1
     }
 }
 
@@ -237,6 +238,10 @@ sealed interface Route {
     data object LanguagePage : Route
     /** Settings → Speech to text: the phone's recognizer or Parakeet. */
     data object SpeechPage : Route
+    // chapters v1: these three
+    data object Chapters : Route
+    data class ChapterPage(val id: String) : Route
+    data class ChapterEdit(val id: String? = null, val from: Long? = null, val to: Long? = null, val ending: Boolean = false) : Route
     data object ChangelogPage : Route
     /** Settings → Bin (0.94.39): what was deleted, restorable for 30 days. */
     data object BinPage : Route
@@ -641,6 +646,9 @@ fun RivediRoot(
                                 is Route.Entry -> EntryPage(r.watchId)
                                 Route.LanguagePage -> LanguagePage()
                                 Route.SpeechPage -> SpeechPage()
+                                Route.Chapters -> ChaptersPage() // chapters v1
+                                is Route.ChapterPage -> ChapterPage(r.id) // chapters v1
+                                is Route.ChapterEdit -> ChapterEditPage(r.id, r.from, r.to, r.ending) // chapters v1
                                 Route.ChangelogPage -> ChangelogPage()
                                 Route.BinPage -> BinPage()
                             }

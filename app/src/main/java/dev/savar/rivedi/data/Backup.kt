@@ -25,6 +25,10 @@ object Backup {
                     zip.putNextEntry(ZipEntry("journal.json"))
                     zip.write(Store.json().toByteArray())
                     zip.closeEntry()
+                    // chapters v1: these three lines
+                    zip.putNextEntry(ZipEntry(Chapters.FILE))
+                    zip.write(Chapters.text(Chapters.all).toByteArray())
+                    zip.closeEntry()
                     Store.memoDir(ctx).listFiles()?.filter { it.isFile && it.extension in setOf("m4a", "ogg", "opus") }?.forEach { f ->
                         zip.putNextEntry(ZipEntry("memos/" + f.name))
                         f.inputStream().use { it.copyTo(zip) }
@@ -41,6 +45,7 @@ object Backup {
     suspend fun import(ctx: Context, uri: Uri): Result<String> = withContext(Dispatchers.IO) {
         runCatching {
             var json: String? = null
+            var chapters: String? = null // chapters v1
             var memos = 0
             val dir = Store.memoDir(ctx)
             ctx.contentResolver.openInputStream(uri)!!.use { input ->
@@ -49,6 +54,7 @@ object Backup {
                         val e = zip.nextEntry ?: break
                         when {
                             e.name == "journal.json" -> json = zip.readBytes().toString(Charsets.UTF_8)
+                            e.name == Chapters.FILE -> chapters = zip.readBytes().toString(Charsets.UTF_8) // chapters v1
                             e.name.startsWith("memos/") && (e.name.endsWith(".m4a") || e.name.endsWith(".ogg") || e.name.endsWith(".opus")) && !e.name.contains("..") -> {
                                 val f = File(dir, File(e.name).name) // flatten: no paths from the archive
                                 if (!f.exists()) { f.outputStream().use { zip.copyTo(it) }; memos++ }
@@ -60,6 +66,7 @@ object Backup {
             }
             val text = json ?: throw Exception("Not a Rivedi backup")
             val (t, w) = Store.read(text)
+            chapters?.let { c -> withContext(Dispatchers.Main) { runCatching { Chapters.import(c) } } } // chapters v1
             val changed = withContext(Dispatchers.Main) { Store.merge(t, w) }
             "Imported $changed ${if (changed == 1) "change" else "changes"} and $memos voice ${if (memos == 1) "memo" else "memos"}"
         }

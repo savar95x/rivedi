@@ -113,7 +113,7 @@ internal fun diaryFacetKeys(ws: List<Watch>, title: (String) -> Title?, headline
 /** The words a diary search looks through: the title and its people, and everything you wrote. Never leaves the phone. */
 internal fun diaryText(w: Watch, t: Title?): List<String> = listOfNotNull(
     t?.name, t?.credit, w.mood, w.thoughts, w.why, w.line, w.episodes,
-) + t?.genres.orEmpty() + listOfNotNull(HowWatched.place(w)?.label, HowWatched.attention(w)?.label, HowWatched.company(w)?.label)
+) + t?.genres.orEmpty() + Chapters.of(w).map { it.name } /* chapters v1 */ + listOfNotNull(HowWatched.place(w)?.label, HowWatched.attention(w)?.label, HowWatched.company(w)?.label)
 
 @Composable
 fun DiaryScreen(onLog: () -> Unit, onPast: () -> Unit) {
@@ -263,6 +263,8 @@ private fun DiaryBody(
                         // One card slot: something pending, else a memory, else nothing (0.41).
                         // 4 dp under it (0.94.30; none since 0.79): with the next heading's own 12 dp top, card → heading is
                         // 16, as search bar → year line → card.
+                        val ask = Chapters.due() // chapters v1
+                        if (ask != null) ix.item("chapter") { ChapterAsk(ask, Modifier.padding(top = 12.dp, bottom = 4.dp)) } else // chapters v1
                         ix.item("spotlight") { SpotlightCard(Modifier.padding(top = 12.dp, bottom = 4.dp)) }
                     }
                     if (searching) ix.item("result") { ResultLine(shown.size, diary.size, if (diary.size == 1) "watch" else "watches", DIARY_INSET) }
@@ -321,6 +323,12 @@ private fun androidx.compose.foundation.layout.BoxScope.DiarySelection(selecting
         selecting,
         ids.size,
         listOfNotNull(
+            // chapters v1: this action. The first and last film you tick are its ends.
+            SelectAction("Chapter", Icons.Rounded.AutoStories) {
+                val days = ids.mapNotNull { Store.watch(it) }.filter { it.dated }.map { it.day }
+                Select.end()
+                nav.open(Route.ChapterEdit(from = days.min(), to = days.max()))
+            }.takeIf { ids.count { Store.watch(it)?.dated == true } >= 2 },
             SelectAction("Delete", Icons.Rounded.Delete) { confirm = true }.takeIf { ids.isNotEmpty() },
         ),
         onClose = { Select.end() },

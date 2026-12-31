@@ -97,6 +97,11 @@ route stack (`Route`, `Nav`, `LocalNav`); `Updater.kt` updates from GitHub Relea
   the web app read it. `logic/Said.kt` takes it apart for the log and the entry page (`split`), puts it together on Save
   (`whole`) and joins speech across pauses (`join`: a pause isn't a full stop).
 
+**`chapters/`: chapters v1, the owner's trial.** A named stretch of your life ("Waiting on TransUnion"); entries fall in it by date, nothing is
+tagged. **"Remove chapters v1" means:** delete the folder and everything marked `chapters v1` (grep it: code, tests, this file, `DESIGN.md`).
+It has its own `chapters.json` (phone, Drive, backup zip) and never touches the journal, so nothing else changes. Diary ⋮ → Chapters; ticking two
+or more entries offers Chapter; "During …" on the entry and the log; the Diary's card slot asks once a month if it's still going.
+
 **`ui/`**
 - `Motion.kt` (`PageStack`, `OverPage`), `Peek.kt` (long-press), `Select.kt`, `Browse.kt` (lists, rows, search bar, fast
   scroller), `Components.kt` (`Page`, `ScorePill`, `SwitchBar`), `Glow.kt`, `Theme.kt`, `Fonts.kt`, `ShareParts.kt`.

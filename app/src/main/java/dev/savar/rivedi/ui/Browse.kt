@@ -41,6 +41,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.AutoStories // chapters v1
 import androidx.compose.material.icons.rounded.FormatQuote
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.MoreVert
@@ -757,6 +758,7 @@ internal fun TabMenu(onPast: (() -> Unit)? = null, lines: Boolean = false, onSel
         // Picking several at once: nothing ticked yet. Long-press on a Diary row has it too, with that row ticked.
         if (onSelect != null) DropdownMenuItem(text = { Text("Select") }, leadingIcon = { Icon(Icons.Rounded.Checklist, null) }, onClick = { close(); onSelect() })
         if (lines) DropdownMenuItem(text = { Text("Lines you kept") }, leadingIcon = { Icon(Icons.Rounded.FormatQuote, null) }, onClick = { close(); nav.open(Route.AllLines) })
+        if (lines) DropdownMenuItem(text = { Text("Chapters") }, leadingIcon = { Icon(Icons.Rounded.AutoStories, null) }, onClick = { close(); nav.open(Route.Chapters) }) // chapters v1
         if (onPast != null) DropdownMenuItem(text = { Text("Add past watches") }, leadingIcon = { Icon(Icons.Rounded.History, null) }, onClick = { close(); onPast() })
         DropdownMenuItem(text = { Text("Settings") }, leadingIcon = { Icon(Icons.Rounded.Settings, null) }, onClick = { close(); nav.open(Route.SettingsPage) })
     }
