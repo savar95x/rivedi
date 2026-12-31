@@ -34,12 +34,14 @@ import androidx.compose.material.icons.rounded.Backup
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.SignalCellularAlt
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.CloudSync
 import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.Contrast
 import androidx.compose.material.icons.rounded.DataObject
 import androidx.compose.material.icons.rounded.FastRewind
 import androidx.compose.material.icons.rounded.Language
+import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Restore
 import androidx.compose.material.icons.rounded.SystemUpdate
@@ -141,6 +143,7 @@ fun SettingsScreen(onBack: (() -> Unit)? = null) {
 
         SettingsHeading("Voice memos")
         Group {
+            item { SettingRow(Icons.Rounded.Mic, "Speech to text", if (Parakeet.chosen) listOfNotNull("Parakeet", parakeetText(short = true)).joinToString(" · ") else "Google") { nav.open(Route.SpeechPage) } }
             item {
                 val label = SPEECH_LANGS.firstOrNull { it.first == s.speechLang }?.second ?: s.speechLang
                 SettingRow(Icons.Rounded.Language, "Transcription language", listOfNotNull(label, statusText(SpeechSupport.status(s.speechLang))).joinToString(" · ")) {
@@ -262,6 +265,50 @@ private fun statusText(st: SpeechSupport.Status): String? = when (st) {
     SpeechSupport.Status.UNKNOWN -> null
 }
 
+/** How Parakeet stands, in a few words. [short]: on Settings' own row, null once it's simply working. */
+private fun parakeetText(short: Boolean = false): String? = when (Parakeet.state) {
+    Parakeet.State.ABSENT -> if (short) "not downloaded" else "English only, on your phone, with punctuation · 482 MB to download"
+    Parakeet.State.DOWNLOADING -> "Downloading, ${(Parakeet.progress * 100).toInt()}%"
+    Parakeet.State.NO_WIFI -> if (short) "waiting for Wi-Fi" else "Waiting for Wi-Fi · tap to use mobile data (482 MB)"
+    Parakeet.State.UNPACKING -> "Installing, ${(Parakeet.progress * 100).toInt()}%"
+    Parakeet.State.READY -> if (short) null else "English only, on your phone, with punctuation"
+    Parakeet.State.FAILED -> (Parakeet.error ?: "Couldn't download it") + if (short) "" else " · tap to try again"
+}
+
+/** Settings → Speech to text: Google's recognizer or Parakeet, which is downloaded when it's first chosen. */
+@Composable
+fun SpeechPage() {
+    val ctx = LocalContext.current
+    val nav = LocalNav.current
+    Page("Speech to text", onBack = { nav.back() }, serif = true) { pad ->
+        Column(Modifier.fillMaxSize().padding(pad).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 40.dp)) {
+            val muted = MaterialTheme.colorScheme.onSurfaceVariant
+            Text(
+                "What writes down your voice notes. To compare the two on one note, choose the other here, then use Transcribe again in the note's ⋯ menu.",
+                style = MaterialTheme.typography.bodyMedium, color = muted,
+                modifier = Modifier.padding(start = CONTENT_INSET, end = CONTENT_INSET, top = 4.dp, bottom = 20.dp),
+            )
+            Group {
+                item { ChoiceRow("Google", "In the language you chose", selected = !Parakeet.chosen) { Parakeet.choose(ctx, false) } }
+                if (Parakeet.supported || Parakeet.chosen) item { ChoiceRow("Parakeet", parakeetText(), selected = Parakeet.chosen) { Parakeet.choose(ctx, true) } }
+            }
+            val coming = Parakeet.state == Parakeet.State.DOWNLOADING || Parakeet.state == Parakeet.State.NO_WIFI
+            if (coming || Parakeet.state == Parakeet.State.UNPACKING) Text(
+                "Google does it until Parakeet is ready. The download goes on if you leave Rivedi.",
+                style = MaterialTheme.typography.bodyMedium, color = muted, modifier = Modifier.padding(horizontal = CONTENT_INSET, vertical = 16.dp),
+            ) else Spacer(Modifier.height(20.dp))
+            if (coming) Group { item { SettingRow(Icons.Rounded.Close, "Stop the download", null) { Parakeet.remove(ctx) } } }
+            if (Parakeet.state == Parakeet.State.READY && Parakeet.pending.isEmpty()) Group {
+                item { SettingRow(Icons.Rounded.Delete, "Delete Parakeet", "Frees 660 MB; your words stay") { Parakeet.remove(ctx) } }
+            }
+            Text(
+                "Parakeet is by NVIDIA (CC BY 4.0), run by sherpa-onnx.",
+                style = MaterialTheme.typography.labelMedium, color = muted.copy(alpha = 0.7f), modifier = Modifier.padding(start = CONTENT_INSET, end = CONTENT_INSET, top = 24.dp),
+            )
+        }
+    }
+}
+
 /** Settings → Transcription language, as a page (0.52; 0.94.36: says what works offline, and fetches it). */
 @Composable
 fun LanguagePage() {
@@ -272,7 +319,7 @@ fun LanguagePage() {
     Page("Transcription language", onBack = { nav.back() }, serif = true) { pad ->
         Column(Modifier.fillMaxSize().padding(pad).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 40.dp)) {
             Text(
-                "What you speak in. Languages your phone hasn't downloaded go through Google's speech service, so they need the internet.",
+                "What you speak in, for Google. Languages your phone hasn't downloaded go through Google's speech service, so they need the internet.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(start = CONTENT_INSET, end = CONTENT_INSET, top = 4.dp, bottom = 20.dp),

@@ -350,6 +350,15 @@ object Store {
         changed()
     }
 
+    /** A memo's words, ready after its entry was saved (Parakeet). Not if it has words by now: they may be your own. */
+    fun written(file: String, words: String) {
+        val w = watches.firstOrNull { x -> !x.deleted && x.memos.any { it.file == file && it.transcript.isBlank() } } ?: return
+        val now = System.currentTimeMillis()
+        watches = watches.map { if (it.id == w.id) Said.put(it, file, words).copy(updatedAt = now) else it }
+        changed()
+        app?.let { Drive.syncSoon(it) }
+    }
+
     /**
      * When each score was given: a score that's new or changed since the saved copy gets [now]; one left alone keeps
      * its time; a cleared one loses it. Memorable is meant to come days later, so its time is worth having.

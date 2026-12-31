@@ -262,6 +262,9 @@ fun MemoPlayer(m: Memo, label: String?, modifier: Modifier = Modifier, words: St
         if (!enabled) {
             Text("On another phone", style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant, modifier = Modifier.padding(start = 52.dp, top = 2.dp))
         }
+        if (words.isNullOrBlank() && m.file in Parakeet.pending) {
+            Text("Writing it down…", style = MaterialTheme.typography.bodyLarge.copy(fontSize = 16.sp, lineHeight = 25.sp, letterSpacing = 0.sp), color = scheme.onSurfaceVariant, modifier = Modifier.padding(top = 10.dp))
+        }
         if (!words.isNullOrBlank()) Box(Modifier.padding(top = 10.dp)) {
             ExpandableText(
                 words, lines = 6,

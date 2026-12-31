@@ -1304,6 +1304,40 @@ class ModelTest {
         assertEquals(mixed, Said.whole(r.typed, listOf(note("a", "loved ending I the")), setOf("a")))
     }
 
+    @Test fun saidPutsOneNotesWords() {
+        val w = Watch(id = "w", titleId = "t", thoughts = "Typed. It was good. Late", memos = listOf(note("a", "It was good"), Memo("b", 1, 1), note("c", "Late")))
+        val p = Said.put(w, "b", "New words.")
+        assertEquals("Typed.\n\nIt was good\n\nNew words.\n\nLate", p.thoughts)
+        assertEquals(listOf("It was good", "New words.", "Late"), p.memos.map { it.transcript })
+    }
+
+    @Test fun piecesCutInTheQuiet() {
+        val rate = 1_000
+        // 60 s of sound with a half-second pause at 20 s and at 41 s.
+        val pcm = ShortArray(60 * rate) { i -> if (i in 20_000 until 20_500 || i in 41_000 until 41_500) 3 else if (i % 2 == 0) 4000 else -4000 }
+        val cut = Pieces.cut(pcm, rate)
+        assertEquals(3, cut.size); assertEquals(0, cut.first().first); assertEquals(pcm.size - 1, cut.last().last)
+        assertTrue(cut[1].first in 20_000..20_500); assertTrue(cut[2].first in 41_000..41_500)
+        cut.zipWithNext { a, b -> assertEquals(a.last + 1, b.first) }
+        assertTrue(cut.all { it.last - it.first < Pieces.MAX_S * rate })
+        assertEquals(listOf(0 until 500), Pieces.cut(ShortArray(500), rate)); assertTrue(Pieces.cut(ShortArray(0), rate).isEmpty())
+    }
+
+    @Test fun unpacksTheModel() {
+        val big = ByteArray(200_000) { (it * 31).toByte() }
+        fun entry(name: String, b: ByteArray, type: Char = '0') = ByteArray(512).also { h ->
+            name.toByteArray().copyInto(h); "%011o".format(b.size).toByteArray().copyInto(h, 124); h[156] = type.code.toByte()
+        } + b + ByteArray((512 - b.size % 512) % 512)
+        val tar = entry("m/", ByteArray(0), '5') + entry("m/big.onnx", big) + entry("m/skip.wav", ByteArray(700)) + entry("m/tokens.txt", "a 0".toByteArray()) + ByteArray(1024)
+        val zip = java.io.ByteArrayOutputStream().also { o -> org.apache.commons.compress.compressors.bzip2.BZip2CompressorOutputStream(o).use { it.write(tar) } }.toByteArray()
+        val dir = java.nio.file.Files.createTempDirectory("t").toFile()
+        val sha = TarBz2.unpack(zip.inputStream(), dir, setOf("big.onnx", "tokens.txt"))
+        assertEquals(java.security.MessageDigest.getInstance("SHA-256").digest(zip).joinToString("") { "%02x".format(it) }, sha)
+        assertEquals(setOf("big.onnx", "tokens.txt"), dir.list()!!.toSet())
+        assertTrue(big.contentEquals(java.io.File(dir, "big.onnx").readBytes())); assertEquals("a 0", java.io.File(dir, "tokens.txt").readText())
+        dir.deleteRecursively()
+    }
+
     @Test fun saidJoinsPauses() {
         fun all(vararg p: String) = p.fold("") { a, b -> Said.join(a, b) }
         // A pause isn't the end of a sentence.

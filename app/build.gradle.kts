@@ -48,6 +48,8 @@ android {
         targetSdk = 36
         versionCode = appVersionCode
         versionName = appVersionName
+        // Parakeet's native library (sherpa-onnx) is about 29 MB per kind of phone: only the one every current phone has.
+        ndk { abiFilters += "arm64-v8a" }
     }
 
     // The release key is never in the repo (the old one, app/release.jks, was public and retired in 0.95.29).
@@ -69,7 +71,7 @@ android {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
-            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfig = signingConfigs.getByName(if (releaseKeystore != null) "release" else "debug")
         }
         // Rivedi Dev: the release build under its own id, so it sits beside the real app on the owner's phone with
@@ -90,6 +92,13 @@ android {
     }
     buildFeatures {
         compose = true
+    }
+    packaging {
+        jniLibs {
+            // Compressed in the APK, so an update is a much smaller download.
+            useLegacyPackaging = true
+            excludes += setOf("**/libsherpa-onnx-c-api.so", "**/libsherpa-onnx-cxx-api.so") // for C and C++ apps
+        }
     }
     testOptions {
         unitTests {
@@ -126,6 +135,10 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
     // Google sign-in for voice memos in the user's own Drive (app folder only); the Drive calls are plain REST.
     implementation("com.google.android.gms:play-services-auth:22.0.0")
+
+    // Parakeet, speech to text on the phone (Parakeet.kt), and the bzip2 its model comes in.
+    implementation("k2-fsa:sherpa-onnx:2.0.4@aar")
+    implementation("org.apache.commons:commons-compress:1.26.1")
 
     // Unit tests (model, journal JSON, sync merge) and screenshot rendering (Robolectric, native graphics) in CI.
     testImplementation("junit:junit:4.13.2")

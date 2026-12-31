@@ -86,7 +86,12 @@ route stack (`Route`, `Nav`, `LocalNav`); `Updater.kt` updates from GitHub Relea
 - `Voice.kt`: recorder, transcriber (on-device when the phone has the language, else online; told the film's, director's and
   cast's names), player. It fails soft: the memo is always saved. `OggPack.kt` packs memos into `.opus`; older `.ogg` and `.m4a` still play.
 - `Waves.kt`: `Brand` colours, waveforms, memo players. `HoldToSay.kt`: speech for a line, no recording kept.
-
+- `Parakeet.kt`: NVIDIA's Parakeet through sherpa-onnx, English only, all on the phone. **The owner's trial beside Google's
+  recognizer (Settings → Speech to text; Google stays the default):** he'll say which he prefers. Android's downloader
+  fetches the model (482 MB, 660 unpacked) from the sherpa-onnx project's GitHub, checked against a pinned hash: if they
+  replace the file, test the new one and change `SHA` and `BYTES`. A memo is written down after it's recorded, also after
+  Save (`pending`, then `Store.written`), in pieces of at most 24 s (`Pieces`): longer ones run a phone out of memory.
+  Saying "quote" to keep a line works only with Google. The library is why the APK holds native code, for arm64 only.
 - **Each note has its own words** (`Memo.transcript`), shown and corrected under that note, never as one long text.
   `Watch.thoughts` still holds everything as one text (typed, then each note's words), because search, Rewind, Export and
   the web app read it. `logic/Said.kt` takes it apart for the log and the entry page (`split`), puts it together on Save

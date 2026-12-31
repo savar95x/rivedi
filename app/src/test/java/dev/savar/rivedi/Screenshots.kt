@@ -1801,6 +1801,39 @@ class Screenshots {
 
     @Test fun changelogPage() { Fixtures.seed(); shot("changelog_page_dark") { RivediRoot(preview = true, startRoute = Route.ChangelogPage) } }
 
+    /** Speech to text: Google by default; Parakeet on its way, and in use. */
+    @Test fun speechPage() {
+        Fixtures.seed()
+        org.robolectric.shadows.ShadowBuild.setSupportedAbis(arrayOf("arm64-v8a"))
+        try {
+            Parakeet.preview(Parakeet.State.ABSENT, on = false); compose.mainClock.autoAdvance = false
+            shot("speech_page_dark") { RivediRoot(preview = true, startRoute = Route.SpeechPage) }
+            compose.onNodeWithText("Google").assertExists()
+            Parakeet.preview(Parakeet.State.DOWNLOADING, 0.43f); settle()
+            compose.onNodeWithText("Downloading, 43%").assertExists(); capture("speech_page_downloading_dark")
+            Parakeet.preview(Parakeet.State.NO_WIFI, 0.43f); settle(); capture("speech_page_wifi_dark")
+            Parakeet.preview(Parakeet.State.READY); settle()
+            compose.onNodeWithText("Delete Parakeet").assertExists(); capture("speech_page_ready_dark")
+        } finally { Parakeet.preview(Parakeet.State.ABSENT, on = false) }
+    }
+
+    /** Saved before its words were ready: the entry says so, then has them. */
+    @Test fun entryWaitsForWords() {
+        fourNotes()
+        val w = Store.watch("w1")!!
+        Store.saveWatch(w.copy(thoughts = w.thoughts.removeSuffix(". " + w.memos.last().transcript), memos = w.memos.dropLast(1) + w.memos.last().copy(transcript = "")))
+        Parakeet.pending += w.memos.last().file
+        try {
+            shot("entry_waiting_dark") { RivediRoot(preview = true, startRoute = Route.Entry("w1")) }
+            compose.onNodeWithText("Writing it down…").assertExists()
+            Parakeet.pending.clear()
+            Store.written(w.memos.last().file, "Well worth it.")
+            settle()
+            compose.onNodeWithText("Well worth it.").assertExists()
+            org.junit.Assert.assertTrue(Store.watch("w1")!!.thoughts.endsWith("\n\nWell worth it."))
+        } finally { Parakeet.pending.clear() }
+    }
+
     @Test fun languagePage() { Fixtures.seed(); shot("language_page_dark") { RivediRoot(preview = true, startRoute = Route.LanguagePage) } }
 
 

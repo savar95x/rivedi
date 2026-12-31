@@ -57,6 +57,14 @@ object Said {
     fun whole(typed: String, memos: List<Memo>, inTyped: Set<String> = emptySet()): String =
         (listOf(typed) + memos.filter { it.file !in inTyped }.map { it.transcript }).map { it.trim() }.filter { it.isNotEmpty() }.joinToString("\n\n")
 
+    /** [w] with [words] as what the memo [file] says; the other memos and your typing as they are. */
+    fun put(w: Watch, file: String, words: String): Watch {
+        val p = split(w.thoughts, w.memos)
+        val hidden = w.memos.filter { it.transcript.isNotBlank() && it.file !in p.spoken && it.file != file }.map { it.file }.toSet()
+        val memos = w.memos.map { m -> if (m.file == file) m.copy(transcript = words) else p.spoken[m.file]?.let { m.copy(transcript = it) } ?: m }
+        return w.copy(thoughts = whole(p.typed, memos, hidden), memos = memos)
+    }
+
     /**
      * The next piece of speech after [soFar]. The recognizer ends a piece at every pause, which isn't the end of a
      * sentence ("As. He did."). With its own punctuation, that's kept; without, a full stop goes in only after a run

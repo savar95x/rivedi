@@ -175,11 +175,13 @@ fun LogScreen(titleId: String, watchId: String?, finish: Boolean = false, previe
     val view = androidx.compose.ui.platform.LocalView.current
     var transcriber by remember { mutableStateOf<Transcriber?>(null) }
     val writing = remember { mutableStateListOf<String>() } // memo files whose last words are still coming
+    var byParakeet by remember { mutableStateOf(false) } // this recording is written down by Parakeet, once it's done
     var saving by remember { mutableStateOf(false) } // Save was pressed while they were
     var voiceNote by remember { mutableStateOf<String?>(null) }
     var file by remember { mutableStateOf<File?>(null) }
     var transcribing by remember { mutableStateOf<String?>(null) } // memo file being transcribed
     val recording = recorder.recording || previewRecording
+    val closed = remember { booleanArrayOf(false) } // saved or discarded: this draft is done, even while the page slides off
 
     /** A line said aloud ("quote, …") lands in the first empty line field, or a new one. */
     fun addSpokenLine(text: String) {
@@ -230,10 +232,11 @@ fun LogScreen(titleId: String, watchId: String?, finish: Boolean = false, previe
         voiceNote = null
         val f = File(Store.memoDir(ctx), UUID.randomUUID().toString() + "." + Recorder.extension)
         memoText[f.name] = ""
-        val tr = if (Transcriber.supported(ctx)) newTranscriber({ noteSegment(f.name, it) }) { writing -= f.name } else null
+        byParakeet = Parakeet.on
+        val tr = if (!byParakeet && Transcriber.supported(ctx)) newTranscriber({ noteSegment(f.name, it) }) { writing -= f.name } else null
         val live = tr?.start() == true
         transcriber = if (live) tr else null
-        if (live) writing += f.name else voiceNote = "Speech to text isn't available on this phone. Your memo is still saved."
+        if (live) writing += f.name else if (!byParakeet) voiceNote = "Speech to text isn't available on this phone. Your memo is still saved."
         if (!recorder.start(f) { b, n -> tr?.feed(b, n) }) {
             tr?.destroy()
             transcriber = null
@@ -257,6 +260,7 @@ fun LogScreen(titleId: String, watchId: String?, finish: Boolean = false, previe
                 worded += f.name
                 recordedHere += m
                 draft = draft.copy(memos = draft.memos + m)
+                if (byParakeet && !closed[0]) Parakeet.write(ctx, f.name)
             } else {
                 f.delete()
                 if (ms == null) voiceNote = "Recording failed"
@@ -264,25 +268,50 @@ fun LogScreen(titleId: String, watchId: String?, finish: Boolean = false, previe
         }
     }
 
+    /** Its new words take the old ones' place only once they're all there, with Undo: you may have corrected the old. */
+    fun writtenAgain(file: String, fresh: String, err: String?) {
+        transcribing = null
+        val was = draft.memos.firstOrNull { it.file == file } ?: return
+        if (fresh.isBlank() || (err != null && was.transcript.isNotBlank())) return
+        val hidden = file in inTyped
+        fun put(words: String) { draft = draft.copy(memos = draft.memos.map { if (it.file == file) it.copy(transcript = words) else it }) }
+        inTyped -= file
+        if (file !in worded) worded += file
+        put(fresh)
+        if (was.transcript.isNotBlank()) nav.undo("Written down again") {
+            put(was.transcript)
+            if (hidden) { inTyped += file; worded -= file }
+        }
+    }
+
+    // Parakeet writes a memo down after it's recorded. While the log is open its words come here; once it's saved, they go
+    // to the entry by themselves.
+    DisposableEffect(Unit) {
+        val mine = fun(file: String, words: String, err: String?): Boolean {
+            if (closed[0]) return false
+            if (file == transcribing) { if (err != null) voiceNote = err; writtenAgain(file, words, err); return true }
+            if (draft.memos.none { it.file == file }) return false
+            if (err != null) voiceNote = err
+            // Not over words you typed in there meanwhile.
+            if (words.isNotBlank()) {
+                if (file !in worded) worded += file
+                draft = draft.copy(memos = draft.memos.map { if (it.file == file && it.transcript.isBlank()) it.copy(transcript = words) else it })
+            }
+            return recordedHere.any { it.file == file }
+        }
+        Parakeet.listener = mine
+        onDispose { if (Parakeet.listener === mine) Parakeet.listener = null }
+    }
+
     fun transcribe(m: Memo) {
         if (transcribing != null || recording) return
-        // Its new words take the old ones' place only once they're all there, with Undo: you may have corrected the old.
-        var fresh = ""
-        val tr = newTranscriber({ fresh = Said.join(fresh, it) }) { err ->
-            transcribing = null
-            val was = draft.memos.firstOrNull { it.file == m.file }
-            if (was != null && fresh.isNotBlank() && (err == null || was.transcript.isBlank())) {
-                val hidden = m.file in inTyped
-                fun put(words: String) { draft = draft.copy(memos = draft.memos.map { if (it.file == m.file) it.copy(transcript = words) else it }) }
-                inTyped -= m.file
-                if (m.file !in worded) worded += m.file
-                put(fresh)
-                if (was.transcript.isNotBlank()) nav.undo("Written down again") {
-                    put(was.transcript)
-                    if (hidden) { inTyped += m.file; worded -= m.file }
-                }
-            }
+        if (Parakeet.on) {
+            transcribing = m.file
+            Parakeet.write(ctx, m.file, again = true)
+            return
         }
+        var fresh = ""
+        val tr = newTranscriber({ fresh = Said.join(fresh, it) }) { err -> writtenAgain(m.file, fresh, err) }
         if (!tr.start()) { voiceNote = "Transcription isn't available on this phone"; return }
         transcriber = tr
         transcribing = m.file
@@ -324,12 +353,13 @@ fun LogScreen(titleId: String, watchId: String?, finish: Boolean = false, previe
     fun close(save: Boolean) {
         if (recorder.recording) stopRecording()
         nav.dropUndo()
+        closed[0] = true
         if (save) {
             // Files go only now: every memo recorded here or saved before that's no longer in the draft.
             val keep = draft.memos.map { it.file }.toSet()
             val saved = existing?.memos.orEmpty()
             val gone = (recordedHere + saved).filter { it.file !in keep }.distinctBy { it.file }
-            gone.forEach { Store.memoFile(ctx, it).delete() }
+            gone.forEach { Parakeet.cancel(ctx, it.file); Store.memoFile(ctx, it).delete() }
             Drive.forget(saved.filter { it.file !in keep }.map { it.file })
             // Nothing said or typed has changed: the text stays exactly as it was.
             val same = base != null && draft.thoughts == base.thoughts && draft.memos == base.memos
@@ -350,7 +380,7 @@ fun LogScreen(titleId: String, watchId: String?, finish: Boolean = false, previe
                 },
             )
         } else {
-            recordedHere.forEach { Store.memoFile(ctx, it).delete() }
+            recordedHere.forEach { Parakeet.cancel(ctx, it.file); Store.memoFile(ctx, it).delete() }
             nav.back()
         }
     }
@@ -487,15 +517,15 @@ fun LogScreen(titleId: String, watchId: String?, finish: Boolean = false, previe
                                                 }
                                             }
                                         }),
-                                        onTranscribe = if (Transcriber.supported(ctx) && !recording) ({ transcribe(m) }) else null,
+                                        onTranscribe = if ((Transcriber.supported(ctx) || Parakeet.on) && !recording) ({ transcribe(m) }) else null,
                                         transcribeEnabled = transcribing == null,
-                                        busy = transcribing == m.file || m.file in writing,
+                                        busy = transcribing == m.file || m.file in writing || m.file in Parakeet.pending,
                                     )
                                     // Its words, right under it: tap one to correct it, with play beside you to check.
                                     if (m.file in worded) NoteWords(
                                         m.transcript,
                                         { tx -> draft = draft.copy(memos = draft.memos.map { if (it.file == m.file) it.copy(transcript = tx) else it }) },
-                                        hint = if (transcribing == m.file || m.file in writing) "Writing it down…" else "No words heard. Tap to write them.",
+                                        hint = if (transcribing == m.file || m.file in writing || m.file in Parakeet.pending) "Writing it down…" else "No words heard. Tap to write them.",
                                     )
                                 }
                             }

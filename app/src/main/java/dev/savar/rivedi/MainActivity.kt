@@ -70,6 +70,7 @@ class RivediApp : Application() {
         Net.load(this)
         Imdb.load(this)
         Drive.load(this)
+        Parakeet.load(this)
     }
 }
 
@@ -234,6 +235,8 @@ sealed interface Route {
     /** A title as a card for friends. */
     data class Invite(val titleId: String) : Route
     data object LanguagePage : Route
+    /** Settings → Speech to text: the phone's recognizer or Parakeet. */
+    data object SpeechPage : Route
     data object ChangelogPage : Route
     /** Settings → Bin (0.94.39): what was deleted, restorable for 30 days. */
     data object BinPage : Route
@@ -637,6 +640,7 @@ fun RivediRoot(
                                 is Route.Progress -> ProgressPage(r.watchId)
                                 is Route.Entry -> EntryPage(r.watchId)
                                 Route.LanguagePage -> LanguagePage()
+                                Route.SpeechPage -> SpeechPage()
                                 Route.ChangelogPage -> ChangelogPage()
                                 Route.BinPage -> BinPage()
                             }
